@@ -827,6 +827,29 @@ screen('lan-retry-ui', 'сеть повторяет свой секрет пос
     return true;
 });
 
+screen('net-palette-1', 'цвет армии отправляется при каждом выборе, а не только первый раз, и повторяется при переподключении', () => {
+    const sockets = [];
+    class Socket {
+        static OPEN = 1;
+        constructor() { this.readyState = Socket.OPEN; this.sent = []; sockets.push(this); }
+        send(text) { this.sent.push(JSON.parse(text)); }
+        close() {}
+    }
+    const sandbox = vm.createContext({
+        location: { protocol: 'http:', host: 'localhost:8080' }, WebSocket: Socket, setTimeout: () => 0, Date,
+    });
+    const network = vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/fs/FSNet.js'), 'utf8') + '\nFSNet', sandbox);
+    const net = network.connect({ room: 'ALPHA', name: 'Игрок' });
+    const socket = sockets[0];
+    net.palette(null);
+    net.palette({ primary: '#112233' });
+    const colours = socket.sent.map(m => m.palette && m.palette.primary);
+    if (colours.join() !== ',#112233') return 'отправлены цвета: ' + JSON.stringify(socket.sent);
+    socket.onopen();
+    const hello = socket.sent.at(-1);
+    return hello.palette && hello.palette.primary === '#112233' ? true : 'при подключении цвет потерян: ' + JSON.stringify(hello);
+});
+
 screen('net-state-coalesce', 'сеть отдаёт игре только последнее состояние и не чаще раза в 50 мс; другие сообщения не обгоняют его', () => {
     // Два бота друг против друга шлют состояние после каждого хода, а рисовать его
     // дороже, чем читать: очередь не должна расти, показывается всегда свежее.

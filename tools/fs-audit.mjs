@@ -14156,6 +14156,113 @@ rule('coal-36', 'Союзник и противник в одной област
         'общая фабрика союзника с отрядом противника тоже спорна');
 });
 
+// --- the limits of a march, the undo and the seats out of the game -----------
+const shipOf = (st, seat, system, pos) => unit(st, seat,
+    FS_CATALOG.faction(st.players[seat].faction).units.find(u => u.type === 'ship' && u.kl === 0).id, system, pos);
+// A system with at least n worlds and the worlds themselves.
+function worldsAtLeast(st, n) {
+    const sys = st.systems.find(s => s.areas.filter(a => a.world).length >= n);
+    return { sys, worlds: sys.areas.filter(a => a.world).map(a => a.pos) };
+}
+
+rule('undo-way-1', 'После отмены перемещения корабли могут прийти из другой соседней системы', () => {
+    const st = wideEmpty();
+    const near = id => FS_RULES.neighbors(st, id).filter(n => FS_RULES.system(st, n).areas.some(a => !a.world));
+    const mid = st.systems.find(s => s.areas.some(a => !a.world) && near(s.id).length >= 2);
+    const [a, b] = near(mid.id);
+    const first = shipOf(st, 0, a, voidOf(st, a)), second = shipOf(st, 0, b, voidOf(st, b));
+    advance(st, 0, mid.id, voidOf(st, mid.id), 'ships');
+    const go = u => FS_RULES.apply(st, 0, { type: 'moveUnits', moves: [{ unit: u.id, system: mid.id, pos: voidOf(st, mid.id) }] });
+    eq(go(first).ok, true, 'первый корабль пришёл');
+    eq(go(second).ok, false, 'второй путь закрыт, пока первый марш не отменён');
+    eq(FS_RULES.apply(st, 0, { type: 'undoMove' }).ok, true, 'марш отменён');
+    eq(go(second).ok, true, 'после отмены открыт путь из другой системы');
+});
+
+rule('march-limit-1', 'Предел числа отрядов и «перемещение из 1 области» действуют на весь приказ, а не на одну команду', () => {
+    const many = wideEmpty();
+    const { sys, worlds } = worldsAtLeast(many, 2);
+    const go = (st, u, pos) => FS_RULES.apply(st, 0, { type: 'moveUnits', moves: [{ unit: u.id, system: sys.id, pos }] }).ok;
+    const pair = [guard(many, 0, sys.id, worlds[0]), guard(many, 0, sys.id, worlds[0])];
+    advance(many, 0, sys.id, worlds[1]).moveLimit = 1;
+    many.order.route = FS_RULES.advanceRoutes(many, 0, 'ground');
+    eq(go(many, pair[0], worlds[1]), true, 'первый отряд в пределе');
+    eq(go(many, pair[1], worlds[1]), false, 'второй отряд отдельной командой — сверх предела');
+    const from = wideEmpty();
+    const wide = worldsAtLeast(from, 3);
+    const split = [guard(from, 0, wide.sys.id, wide.worlds[0]), guard(from, 0, wide.sys.id, wide.worlds[1])];
+    advance(from, 0, wide.sys.id, wide.worlds[2]).moveAreaLimit = 1;
+    from.order.route = FS_RULES.advanceRoutes(from, 0, 'ground');
+    const step = u => FS_RULES.apply(from, 0, { type: 'moveUnits', moves: [{ unit: u.id, system: wide.sys.id, pos: wide.worlds[2] }] }).ok;
+    eq(step(split[0]), true, 'отряд из первой области');
+    eq(step(split[1]), false, 'вторая область отдельной командой запрещена');
+});
+
+rule('march-limit-2', '«…переместить в этот мир до 6 отрядов, если хотя бы один из этих отрядов — Гвардеец» («Адептус Астрономика»): условие не касается кораблей и помнит уже прошедшего Гвардейца', () => {
+    const sea = wideEmpty();
+    const near = id => FS_RULES.neighbors(sea, id).filter(n => FS_RULES.system(sea, n).areas.some(a => !a.world));
+    const mid = sea.systems.find(s => s.areas.some(a => !a.world) && near(s.id).length);
+    const home = near(mid.id)[0];
+    const ship = shipOf(sea, 0, home, voidOf(sea, home));
+    Object.assign(advance(sea, 0, mid.id, voidOf(sea, mid.id), 'ships'), { moveLimit: 6, mustInclude: 'Гвардеец' });
+    eq(FS_RULES.apply(sea, 0, { type: 'moveUnits', moves: [{ unit: ship.id, system: mid.id, pos: voidOf(sea, mid.id) }] }).ok, true, 'корабль идёт без Гвардейца');
+    const st = wideEmpty();
+    const { sys, worlds } = worldsAtLeast(st, 2);
+    const man = guard(st, 0, sys.id, worlds[0]);
+    const ogryn = unit(st, 0, 'огрины', sys.id, worlds[0]);
+    Object.assign(advance(st, 0, sys.id, worlds[1]), { moveLimit: 6, mustInclude: 'Гвардеец' });
+    st.order.route = FS_RULES.advanceRoutes(st, 0, 'ground');
+    const go = u => FS_RULES.apply(st, 0, { type: 'moveUnits', moves: [{ unit: u.id, system: sys.id, pos: worlds[1] }] }).ok;
+    eq(go(ogryn), false, 'Огрин без Гвардейца не идёт');
+    eq(go(man), true, 'Гвардеец идёт');
+    eq(go(ogryn), true, 'Огрин следует за Гвардейцем');
+});
+
+rule('out-1', 'Выбывший игрок не разыгрывает события: их очередь обходит его место', () => {
+    const st = wideEmpty();
+    st.systems.slice(0, 3).forEach((s, seat) => guard(st, seat, s.id, worldOf(st, s.id)));
+    st.players[3].eliminated = true;
+    FS_RULES.startRefresh(st);
+    const seats = [];
+    while (st.phase === 'refresh' && !st.pending && seats.length < 8) {
+        const seat = FS_RULES.activeSeat(st);
+        seats.push(seat);
+        if (!FS_RULES.apply(st, seat, { type: 'resolveEvent' }).ok) break;
+    }
+    eq(seats.includes(3), false, 'места выбывшего в очереди нет: ' + seats);
+    eq(seats.length, 3, 'события разыграли трое');
+});
+
+rule('dom-5', '«Доминирование (сбор активов из 1 мира …) в активной системе»: мир вне предложенных не платит', () => {
+    const st = wideEmpty();
+    const [here, far] = st.systems.filter(s => s.areas.some(a => a.world && a.world.assets.length));
+    const pos = worldOf(st, here.id);
+    guard(st, 0, here.id, pos);
+    st.order = { seat: 0, order: 'dominate', system: here.id, phase: 'dominate' };
+    Question.of(st).ask({ seat: 0, kind: 'order', question: { kind: 'areas', options: [{ system: here.id, pos }] }, ctx: { dominateWorld: {} } });
+    const before = JSON.stringify(st.players[0].assets);
+    const world = far.areas.find(a => a.world && a.world.assets.length).pos;
+    eq(FS_RULES.apply(st, 0, { type: 'effect', answer: { area: { system: far.id, pos: world } } }).ok, false, 'чужой мир отклонён');
+    eq(JSON.stringify(st.players[0].assets), before, 'активы не изменились');
+});
+
+rule('hidden-rng-1', 'Состояние генератора случайных чисел не уходит игрокам: по нему предсказываются кубики и колоды', () => {
+    const st = wideEmpty();
+    eq(st.rng !== undefined, true, 'генератор живёт в состоянии сервера');
+    eq('rng' in FS_RULES.view(st, 0), false, 'в виде игрока его нет');
+});
+
+rule('trim-cap-1', '«Вместимость дружественных миров … увеличена на 2» («Принудительная вербовка»): лишний отряд считается от вместимости, которую назвал приказ', () => {
+    const st = wideEmpty();
+    const sys = st.systems.find(s => s.areas.some(a => a.world && a.world.capacity <= 2));
+    const area = sys.areas.find(a => a.world && a.world.capacity <= 2);
+    const raised = area.world.capacity + 2;
+    const men = Array.from({ length: raised + 1 }, () => guard(st, 0, sys.id, area.pos));
+    FS_RULES.trimQueue(st).ask([0], sys.id, area.pos, raised, men.length);
+    eq(FS_RULES.apply(st, 0, { type: 'trimUnit', unit: men[0].id, system: sys.id, pos: area.pos }).ok, true, 'лишний отряд убран');
+    eq(FS_RULES.trimQueue(st).any(), false, 'больше ничего убирать не надо');
+});
+
 // ============================================================================
 //  The report
 // ============================================================================

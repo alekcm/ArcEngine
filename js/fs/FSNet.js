@@ -40,6 +40,8 @@ const FSNet = {
             id: o.id || '',
             // The public id of this seat (the room list names players by it).
             publicId: '',
+            // The colours last sent, repeated in every hello. Not «palette»: that is the method.
+            paint: null,
             on(type, fn) {
                 if (!handlers.has(type)) handlers.set(type, []);
                 handlers.get(type).push(fn);
@@ -87,7 +89,7 @@ const FSNet = {
             },
             // The army paint chosen in the lobby: { primary, secondary1, secondary2 }.
             palette(palette) {
-                net.palette = palette;
+                net.paint = palette;
                 return net.send({ t: 'palette', palette });
             },
             // «Отменить ход»: take back the last command — any player's.
@@ -102,7 +104,7 @@ const FSNet = {
             rename(name) {
                 net.name = String(name || '').trim().slice(0, 24);
                 // The hello message for the existing id updates the lobby name on the server.
-                return net.send({ t: 'hello', room: net.room, name: net.name, faction: '', palette: net.palette || null, id: net.id });
+                return net.send({ t: 'hello', room: net.room, name: net.name, faction: '', palette: net.paint || null, id: net.id });
             },
         };
 
@@ -123,7 +125,7 @@ const FSNet = {
             const ws = net.ws = new WebSocket(url);
             ws.onopen = () => {
                 net.connected = true;
-                net.send({ t: 'hello', room: net.room, name: net.name, faction: '', palette: net.palette || null, id: net.id });
+                net.send({ t: 'hello', room: net.room, name: net.name, faction: '', palette: net.paint || null, id: net.id });
             };
             ws.onclose = () => {
                 net.connected = false;
