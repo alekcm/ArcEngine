@@ -464,6 +464,12 @@ function fightCmd(state, p, cmd) {
         case 'active': { const e = activeEffectError(state, p, cmd.key); if (e) return err(e); f.stage = 'busy'; push(state, { op: 'useActive', fight: 1, key: cmd.key }); return ok(); }
         case 'vulnElixir': { const e = vtElixirTopError(state, p, cmd.id); if (e) return err(e); f.stage = 'busy'; push(state, { op: 'vtElixirTop', fight: 1, id: cmd.id }); return ok(); }
         case 'vulnAct': { const i = Number(cmd.i); const e = vtActError(state, p, i); if (e) return err(e); f.stage = 'busy'; push(state, { op: 'vtAct', fight: 1, i }); return ok(); }
+        case 'draft': {
+            if (!state.fight || state.fight.stage !== 'witcher' || state.fight.seat !== p.seat) return ok();
+            const ids = (Array.isArray(cmd.ids) ? cmd.ids : []).filter(id => p.hand.includes(id)).slice(0, 10);
+            state.fight.draft = ids.length ? ids : null;
+            return ok();
+        }
         case 'combo': {
             const ids = Array.isArray(cmd.ids) ? cmd.ids : [];
             const blood = cmd.blood == null ? null : Number(cmd.blood);

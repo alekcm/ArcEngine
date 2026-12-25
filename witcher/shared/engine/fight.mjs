@@ -1577,6 +1577,7 @@ STEPS.playCombo = (state, step) => {
     const f = state.fight, p = fp(state);
     f.stage = 'busy';
     const ids = step.ids;
+    f.draft = null;
     for (const id of ids) removeFrom(p.hand, id);
     f.cur.combo = ids.slice();
     const freeAt = step.freeAt != null ? step.freeAt : (step.free ? ids.length - 1 : null);

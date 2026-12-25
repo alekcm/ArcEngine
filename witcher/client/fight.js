@@ -92,6 +92,8 @@ export function renderFight() {
     const fighter = v.players[focus];
     const mine = f.seat === S.you;
     const p = focus === S.you ? me() : null;
+    // My live combo draft goes to the table (the other players see it being built).
+    syncDraft(p && f.stage === 'witcher' && f.seat === S.you && !f.over ? (S.ui.combo || []) : []);
     const m = duel ? null : MONSTER[f.mon];
     const opp = duel ? v.players[focus === f.att ? f.def : f.att] : null;
     const myStage = mine && f.stage === 'witcher' && !v.prompt;
@@ -139,12 +141,13 @@ export function renderFight() {
     // center — cards, damage, shield — instead of a bare "сражается" caption.
     const oppTurn = duel && !mine;
     const oppCombo = oppTurn && f.cur && f.cur.combo && f.cur.combo.length ? f.cur.combo : null;
+    const oppDraft = oppTurn && !oppCombo && f.draft && f.draft.length ? f.draft : null;
     // The previous combo as one compact line (the cards themselves are in the log and discard).
     const lastCombo = !oppCombo && f.lastCombo && f.lastCombo.ids.length ? `<div class="lastcombo"><span>Прошлая комбинация:</span> ${f.lastCombo.ids.map(id => esc(CARDS[id].name)).join(' › ')} <span class="fx dmg">${icon('sword')}<b>${f.lastCombo.dmg}</b></span></div>` : '';
 
-    const comboHtml = oppCombo ? oppCombo.map((id, i) => (i ? '<span class="arrow">›</span>' : '') + actionCard(id, { order: i + 1 })).join('')
-        + `<span class="fx dmg">${icon('sword')}<b>${f.cur.dmgDealt || 0}</b></span>`
-        + (f.cur.shieldGain ? `<span class="fx shield">${icon('shield')}<b>+${f.cur.shieldGain}</b></span>` : '')
+    const comboHtml = (oppCombo || oppDraft) ? (oppCombo || oppDraft).map((id, i) => (i ? '<span class="arrow">›</span>' : '') + actionCard(id, { order: i + 1 })).join('')
+        + (oppCombo ? `<span class="fx dmg">${icon('sword')}<b>${f.cur.dmgDealt || 0}</b></span>` : '')
+        + (oppCombo && f.cur.shieldGain ? `<span class="fx shield">${icon('shield')}<b>+${f.cur.shieldGain}</b></span>` : '')
         : combo.length ? combo.map((id, i) => {
         const prev = i > 0 ? CARDS[combo[i - 1]] : null;
         const arrow = !i ? '' : i === wlink ? `<span class="arrow blood" data-tip="Трофей Цири: связь считается ${esc(COLOR_SHORT[CARDS[id].color])}">${icon('trophy')}</span>` : i === blood ? `<span class="arrow blood" data-tip="Старшая Кровь: ${esc(COLOR_SHORT[CARDS[id].color])} связь">${icon('spec')}</span>` : '<span class="arrow">›</span>';
@@ -377,6 +380,14 @@ function toggleWlink() {
     S.ui.wlink = 'armed';
     sfx('card');
     renderFight();
+}
+let lastDraft = '';
+/** Sends the combo being built to the server when it changes (a draft: no rule, no log). */
+function syncDraft(ids) {
+    const key = JSON.stringify(ids);
+    if (key === lastDraft) return;
+    lastDraft = key;
+    cmd({ t: 'draft', ids: ids.slice() }, 'черновик');
 }
 function addCard(id) {
     const combo = S.ui.combo;
