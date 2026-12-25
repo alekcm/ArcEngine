@@ -97,6 +97,13 @@ const EUWorld3D = {
         scene.onPointerObservable.add(info => {
             if (info.type === BABYLON.PointerEventTypes.POINTERMOVE) {
                 if (info.event.buttons) return;
+                // Hover picking raycasts the whole board, merged label batches
+                // included. Throttle it: a few px / tens of ms of hover lag is
+                // invisible; a full pick per mousemove event stutters the camera.
+                const now = Date.now(), px = scene.pointerX, py = scene.pointerY;
+                if (this._hoverPickAt && now - this._hoverPickAt < 45
+                    && Math.hypot(px - (this._hoverPickX || 0), py - (this._hoverPickY || 0)) < 6) return;
+                this._hoverPickAt = now; this._hoverPickX = px; this._hoverPickY = py;
                 const hit = scene.pick(scene.pointerX, scene.pointerY, mesh => !!(mesh.metadata && mesh.metadata.kind));
                 const meta = this._pickMapMetadata(hit);
                 canvas.classList.toggle('pointer', !!(meta && meta.kind));
@@ -1253,6 +1260,47 @@ const EUWorld3D = {
         return null;
     },
 
+    /** How far the camera is between "close" (0) and the schematic threshold
+     *  (1), on a log-radius scale so the ease matches zooming. Distant overview
+     *  cities are built enlarged (up to DISTANT_CITY_OVERVIEW_SCALE× their
+     *  normal radius); as the camera closes in they shrink geometrically back
+     *  to normal city size — the size a European city of the same province
+     *  has at that zoom. */
+    _overviewZoomT() {
+        const r = this.camera ? this.camera.radius : SCHEMATIC_RADIUS;
+        const far = SCHEMATIC_RADIUS, near = 1500;
+        if (r >= far) return 1;
+        if (r <= near) return 0;
+        return Math.log(r / near) / Math.log(far / near);
+    },
+    /** The zoom position quantized to a few steps. The medallion meshes ease
+     *  continuously (a matrix write per city is free), but label batches are
+     *  merged static geometry: rebuilding them from the continuous scale
+     *  hitched every frame of a zoom. Labels follow the step value instead,
+     *  so a batch rebuilds only on a step boundary — at most a handful of
+     *  times per zoom sweep — and never because the camera drifted. */
+    _overviewZoomLevel() {
+        return Math.round(this._overviewZoomT() * 4) / 4;
+    },
+    _applyOverviewCityScale() {
+        if (!this._distantOverviewCities) return;
+        // Cache the record list per cities object: the per-frame path must not
+        // allocate (Object.values) while the camera is being dragged.
+        if (this._overviewCityCacheFor !== this._distantOverviewCities) {
+            this._overviewCityCacheFor = this._distantOverviewCities;
+            this._overviewCityList = Object.values(this._distantOverviewCities);
+        }
+        const t = this._overviewZoomT();
+        if (this._overviewScaleApplied != null && Math.abs(t - this._overviewScaleApplied) < .002) return;
+        this._overviewScaleApplied = t;
+        for (const rec of this._overviewCityList) {
+            if (!rec.root || !rec.root.scaling) continue;
+            const f = rec.zoomFactor || 1;
+            const s = f > 1 ? Math.pow(f, t - 1) : 1;
+            rec.root.scaling.set(s, s, s);
+        }
+    },
+
     /** Hide the town miniatures (and their labels) while the camera shows the schema. */
     _applySchematic() {
         for (const [name, mesh] of Object.entries(this._tiles)) if (mesh) {
@@ -1818,10 +1866,15 @@ const EUWorld3D = {
                 port.rotation.y = detailPort.rotation.y; port.material = this._portMat(info.island);
                 port.isPickable = true; port.metadata = { kind: 'province', name: p.name };
             }
-            this._distantOverviewCities[p.name] = { root, face, rim, port, buildings, radius, visible: true };
+            this._distantOverviewCities[p.name] = { root, face, rim, port, buildings, radius, visible: true,
+                zoomFactor: Math.max(1, radius / (this._cityRadii[p.name] || 20)) };
             const row = this._ownerRows.get(p.name);
             this._syncDistantOverviewCity(p.name, row ? EUPresentation.owner(row) : p.owner);
         }
+        // Fresh cities start at their built (enlarged) size; the next frame
+        // re-applies the current zoom from this clean slate.
+        this._overviewScaleApplied = null;
+        this._overviewCityCacheFor = null;
     },
     _syncDistantOverviewCity(name, owner) {
         const rec = this._distantOverviewCities && this._distantOverviewCities[name];
@@ -3650,6 +3703,7 @@ const EUWorld3D = {
     },
     renderFrame(now) {
         if (!this.scene) return;
+        this._applyOverviewCityScale();
         const sample = this._performanceSample;
         const start = sample ? performance.now() : 0;
         this.scene.render();

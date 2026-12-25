@@ -293,9 +293,24 @@ const EUBoardLabels = {
     update() {
         const w = this.world, radius = w.camera.radius;
         const levels = [2300, 3200, 4200, 4600, 4800, 5600, 5800, 7400, 8600, 10200, 12500, 13500].map(v => radius < v ? 1 : 0).join('');
-        const sig = [levels, w._labelsOn, w._schematic, w._lobby, w._layer, w._selection, w._selectionArea,
+        // Distant overview cities shrink with zoom; label geometry follows the
+        // step-quantized zoom level (see EUWorld3D._overviewZoomLevel), not the
+        // continuous camera scale — a merged batch must never rebuild just
+        // because the camera drifted.
+        const ovLevel = typeof w._overviewZoomLevel === 'function' ? w._overviewZoomLevel() : 0;
+        const distantScale = rec => rec.root && rec.root.scaling ? rec.root.scaling.x : 1;
+        const sig = [levels, ovLevel, w._labelsOn, w._schematic, w._lobby, w._layer, w._selection, w._selectionArea,
             w._hoverName, [...w._moveNames].join('|'), w._highlight && w._highlight.id].join(':');
         if (!this.dirty && this.signature === sig) return;
+        // Zooming crosses radius bands several times a second; rebuilding every
+        // batch per crossing hitches the camera. Coalesce band-only changes to
+        // at most one rebuild per 120ms (dirty content, e.g. an ownership
+        // change, still rebuilds immediately).
+        if (!this.dirty) {
+            const now = Date.now();
+            if (this._lastBuildAt && now - this._lastBuildAt < 120) return;
+            this._lastBuildAt = now;
+        }
         this.signature = sig; this.dirty = false;
         for (const m of this.batches) m.dispose();
         this.batches = [];
@@ -390,7 +405,7 @@ const EUBoardLabels = {
             const overview=ovRec && ovRec.visible ? ovRec : null;
             const visible=w._schematic ? !!overview : (overview ? true : !!(w._tiles[rec.province] && w._tiles[rec.province].isVisible));
             if (!visible) continue;
-            const r=(overview ? overview.radius : (w._cityRadii[rec.province] || 16)) + 1;
+            const r=(overview ? overview.radius * distantScale(overview) : (w._cityRadii[rec.province] || 16)) + 1;
             reserve({l:rec.x-r,r:rec.x+r,b:rec.z-r,t:rec.z+r,kind:'city',id:rec.province});
             const port=w._portTokens && w._portTokens[rec.province];
             if(port) { const pr=r*.48; reserve({l:port.position.x-pr,r:port.position.x+pr,b:port.position.z-pr,t:port.position.z+pr,kind:'port',id:rec.province}); }
@@ -421,8 +436,8 @@ const EUBoardLabels = {
                     if (!owner || owner === 'inactive' || !w._preview.realms.has(owner)) showLabel=false;
                 }
             }
-            const ovR = distantCity && w._distantOverviewCities && w._distantOverviewCities[rec.province]
-                ? w._distantOverviewCities[rec.province].radius : 0;
+            const ovRecL = distantCity && w._distantOverviewCities && w._distantOverviewCities[rec.province];
+            const ovR = ovRecL ? ovRecL.radius * distantScale(ovRecL) : 0;
             let height = rec.seaLabel ? (rec.distant ? 56 : 31)
                 : rec.areaLabel ? (rec.distant ? 34 : 26) : distantCity ? Math.max(34, Math.round(ovR * .5)) : rec.capital ? 21 : 18;
             let width=height*rec.cellWidth/32;
@@ -501,7 +516,7 @@ const EUBoardLabels = {
                 const overview = ovRec && ovRec.visible ? ovRec : null;
                 const visible = w._schematic ? !!overview : (overview ? true : !!(w._tiles[rec.province] && w._tiles[rec.province].isVisible));
                 if (visible) {
-                    const radius = overview ? overview.radius : (w._cityRadii[rec.province] || 16);
+                    const radius = overview ? overview.radius * distantScale(overview) : (w._cityRadii[rec.province] || 16);
                     const size = radius * (rec.capital ? .7 : rec.major ? .67 : .62);
                     const roof = (overview ? 46 : 37) + size * 2.1;
                     // Never the same coat twice (a vassal town with its
@@ -521,14 +536,15 @@ const EUBoardLabels = {
             }
             { const ovRec2 = w._distantOverviewCities && w._distantOverviewCities[rec.province];
               const ov2 = ovRec2 && ovRec2.visible ? ovRec2 : null;
+              const ovS2 = ov2 ? distantScale(ov2) : 0;
             if (rec.province && (!w._schematic || ov2) && w._tiles[rec.province] && w._tiles[rec.province].isVisible) {
                 for (const slot of w._cityDiscLayout(rec) || []) {
                     if (!slot.realm) continue;
                     const role = slot.kind === 'overlord' ? 6 : slot.kind === 'ally' ? 7 : slot.kind === 'marriage' ? 9 : null;
                     const coat = this.coatMaterial(slot.realm), coatMeta = { kind: 'realm', id: slot.realm };
-                    addQuad('c' + coat.pageNo, coat.mat, rec, slot.x, slot.z, slot.diameter, slot.diameter, ov2 ? 46.4 : 37.18, coat.uv, coatMeta);
+                    addQuad('c' + coat.pageNo, coat.mat, rec, slot.x, slot.z, slot.diameter, slot.diameter, ov2 ? 39 + 7.4 * ovS2 : 37.18, coat.uv, coatMeta);
                     if (role != null) addQuad('status', this.statusMat, rec, slot.x + slot.diameter * .34, slot.z - slot.diameter * .34,
-                        slot.diameter * .42, slot.diameter * .42, ov2 ? 46.48 : 37.26, [role / 16, 0, (role + 1) / 16, 1], coatMeta);
+                        slot.diameter * .42, slot.diameter * .42, ov2 ? 39 + 7.48 * ovS2 : 37.26, [role / 16, 0, (role + 1) / 16, 1], coatMeta);
                 }
                 const st = rec.status || {};
                 // Gold and manpower are physical tokens on the city disc, not
