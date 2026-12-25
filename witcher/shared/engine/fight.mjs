@@ -549,8 +549,27 @@ function witcherTurnRest(state) {
 STEPS.awaitWitcher = (state) => {
     if (!alive(state)) return;
     bearCheck(state);
+    otarFirstTurn(state);
     state.fight.stage = 'witcher';
 };
+/** Otar «Телепортация», classic balance: by itself at the start of the first fight turn. */
+function otarFirstTurn(state) {
+    const f = state.fight, p = fp(state);
+    if (!f || f.turn !== 'witcher' || f.wTurns !== 1 || p.school !== 'otar' || altOn(state)) return;
+    if (f.once.spec) return;
+    otarTeleport(state, p);
+}
+/** Otar «Телепортация»: the barrier and the energy from the specialization table, once per fight. */
+function otarTeleport(state, p) {
+    const f = state.fight;
+    f.once.spec = true;
+    const [bar, en] = SPEC_TABLE.otar[p.skills.spec - 1];
+    gainBarrier(state, p, bar, 'Телепортация');
+    gainShield(state, p, en, 'Телепортация');
+    log(state, `${p.name}: «Телепортация» — барьер +${bar}${en ? `, энергия +${en}` : ''}`);
+    fx(state, { k: 'spec', seat: p.seat });
+    afterSpec(state, p);
+}
 /** Bear specialization and the Bear witcher trophy trigger by themselves at shield 0 on your fight turn. */
 function bearCheck(state) {
     const f = state.fight, p = fp(state);
@@ -866,7 +885,7 @@ export function specError(state, p) {
     // «Чародеи» (p. 8).
     if (p.school === 'alzur') return p.shield >= 1 ? null : 'Молнии: нужна 1 энергия';
     if (p.school === 'gehira') return p.hand.length ? null : 'Некромантия: нужна карта в руке';
-    if (p.school === 'otar') return f.wTurns === 1 ? null : 'Телепортация — только в первый ход битвы';
+    if (p.school === 'otar') return 'Телепортация срабатывает сама';
     if (p.school === 'ardea' || p.school === 'philippa') return null;
     return 'Нет ручной специализации';
 }
@@ -2001,6 +2020,8 @@ STEPS.hurtWitcher = (state, step) => {
         log(state, `${p.name}: дар Дагона — урон атаки −1`);
         if (n <= 0) return;
     }
+    // The alternative balance: Otar's «Телепортация» fires by itself when the hit is bigger than the barrier.
+    if (f.turn === 'monster' && altOn(state) && p.school === 'otar' && !f.once.spec && n > (p.barrier || 0)) otarTeleport(state, p);
     // «Чародеи» (p. 7): barrier lowers the damage of the opponent's (monster's) fight turn.
     if (f.turn === 'monster' && p.barrier > 0 && n > 0) {
         const b = Math.min(n, p.barrier); p.barrier -= b; n -= b;

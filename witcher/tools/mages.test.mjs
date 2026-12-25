@@ -350,12 +350,11 @@ test('специализации: Молнии, Левитация, Некром
     if (st.prompt && st.prompt.seat === 0) ok(apply(st, 0, { t: 'answer', ids: [st.prompt.ids[0]] }));
     settle(st);
     assert.equal(p.hand.length, hand - 1); assert.equal(st.fight.life.length, life - 1);
-    // Отар: only in the first fight turn; barrier 1.
+    // Отар (classic): by itself at the start of the first fight turn; barrier 1, no manual button.
     st = game({ schools: ['otar', 'wolf'] }); p = st.players[0];
-    fightWith(st);
-    assert.equal(st.fight.wTurns, 1);
-    ok(apply(st, 0, { t: 'spec' })); settle(st);
+    fightWith(st); settle(st);
     assert.equal(p.barrier, 1);
+    assert.ok(st.fight.once.spec);
     // Филиппа: a form by the die (the result 1+ always opens Кошка at level III).
     st = game({ schools: ['philippa', 'wolf'] }); p = st.players[0];
     p.skills.spec = 3;
@@ -680,4 +679,18 @@ test('трофей Мудрости чародея: при нулевой эне
     step(st, { op: 'firstTurn' });
     assert.equal(p.shield, 3);
     assert.equal(st.fight.once.sWisdom, true);
+});
+
+test('альт: Отар — «Телепортация» срабатывает сама, когда удар монстра больше барьера (один раз за битву)', () => {
+    const st = game({ schools: ['otar', 'wolf'], balance: 'alt' });
+    const p = st.players[0];
+    fightWith(st); settle(st);
+    assert.equal(p.barrier || 0, 0, 'в первый ход сама не срабатывает');
+    assert.ok(!st.fight.once.spec);
+    p.barrier = 0; p.shield = 0;
+    st.fight.turn = 'monster';
+    step(st, { op: 'hurtWitcher', fight: 1, n: 2 });
+    assert.ok(st.fight.once.spec, 'удар 2 больше барьера 0 — срабатывает');
+    assert.equal(p.barrier, 0, 'барьер I (1) уже учтён: он поглотил 1 из 2 урона');
+    st.fight.turn = 'witcher';
 });

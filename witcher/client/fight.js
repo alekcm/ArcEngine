@@ -193,7 +193,8 @@ export function renderFight() {
             ok = handPrompt.ids.includes(id);
             why = ok ? '' : 'Карта не подходит для этого выбора';
         }
-        if (ok && combo.length) {
+        // A hand-pick for a discard (damage in a duel) is not a combo: the turn order does not apply.
+        if (ok && combo.length && !handPrompt) {
             const lastC = CARDS[combo[combo.length - 1]];
             // «Пурга»: the printed effect frees the last card only; the enhanced recipe frees
             // one slot anywhere — allowed while that slot is still unused.
@@ -201,8 +202,8 @@ export function renderFight() {
             if (linkIndex(lastC, CARDS[id]) < 0 && !(mage && mageJoins(lastC, id)) && !blizFreeOk && !armed && !wArmed) { ok = false; why = bOpt === null ? 'Не соединяется с последней картой (можно через «Старшую Кровь»)' : 'Не соединяется с последней картой'; }
             if (f.cur && f.cur.onlyOne) { ok = false; why = 'Только 1 карта'; }
         }
-        if (!mine && duel) { ok = false; why = 'Сейчас ход противника'; }
-        if (ok) { const re = restrictError(f, p, [...combo, id]); if (re) { ok = false; why = re; } }
+        if (!mine && duel && !handPrompt) { ok = false; why = 'Сейчас ход противника'; }
+        if (ok && !handPrompt) { const re = restrictError(f, p, [...combo, id]); if (re) { ok = false; why = re; } }
         if (ok && !combo.length && f.cur && f.cur.forcedFirst && p.hand.includes(f.cur.forcedFirst) && id !== f.cur.forcedFirst) { ok = false; why = 'Первой должна быть «' + CARDS[f.cur.forcedFirst].name + '»'; }
         return `<div class="hslot" style="margin-right:${-overlap}px" ${why ? `data-tip="${esc(why)}"` : ''}>${actionCard(id, { cls: (ok ? 'pick can' : 'no') + ' huge', sel: handPrompt ? S.ui.sel.includes(id) : false })}<kbd>${i + 1}</kbd></div>`;
     }).join('') : `<span style="color:var(--dim)">Рука ${esc(fighter.name)}: ${fighter.handCount} карт</span>`;
