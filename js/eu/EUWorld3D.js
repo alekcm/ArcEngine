@@ -3380,6 +3380,18 @@ const EUWorld3D = {
         this.camera.alpha = home.alpha;
         this.focus(home.target.x, home.target.z, home.radius, home.beta);
     },
+    // A replaced board (the HRE & Italy map) flies to its own theatre: the
+    // open Areas frame the camera, and that pose becomes the home view so
+    // resetView keeps returning to it for the rest of the session.
+    frameTheatre(points) {
+        if (!points || !points.length || typeof this.fitPoints !== 'function' || !this.camera) return false;
+        const pose = this.fitPoints(points, null, .5);
+        if (!pose) return false;
+        this.camera.target.set(pose.x, 25, pose.z);
+        this._homeView = { alpha: this.camera.alpha, beta: pose.beta, radius: pose.radius, target: this.camera.target.clone() };
+        this.focus(pose.x, pose.z, pose.radius, pose.beta);
+        return true;
+    },
     setLayer(layer) {
         if (!Object.hasOwn(EUPresentation.mapLayers, layer)) return false;
         this._layer = layer; this._political = layer === 'political';
