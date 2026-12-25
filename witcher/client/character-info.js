@@ -154,6 +154,9 @@ export function schoolAbility(school, balance = 'classic') {
     }
 }
 
+/** What the alternative balance changes for a mage (the engine's own rules: charges, the alchemical
+ *  composition, runes, and the barrier from the shield potion). */
+const MAGE_ALT_NOTE = 'Алхимия даёт заряды (эликсиры и бомбы) за битву по уровню навыка. Эликсиры называются алхимическими составами, мутагены — рунами. Зелье, дающее у ведьмака щит, у чародея даёт барьер: 2 (улучшенное рецепт — 3).';
 export function schoolInfoHtml(school, { skills = null, level = null, balance = 'classic' } = {}) {
     const sc = SCHOOLS[school];
     if (!sc) return '';
@@ -183,6 +186,7 @@ export function schoolInfoHtml(school, { skills = null, level = null, balance = 
     return `<div class="char-sheet" style="--char:${sc.color}">
         <header><span class="char-mark"></span><div><h3>${esc(sc.hero)} · ${esc(sc.school)}</h3>${level != null ? `<span class="char-level">ур. <b>${level}</b></span>` : ''}<span class="char-balance">${esc(BALANCES[balance === 'alt' ? 'alt' : 'classic'].name)}</span></div></header>
         ${ability ? `<section class="char-ability"><h4>Способность школы</h4><p>${esc(ability).replace(/\n/g, '<br>')}</p></section>` : ''}
+        ${balance === 'alt' && isMage({ school }) ? `<section class="char-ability"><h4>Альтернативный баланс</h4><p>${esc(MAGE_ALT_NOTE)}</p></section>` : ''}
         <section><h4>Навыки — уровни V → I</h4><div class="skill-grid">${levelColumn}${columns}</div></section>
     </div>`;
 }
