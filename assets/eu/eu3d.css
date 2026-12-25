@@ -608,7 +608,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .help-content { padding: 20px 22px; max-width: 520px; margin: 0 auto; }
 .help-content h2 { font: 600 30px var(--serif); margin: 7px 0 14px; }
 /* The realm window is sized to its three card columns, not to the screen. */
-#eu-card-dialog:has(.realm-window) { width: min(860px, calc(100vw - 36px)); }
+#eu-card-dialog:has(.realm-window) { width: min(1720px, calc(100vw - 36px)); }
 #eu-card-dialog:has(.realm-dialog) { width: min(420px, calc(100vw - 36px)); }
 .help-content.realm-window { max-width: none; padding: 22px 24px; }
 .realm-dialog { padding: 15px 17px; max-width: none; }
