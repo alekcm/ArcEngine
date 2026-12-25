@@ -13,7 +13,12 @@ export function viewFor(state, seat) {
     delete s.rng; delete s.queue; delete s.seed; delete s.pendingMons; delete s.elixirLook;
     delete s.ctxs;
     s.turn = first && first.turn ? JSON.parse(JSON.stringify(first.turn)) : null;
-    s.fight = own && own.fight ? JSON.parse(JSON.stringify(own.fight)) : null;
+    // The fight the seat takes part in: its own context first, then any parked fight it is in — a
+    // parked prompt of another context (a bet) must not hide the fight the seat is fighting.
+    // Only a place without a turn of its own (a parked prompt, e.g. a bet, sits in its own context)
+    // falls back to the fight it takes part in; a place with its own turn keeps its own view.
+    const myFight = own && own.fight ? own.fight : (own && own.turn ? null : (fightsOf(state).map(x => x.fight).find(f => f && (f.seat === seat || f.att === seat || f.def === seat)) || null));
+    s.fight = myFight ? JSON.parse(JSON.stringify(myFight)) : null;
     // Решает всегда сам игрок: запрос другого места (контролёр в битве) ему не показывается.
     const mine = promptsOf(state).find(x => x.seat === seat);
     s.prompt = mine ? JSON.parse(JSON.stringify(mine.prompt)) : null;

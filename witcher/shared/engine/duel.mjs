@@ -5,7 +5,7 @@
 // The witcher fight turn of fight.mjs is reused: `f.seat` is the witcher whose turn it is, the
 // per-witcher fight bookkeeping (once-per-fight flags, elixirs used, turn counter …) of the other
 // one waits in `f.sides[seat]` and is swapped in at the change of turn (`sideSwap`).
-import { STEPS, push, ask, seatBusy } from './flow.mjs';
+import { STEPS, push, ask, seatBusy, spawn, fightsAll } from './flow.mjs';
 import { CARDS, LOC, log, fx, shuffle, maxShield, drawCards, removeFrom, randInt } from './util.mjs';
 import { SCHOOLS, TRACK_GOLD, wtrophyCards, altOn } from '../data/rules-data.mjs';
 import { hasWitcherTrophy, hasTrophy, hasGear, hasSkillTrophy } from './effects.mjs';
@@ -66,39 +66,44 @@ STEPS.duelStart = (state, step) => {
     log(state, `${a.name} нападает на ведьмака: ${d.name} (${LOC[a.loc].name})`, { kind: 'fight' });
     fx(state, { k: 'fightStart', seat: a.seat, vs: d.seat });
     // Bets (p. 21): every player not in the fight may put 1 gold on one of the two; not with 2 players.
-    const bettors = state.players.length > 2 ? state.players.filter(p => p.seat !== a.seat && p.seat !== d.seat && p.gold >= 1).map(p => F('duelBetAsk', { seat: p.seat })) : [];
+    // A bet is a parallel context of its own: the fight does not wait for the bettors' answers.
+    if (state.players.length > 2) {
+        for (const p of state.players) if (p.seat !== a.seat && p.seat !== d.seat && p.gold >= 1) spawn(state, p.seat, [F('duelBetAsk', { seat: p.seat, att: a.seat, def: d.seat })]);
+    }
     // «Перед тем как будут сформированы запасы жизней» / «после того как…» (bombs, trophies, companions)
     // work for each of the two: first for the attacker, then for the defender.
     const S = (to) => F('duelSide', { to });
-    push(state, ...bettors,
+    push(state,
         S(a.seat), F('mushroomAsk'), F('preLife'), S(d.seat), F('mushroomAsk'), F('preLife'),
         S(a.seat), F('duelLife'), F('postLife'), F('altStart', { seat: a.seat }), S(d.seat), F('postLife'), F('altStart', { seat: d.seat }),
         S(a.seat), F('duelOscar'), F('witcherTurn'));
 };
 STEPS.duelSide = (state, step) => { if (state.fight && !state.fight.over) sideSwap(state, step.to); };
 
+/** The duel a bet is placed on (found by its two witchers; the bet context does not hold it). */
+const betFight = (state, step) => fightsAll(state).find(x => x.kind === 'duel' && !x.over && x.att === step.att && x.def === step.def) || null;
 STEPS.duelBetAsk = (state, step) => {
-    const f = state.fight, p = state.players[step.seat];
-    if (p.gold < 1) return;
+    const f = betFight(state, step), p = state.players[step.seat];
+    if (!f || p.gold < 1) return;
     const a = state.players[f.att], d = state.players[f.def];
     if (p.bot || p.away) {
         // Bots: a bet on the one with more cards and shield, now and then.
         if (randInt(state, 3) === 0) return;
         const power = (q) => q.hand.length + q.deck.length + q.discard.length + q.shield * 2;
-        push(state, F('duelBetDo', { seat: p.seat, choice: power(a) >= power(d) ? 'att' : 'def' }));
+        push(state, F('duelBetDo', { seat: p.seat, att: step.att, def: step.def, choice: power(a) >= power(d) ? 'att' : 'def' }));
         return;
     }
     ask(state, {
-        seat: p.seat, kind: 'choice', title: 'Ставка на битву ведьмаков', timer: 10,
+        seat: p.seat, kind: 'choice', ui: 'bet', att: a.seat, def: d.seat, title: 'Ставка на битву ведьмаков', timer: 10,
         text: `${a.name} нападает на ${d.name}. Можно поставить 1 золото на исход: при победе вашего ведьмака золото вернётся, и вы получите столько же, сколько победитель (по репутации побеждённого).`,
         options: [{ id: 'att', label: `На нападающего: ${a.name}` }, { id: 'def', label: `На защищающегося: ${d.name}` }, { id: 'skip', label: 'Не ставить' }],
-        op: 'duelBetDo', args: { fight: 1, seat: p.seat },
+        op: 'duelBetDo', args: { fight: 1, seat: p.seat, att: step.att, def: step.def },
     });
 };
 STEPS.duelBetDo = (state, step) => {
     if (step.choice !== 'att' && step.choice !== 'def') return;
-    const f = state.fight, p = state.players[step.seat];
-    if (p.gold < 1) return;
+    const f = betFight(state, step), p = state.players[step.seat];
+    if (!f || p.gold < 1) return;
     p.gold -= 1;
     f.bets.push({ seat: p.seat, on: step.choice });
     log(state, `${p.name} ставит 1 золото на ${state.players[step.choice === 'att' ? f.att : f.def].name}`);
@@ -108,6 +113,8 @@ STEPS.duelLife = (state) => {
     const f = state.fight;
     const a = state.players[f.att], d = state.players[f.def];
     for (const p of [a, d]) { p.deck.push(...p.discard.splice(0)); shuffle(state, p.deck); }
+    // The full life pool of each witcher: the client draws its health bar against it.
+    f.lifeMax = { [a.seat]: a.deck.length + a.hand.length, [d.seat]: d.deck.length + d.hand.length };
     log(state, `Запасы жизней: ${a.name} — ${a.deck.length + a.hand.length} карт, ${d.name} — ${d.deck.length + d.hand.length}`);
     log(state, `${a.name} нападает и ходит первым`);
     fx(state, { k: 'lifeFormed', seat: a.seat });

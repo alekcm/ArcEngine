@@ -6,7 +6,8 @@ import { actionCard, elixirCard, bombCard, attackCard, monsterCard, eventCard, m
 import { SPECIAL } from '/shared/data/vuln-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { CARDS, ATTACK, MONSTER } from '/shared/engine/util.mjs';
-import { ROW_MODS, POTION_UP_TEXT, isMage } from '/shared/data/rules-data.mjs';
+import { ROW_MODS, POTION_UP_TEXT, isMage, SCHOOLS } from '/shared/data/rules-data.mjs';
+import { fartHtml } from './fightbars.js';
 import { openMyDeck } from './hud.js';
 import { myPokerResultOpen } from './poker.js';
 import { sfx } from './sound.js';
@@ -16,6 +17,27 @@ import { eventComboError } from '/shared/engine/explore.mjs';
 // Pip layout of a rolled die face (3×3 grid), for the Skellige / combo roll display.
 const EV_PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 let lastKey = '';
+// The bet window: its countdown starts when the bet is first shown (the server skips it at the end).
+let betKey = null, betAt = 0, betTick = null;
+/** «Ставка на битву ведьмаков»: the two fighters' big arts with names above; a click on an art bets on it. */
+function renderBet(el, pr) {
+    const v = S.view;
+    const a = v.players[pr.att], d = v.players[pr.def];
+    const key = [pr.title, pr.att, pr.def, pr.seat].join('|');
+    if (key !== betKey) { betKey = key; betAt = Date.now(); }
+    const left = () => Math.max(0, Math.ceil((pr.timer || 0) - (Date.now() - betAt) / 1000));
+    const tile = (p, id) => `<div class="bet-side"><div class="bet-name">${esc(p.name)}</div><button type="button" class="bet-tile" data-bet="${id}" data-tip="Поставить 1 золото на ${esc(p.name)}">${fartHtml({ cls: 'bet-art', school: p.school, color: SCHOOLS[p.school].color, name: '', sub: '' })}</button></div>`;
+    el.className = 'passive';
+    el.innerHTML = `<div class="box bigbet"><h2>Ставка на битву ведьмаков</h2>
+        <div class="bet-timer">Осталось <b id="betTimer">${left()}</b> с</div>
+        <div class="bet-row">${tile(a, 'att')}<span class="bet-vs">против</span>${tile(d, 'def')}</div>
+        <div class="bet-foot">${btn({ id: 'betSkip', label: 'Ни за кого' })}</div>
+        <p class="bet-note">Ставка 1 золото. Если ваш ведьмак победит — золото вернётся и вы получите столько же.</p></div>`;
+    el.querySelectorAll('[data-bet]').forEach(b => b.onclick = () => cmd({ t: 'answer', choice: b.dataset.bet }, pr.title));
+    const skip = $('betSkip'); if (skip) skip.onclick = () => cmd({ t: 'answer', choice: 'skip' }, pr.title);
+    clearInterval(betTick);
+    betTick = setInterval(() => { const t = $('betTimer'); if (!t) { clearInterval(betTick); return; } t.textContent = left(); }, 250);
+}
 export function renderPrompt() {
     const v = S.view, el = $('modal');
     const pr = v && v.prompt;
@@ -53,6 +75,7 @@ export function renderPrompt() {
         return;
     }
     el.className = 'passive';
+    if (pr.kind === 'choice' && pr.ui === 'bet') { renderBet(el, pr); return; }
     if (pr.kind === 'choice' && pr.ui === 'map') {
         el.className = 'passive map-pick';
         el.innerHTML = `<div class="box"><h2>${esc(pr.title || 'Выбор на карте')}</h2><p>${esc(pr.text || 'Выберите локацию на карте.')}</p></div>`;

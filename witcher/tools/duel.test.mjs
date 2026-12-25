@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply, options, actingSeat } from '../shared/engine/core.mjs';
-import { push, run } from '../shared/engine/flow.mjs';
+import { push, run, promptsOf } from '../shared/engine/flow.mjs';
 import { viewFor } from '../shared/view.mjs';
 import { botCommand } from '../shared/bots.mjs';
 import { CARDS, maxShield } from '../shared/engine/util.mjs';
@@ -25,7 +25,8 @@ function meet(st, loc = 5) {
 }
 /** Everyone answers prompts by the bot rules until the fight is over. */
 function playOut(st, max = 400) {
-    for (let i = 0; i < max && st.fight; i++) {
+    // A fight may sit in a parked context while a bettor decides: keep going while any fight is open.
+    for (let i = 0; i < max && (st.fight || (st.ctxs || []).some(c => c.fight)); i++) {
         const seat = actingSeat(st);
         if (seat == null) break;
         ok(apply(st, seat, botCommand(viewFor(st, seat), { options: options(st, seat) })));
@@ -149,8 +150,10 @@ test('второй трофей той же школы не берётся; ст
     d.hand = []; d.deck = d.deck.slice(0, 1); d.discard = [];
     d.shield = 0;
     ok(apply(st, 0, { t: 'duel', seat: 1 }));
-    // Seat 2 (human) is asked for a bet.
-    assert.equal(st.prompt.seat, 2);
+    // Seat 2 (human) is asked for a bet in a parallel context: the duel is not waiting for it.
+    const bet = promptsOf(st).find(x => x.prompt.title === 'Ставка на битву ведьмаков');
+    assert.equal(bet && bet.seat, 2);
+    assert.ok(st.fight && st.fight.kind === 'duel', 'бой идёт, не дожидаясь ставки');
     const g2 = c.gold;
     ok(apply(st, 2, { t: 'answer', choice: 'att' }));
     assert.equal(c.gold, g2 - 1);
@@ -249,4 +252,25 @@ test('партии ботов с частыми битвами ведьмако�
     // Боты при встрече чаще выбирают покер, чем дуэль; обе формы взаимодействия должны встречаться.
     assert.ok(duels >= 1, 'битв ведьмаков: ' + duels);
     assert.ok(duels + pokers >= 5, 'взаимодействий ведьмак–ведьмак (дуэли + покер): ' + (duels + pokers));
+});
+
+test('сброс карт из руки при уроне в дуэли: защитник выбирает сам, запрос виден ему, не чужой', () => {
+    const st = meet(game({ bots: [0] }));
+    const [a, d] = st.players;
+    ok(apply(st, 0, { t: 'duel', seat: 1 }));
+    // Empty deck and no shield: the damage must reach the hand, which the defender picks from.
+    d.discard.push(...d.deck.splice(0));
+    d.shield = 0;
+    a.hand.unshift('MASTER-05');
+    ok(apply(st, 0, { t: 'combo', ids: ['MASTER-05'] }));
+    assert.ok(st.prompt, 'защитник получает запрос на сброс');
+    assert.equal(st.prompt.seat, 1);
+    assert.equal(st.prompt.kind, 'cards');
+    assert.equal(st.prompt.ui, 'hand');
+    const v = viewFor(st, 1);
+    assert.equal(v.prompt.seat, 1);
+    assert.ok(!v.prompt.foreign, 'запрос не помечен как чужой решению');
+    assert.ok(v.prompt.ids.every(id => d.hand.includes(id)), 'варианты — карты руки защитника');
+    ok(apply(st, 1, { t: 'answer', ids: v.prompt.ids.slice(0, v.prompt.min) }));
+    assert.equal(d.hand.length, 5 - v.prompt.min, 'выбранные карты ушли из руки');
 });

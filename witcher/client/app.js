@@ -204,7 +204,8 @@ function feedback(events, prev) {
             case 'turn':
                 if (e.seat === S.you) { toast(`Ваш ход · раунд ${v.round}`, 'info'); sfx('turn'); }
                 // Never steal the camera for a bot: a human keeps their own view of the table.
-                else if (board && prev && !v.players[e.seat].bot) board.focus(v.players[e.seat].loc, 9);
+                // A fight the viewer takes part in keeps the camera where it is (no jump to the other witcher).
+                else if (board && prev && !v.players[e.seat].bot && !(v.fight && (v.fight.att === S.you || v.fight.def === S.you))) board.focus(v.players[e.seat].loc, 9);
                 break;
             case 'move': sfx('step'); break;
             case 'draw': if (e.seat === S.you) sfx('draw'); break;
