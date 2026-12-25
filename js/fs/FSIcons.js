@@ -299,6 +299,7 @@ const FS_SHAPES = {
         ],
     }),
     'ui.close': () => ({ color: '#cbd3dc', parts: [{ t: 'l', pts: [[9, 9], [23, 23]], width: 3.4 }, { t: 'l', pts: [[23, 9], [9, 23]], width: 3.4 }] }),
+    'ui.search': () => ({ color: '#cbd3dc', parts: [{ t: 'c', x: 13.5, y: 13.5, r: 7, fill: 'none', ring: 3, stroke: 'main' }, { t: 'l', pts: [[18.5, 18.5], [26, 26]], width: 3.6 }] }),
     'ui.undo': () => ({ color: '#cbd3dc', parts: [{ t: 'l', pts: [[10, 18], [18, 10], [26, 18]], width: 3.4 }, { t: 'l', pts: [[18, 10], [18, 26]], width: 3.4, alpha: 0.6 }] }),
     'ui.next': () => ({ color: '#cbd3dc', parts: [{ t: 'l', pts: [[10, 8], [20, 16], [10, 24]], width: 4 }] }),
     'ui.die': () => ({

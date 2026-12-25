@@ -2042,20 +2042,9 @@ const FSUI = {
             players.append(add);
         }
         body.append(players);
-        // The factions and the short field manual beside them. The «?» is a
-        // real button, so a new player finds the play style of every army
-        // without leaving the lobby or opening the rulebook.
         const factionHead = this.el('div', 'fs-faction-head');
         factionHead.append(this.el('h4', 'fs-faction-head-title', 'Фракции'));
-        const help = this.el('button', 'fs-faction-help-btn');
-        help.type = 'button';
-        help.append(this.el('span', 'fs-faction-help-mark', '?'), this.el('span', '', 'Как играть'));
-        help.title = 'Короткая памятка: чем играет каждая фракция';
-        help.addEventListener('click', () => this.openFactionHelp(info.factions || [], '', help));
-        factionHead.append(help);
         body.append(factionHead);
-        this.lobbyHelpHost = body;
-        this.lobbyHelpPop = null;
         const grid = this.el('div', 'fs-faction-grid');
         (info.factions || []).forEach((f, i) => {
             // A faction taken by somebody else stays open: several players may
@@ -2095,21 +2084,17 @@ const FSUI = {
                 : others.length ? 'Выбрана: ' + others.join(', ') + ' · можно тоже' : 'Нажмите, чтобы выбрать';
             const copyName = this.el('span', 'fs-faction-name', f.name || f.id); copyName.append(this.el('span', 'fs-faction-state', state));
             button.append(crest, copyName);
-            // A «?» on the tile itself: the memo opens for this one army, so a
-            // newcomer does not have to read all twelve to find his own.
-            const ask = this.el('span', 'fs-faction-ask', '?');
+            // A magnifier on the tile itself: it opens the same dossier as the
+            // in-game participant pill, without choosing the army underneath.
+            const ask = this.el('span', 'fs-faction-ask');
             ask.setAttribute('role', 'button');
             ask.setAttribute('tabindex', '0');
-            ask.setAttribute('aria-label', 'Как играть за фракцию ' + (f.name || f.id));
-            ask.title = 'Как играть: ' + (f.name || f.id);
-            const openMemo = ev => {
-                if (ev && ev.stopPropagation) ev.stopPropagation();
-                if (ev && ev.preventDefault) ev.preventDefault();
-                this.openFactionHelp(info.factions || [], f.id, ask);
-            };
-            ask.addEventListener('click', openMemo);
+            ask.setAttribute('aria-label', 'Отряды и способность фракции ' + (f.name || f.id));
+            ask.title = 'Отряды и способность фракции ' + (f.name || f.id);
+            ask.append(this.iconEl(typeof FSIcons !== 'undefined' ? 'ui.search' : ''));
+            ask.addEventListener('click', openDossier);
             ask.addEventListener('keydown', ev => {
-                if (ev && (ev.key === 'Enter' || ev.key === ' ')) openMemo(ev);
+                if (ev && (ev.key === 'Enter' || ev.key === ' ')) openDossier(ev);
             });
             button.append(ask);
             button.addEventListener('click', () => info.onFaction && info.onFaction(f.id)); grid.append(button);
@@ -2220,70 +2205,6 @@ const FSUI = {
         'темные-эльдары': 'Рейдеры без наземного отряда второго уровня. Воины и ведьмы бьют на 2–3 при небольшой прочности, а крейсеры и гаснущие солнца дают 3–5; зато кораблей можно держать много. Способность приносит жетон подкрепления за каждый неконтролируемый или вражеский мир в активной системе, где стоит ваш недеморализованный корабль, и перебрасывает корабль, поэтому тёмные эльдары живут набегами и не держат строй.',
         'сестры-битвы': 'Стойкая армия с высокой моралью и сильным флотом. Сестры битвы и ренетентии дают много морали, танки Экзорцист бьют на 4, а гранд-крейсеры — на 6, лучший бой среди кораблей. Способность покупает постройку в дружественный мир активной системы, поэтому сёстры быстро закрепляются на мире и превращают его в бастион.',
         'адептус-механикус': 'Армия техники и производства. Скитарии многочисленны, катафроны и онагры дают прочную технику, а тяжёлые титаны — бой 3 при прочности 5; старт включает титана. Способность передвигает фабрику в этот или соседний мир, поэтому Механикус может ставить производство ближе к фронту и выигрывать экономикой, но зависит от фабрик и тяжёлых машин.',
-    },
-
-    // The «? Как играть» note of the lobby. It is a small popover beside the
-    // trigger, not a separate screen: the faction grid stays visible and the
-    // player can compare armies without losing his place.
-    openFactionHelp(factions, factionId, anchor) {
-        const root = this.modernRoot;
-        if (!root) return;
-        const host = (this.lobbyHelpHost && this.lobbyHelpHost.append) ? this.lobbyHelpHost : root;
-        const old = this.lobbyHelpPop || (host.querySelector ? host.querySelector('.fs-faction-help-pop') : null);
-        if (old) {
-            if (typeof old.remove === 'function') old.remove();
-            if (host.children && host.children.includes(old) && host.removeChild) host.removeChild(old);
-        }
-        const all = factions || [];
-        const focus = factionId ? all.filter(f => f.id === factionId) : all;
-        const single = focus.length === 1 && factionId ? focus[0] : null;
-        const pop = this.el('div', 'fs-faction-help-pop' + (single ? ' is-single' : ''));
-        pop.setAttribute('role', 'dialog');
-        pop.setAttribute('aria-label', single ? 'Как играть за фракцию ' + (single.name || single.id) : 'Как играть за фракции');
-        const head = this.el('div', 'fs-faction-help-head');
-        const titles = this.el('div');
-        titles.append(this.el('h3', '', single ? 'Как играть: ' + (single.name || single.id) : 'Как играть за фракции'));
-        titles.append(this.el('p', '', single
-            ? 'Коротко: чем эта армия отличается характеристиками, стартовыми силами и способностью.'
-            : 'Цены и командные уровни отрядов у фракций общие. Отличаются боевые значения, прочность, мораль, стартовые силы, способности и колоды.'));
-        head.append(titles);
-        const close = this.el('button', 'fs-faction-help-close', '×');
-        close.type = 'button'; close.title = 'Закрыть памятку';
-        close.addEventListener('click', () => { if (typeof pop.remove === 'function') pop.remove(); if (this.lobbyHelpPop === pop) this.lobbyHelpPop = null; });
-        head.append(close);
-        pop.append(head);
-        const list = this.el('div', 'fs-faction-help-list');
-        for (const f of focus) {
-            const row = this.el('div', 'fs-faction-help-row');
-            row.style.setProperty('--faction-color', f.color || this.factionColor(f.id));
-            const crest = this.iconEl(typeof FSIcons !== 'undefined' ? FSIcons.factionSigil(f.id) : '', 'fs-faction-help-crest');
-            const text = this.el('div', 'fs-faction-help-text');
-            text.append(this.el('strong', '', f.name || f.id));
-            text.append(this.el('span', '', this.factionBriefs[f.id] || 'У этой фракции свой набор приказов, отрядов и карт; начните с её способности и первых двух отрядов.'));
-            row.append(crest, text);
-            list.append(row);
-        }
-        pop.append(list);
-        host.append(pop);
-        this.lobbyHelpPop = pop;
-        // Place the note next to its trigger. The lobby body is the positioning
-        // context, so the note scrolls with the faction grid instead of floating
-        // over the whole game screen.
-        if (anchor && anchor.getBoundingClientRect && host.getBoundingClientRect) {
-            const r = anchor.getBoundingClientRect(), h = host.getBoundingClientRect();
-            const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-            const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-            const width = Math.min(single ? 340 : 390, Math.max(240, h.width - 24));
-            pop.style.width = width + 'px';
-            const height = Math.min(pop.offsetHeight || 360, vh - 24);
-            let left = r.left - h.left + host.scrollLeft;
-            left = Math.max(8, Math.min(left, h.width - width - 8));
-            let top = r.bottom - h.top + host.scrollTop + 8;
-            if (r.bottom + height + 16 > vh) top = r.top - h.top + host.scrollTop - height - 8;
-            const visibleBottom = host.scrollTop + h.height - height - 8;
-            top = Math.max(host.scrollTop + 8, Math.min(top, Math.max(host.scrollTop + 8, visibleBottom)));
-            pop.style.left = left + 'px'; pop.style.top = top + 'px';
-        }
     },
 
     // --- the model tuner (lobby mode «models») --------------------------------

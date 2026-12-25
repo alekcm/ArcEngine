@@ -254,7 +254,7 @@ screen('lobby-3', 'хозяин видит «Начать игру» серой,
     return true;
 });
 
-screen('lobby-8', 'в сетке фракций стоят их настоящие гербы, а рядом открывается памятка «? Как играть»', () => {
+screen('lobby-8', 'в сетке фракций стоят их настоящие гербы, а лупа открывает досье той же фракции', () => withAltUI(({ root }) => {
     const all = FS_CATALOG_SCREENS.factions.map(f => ({ id: f.id, name: f.name, color: f.color }));
     const picked = [];
     drawLobby({ name: 'Гость', faction: '', me: 'p2', host: 'p1', isHost: false, ready: false,
@@ -262,7 +262,19 @@ screen('lobby-8', 'в сетке фракций стоят их настоящи
     const buttons = buttonsOf(FSUI.modernRoot);
     const tiles = buttons.filter(b => /fs-faction\b/.test(b.className) && !/fs-faction-/.test(b.className));
     if (tiles.length !== all.length) return 'в сетке не все фракции: ' + tiles.length;
-    const asks = [];
+    // «Как играть» is gone from the whole lobby: neither the header nor any
+    // tile offers the old memo any more.
+    if (buttons.some(b => /fs-faction-help-btn/.test(b.className) || /Как играть/.test(textsOf(b).join(' ')))) {
+        return 'в лобби осталась кнопка «Как играть»';
+    }
+    if (nodesWithClass(FSUI.modernRoot, 'fs-faction-help-pop').length) return 'памятка открылась без кнопки';
+    if (!textsOf(FSUI.modernRoot).some(t => /Фракции/.test(t))) return 'в лобби нет заголовка секции фракций';
+    const askRule = cssRules('js/fs/FSUI.css').find(([sel]) => sel === '.fs-faction-ask');
+    if (!askRule || !/position:absolute/.test(askRule[1])) return 'лупа не позиционирована на плитке';
+    const lensShape = FS_ICONS_SCREENS.shape('ui.search');
+    if (!lensShape || !lensShape.parts || !lensShape.parts.length) return 'иконки лупы нет в каталоге';
+    if (/<text|undefined/i.test(FS_ICONS_SCREENS.svg('ui.search'))) return 'иконка лупы содержит текст или пустые значения';
+    const lenses = [];
     for (const tile of tiles) {
         const name = textsOf(tile).find(t => all.some(f => t.startsWith(f.name)));
         const f = all.find(x => name && x.name && name.startsWith(x.name));
@@ -272,51 +284,42 @@ screen('lobby-8', 'в сетке фракций стоят их настоящи
         if (!icon || icon !== FS_ICONS_SCREENS.factionSigil(f.id)) return f.name + ': герб плитки не совпадает с жетоном: ' + icon;
         if (!/data:image\/svg/.test(String(crest.style.backgroundImage))) return f.name + ': герб не нарисован';
         const ask = (tile.children || []).find(c => /fs-faction-ask/.test(c.className));
-        if (!ask) return f.name + ': у плитки нет своего «?»';
-        if (!/Как играть/.test(ask.title || '')) return f.name + ': «?» не объясняет, что откроется';
-        asks.push([f, ask]);
+        if (!ask) return f.name + ': у плитки нет лупы';
+        const ico = (ask.children || []).find(c => /fs-ico-svg/.test(c.className));
+        if (!ico || ico.getAttribute('data-icon') !== 'ui.search') return f.name + ': лупа не нарисована иконкой поиска';
+        if (!/data:image\/svg/.test(String(ico.style.backgroundImage))) return f.name + ': иконка лупы не нарисована';
+        if (!/Отряды и способность/.test(ask.title || '')) return f.name + ': лупа не объясняет, что откроется';
+        lenses.push([f, ask]);
     }
-    // The «?» opens the memo for its own army, not the whole catalogue.
-    asks[0][1].click();
-    if (picked.length) return '«?» на плитке заодно выбрал фракцию: ' + picked.join();
-    let own = nodesWithClass(FSUI.modernRoot, 'fs-faction-help-pop')[0];
-    if (!own) return '«?» на плитке не открыл памятку';
-    if (nodesWithClass(FSUI.modernRoot, 'fs-faction-help-overlay').length) return 'памятка снова открылась отдельным окном поверх игры';
-    if (!FSUI.lobbyHelpHost || !FSUI.lobbyHelpHost.children.includes(own)) return 'памятка не привязана к панели фракций';
-    if (!/is-single/.test(own.className)) return 'памятка с плитки не стала компактной';
-    const ownRows = [];
-    (function walk(n) { if (/fs-faction-help-row/.test(n.className || '')) ownRows.push(n); for (const c of n.children || []) walk(c); })(own);
-    if (ownRows.length !== 1) return 'памятка с плитки показывает не одну фракцию: ' + ownRows.length;
-    if (!textsOf(own).join(' ').includes(asks[0][0].name)) return 'памятка с плитки не называет её фракцию';
-    if (!/Как играть:/.test(textsOf(own).join(' '))) return 'у личной памятки нет заголовка фракции';
-    // Another «?» replaces the note instead of stacking a second window.
-    asks[1][1].click();
-    const switched = nodesWithClass(FSUI.modernRoot, 'fs-faction-help-pop');
-    if (switched.length !== 1) return 'вторая памятка легла поверх первой: ' + switched.length;
-    if (!textsOf(switched[0]).join(' ').includes(asks[1][0].name)) return 'вторая памятка говорит о первой фракции';
-    own = switched[0];
-    if (FSUI.lobbyHelpHost && FSUI.lobbyHelpHost.children.includes(own)) FSUI.lobbyHelpHost.removeChild(own);
-    const help = buttons.find(b => /Как играть/.test(textsOf(b).join(' ')));
-    if (!help) return 'рядом с фракциями нет кнопки «Как играть»';
-    help.click();
-    const overlay = nodesWithClass(FSUI.modernRoot, 'fs-faction-help-pop')[0];
-    if (!overlay) return 'памятка не открылась';
-    const rows = [];
-    (function walk(n) { if (/fs-faction-help-row/.test(n.className || '')) rows.push(n); for (const c of n.children || []) walk(c); })(overlay);
-    if (rows.length !== all.length) return 'в памятке не все фракции: ' + rows.length;
-    const popRule = cssRules('js/fs/FSUI.css').find(([sel]) => sel === '.fs-faction-help-pop');
-    if (!popRule || !/position:absolute/.test(popRule[1]) || /inset:0/.test(popRule[1])) return 'памятка снова занимает весь экран';
-    if (!/max-height/.test(popRule[1]) || !/border-radius/.test(popRule[1])) return 'памятка не выглядит всплывашкой';
-    const text = textsOf(overlay).join(' ');
-    if (!/двенадцати/.test(text)) return 'в памятке нет стиля Имперской гвардии';
-    if (!/высокого боя/.test(text)) return 'в памятке нет стиля Эльдар';
-    if (!/высокой моралью/.test(text)) return 'в памятке нет стиля Сестёр битвы';
-    if (!/Как играть за фракции/.test(text)) return 'у памятки нет заголовка';
-    if (!/Цены и командные уровни отрядов у фракций общие/.test(text)) return 'памятка не объясняет, что цены и уровни у фракций общие';
+    // The magnifier opens the same dossier as the in-game faction view and
+    // does not choose the army underneath.
+    lenses[0][1].click();
+    if (picked.length) return 'лупа на плитке заодно выбрала фракцию: ' + picked.join();
+    if (FSUI.lobbyFactionId !== lenses[0][0].id) return 'лупа не открыла досье своей фракции: ' + FSUI.lobbyFactionId;
+    let drawers = nodesWithClass(FSUI.modernRoot, 'fs-faction-drawer');
+    if (drawers.length !== 1) return 'досье фракции не открылось: ' + drawers.length;
+    let text = textsOf(drawers[0]).join(' ');
+    if (!text.includes(lenses[0][0].name)) return 'досье не называет открытую фракцию';
+    if (!/Способность фракции/.test(text)) return 'досье показывает не то окно — способности нет';
+    // A second lens switches the dossier instead of stacking a second one.
+    // Every open re-renders the lobby, so the nodes are read anew.
+    const freshLenses = nodesWithClass(FSUI.modernRoot, 'fs-faction-ask');
+    const second = freshLenses.find(l => String(l.title || '').includes(lenses[1][0].name));
+    if (!second) return 'после первого открытия лупы пропали';
+    second.click();
+    drawers = nodesWithClass(FSUI.modernRoot, 'fs-faction-drawer');
+    if (drawers.length !== 1) return 'второе досье легло поверх первого: ' + drawers.length;
+    if (FSUI.lobbyFactionId !== lenses[1][0].id) return 'вторая лупа не переключила досье: ' + FSUI.lobbyFactionId;
+    text = textsOf(drawers[0]).join(' ');
+    if (!text.includes(lenses[1][0].name)) return 'второе досье говорит о первой фракции';
+    // The tile itself still chooses the faction: the lens only adds a window.
+    const freshTiles = buttonsOf(FSUI.modernRoot).filter(b => /fs-faction\b/.test(b.className) && !/fs-faction-/.test(b.className));
+    freshTiles[0].click();
+    if (picked.length !== 1) return 'клик по плитке больше не выбирает фракцию: ' + picked.join();
+    // The briefs remain the hover titles of the tiles: twelve armies, three
+    // sentences each, without naming cards in «ёлочки».
     const briefs = Object.values(FSUI.factionBriefs);
     if (briefs.length !== 12) return 'памятка заполнена не для всех двенадцати фракций';
-    // Новичку нужен обзор армии, а не описание одной карты или одной механики:
-    // три предложения о характере, силе и способности, без названий карт в кавычках.
     for (const brief of briefs) {
         if (String(brief).length < 180) return 'слишком короткая памятка: ' + brief;
         if ((String(brief).match(/[.!?](?:\s|$)/g) || []).length < 3) return 'памятка не объясняет стиль тремя фразами: ' + brief;
@@ -327,7 +330,7 @@ screen('lobby-8', 'в сетке фракций стоят их настоящи
     if (!/постройк/i.test(necrons)) return 'некроны описаны без своей способности';
     if (/дорог/i.test(necrons)) return 'у некронов снова выдуманная дорогая цена: ' + necrons;
     return true;
-});
+}));
 
 screen('lobby-7', 'бот в лобби: фракционные личности, случайный выбор фракции и личности, сложность и управление хозяина', () => {
     const bots = { personas: FS_BOT_SCREENS.PERSONAS.map(p => ({ id: p.id, name: p.name, text: p.text, faction: p.faction || null })), levels: FS_BOT_SCREENS.LEVELS.map(l => ({ id: l.id, name: l.name })) };
@@ -7448,10 +7451,16 @@ screen('action-guards-1', 'чужой ход не зажигает кольца 
         if (lit) return 'чужой ход зажёг кольца размещения';
         waiting.onClick(0, 0);
         if (sent.length) return 'чужой клик по системе отправил команду: ' + JSON.stringify(sent[0]);
-        waiting.mode = 'move';
-        waiting.clickMove({ fs: 'unit', unit: 'not-yours' }, { system: st.systems[0].id, pos: st.systems[0].areas[0].pos });
-        if (sent.length) return 'чужой клик движения отправил команду';
-    } finally { FS_VIEW.highlight = saved; }
+            waiting.mode = 'move';
+            waiting.clickMove({ fs: 'unit', unit: 'not-yours' }, { system: st.systems[0].id, pos: st.systems[0].areas[0].pos });
+            if (sent.length) return 'чужой клик движения отправил команду';
+            // The planning panel must fall into its waiting branch before it
+            // reaches the order buttons — even with a stale placeOrder mode.
+            waiting.mode = 'placeOrder';
+            waiting.pending = { order: 'advance' };
+            waiting.panelPlanning(waiting.state, { actions: [], tokens: [] });
+            if (lit) return 'панель планирования чужого хода зажгла кольца';
+        } finally { FS_VIEW.highlight = saved; }
     return true;
 });
 
@@ -7478,6 +7487,10 @@ screen('question-rings-waiting-1', 'ожидающий игрок не види�
 });
 
 screen('unit-chips-outside-combat-1', 'плашки существ работают вне боя: профиль и иконка отряда видны, выбор обновляется без изменения здоровья', () => {
+    // A selected plate stays readable without Alt: only the unselected layer
+    // is hidden by default.
+    const selRule = cssRules('js/fs/FSUI.css').find(([sel]) => sel === '.fs-unit-chip.is-selected');
+    if (!selRule || !/visibility:\s*visible/.test(selRule[1])) return 'выбранная плашка не видна без Alt';
     const st = party('outside-chips');
     st.combat = null; st.order = null; st.phase = 'operations'; st.turn = 0;
     st.units = []; st.structures = []; st.objectives = []; st.storms = [];
@@ -7509,6 +7522,34 @@ screen('unit-chips-outside-combat-1', 'плашки существ работа�
         if (!after || after.dataset.key !== key || /is-selected/.test(after.className)) return 'выбор не обновился при неизменном ключе здоровья';
         return true;
     });
+});
+
+screen('march-group-foreign-1', 'чужое существо, взятое для осмотра в покое, не попадает в группу марша', () => {
+    let st = party('march-group');
+    st.phase = 'operations'; st.turn = 0;
+    st.units = []; st.structures = []; st.objectives = []; st.storms = [];
+    const sys = st.systems[0];
+    const pos = (sys.areas.find(a => a.world) || sys.areas[0]).pos;
+    FS_RULES.addUnit(st, 0, 'гвардейцы', sys.id, pos);
+    FS_RULES.addUnit(st, 1, 'воины', sys.id, pos);
+    st.order = { seat: 0, order: 'advance', system: sys.id, pos, phase: 'move', moveStep: 'ground', moved: [], steps: [] };
+    st = JSON.parse(JSON.stringify(st));
+    const mineId = st.units.find(u => u.seat === 0).id;
+    const theirsId = st.units.find(u => u.seat === 1).id;
+    const game = Object.assign(Object.create(FS_GAME.prototype), {
+        state: FS_RULES.view(st, 0), mode: 'idle', pending: null, status: '', warn: '',
+        // The mark of a previous march on this system: the group would survive
+        // the panel entry, so only the own-team filter keeps the foreign out.
+        moveFor: '0:' + sys.id + ':0', moveKind: null,
+        selected: [mineId, theirsId], refresh: nothing,
+        view: { highlights: [], selection: [], metrics: null },
+    });
+    const panel = { actions: [], title: '', text: '', status: '', note: '' };
+    game.panelAdvance(game.state, panel);
+    if (game.selected.includes(theirsId)) return 'чужое существо осталось в группе марша';
+    if (!game.selected.includes(mineId)) return 'свой отряд выпал из группы вместе с чужим';
+    if (game.mode !== 'move') return 'панель не перевела игру в режим марша';
+    return true;
 });
 
 // ============================================================================
