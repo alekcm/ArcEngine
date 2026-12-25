@@ -116,8 +116,14 @@ def main():
     archipelago_gap = 75.0
     archipelago_reach = 550.0
 
-    def compute(europe, nodes, anchors, roads):
-        """One full cut of a theatre: node pieces plus per-board theatre shapes."""
+    for side, side_atlas in [('1444', atlas), ('1618', atlas['sides']['1618'])]:
+        info = dump[side]
+        europe = unary_union([rings_to_geometry(side_atlas['areaTiles'][a]['rings'])
+                              for a in info['europeAreas'] if a in side_atlas['areaTiles']])
+        if not europe.is_valid:
+            europe = europe.buffer(0)
+        nodes = info['nodes']
+        anchors = info.get('anchors', [])
         by_key = {n['key']: n for n in nodes + anchors}
         node_points = {n['key']: Point(n['x'], n['z']) for n in nodes}
         # A node's generator is the node itself plus its half of every road out
@@ -126,7 +132,7 @@ def main():
         # along the segments, so two road neighbours always meet at the midpoint
         # whatever third node sits nearby.
         generators = {n['key']: [LineString([(n['x'], n['z']), (n['x'] + 0.01, n['z'])])] for n in nodes + anchors}
-        for a, b in roads:
+        for a, b in info['roads']:
             na, nb = by_key[a], by_key[b]
             mid = ((na['x'] + nb['x']) / 2, (na['z'] + nb['z']) / 2)
             generators[a].append(LineString([(na['x'], na['z']), mid]))
@@ -218,38 +224,13 @@ def main():
                 piece = Point(n['x'], n['z']).buffer(60, quad_segs=10).intersection(land_parts[home[key]]).difference(europe)
             pieces[key] = geometry_data(piece)
             boards.setdefault(n['board'], []).append(region)
-        board_data = {}
+        side_atlas['distantPieces'] = pieces
+        side_atlas['distantBoards'] = {}
         for board, parts in boards.items():
             theatre = unary_union(parts).difference(europe).simplify(4.0, preserve_topology=True)
-            board_data[board] = geometry_data(theatre, min_area=100.0)
-        return pieces, board_data
-
-    for side, side_atlas in [('1444', atlas), ('1618', atlas['sides']['1618'])]:
-        info = dump[side]
-        europe = unary_union([rings_to_geometry(side_atlas['areaTiles'][a]['rings'])
-                              for a in info['europeAreas'] if a in side_atlas['areaTiles']])
-        if not europe.is_valid:
-            europe = europe.buffer(0)
-        # Baseline cut: the synthetic replacement Areas take no part, so the
-        # printed atlas stays exactly the pre-Asian-board partition.
-        base_nodes = [n for n in info['nodes'] if not n.get('synthetic')]
-        pieces, board_data = compute(europe, base_nodes, info.get('anchors', []), info['roads'])
-        side_atlas['distantPieces'] = pieces
-        side_atlas['distantBoards'] = board_data
+            side_atlas['distantBoards'][board] = geometry_data(theatre, min_area=100.0)
         total = sum(len(t['v']) // 2 for t in pieces.values())
-        print(f'{side}: {len(pieces)} pieces ({total} vertices), boards: {", ".join(sorted(board_data))}')
-        # Asian Continent board: re-cut the 1444 theatre with the
-        # replacement Areas and their roads. Only the synthetic Areas
-        # and neighbours whose cut changed enter the `asianPieces`
-        # overlay EUMap swaps in for Asian-scenario maps; the baseline
-        # pieces above stay byte-identical.
-        if side == '1444':
-            synthetic = {n['key'] for n in info['nodes'] if n.get('synthetic')}
-            if synthetic and info.get('asianRoads') is not None:
-                pieces2, _ = compute(europe, info['nodes'], info.get('anchors', []), info['asianRoads'])
-                overlay = {k: v for k, v in pieces2.items() if k in synthetic or v != pieces.get(k)}
-                atlas['asianPieces'] = overlay
-                print(f'1444 asian overlay: {len(overlay)} pieces ({", ".join(sorted(overlay))})')
+        print(f'{side}: {len(pieces)} pieces ({total} vertices), boards: {", ".join(sorted(boards))}')
 
     code = m.group(1) + json.dumps(atlas, ensure_ascii=False, separators=(',', ':')) + m.group(3)
     ATLAS.write_text(code)

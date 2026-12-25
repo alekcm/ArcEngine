@@ -507,8 +507,10 @@ const EUGame3D = {
         // and Tibet) are owned from the setup by their printed owners — part
         // of the board the lobby shows, like DNPR lands. Without this their
         // cities resolve to no owner in the preview and stay hidden.
-        for (const p of this.map.provinces || [])
-            if (p.synthetic && p.owner && !holdings[p.name] && !(offLimits || []).includes(p.area)) holdings[p.name] = p.owner;
+        if (this.map && this.map.atlas && this.map.atlas.distantPieces) for (const p of this.map.provinces || []) {
+            const piece = p.area && this.map.atlas.distantPieces[p.area];
+            if (piece && piece.synthetic && p.owner && !holdings[p.name]) holdings[p.name] = p.owner;
+        }
         this.world.setScenarioPreview({ realms, offLimits, seats, holdings, dnprs: pv.dnprs || [], offLimitsSeas: sc && sc.offLimitsSeas || pv.offLimitsSeas || [] });
         if (repaint) this.world.applyView(board);
         const frameKey = pv.scenario + '|' + side;
