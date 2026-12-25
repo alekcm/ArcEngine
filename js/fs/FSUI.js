@@ -2031,10 +2031,10 @@ const FSUI = {
     renderModernLobby() {
         const root = this.modernRoot, info = this.currentLobby;
         if (!root || !info) return;
-        const overlay = this.el('div', 'fs-overlay' + (info.mode === 'models' || info.mode === 'planets' ? ' is-stage-mode' : ''));
+        const overlay = this.el('div', 'fs-overlay' + (info.mode === 'models' || info.mode === 'planets' || info.mode === 'icons' ? ' is-stage-mode' : ''));
         // In the tuner the card docks to the edge: the 3D stage of facing
         // rows stays visible and orbitable beside it.
-        const card = this.el('section', 'fs-lobby' + (info.mode === 'models' ? ' is-tuner' : info.mode === 'planets' ? ' is-planets' : ''));
+        const card = this.el('section', 'fs-lobby' + (info.mode === 'models' || info.mode === 'icons' ? ' is-tuner' : info.mode === 'planets' ? ' is-planets' : ''));
         const hero = this.el('div', 'fs-lobby-hero');
         hero.append(this.el('div', 'fs-lobby-kicker', 'Стратегическая игра · 2–4 игрока · командами 2×2 · «Коалиция» до восьми'));
         hero.append(this.el('h1', 'fs-lobby-title', 'Forbidden Stars'));
@@ -2242,6 +2242,7 @@ const FSUI = {
         if (info.mode === 'battle' && info.battle) body.append(this.renderBattleSetup(info.battle, info));
         if (info.mode === 'models' && info.tuning) body.append(this.renderModelTuner(info.tuning));
         if (info.mode === 'planets' && info.planets) body.append(this.renderPlanetViewer(info));
+        if (info.mode === 'icons' && info.icons) body.append(this.renderIconTuner(info.icons));
         if (info.mode === 'game') body.append(this.renderLobbyStart(info));
         if (info.mode === 'map' || info.mode === 'battle') {
             const start = this.el('button', 'fs-start-test');
@@ -2473,6 +2474,127 @@ const FSUI = {
                 const x = this.el('button', 'fs-tune-entry-x');
                 x.type = 'button';
                 x.title = 'Убрать черновик браузера для этой записи';
+                x.textContent = '×';
+                x.addEventListener('click', () => t.onReset && t.onReset(e.key));
+                row.append(x);
+                list.append(row);
+            }
+            box.append(list);
+        }
+        return box;
+    },
+
+    // --- the icon tuner (lobby mode «icons») -----------------------------------
+    //
+    // The stance desk of the unit portraits: one miniature stands on the stage
+    // planet turned the way its portrait is turned. Yaw is a delta over the
+    // shipped base turn; framing, distance and tilt mirror the portrait
+    // generator. The export file carries the draft deltas — the owner sends
+    // it back and the portraits are re-rendered from it.
+    renderIconTuner(t) {
+        const box = this.el('div', 'fs-tuner fs-icon-tuner');
+        box.append(this.el('div', 'fs-eyebrow', 'Иконки юнитов — как стоят перед камерой'));
+        box.append(this.el('div', 'fs-tune-shared',
+            'На сцене — та же миниатюра и тот же стартовый разворот, что на портрете; угол камеры в игре чуть выше, чем на иконке. ' +
+            'Настройте разворот, рамку и дистанцию, скачайте файл внизу и пришлите его — портреты пересниму по нему.'));
+        const pickers = this.el('div', 'fs-tune-pickers');
+        const selF = this.el('select', 'fs-tune-select');
+        for (const f of t.factions || []) {
+            const opt = this.el('option', '', f.name);
+            opt.value = f.id;
+            if (f.id === t.faction) opt.selected = true;
+            selF.append(opt);
+        }
+        selF.value = t.faction || '';
+        selF.addEventListener('change', () => t.onFaction && t.onFaction(selF.value));
+        const selU = this.el('select', 'fs-tune-select');
+        for (const u of t.units || []) {
+            const opt = this.el('option', '', u.name + ' · T' + u.kl + (u.type === 'ship' ? ' · корабль' : ''));
+            opt.value = u.id;
+            if (u.id === t.unit) opt.selected = true;
+            selU.append(opt);
+        }
+        selU.value = t.unit || '';
+        selU.addEventListener('change', () => t.onUnit && t.onUnit(selU.value));
+        pickers.append(selF, selU);
+        box.append(pickers);
+        if (t.img) {
+            const row = this.el('div', 'fs-icon-current');
+            const img = this.el('img', 'fs-icon-thumb');
+            img.src = t.img;
+            img.alt = '';
+            row.append(img, this.el('span', 'fs-icon-current-label', 'Текущий портрет'));
+            box.append(row);
+        }
+        const slider = (label, icon, min, max, step, value, fmt, apply) => {
+            const row = this.el('label', 'fs-tune-row');
+            row.append(this.iconEl(icon, 'fs-tune-ico'));
+            row.append(this.el('span', 'fs-tune-label', label));
+            const input = this.el('input', 'fs-tune-range');
+            input.type = 'range';
+            input.min = String(min); input.max = String(max); input.step = String(step);
+            input.value = String(Math.min(max, Math.max(min, value)));
+            const num = this.el('b', 'fs-tune-num', fmt(value));
+            input.addEventListener('input', () => { num.textContent = fmt(Number(input.value)); apply(Number(input.value), false); });
+            input.addEventListener('change', () => apply(Number(input.value), true));
+            row.append(input, num);
+            return row;
+        };
+        const eff = t.eff || { yaw: 0, framing: 'auto', zoom: 1, tilt: 0 };
+        box.append(slider('Разворот', 'ui.next', -180, 180, 5, eff.yaw || 0,
+            v => (v > 0 ? '+' : '') + v + '°',
+            (v, done) => (done ? t.onChange : t.onPreview) && (done ? t.onChange : t.onPreview)({ yaw: v })));
+        box.append(slider('Дистанция', 'ui.die', 0.5, 2, 0.05, eff.zoom || 1,
+            v => '×' + Number(v).toFixed(2).replace(/0$/, ''),
+            (v, done) => (done ? t.onChange : t.onPreview) && (done ? t.onChange : t.onPreview)({ zoom: v })));
+        box.append(slider('Наклон камеры', 'mark.world', -25, 25, 1, eff.tilt || 0,
+            v => (v > 0 ? '+' : '') + v + '°',
+            (v, done) => (done ? t.onChange : t.onPreview) && (done ? t.onChange : t.onPreview)({ tilt: v })));
+        const frameRow = this.el('label', 'fs-tune-row');
+        frameRow.append(this.iconEl('ui.card', 'fs-tune-ico'), this.el('span', 'fs-tune-label', 'Рамка'));
+        const selFrame = this.el('select', 'fs-tune-select');
+        for (const [value, name] of [['auto', 'Авто (по тиру)'], ['full', 'Целиком'], ['portrait', 'Портрет по пояс'], ['close', 'Близко, целиком'], ['half', 'Середина корабля']]) {
+            const opt = this.el('option', '', name);
+            opt.value = value;
+            selFrame.append(opt);
+        }
+        selFrame.value = eff.framing || 'auto';
+        selFrame.addEventListener('change', () => t.onChange && t.onChange({ framing: selFrame.value }));
+        frameRow.append(selFrame);
+        box.append(frameRow);
+        const ctls = this.el('div', 'fs-tune-ctls');
+        const btn = (label, title, onClick, primary) => {
+            const b = this.el('button', primary ? 'fs-tune-btn is-primary' : 'fs-tune-btn');
+            b.type = 'button';
+            b.textContent = label;
+            b.title = title;
+            b.addEventListener('click', () => onClick && onClick());
+            return b;
+        };
+        ctls.append(
+            btn('Сбросить юнит', 'Убрать правки этого юнита — вернётся базовая поза', () => t.onReset && t.onReset()),
+            btn('Скачать файл настроек', 'JSON с правками всех юнитов — пришлите его файлом', () => t.onExport && t.onExport(), true),
+        );
+        box.append(ctls);
+        if (t.note) box.append(this.el('div', 'fs-tune-note', t.note));
+        const base = t.base || { yaw: 0, framing: 'auto' };
+        box.append(this.el('div', 'fs-tune-source',
+            'Базовая поза: разворот +' + base.yaw + '° · рамка ' + base.framing + '. Ключ: ' + (t.key || '—') + '.'));
+        const json = this.el('textarea', 'fs-icon-json');
+        json.readOnly = true;
+        json.value = t.jsonText || '';
+        json.rows = 6;
+        box.append(json);
+        if ((t.entries || []).length) {
+            const list = this.el('div', 'fs-tune-list');
+            list.append(this.el('div', 'fs-eyebrow', 'Настроено вручную'));
+            for (const e of t.entries) {
+                const row = this.el('div', 'fs-tune-entry');
+                row.append(this.el('span', 'fs-tune-entry-name', e.label));
+                row.append(this.el('span', 'fs-tune-entry-vals', e.vals));
+                const x = this.el('button', 'fs-tune-entry-x');
+                x.type = 'button';
+                x.title = 'Убрать правки этого юнита';
                 x.textContent = '×';
                 x.addEventListener('click', () => t.onReset && t.onReset(e.key));
                 row.append(x);

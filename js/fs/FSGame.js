@@ -37,6 +37,7 @@ const FS_TEST_MODES = [
     { id: 'battle', icon: 'icon.att', title: 'Тест боя', text: 'Наземный или космический бой: выберите свои отряды и карты в колоде.' },
     { id: 'models', icon: 'mark.ground', title: 'Настройка моделей', text: 'Поворот передней стороны и размер миниатюр: модели стоят друг против друга, как в бою.' },
     { id: 'planets', icon: 'mark.world', title: 'Все планеты', text: 'Каждая планета каталога крупным планом без партии: смотрите, как отрисованы миры.' },
+    { id: 'icons', icon: 'ui.die', title: 'Иконки юнитов', text: 'Как стоят юниты на портретах: разворот, дистанция и рамка каждой миниатюры крупным планом — настройте и отправьте файл.' },
 ];
 
 class FSGame {
@@ -56,6 +57,10 @@ class FSGame {
                 if (this.testMode === 'models' && !this.view.modelRefreshQueued) {
                     this.view.modelRefreshQueued = true;
                     setTimeout(() => { this.view.modelRefreshQueued = false; this.applyModelStage(); }, 0);
+                }
+                if (this.testMode === 'icons' && !this.view.iconRefreshQueued) {
+                    this.view.iconRefreshQueued = true;
+                    setTimeout(() => { this.view.iconRefreshQueued = false; this.applyModelStage(); }, 0);
                 }
                 return;
             }
@@ -348,6 +353,7 @@ class FSGame {
             battle: this.battleInfo(),
             tuning: this.testMode === 'models' ? this.tuningInfo() : null,
             planets: this.testMode === 'planets' ? this.planetsInfo() : null,
+            icons: this.testMode === 'icons' ? this.iconInfo() : null,
             onPlanet: id => this.focusPlanet(id),
             onMode: id => { this.testMode = id; this.applyModelStage(); this.showLobby(); },
             onBattle: patch => { this.onBattle(patch); },
@@ -519,12 +525,125 @@ class FSGame {
         };
     }
 
+    // --- the icon tuner (test mode «icons»): stance of the unit portraits ---
+
+    iconFaction() {
+        if (!this.iconSel) this.iconSel = { faction: '', unit: '' };
+        const factions = FS_CATALOG.factions.map(f => f.id);
+        if (!factions.includes(this.iconSel.faction)) {
+            this.iconSel.faction = this.faction && factions.includes(this.faction) ? this.faction : factions[0];
+            this.iconSel.unit = '';
+        }
+        return this.iconSel.faction;
+    }
+
+    /** The units that have a painted portrait — the tuner's roster. */
+    iconUnits(factionId) {
+        const faction = FS_CATALOG.faction(factionId);
+        const painted = (typeof FS_UNIT_ICON_DATA !== 'undefined' && FS_UNIT_ICON_DATA) || null;
+        return ((faction && faction.units) || []).filter(u => {
+            const key = factionId + '/' + u.id;
+            return painted ? !!painted[key] : !!((FSView.FACTION_UNIT_MODELS[factionId] || {})[u.id]);
+        }).map(u => ({
+            id: u.id, name: u.name, type: u.type, kl: u.kl,
+            img: painted && painted[factionId + '/' + u.id] ? painted[factionId + '/' + u.id].img : '',
+        }));
+    }
+
+    iconUnit() {
+        const units = this.iconUnits(this.iconFaction());
+        if (!units.some(u => u.id === this.iconSel.unit)) this.iconSel.unit = units[0] ? units[0].id : '';
+        return units.find(u => u.id === this.iconSel.unit) || units[0] || null;
+    }
+
+    iconSelKey() {
+        const def = this.iconUnit();
+        return def ? this.iconFaction() + '/' + def.id : '';
+    }
+
+    /** One rebuild of the icon stage: the miniature under the draft stance. */
+    applyIconStage() {
+        if (!this.view || this.state || this.testMode !== 'icons') return;
+        FSView.buildIconStage(this.app, this.view, this.iconSelKey());
+        FSView.frameIconStage(this.view);
+    }
+
+    /** The payload of the lobby icon-tuner panel. */
+    iconInfo() {
+        if (!this.iconSel) this.iconSel = { faction: '', unit: '' };
+        const factionId = this.iconFaction();
+        const def = this.iconUnit();
+        const key = def ? factionId + '/' + def.id : '';
+        const eff = key ? FSView.iconTuneFor(key) : { baseYaw: 0, baseFraming: 'auto', tier: 1, yaw: 0, framing: 'auto', zoom: 1, tilt: 0 };
+        const draft = FSView.iconDraftAll();
+        const entries = Object.keys(draft).sort().map(k => {
+            const slash = k.indexOf('/');
+            const fId = k.slice(0, slash), uid = k.slice(slash + 1);
+            const f = FS_CATALOG.faction(fId);
+            const u = f && (f.units || []).find(x => x.id === uid);
+            const d = draft[k] || {};
+            const vals = [
+                d.yaw ? (d.yaw > 0 ? '+' : '') + d.yaw + '°' : '',
+                d.framing && d.framing !== 'auto' ? d.framing : '',
+                d.zoom && d.zoom !== 1 ? '×' + d.zoom : '',
+                d.tilt ? 'наклон ' + (d.tilt > 0 ? '+' : '') + d.tilt + '°' : '',
+            ].filter(Boolean).join(' · ');
+            return { key: k, label: (f ? f.name : fId) + ' · ' + (u ? u.name : uid), vals };
+        });
+        const write = (patch, announce) => {
+            if (key) FSView.setIconTuneLocal(key, patch);
+            if (announce) this.iconNote = 'Черновик обновлён.';
+            this.applyIconStage();
+        };
+        return {
+            factions: FS_CATALOG.factions.map(f => ({ id: f.id, name: f.name })),
+            faction: factionId,
+            units: this.iconUnits(factionId),
+            unit: def ? def.id : '',
+            key,
+            img: def ? def.img : '',
+            eff: { yaw: eff.yaw, framing: eff.framing, zoom: eff.zoom, tilt: eff.tilt },
+            base: { yaw: eff.baseYaw, framing: eff.baseFraming },
+            note: this.iconNote || '',
+            jsonText: JSON.stringify(FSView.iconTuneExport(), null, 1),
+            entries,
+            onFaction: id => { this.iconSel.faction = id; this.iconSel.unit = ''; this.applyIconStage(); this.showLobby(); },
+            onUnit: id => { this.iconSel.unit = id; this.applyIconStage(); this.showLobby(); },
+            onPreview: patch => write(patch, false),
+            onChange: patch => { write(patch, true); this.showLobby(); },
+            onReset: k => { FSView.setIconTuneLocal(k || key, null); this.iconNote = ''; this.applyIconStage(); this.showLobby(); },
+            onExport: () => this.iconExport(),
+        };
+    }
+
+    /** The export: the draft deltas as a downloadable JSON file (and the
+     * clipboard, for the plain-HTTP page where downloads sulk). */
+    iconExport() {
+        const json = JSON.stringify(FSView.iconTuneExport(), null, 1);
+        this.iconNote = 'Файл настроек скачан — пришлите его мне, и я пересниму портреты по нему.';
+        try {
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'nastroiki-ikonok.json';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* gone */ } }, 2000);
+        } catch (e) { /* the clipboard below still carries it */ }
+        if (typeof fsCopyText === 'function') fsCopyText(json).catch(() => {});
+        else if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(json).catch(() => {});
+        this.showLobby();
+    }
+
     /** The stage reads the tuning layers live — a single rebuild is the preview. */
     applyModelStage() {
         if (!this.view || typeof FSView.buildModelStage !== 'function') return;
-        if (this.state || (this.testMode !== 'models' && this.testMode !== 'planets')) {
+        if (this.state || (this.testMode !== 'models' && this.testMode !== 'planets' && this.testMode !== 'icons')) {
             FSView.clearModelStage(this.view);
             FSView.clearPlanetStage(this.view);
+            FSView.clearIconStage(this.view);
             return;
         }
         if (this.testMode === 'planets') {
@@ -533,7 +652,13 @@ class FSGame {
             this.framePlanetStage();
             return;
         }
+        if (this.testMode === 'icons') {
+            FSView.clearPlanetStage(this.view);
+            this.applyIconStage();
+            return;
+        }
         FSView.clearPlanetStage(this.view);
+        FSView.clearIconStage(this.view);
         FSView.buildModelStage(this.app, this.view, this.tuneFaction());
     }
 
@@ -679,6 +804,7 @@ class FSGame {
         // «models» and «planets» must not stand behind a running board.
         FSView.clearModelStage(this.view);
         FSView.clearPlanetStage(this.view);
+        FSView.clearIconStage(this.view);
         const setupKey = view.setup ? [view.setup.stage, view.setup.turn, view.setup.currentSystem].join(':') : '';
         this.setupSubmitting = false;
         if (this.setupKey !== setupKey) {

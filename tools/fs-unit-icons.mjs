@@ -28,6 +28,7 @@ import vm from 'node:vm';
 
 export const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'js', 'fs', 'FSUnitIconData.js');
+const TUNING_OUT = path.join(ROOT, 'js', 'fs', 'FSUnitIconTuning.js');
 const ICON_DIR = path.join('docs', 'forbidden-stars', 'unit-icons');
 
 // --- the table unit → [folder, file], exactly as the board loads it ---------
@@ -302,7 +303,7 @@ const RIM = [248, 240, 222];
  * shoulders of a standing figure, the whole of a vehicle, monster or ship.
  * @param {{verts: number[][], tris: number[][]}} model
  */
-export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto', tier = 1) {
+export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto', tier = 1, zoom = 1, tilt = 0) {
     if (!rawModel || rawModel.verts.length < 3 || !rawModel.tris.length) return null;
     const ship = unitType === 'ship';
     let model = stripBase(rawModel);
@@ -332,7 +333,7 @@ export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto',
         return [x * cy + z * sy, v[1], -x * sy + z * cy];
     });
     box = modelBox(verts.filter((v, i) => used.has(i)));
-    const elDeg = humanoid ? 10 : (ship ? 18 : 22);
+    const elDeg = Math.max(-5, Math.min(60, (humanoid ? 10 : (ship ? 18 : 22)) + (tilt || 0)));
     const rad = elDeg * Math.PI / 180;
     const cosE = Math.cos(rad), sinE = Math.sin(rad);
     // View from the front, slightly above: x across, y up and tilted back.
@@ -393,8 +394,16 @@ export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto',
         wu0 = cu - side / 2; wu1 = cu + side / 2;
         wv0 = cv - side / 2; wv1 = cv + side / 2;
     }
-    const span = Math.max(wu1 - wu0, wv1 - wv0);
+    let span = Math.max(wu1 - wu0, wv1 - wv0);
     if (!(span > 0)) return null;
+    // The tuner's distance: zoom above 1 stands closer (a smaller window
+    // around the same centre), below 1 farther away.
+    if (zoom !== 1 && Number.isFinite(zoom) && zoom > 0) {
+        const cu = (wu0 + wu1) / 2, cv = (wv0 + wv1) / 2, side = span / zoom;
+        wu0 = cu - side / 2; wu1 = cu + side / 2;
+        wv0 = cv - side / 2; wv1 = cv + side / 2;
+        span = side;
+    }
     const S = (PORTRAIT * SS) / span;
     const ou = (PORTRAIT * SS) / 2 - ((wu0 + wu1) / 2) * S;
     const ov = (PORTRAIT * SS) / 2 + ((wv0 + wv1) / 2) * S;
@@ -471,11 +480,11 @@ export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto',
 }
 
 /** The finished portrait of one unit model by its [folder, file] pair. */
-export function unitPortrait(spec, unitType, yawAdd = 0, framing = 'auto', tier = 1) {
+export function unitPortrait(spec, unitType, yawAdd = 0, framing = 'auto', tier = 1, zoom = 1, tilt = 0) {
     const [folder, file] = spec;
     const model = loadModel(path.join(ROOT, folder, file));
     if (!model) return null;
-    return renderPortrait(model, unitType, yawAdd, framing, tier);
+    return renderPortrait(model, unitType, yawAdd, framing, tier, zoom, tilt);
 }
 
 // Units whose model file is authored facing away from the viewer, or in
@@ -559,6 +568,39 @@ export function portraitFraming(key, unitType) {
     return 'auto'; // tier 1 (and anything unlisted): the figure decides
 }
 
+// Hand corrections from the in-game icon tuner (lobby test mode «Иконки
+// юнитов»): the owner turns each miniature, picks its framing and distance
+// there and sends the exported JSON file; its `units` map lands here as
+// { yaw (extra degrees over the base turn), framing, zoom, tilt }. Empty
+// until then — every portrait then renders exactly from the base below.
+export const TUNER_OVERRIDES = {
+};
+
+/** The stance the portraits ship with before any tuner correction: the
+ * audited yaw turns and the tier framing. */
+export function basePortraitParams(key, unitType) {
+    return {
+        yaw: YAW_ADDS[key] || 0,
+        framing: portraitFraming(key, unitType),
+        tier: unitTiers()[key],
+        zoom: 1,
+        tilt: 0,
+    };
+}
+
+/** The full stance of one portrait: base plus the tuner's corrections. */
+export function portraitParams(key, unitType) {
+    const p = basePortraitParams(key, unitType);
+    const o = TUNER_OVERRIDES[key] || {};
+    return {
+        yaw: p.yaw + (Number.isFinite(o.yaw) ? o.yaw : 0) * Math.PI / 180,
+        framing: o.framing || p.framing,
+        tier: p.tier,
+        zoom: Number.isFinite(o.zoom) && o.zoom > 0 ? o.zoom : 1,
+        tilt: Number.isFinite(o.tilt) ? o.tilt : 0,
+    };
+}
+
 /** Every unit of every faction: key -> { src, img, portrait buffer }. */
 export function generateAll() {
     const models = factionUnitModels();
@@ -569,12 +611,34 @@ export function generateAll() {
         for (const [unitId, spec] of Object.entries(units)) {
             const unitType = types[factionId + '/' + unitId] || 'ground';
             let portrait = null;
-            try { portrait = unitPortrait(spec, unitType, YAW_ADDS[factionId + '/' + unitId] || 0, portraitFraming(factionId + '/' + unitId, unitType), unitTiers()[factionId + '/' + unitId]); } catch (e) { portrait = null; }
+            const P = portraitParams(factionId + '/' + unitId, unitType);
+            try { portrait = unitPortrait(spec, unitType, P.yaw, P.framing, P.tier, P.zoom, P.tilt); } catch (e) { portrait = null; }
             if (!portrait) { missing.push(factionId + '/' + unitId + ' (' + spec[1] + ')'); continue; }
             out[factionId + '/' + unitId] = { src: spec[1], img: portraitFile(factionId, unitId).split(path.sep).join('/'), portrait };
         }
     }
     return { icons: out, missing };
+}
+
+function renderTuningModule(icons, types) {
+    const lines = [];
+    lines.push('// FSUnitIconTuning.js — GENERATED by tools/fs-unit-icons.mjs.');
+    lines.push('// The base stance of every unit portrait — the audited yaw turn');
+    lines.push('// in degrees over the camera start, and the framing by tier —');
+    lines.push('// as the in-game icon tuner (lobby test mode) reads it for its');
+    lines.push('// preview. Corrections live in TUNER_OVERRIDES of the generator,');
+    lines.push('// never here. Do not edit by hand: run');
+    lines.push('// `node tools/fs-unit-icons.mjs` again.');
+    lines.push('/** @satisfies {Record<string, any>} */');
+    lines.push('const FS_ICON_TUNING_BASE = {');
+    for (const key of Object.keys(icons).sort((a, b) => a.localeCompare(b, 'ru'))) {
+        const p = basePortraitParams(key, types[key] || 'ground');
+        const yawDeg = Math.round(p.yaw * 180 / Math.PI * 10) / 10;
+        lines.push('    ' + JSON.stringify(key) + ': { yaw: ' + yawDeg + ', framing: ' + JSON.stringify(p.framing) + ', tier: ' + p.tier + ' },');
+    }
+    lines.push('};');
+    lines.push('');
+    return lines.join('\n');
 }
 
 function renderModule(icons) {
@@ -918,10 +982,13 @@ if (process.argv[1] && import.meta.url === url.pathToFileURL(process.argv[1]).hr
         console.log('  без модели остаются рисованными: ' + missing.join(', '));
     }
     const text = renderModule(icons);
+    const tuningText = renderTuningModule(icons, unitTypes());
     let stale = 0;
     if (check) {
         const old = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
         if (old !== text) stale++;
+        const oldTuning = fs.existsSync(TUNING_OUT) ? fs.readFileSync(TUNING_OUT, 'utf8') : '';
+        if (oldTuning !== tuningText) stale++;
         for (const [key, e] of Object.entries(icons)) {
             const full = path.join(ROOT, e.img);
             if (!fs.existsSync(full) || !fs.readFileSync(full).equals(encodePng(e.portrait, PORTRAIT, PORTRAIT))) { stale++; }
@@ -946,6 +1013,7 @@ if (process.argv[1] && import.meta.url === url.pathToFileURL(process.argv[1]).hr
             if (!fs.existsSync(full) || !fs.readFileSync(full).equals(png)) { fs.writeFileSync(full, png); written++; }
         }
         fs.writeFileSync(OUT, text);
+        fs.writeFileSync(TUNING_OUT, tuningText);
         console.log('  портреты отрядов: ' + count + ' готовы (' + written + ' обновлено), манифест в js/fs/FSUnitIconData.js');
     }
     if (sheetAt > 0 && process.argv[sheetAt + 1]) {

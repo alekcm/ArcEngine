@@ -4181,6 +4181,173 @@ const FSView = {
         view.stageNodes = [];
     },
 
+    // --- the lobby icon tuner (test mode «icons»): stance of unit portraits --
+    //
+    // The portrait generator ships a base stance per unit
+    // (FS_ICON_TUNING_BASE: audited yaw turn over the camera start, framing by
+    // tier). Here the owner turns the miniature, picks framing, distance and
+    // tilt, and exports the deltas as a JSON file for the generator. The
+    // draft lives in localStorage; the export carries only the deltas.
+
+    ICON_TUNE_STORE: 'fs.iconTuning',
+
+    iconBaseFor(key) {
+        const base = (typeof FS_ICON_TUNING_BASE !== 'undefined' && FS_ICON_TUNING_BASE) || {};
+        return base[key] || { yaw: 0, framing: 'auto', tier: 1 };
+    },
+
+    iconDraftAll() {
+        return (typeof Store !== 'undefined' && Store.getJSON)
+            ? (Store.getJSON(this.ICON_TUNE_STORE, {}) || {}) : {};
+    },
+
+    /** The effective stance of one portrait: base plus this browser's draft. */
+    iconTuneFor(key) {
+        const base = this.iconBaseFor(key);
+        const draft = this.iconDraftAll()[key] || {};
+        return {
+            baseYaw: Number.isFinite(base.yaw) ? base.yaw : 0,
+            baseFraming: base.framing || 'auto',
+            tier: Number.isFinite(base.tier) ? base.tier : 1,
+            yaw: Number.isFinite(draft.yaw) ? draft.yaw : 0,
+            framing: draft.framing || base.framing || 'auto',
+            zoom: Number.isFinite(draft.zoom) && draft.zoom > 0 ? draft.zoom : 1,
+            tilt: Number.isFinite(draft.tilt) ? draft.tilt : 0,
+        };
+    },
+
+    /** One draft key: patch merges, null deletes; default values prune away
+     * so the export stays a pure delta file. */
+    setIconTuneLocal(key, patch) {
+        if (typeof Store === 'undefined' || !Store.getJSON || !key) return;
+        const all = this.iconDraftAll();
+        if (patch === null) delete all[key];
+        else {
+            const next = Object.assign({}, all[key], patch);
+            if (!next.yaw) delete next.yaw;
+            if (!next.framing || next.framing === 'auto') delete next.framing;
+            if (!next.zoom || next.zoom === 1) delete next.zoom;
+            if (!next.tilt) delete next.tilt;
+            if (Object.keys(next).length) all[key] = next; else delete all[key];
+        }
+        if (!Object.keys(all).length) Store.remove(this.ICON_TUNE_STORE);
+        else Store.set(this.ICON_TUNE_STORE, JSON.stringify(all));
+    },
+
+    /** The export file: this browser's deltas over the generator's base. */
+    iconTuneExport() {
+        const units = {};
+        const draft = this.iconDraftAll();
+        for (const key of Object.keys(draft).sort()) units[key] = draft[key];
+        return { version: 1, kind: 'fs-unit-icon-tuning', units };
+    },
+
+    placeIconMiniature(view, key, factionId, unitType, unitId, pos, yawRad) {
+        const model = this.factionModel(view, factionId, unitType, unitId,
+            { primary: this.factionColor(factionId) });
+        const holder = new BABYLON.TransformNode('fs-icon-' + unitId, view.scene);
+        holder.metadata = { iconUnit: unitId, iconFaction: factionId, iconKey: key };
+        if (model) {
+            const scl = (unitType === 'ship' ? 1 : this.ON_WORLD) * 2.1;
+            this.placeFactionModel(holder, model, pos, scl, false, yawRad);
+            for (let pi = 0; pi < model.parts.length; pi++) {
+                const source = model.parts[pi];
+                const clone = source.clone('fs-icon-part-' + unitId + '-' + pi, holder, false);
+                if (!clone) continue;
+                clone.material = model.materials[model.partMats[pi]] || model.materials[0];
+                clone.isPickable = false;
+                clone.setEnabled(true);
+            }
+        } else {
+            holder.position.set(pos.x, pos.y + 9, pos.z);
+            holder.rotation.y = yawRad;
+            const mesh = BABYLON.MeshBuilder.CreateCylinder('fs-icon-sh-' + unitId,
+                { diameterTop: 16, diameterBottom: 24, height: 18, tessellation: 8 }, view.scene);
+            mesh.parent = holder;
+            mesh.isPickable = false;
+            mesh.material = view.material('icon-' + factionId, this.factionColor(factionId), { emissive: true });
+        }
+        view.iconNodes.push(holder);
+        return holder;
+    },
+
+    /**
+     * The stage of the icon tuner: one miniature alone on the stage planet,
+     * turned the way its portrait is turned (broadside by the model's own
+     * extents, a twist to the viewer), plus the base turn and the draft.
+     * The game camera cannot go as low as the portrait's, so the pitch the
+     * frame sets is only an approximation of the portrait's elevation.
+     */
+    buildIconStage(app, view, key) {
+        if (!view || !app || !app.location || !key) { this.clearIconStage(view); return; }
+        this.clearModelStage(view);
+        this.clearIconStage(view);
+        if (!view.iconNodes) view.iconNodes = [];
+        const slash = key.indexOf('/');
+        const factionId = key.slice(0, slash), unitId = key.slice(slash + 1);
+        const faction = typeof FS_CATALOG !== 'undefined' && FS_CATALOG.faction ? FS_CATALOG.faction(factionId) : null;
+        const def = faction && (faction.units || []).find(u => u.id === unitId);
+        if (!def) return;
+        const cx = app.location.width / 2, cz = app.location.height / 2;
+        const topY = this.createStagePlanet(app, view, 'icon', cx, cz);
+        const eff = this.iconTuneFor(key);
+        const stage = {
+            key, factionId, unitId, type: def.type, kl: def.kl,
+            cx, cz, topY, eff, humanoid: false, resolved: eff.framing, size: null,
+        };
+        view.iconStage = stage;
+        let yawRad = eff.baseYaw * Math.PI / 180 + eff.yaw * Math.PI / 180;
+        const model = this.factionModel(view, factionId, def.type, unitId,
+            { primary: this.factionColor(factionId) });
+        if (model && model.size) {
+            const s = model.size;
+            stage.size = s;
+            stage.humanoid = def.type !== 'ship'
+                && s.y >= 0.9 * Math.min(s.x, s.z) && s.y >= 0.45 * Math.max(s.x, s.z);
+            const baseYaw = s.x >= s.z ? 0 : Math.PI / 2;
+            yawRad = baseYaw + (stage.humanoid ? 0.42 : 0.5) + eff.baseYaw * Math.PI / 180 + eff.yaw * Math.PI / 180;
+            if (stage.resolved === 'auto') stage.resolved = stage.humanoid ? 'portrait' : 'full';
+        }
+        const posY = topY + (def.type === 'ship' ? 20 : 0);
+        this.placeIconMiniature(view, key, factionId, def.type, unitId, { x: cx, y: posY, z: cz }, yawRad);
+    },
+
+    /** The portrait camera of the icon stage: front elevation nearest the
+     * portrait's, target and zoom by the stance's framing and distance. */
+    frameIconStage(view) {
+        const st = view && view.iconStage;
+        const cam = view && view.app && view.app.camera;
+        if (!st || !cam) return;
+        const resolved = st.resolved && st.resolved !== 'auto' ? st.resolved : 'full';
+        const zoomBase = { portrait: 2.5, half: 1.8, close: 1.45, full: 1.05 }[resolved] || 1.05;
+        if (typeof cam.lookAt === 'function') cam.lookAt(st.cx, st.cz);
+        cam.azimuth = -Math.PI / 2;
+        cam.pitch = 35 * Math.PI / 180;
+        const zf = (st.eff && st.eff.zoom) || 1;
+        cam.zoomTarget = Math.max(0.5, Math.min(3, zoomBase * zf));
+        cam.zoom = cam.zoomTarget;
+        const sizeY = st.size ? st.size.y * (st.type === 'ship' ? 1 : this.ON_WORLD) * 2.1 : 20;
+        const frac = resolved === 'portrait' ? 0.72 : 0.45;
+        cam.lift = Math.max(0, st.topY + sizeY * frac);
+        if (typeof cam._apply === 'function') cam._apply();
+    },
+
+    clearIconStage(view) {
+        if (!view) return;
+        const locationView = view.app && view.app.location && view.app.location.view;
+        for (const node of view.iconNodes || []) {
+            try {
+                if (locationView && typeof World3D !== 'undefined' && node && node.getTotalVertices) {
+                    World3D.removeObject(locationView, node);
+                } else if (node) {
+                    node.dispose(false, false);
+                }
+            } catch (e) { /* already gone */ }
+        }
+        view.iconNodes = [];
+        view.iconStage = null;
+    },
+
     factionModel(view, faction, unitType, unitId, palette) {
         // The model of the unit itself, per the faction's smoly file; the old
         // per-type pair stays as the fallback. The army palette changes the

@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { unitPortrait, factionUnitModels, unitTypes, unitTiers, YAW_ADDS, portraitFraming, encodePng } from './fs-unit-icons.mjs';
+import { unitPortrait, factionUnitModels, unitTypes, portraitParams, encodePng } from './fs-unit-icons.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -111,9 +111,10 @@ function cellImage(key, yawDeg, usePng) {
     const spec = table[key.slice(0, slash)] && table[key.slice(0, slash)][key.slice(slash + 1)];
     if (!spec) return null;
     const type = types[key] || 'ground';
-    const yaw = (YAW_ADDS[key] || 0) + yawDeg * Math.PI / 180;
+    const P = portraitParams(key, type);
+    const yaw = P.yaw + yawDeg * Math.PI / 180;
     try {
-        const buf = unitPortrait(spec, type, yaw, portraitFraming(key, type), unitTiers()[key]);
+        const buf = unitPortrait(spec, type, yaw, P.framing, P.tier, P.zoom, P.tilt);
         return buf ? [buf, 96, 96] : null;
     } catch (e) { return null; }
 }

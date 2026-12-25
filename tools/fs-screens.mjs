@@ -126,7 +126,7 @@ ctx.UI = { root: null, get: () => null, def: () => ({}), init: nothing, add: not
 ctx.Store = { get: () => '', set: nothing, del: nothing };
 
 // Клиент и панель — те же файлы и тот же порядок, что в index.html.
-for (const file of ['js/CameraControl.js', 'js/fs/FSUnitIconData.js', 'js/fs/FSIcons.js', 'js/fs/FSModelLoaders.js', 'js/fs/FSView.js', 'js/fs/FSUI.js', 'js/fs/FSGame.js']) {
+for (const file of ['js/CameraControl.js', 'js/fs/FSUnitIconData.js', 'js/fs/FSUnitIconTuning.js', 'js/fs/FSIcons.js', 'js/fs/FSModelLoaders.js', 'js/fs/FSView.js', 'js/fs/FSUI.js', 'js/fs/FSGame.js']) {
     try {
         vm.runInContext(fs.readFileSync(path.join(ROOT, file), 'utf8'), ctx, { filename: file });
     } catch (e) {
@@ -6619,6 +6619,83 @@ screen('lobby-models-tuner-1', 'режим «Настройка моделей»
     }));
 });
 
+
+screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена одного юнита на планете, панель разворота/рамки/дистанции пишет черновик и экспортный JSON, очистка убирает сцену', () => {
+    return chipScene({}, ({ B, view }) => withAltUI(({ root }) => {
+        const app = view.app;
+        Object.assign(app.location, { width: 800, height: 600, terrain: { heightAt: () => 5 } });
+        const savedStore = ctx.Store, savedFactionModel = FS_VIEW.factionModel;
+        const originalTexture = B.DynamicTexture;
+        const noop = () => undefined;
+        FS_VIEW.factionModel = () => null;
+        B.DynamicTexture = class extends B.Texture {
+            constructor(name, size, sc) { super(null, sc); this.name = name; }
+            getContext() {
+                return {
+                    clearRect: noop, save: noop, restore: noop, translate: noop, rotate: noop, scale: noop,
+                    beginPath: noop, closePath: noop, arc: noop, clip: noop, quadraticCurveTo: noop,
+                    fillRect: noop, ellipse: noop, fill: noop, moveTo: noop, lineTo: noop,
+                    bezierCurveTo: noop, stroke: noop, strokeText: noop, fillText: noop, setLineDash: noop,
+                    measureText: t => ({ width: String(t).length * 18 }),
+                    createRadialGradient: () => ({ addColorStop: noop }),
+                    createLinearGradient: () => ({ addColorStop: noop }),
+                };
+            }
+            update() {}
+        };
+        const storeData = new Map();
+        ctx.Store = {
+            get: k => storeData.get(k) || null,
+            set: (k, v) => storeData.set(k, String(v)),
+            remove: k => storeData.delete(k),
+            getJSON: (k, fb) => { try { return storeData.has(k) ? JSON.parse(storeData.get(k)) : fb; } catch { return fb; } },
+        };
+        try {
+            const game = Object.create(FS_GAME.prototype);
+            Object.assign(game, {
+                app, view, room: 'ICON', name: 'Игрок', id: 'p1', publicId: 'p1',
+                faction: 'имперская-гвардия', ready: false, status: '', state: null,
+                lobby: { code: 'ICON', players: LOBBY_SEATS, factions: LOBBY_FACTIONS, started: false, host: 'p1', start: { ok: false, msg: '' } },
+                invites: [], palette: null, testMode: 'game', battle: { kind: 'ground', units: {}, cards: [] },
+                tuneSel: { faction: '', unit: '' }, tuneNote: '',
+                iconSel: { faction: '', unit: '' }, iconNote: '',
+                shareLink: () => 'http://localhost/?room=ICON',
+            });
+            game.showLobby();
+            const modeBtn = buttonsOf(root).find(b => textsOf(b).includes('Иконки юнитов'));
+            if (!modeBtn) return 'в лобби нет кнопки режима «Иконки юнитов»';
+            modeBtn.click();
+            if (game.testMode !== 'icons') return 'клик не переключил режим в icons';
+            if (!root.querySelector('.fs-icon-tuner')) return 'панель тюнера иконок не отрисована';
+            const holders = (view.iconNodes || []).filter(n => n && n.metadata && n.metadata.iconKey);
+            if (holders.length !== 1) return 'на сцене иконок не один юнит: ' + holders.length;
+            const planets = view.stageNodes.filter(n => n && /^fs-stage-world-/.test(n.name));
+            if (!planets.length) return 'под юнитом нет планеты сцены';
+            game.iconInfo().onFaction('имперская-гвардия');
+            game.iconInfo().onUnit('танки-леман-русс');
+            game.iconInfo().onChange({ yaw: 180, framing: 'full', zoom: 1.4 });
+            const eff = FS_VIEW.iconTuneFor('имперская-гвардия/танки-леман-русс');
+            if (eff.yaw !== 180 || eff.framing !== 'full' || eff.zoom !== 1.4) return 'черновик позы не записался: ' + JSON.stringify(eff);
+            if (eff.baseYaw !== 180) return 'базовый разворот из FSUnitIconTuning не подхватился: ' + eff.baseYaw;
+            const exp = FS_VIEW.iconTuneExport();
+            const entry = exp.units['имперская-гвардия/танки-леман-русс'];
+            if (!entry || entry.yaw !== 180 || entry.framing !== 'full' || entry.zoom !== 1.4) return 'экспорт не содержит правку: ' + JSON.stringify(exp);
+            if (!root.querySelector('.fs-icon-json')) return 'в панели нет поля JSON';
+            game.iconInfo().onReset('имперская-гвардия/танки-леман-русс');
+            if (FS_VIEW.iconTuneExport().units['имперская-гвардия/танки-леман-русс']) return 'сброс не убрал правку';
+            FS_VIEW.clearIconStage(view);
+            if (view.iconNodes.length !== 0 || view.iconStage) return 'сцена иконок не очистилась';
+            return true;
+        } finally {
+            FS_VIEW.clearIconStage(view);
+            FS_VIEW.clearModelStage(view);
+            B.DynamicTexture = originalTexture;
+            ctx.Store = savedStore;
+            FS_VIEW.factionModel = savedFactionModel;
+        }
+    }));
+});
+
 screen('planet-stage-1', 'режим «Все планеты»: сцена выстраивает каждый мир каталога как в игре и убирает всё при очистке', () => {
     return chipScene({}, ({ B, view }) => {
         const app = view.app;
@@ -7587,7 +7664,8 @@ screen('unit-icons-catalog-2', 'иконки отрядов — портреты
         const spec = models[f] && models[f][u];
         if (!spec) return key + ': модель не найдена в FACTION_UNIT_MODELS';
         const stored = FS_ICONS_SCREENS.shape(FS_ICONS_SCREENS.unitIcon(f, u)).model;
-        const portrait = UNIT_ICON_GEN.unitPortrait(spec, types[key] || 'ground', UNIT_ICON_GEN.YAW_ADDS[key] || 0, UNIT_ICON_GEN.portraitFraming(key, types[key] || 'ground'), UNIT_ICON_GEN.unitTiers()[key]);
+        const P = UNIT_ICON_GEN.portraitParams(key, types[key] || 'ground');
+        const portrait = UNIT_ICON_GEN.unitPortrait(spec, types[key] || 'ground', P.yaw, P.framing, P.tier, P.zoom, P.tilt);
         if (!portrait || !stored) return key + ': модель или её портрет не читается';
         const fresh = UNIT_ICON_GEN.encodePng(portrait, 96, 96);
         const onDisk = fs.readFileSync(path.join(ROOT, stored.img));
