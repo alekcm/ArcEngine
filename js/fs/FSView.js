@@ -2888,8 +2888,10 @@ const FSView = {
                 ctx.beginPath(); ctx.arc(x, y, 90, 0, Math.PI * 2); ctx.fill();
             }
             // Naraka's own fire is painted by its signature at the eastern limb;
-            // every other volcanic world gets three winding flows of its own.
-            if (!profile || profile.motif !== 'lava-limb') {
+            // volcanic worlds get three winding flows of their own — except
+            // Barracha (ash field) and Tanvonne (crater field), whose surfaces
+            // read clean without lava rivers crossing them.
+            if (!profile || (profile.motif !== 'lava-limb' && profile.motif !== 'ash-vortex' && profile.motif !== 'crater-lava-field')) {
                 ctx.lineCap = 'round'; ctx.lineJoin = 'round';
                 for (let i = 0; i < 3; i++) {
                     // Each flow enters at one limb, bows wide across the disc

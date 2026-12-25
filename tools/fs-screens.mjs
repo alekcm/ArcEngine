@@ -7194,18 +7194,15 @@ screen('planet-paint-1', 'у планет есть разные устойчив
             // Линии от кратера не уходят тонкой струёй к какому-то краю диска.
             const streams = torrenNow.strokes.filter(p => p.pts.length >= 3 && boxOf(p).w < 60 && boxOf(p).h > 150);
             if (streams.length) return 'у Ан Торрен Туза остались линии от кратера: ' + streams.length;
-            // Вулканические потоки: от края до края, обоими концами на лимбе.
+            // Barracha и Tanvonne: лавовых рек через планету нет — только корка и кратеры.
+            const limbOf = q => Math.hypot(q[0] - R, q[1] - R) > R - 14;
             for (const name of ['Barracha', 'Tanvonne']) {
-                const flows = canvasOf(name).strokes.filter(p => p.pts.length >= 2);
-                const long = flows.filter(p => {
-                    const a = p.pts[0], b = p.pts[p.pts.length - 1];
-                    return Math.hypot(a[0] - R, a[1] - R) > R - 14 && Math.hypot(b[0] - R, b[1] - R) > R - 14
-                        && Math.hypot(a[0] - b[0], a[1] - b[1]) > R * 1.2;
-                });
-                if (long.length < 2) return 'у ' + name + ' потоки не огибают всю планету: ' + long.length;
+                const rivers = canvasOf(name).strokes.filter(p => p.pts.length === 2
+                    && limbOf(p.pts[0]) && limbOf(p.pts[1])
+                    && Math.hypot(p.pts[0][0] - p.pts[1][0], p.pts[0][1] - p.pts[1][1]) > R * 1.2);
+                if (rivers.length) return 'у ' + name + ' остались лавовые реки через всю планету: ' + rivers.length;
             }
             // Лавовые реки: русло от лимба до лимба с притоками, а не веер штрихов.
-            const limbOf = q => Math.hypot(q[0] - R, q[1] - R) > R - 14;
             for (const name of ['Ferricus', 'Fidis Alte']) {
                 const paths = canvasOf(name).strokes.filter(p => p.pts.length >= 3);
                 const main = paths.filter(p => p.pts.length >= 4
