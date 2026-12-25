@@ -92,7 +92,7 @@ function skillEffect(school, skill, level, balance = 'classic') {
             : 'На этом уровне навык не даёт добора в начале битвы';
     }
     if (skill === 'defense') {
-        return mage ? `Мудрость: максимум энергии — ${n}` : `Максимальный щит — ${n}`;
+        return mage ? 'Мудрость: максимум энергии — 4' : `Максимальный щит — ${n}`;
     }
     if (skill === 'alchemy') {
         const base = balance === 'alt' && mage ? `Зарядов алхимии (эликсиры и бомбы) за битву — ${n}` : balance === 'alt' ? `Зарядов использования (эликсиры и бомбы) за битву — ${n}` : `Эликсиров и бомб за битву — ${n}`;
@@ -117,7 +117,7 @@ function skillChip(school, skill, level, balance = 'classic') {
     const n = SKILL_VALUE[level] || 0;
     const mage = isMage({ school });
     if (skill === 'combat') return balance === 'alt' ? chip('hand', ALT_COMBAT_HAND[level]) : chip('draw', n);
-    if (skill === 'defense') return chip(mage ? 'wisdom' : 'shield', n);
+    if (skill === 'defense') return chip(mage ? 'wisdom' : 'shield', mage ? 4 : n);
     if (skill === 'alchemy') return chip(balance === 'alt' && mage ? 'alchemy' : 'elixir', n);
     return '';
 }

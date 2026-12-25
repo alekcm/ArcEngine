@@ -47,8 +47,8 @@ export function shuffle(state, arr) {
 export const player = (state, seat) => state.players[seat];
 export const skillVal = (p, s) => SKILL_VALUE[Math.max(0, Math.min(5, p.skills[s]))];
 export const maxShield = (state, p) => {
-    // «Чародеи» (p. 6): the energy of a mage is capped by Мудрость outside a battle, by 4 in it.
-    if (isMage(p) && inFight(state, p)) return 4;
+    // «Чародеи»: the energy of a mage is capped at 4 always (the Wisdom skill does not lower it).
+    if (isMage(p)) return 4;
     let d = p.skills.defense;
     if (state.fight && state.fight.seat === p.seat && state.fight.mon === 'MON-15' && !state.fight.noAbility && d < 5) d = Math.max(1, d - 1);
     return SKILL_VALUE[d];
