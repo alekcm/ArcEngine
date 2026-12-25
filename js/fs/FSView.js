@@ -94,7 +94,7 @@ const FS_PLANET_PROFILES = Object.freeze({
     'zul': fsPlanetRecipe('rocky','#4b4d4a','#d7d5ca','#958f83','#15171b','#92c5db','deep-craters',.53,.66,-.2),
     'zathra': fsPlanetRecipe('organic','#563c48','#c58c9c','#865467','#17101c','#62bfd4','eye-spiral',.52,.68,-.42),
     'fendris': fsPlanetRecipe('acid','#77743b','#d0c65d','#a6a04a','#25261c','#dce477','sulfur-storm',.54,.43,-.4),
-    'isthar': fsPlanetRecipe('ice','#60696c','#d8ddd4','#9ca7a4','#14191c','#74b7c5','equatorial-sea',.5,.51,.08),
+    'isthar': fsPlanetRecipe('ice','#60696c','#d8ddd4','#9ca7a4','#14191c','#74b7c5','solid-ice',.5,.51,.08),
     'carnac': fsPlanetRecipe('necronCity','#4c5940','#b0a176','#777d55','#15201e','#66d4bd','necropolis-rings',.69,.51,.12),
     'genesteal': fsPlanetRecipe('organic','#84764b','#c4b16c','#9b8751','#27231d','#bbd07a','boundary-vortex',.3,.28,-.28),
     'pyrrhia': fsPlanetRecipe('necron','#263c4b','#9ca9ad','#536772','#0a1720','#71dcd0','broken-machine-plates',.48,.47,.26),
