@@ -263,8 +263,15 @@ class AdvanceRules {
         if (!OrderContext.of(order).acts(seat)) return { ok: false, error: 'Сейчас ход другого игрока.' };
         const march = MarchPlan.of(order);
         const moves = cmd.moves || [];
-        // The order may limit the number of the units that move.
-        if (march.moveLimit && moves.length > march.moveLimit) {
+        // The order may limit the number of the units that move: the limit is of the
+        // whole order, so the units of the earlier marches count as well.
+        // A card that names a ground unit («Адептус Астрономика») speaks of the troops that
+        // march to a world: the ships of the first step are outside its limit and condition.
+        const groundCard = !!march.mustInclude;
+        const marched = groundCard
+            ? [].concat(...march.steps).filter(m => m.kind === 'ground').map(m => m.id) : march.moved;
+        const cardApplies = !groundCard || march.step === 'ground';
+        if (march.moveLimit && cardApplies && moves.length + marched.length > march.moveLimit) {
             return { ok: false, error: 'Можно переместить не больше ' + march.moveLimit + ' отрядов.' };
         }
         // «Мобилизированные охотники»: ONE unit for the whole extra advance,
@@ -273,9 +280,9 @@ class AdvanceRules {
             return { ok: false, error: 'Дополнительный приказ использует только 1 отряд.' };
         }
         // «… если хотя бы один из этих отрядов — Гвардеец» («Адептус Астрономика»).
-        if (march.mustInclude && moves.length) {
-            const ok = moves.some(m => {
-                const u = state.units.find(x => x.id === m.unit);
+        if (march.mustInclude && cardApplies && moves.length) {
+            const ok = moves.map(m => m.unit).concat(marched).some(id => {
+                const u = state.units.find(x => x.id === id);
                 const def = u ? this.engine.unitOf(state, u) : null;
                 return !!def && FS_EFFECTS.sameName(def.name, march.mustInclude);
             });
@@ -300,6 +307,8 @@ class AdvanceRules {
         // «перемещение из 1 области» («Департаменто муниторум»).
         const move = OrderMove.of(order);
         const src = new Set(plan.map(m => m.from + ':' + m.fromArea));
+        // The one area is of the whole order, not of one command.
+        for (const step of march.steps) for (const m of step) src.add(m.fromSystem + ':' + m.fromArea);
         if (!move.withinAreas(src.size)) {
             return { ok: false, error: 'Перемещение ограничено ' + move.areaLimit + ' областью.' };
         }
@@ -515,6 +524,7 @@ class AdvanceRules {
             march.removeMoved([m.id]);
         }
         if (last.some(m => m.usedVoid)) this.settleVoidAreas(order);
+        OrderMove.of(order).recountWays(march.steps, OrderContext.of(order).system);
         // The roll-back goes back a step of the order as well: a returned march of
         // the ships puts the player into the first step again, and the roads are
         // measured anew with the ships where they now stand. Without this the

@@ -507,7 +507,10 @@ class OperationsRules {
             if (!Question.of(state).answers(seat)) return { ok: false, error: 'Сейчас не ваш ход.' };
             const area = (cmd.answer || {}).area || (cmd.answer || {}).world || null;
             if (!area || !area.pos) return { ok: false, error: 'Укажите мир.' };
-            const gained = this.engine.gatherWorld(state, seat, area);
+            // Only a world the question offers pays: the answer comes from the network.
+            const offered = ((pending.question || {}).options || [])
+                .some(o => o.system === area.system && o.pos === area.pos);
+            const gained = offered ? this.engine.gatherWorld(state, seat, area) : null;
             if (!gained) return { ok: false, error: 'Это не мир активной системы.' };
             Question.of(state).close();
             return { ok: true };

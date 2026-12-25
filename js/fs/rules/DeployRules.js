@@ -634,7 +634,9 @@ class DeployRules {
             ? ' отводит отряд сверх вместимости области.'
             : ' отводит отряд союзника (' + state.players[owner].name + ') сверх вместимости области.'));
         const left = this.engine.unitsAt(state, entry.system, entry.pos).filter(u => teams.sameTeam(u.seat, seat)).length;
-        const cap = this.engine.capacity(state, entry.system, entry.pos);
+        // The capacity the excess was measured against: the order that raised it («Принудительная
+        // вербовка») is closed by now, and the player owes only what he was asked for.
+        const cap = Math.max(entry.cap || 0, this.engine.capacity(state, entry.system, entry.pos));
         queue.settle(seat, entry.system, entry.pos, left, cap);
         if (state.effectCombatTrimOwner !== undefined && !queue.any()) {
             const owner = state.effectCombatTrimOwner;

@@ -197,7 +197,11 @@ class GamePhase {
     nextTurn() {
         const count = this.count;
         if (!count) return this.turn;
-        this.state.turn = this.turn === null ? 0 : GamePhase.next(this.turn, count);
+        const players = this.state.players || [];
+        let seat = this.turn === null ? 0 : GamePhase.next(this.turn, count);
+        // An eliminated player no longer resolves any phase of the game.
+        for (let i = 0; i < count && players[seat] && players[seat].eliminated; i++) seat = GamePhase.next(seat, count);
+        this.state.turn = seat;
         return this.state.turn;
     }
 

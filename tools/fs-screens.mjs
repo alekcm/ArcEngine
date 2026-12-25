@@ -8129,7 +8129,7 @@ screen('question-rings-waiting-1', 'ожидающий игрок не види�
     return true;
 });
 
-screen('unit-chips-outside-combat-1', 'плашки существ работают вне боя: профиль и иконка отряда видны, выбор обновляется без изменения здоровья', () => {
+screen('unit-chips-outside-combat-1', 'плашки существ работают вне боя: профиль отряда виден, выбор обновляется без изменения здоровья', () => {
     // A selected plate stays readable without Alt: only the unselected layer
     // is hidden by default.
     const selRule = cssRules('js/fs/FSUI.css').find(([sel]) => sel === '.fs-unit-chip.is-selected');
@@ -8149,8 +8149,9 @@ screen('unit-chips-outside-combat-1', 'плашки существ работа�
             const item = view.unitChips.find(c => c.unitId === unit.id);
             if (!item) return 'у отряда ' + unit.id + ' нет плашки вне боя';
             const def = FS_RULES.unitOf(st, unit);
-            if (item.hp !== def.health || item.icon !== FS_ICONS_SCREENS.unitIcon(unit.faction, unit.unit, def)) {
-                return 'плашка вне боя показывает неверный профиль или иконку';
+            // The chip shows the dice instead of the portrait (combat-chip-1).
+            if (item.hp !== def.health || item.dice !== def.combat || item.morale !== def.morale) {
+                return 'плашка вне боя показывает неверный профиль: ' + JSON.stringify([item.dice, item.hp, item.morale]);
             }
         }
         scene.render(); // update the real camera matrices before projecting chips

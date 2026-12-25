@@ -162,6 +162,28 @@ class OrderMove {
         return this.order.waysUsed || [];
     }
 
+    /**
+     * A returned march gives its way back: the neighbours are counted again from
+     * the steps that still stand. Without this a player who took a march back
+     * could no longer come from any other system in the same order.
+     * @param {any[][]} steps the marches left on the undo stack
+     * @param {string} activeSystem
+     */
+    recountWays(steps, activeSystem) {
+        const ways = { ground: null, ship: null };
+        const used = new Set();
+        for (const step of steps || []) {
+            for (const m of step) {
+                if (m.fromSystem === activeSystem) continue;
+                ways[m.kind === 'ship' ? 'ship' : 'ground'] = m.fromSystem;
+                used.add(m.fromSystem);
+            }
+        }
+        if (this.order.ways) this.order.ways = ways;
+        if (this.order.waysUsed) this.order.waysUsed = [...used];
+        return this;
+    }
+
     noteWays(list) {
         this.order.waysUsed = [...new Set(this.waysUsed.concat(list || []))];
         return this.waysUsed;
