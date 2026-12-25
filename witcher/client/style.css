@@ -1148,7 +1148,8 @@ body.in-fight #players, body.in-fight #tools { display: none; }
 #fight .fart .fart-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 10px 6px; background: linear-gradient(transparent, #000d); color: #f3e7c9; font: 600 17px var(--serif); text-shadow: 0 1px 2px #000; }
 #fight .fart .fart-name small { font-size: 12px; color: var(--gold); }
 #fight .fbars { display: flex; flex-direction: column; gap: 6px; }
-#fight .fbar-row { display: flex; align-items: center; gap: 6px; }
+#fight .fbar-row { display: flex; align-items: center; gap: 6px; width: 100%; }
+#fight .fbars { align-self: stretch; width: 100%; }
 #fight .fbar-label { width: 66px; flex-shrink: 0; font-size: 12px; color: var(--dim); }
 #fight .fbar { position: relative; flex: 1; height: 22px; border-radius: 6px; background: #120d0a; border: 1px solid #5a4632; overflow: hidden; }
 #fight .fbar .fill { position: absolute; left: 0; top: 0; bottom: 0; }
