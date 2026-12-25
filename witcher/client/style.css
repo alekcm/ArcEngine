@@ -762,7 +762,6 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card.bigmon .bm-vuln { display: flex; gap: 7px; font-size: 11px; line-height: 1.25; align-items: flex-start; }
 .card.bigmon .bm-vuln i { font: 700 13px var(--serif); font-style: normal; color: #fff; background: #7a2f26; border-radius: 50%; min-width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; }
 .card.bigmon .bm-vuln.have { background: #fff4c8; border-radius: 6px; box-shadow: 0 0 0 2px #c9a34a; }
-.bigpair { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
 .card.special { --cw: 150px; --ch: 233px; border-color: #8a1f16; background: radial-gradient(circle at 50% 30%, #4a1a14, #160d0a); display: flex; flex-direction: column; align-items: center; padding: 8px 8px; gap: 4px; }
 .card.special .sp-num { font: 700 30px var(--serif); color: var(--gold2); text-shadow: 0 2px 6px #000; }
 .card.special .claws i { width: 5px; height: 26px; background: #d7473a; }
@@ -1180,8 +1179,9 @@ body.in-fight #players, body.in-fight #tools, body.in-fight #monsters { display:
 /* A hand-pick instruction stays readable over the last-attack card beside it. */
 #fight .crow .empty { position: relative; z-index: 7; background: #100b08e6; border-radius: 6px; padding: 4px 10px; }
 
-/* The two fighters: me in the lower left corner, the opponent over the whole height on the right.
-   Neither column scrolls: the art takes whatever height the text and the buttons leave. */
+/* The two fighters: me in the lower left corner, the opponent on the right. Neither column
+   scrolls: the art takes whatever height the text and the buttons leave. The opponent takes
+   at most half the height of the table. */
 #fight .fability { flex-shrink: 0; font-size: 13px; line-height: 1.35; color: #f0e4cf; }
 #fight .fability b { display: block; color: var(--gold2); font: 600 14px var(--serif); }
 #fight .fability.off { opacity: .5; text-decoration: line-through; }
@@ -1193,9 +1193,10 @@ body.in-fight #players, body.in-fight #tools, body.in-fight #monsters { display:
   /* The last attack stands beside the combo, not over it. */
   #fight .lastatk { position: static; transform: none; zoom: .8; flex-direction: column; }
   #fight .me { grid-column: 1 !important; grid-row: 1 / 4 !important; align-self: end; max-height: 100%; overflow: hidden; }
-  #fight .mon, #fight .mon.duel { grid-column: 3 !important; grid-row: 1 / 4 !important; align-self: stretch; max-height: none; overflow: hidden; }
+  #fight .mon, #fight .mon.duel { grid-column: 3 !important; grid-row: 1 / 4 !important; align-self: end; justify-self: end; max-height: 50vh; overflow: hidden; }
+  #fight .mon.duel { overflow: auto; }
   #fight .me .fart { flex: 0 1 clamp(160px, 34vh, 360px); height: auto; min-height: 64px; }
-  #fight .mon .fart, #fight .mon .fart.fart-mon { flex: 1 1 0; height: auto; min-height: 120px; }
+  #fight .mon .fart, #fight .mon .fart.fart-mon { flex: 1 1 0; height: auto; min-height: 90px; }
   #fight .me > :not(.fart), #fight .mon > :not(.fart) { flex-shrink: 0; }
   #fight .fbtns.two { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   #fight .fbtns.two .btn { padding: 4px 6px; font-size: 11.5px; line-height: 1.2; }

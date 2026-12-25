@@ -3,18 +3,17 @@
 // trophy abilities, fight log and the result screen.
 import { S, $, cmd, me, btn, toast } from './ctx.js';
 import { icon, traceToken } from './icons.js';
-import { actionCard, monsterCard, attackCard, mutagenCard, bigMonsterCard, bigMonsterBack, fightMonsterPortrait, specialCard, esc, trophyLabel, monsterText, artCss, elixirCard, bombCard } from './cards.js';
-import { BIG, nextText, ROMAN, vulnText } from '/shared/data/vuln-data.mjs';
+import { actionCard, monsterCard, monsterDetails, attackCard, mutagenCard, fightMonsterPortrait, specialCard, esc, trophyLabel, monsterText, artCss, elixirCard, bombCard } from './cards.js';
 import { restrictError } from '/shared/engine/vuln.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { bombOf } from '/shared/data/bombs-data.mjs';
-import { CARDS, MONSTER, POTION, ATTACK } from '/shared/engine/util.mjs';
+import { CARDS, MONSTER, POTION } from '/shared/engine/util.mjs';
 import { SCHOOLS, SPEC_TABLE, SKILL_VALUE, trailOn, isMage, potionName, mutagenName, elixirCategory, mutagenCategory } from '/shared/data/rules-data.mjs';
 import { linkIndex, comboTotals, comboError, bloodFx, wlinkIndex } from '/shared/engine/fight.mjs';
 import { onceOf } from '/shared/engine/duel.mjs';
 import { COLOR_SHORT } from '/shared/data/rules-data.mjs';
 import { sfx } from './sound.js';
-import { openViewer, undoButton, undoClick } from './hud.js';
+import { openViewer, undoButton, undoClick, openMonsterCard } from './hud.js';
 import { schoolInfoHtml } from './character-info.js';
 import { fbar, fartHtml, lifeMaxOf, armMax } from './fightbars.js';
 
@@ -66,13 +65,6 @@ const mutOpts = () => ({ mutOff: S.ui.mutOff || [], mut8: S.ui.mut8 || 'dmg' });
  *  colour) or the index of the card joined by the blood link. */
 const bloodAt = () => (typeof S.ui.blood === 'number' && S.ui.blood < (S.ui.combo || []).length) ? S.ui.blood : null;
 
-/** Number of the special attack the last monster card triggered (a special card or a legendary «N-я особая атака» side). */
-function spN(la) {
-    if (!la) return null;
-    if (la.n) return la.n;
-    const a = ATTACK[la.id], side = a && la.type && a[la.type];
-    return side && side.k === 'special' ? side.n : null;
-}
 export function renderFight() {
     const v = S.view, el = $('fight');
     const f = v && v.fight;
@@ -245,10 +237,16 @@ export function renderFight() {
     };
     const monCard = el.querySelector('#fMonCard');
     if (monCard && !duel) {
+        // The global table's monster window (the same viewer), not a fight-only card pair.
         const showMonster = () => {
-            const face = bigMonsterCard(f.mon, { life: f.lifeCount, dice: f.dice, disabled: f.vt?.ign || [], hi: f.stage !== 'witcher' ? spN(f.lastAttack) : null });
-            const back = BIG[f.mon]?.vulns?.length ? bigMonsterBack(f.mon, { have: f.vt?.ns || [] }) : '';
-            openViewer(`${m.name} — подробная карта`, `<div class="bigpair">${face}${back}</div>`);
+            if (f.legend) { openMonsterCard('legend'); return; }
+            if (f.mon === 'DAGON') { openMonsterCard('dagon'); return; }
+            if (f.slot != null && v.slots && v.slots[f.slot] && v.slots[f.slot].mon) { openMonsterCard('regular', f.slot); return; }
+            // Memory and Skellige-hunt monsters live outside the continent slots (their
+            // fight carries no vulnerability tokens); the same viewer shows them statically.
+            // «joker» (the Dagon location) is not a continent terrain.
+            const ter = f.terrain && f.terrain !== 'joker' ? f.terrain : null;
+            openViewer(`${m.name} — подробная карта`, monsterDetails(f.mon, { owner: p, terrain: ter }) || monsterCard(f.mon, { big: true, trophy: true, owner: p }), 'monster-viewer');
         };
         monCard.onclick = showMonster;
         monCard.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showMonster(); } };
