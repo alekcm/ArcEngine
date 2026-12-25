@@ -2,8 +2,7 @@
 """Pre-cut the distant continents into display pieces, one per node.
 
 Reads js/eu/EUAtlasData.js and the node dump from tools/eu-distant-nodes.mjs,
-then writes two display layers back into the atlas (every side: 1444, 1618
-and the Asian Continent board `eastern-asia`):
+then writes two display layers back into the atlas (both sides):
 
   distantPieces[name]  — the land a settled node colours: the Voronoi region
                          of the node together with its half of every road out
@@ -225,20 +224,32 @@ def main():
             board_data[board] = geometry_data(theatre, min_area=100.0)
         return pieces, board_data
 
-    for side, side_atlas in [('1444', atlas), ('1618', atlas['sides']['1618']),
-                             ('eastern-asia', atlas['sides']['eastern-asia'])]:
+    for side, side_atlas in [('1444', atlas), ('1618', atlas['sides']['1618'])]:
         info = dump[side]
         europe = unary_union([rings_to_geometry(side_atlas['areaTiles'][a]['rings'])
                               for a in info['europeAreas'] if a in side_atlas['areaTiles']])
         if not europe.is_valid:
             europe = europe.buffer(0)
-        # Every side cuts its own theatre from its own nodes and roads; the
-        # Asian Continent board's Yarkand/Tibet are ordinary nodes there.
-        pieces, board_data = compute(europe, info['nodes'], info.get('anchors', []), info['roads'])
+        # Baseline cut: the synthetic replacement Areas take no part, so the
+        # printed atlas stays exactly the pre-Asian-board partition.
+        base_nodes = [n for n in info['nodes'] if not n.get('synthetic')]
+        pieces, board_data = compute(europe, base_nodes, info.get('anchors', []), info['roads'])
         side_atlas['distantPieces'] = pieces
         side_atlas['distantBoards'] = board_data
         total = sum(len(t['v']) // 2 for t in pieces.values())
         print(f'{side}: {len(pieces)} pieces ({total} vertices), boards: {", ".join(sorted(board_data))}')
+        # Asian Continent board: re-cut the 1444 theatre with the
+        # replacement Areas and their roads. Only the synthetic Areas
+        # and neighbours whose cut changed enter the `asianPieces`
+        # overlay EUMap swaps in for Asian-scenario maps; the baseline
+        # pieces above stay byte-identical.
+        if side == '1444':
+            synthetic = {n['key'] for n in info['nodes'] if n.get('synthetic')}
+            if synthetic and info.get('asianRoads') is not None:
+                pieces2, _ = compute(europe, info['nodes'], info.get('anchors', []), info['asianRoads'])
+                overlay = {k: v for k, v in pieces2.items() if k in synthetic or v != pieces.get(k)}
+                atlas['asianPieces'] = overlay
+                print(f'1444 asian overlay: {len(overlay)} pieces ({", ".join(sorted(overlay))})')
 
     code = m.group(1) + json.dumps(atlas, ensure_ascii=False, separators=(',', ':')) + m.group(3)
     ATLAS.write_text(code)

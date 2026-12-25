@@ -6,6 +6,20 @@
 const EUMap = {
     WORLD_X: 12600,
     WORLD_Z: 8100,
+    // Scenario-printed replacement boards (DD "Asian Continent Map", S4-03)
+    // name Provinces the generated atlas never had: Yarkand and Tibet exist
+    // only in `asianBoardExtra`. Their anchors sit in the gaps between the
+    // printed neighbours (Samarkand/Balkh west, Chagatai east, Chengdu far
+    // east). Their land pieces are cut by the same generator as every other
+    // distant Area (tools/eu-distant-nodes.mjs + tools/make-eu-distant-
+    // pieces.py) and stored as the `asianPieces` overlay in EU_ATLAS;
+    // `build` swaps them (and the repartitioned neighbours) into a CLONED
+    // atlas, so the shared EU_ATLAS is never mutated. Callers must pass the
+    // game State (or a view carrying its opts) for these to appear.
+    SYNTHETIC_PROVINCE_ANCHORS: {
+        Yarkand: { area: 'YARKAND', x: 5030, z: 3060, labelX: 4985, labelZ: 2975, board: 'asia' },
+        Tibet: { area: 'TIBET', x: 6250, z: 2450, labelX: 6205, labelZ: 2365, board: 'asia' },
+    },
     // Longitude / latitude. North is +Z, matching the north-up camera.
     SEA_COORDS: {
         'northeastern atlantic': [-11.5, 56.5], 'north sea': [4, 57], 'doggerbank': [-0.2, 55.2],
@@ -355,14 +369,9 @@ const EUMap = {
         if (typeof EU_ATLAS === 'undefined') throw new Error('EUAtlasData.js must load before EUMap.js');
         const year = EUGeography.year(stateOrYear), snap = EUGeography.snapshot(stateOrYear);
         const scenarioId = stateOrYear && typeof stateOrYear === 'object' ? String(stateOrYear.opts?.scenario || '') : '';
-        // The side is the scenario's board (the Asian Continent map) or the
-        // printed year's side (1618); the 1444 side is the base atlas itself.
-        // Alternate sides share the immutable physical globe layers.
-        const board = EUGeography.scenarioRules(stateOrYear).board;
-        const sideKey = (board && EU_ATLAS.sides && EU_ATLAS.sides[board] && board)
-            || (year === 1444 ? null : String(year));
-        const side = sideKey ? EU_ATLAS.sides[sideKey] : EU_ATLAS;
-        let atlas = sideKey ? {
+        const side = year === 1444 ? EU_ATLAS : EU_ATLAS.sides[String(year)];
+        // Alternate board sides (1618) share the immutable physical globe layers.
+        let atlas = year === 1444 ? EU_ATLAS : {
             ...side,
             land: side.land || EU_ATLAS.land,
             coast: side.coast || EU_ATLAS.coast,
@@ -372,16 +381,16 @@ const EUMap = {
             islandBorders: side.islandBorders || EU_ATLAS.islandBorders,
             tradeNodes: side.tradeNodes || EU_ATLAS.tradeNodes,
             seaSlots: side.seaSlots || EU_ATLAS.seaSlots,
-        } : EU_ATLAS;
+        };
         const areas = snap.areas || [];
         const provs = snap.provinces || {};
-        const edges = EUGeography.edgesFor(stateOrYear).filter(e => e && e.from && e.to);
+        const edges = (EUGeography.book().edges || []).filter(e => e && e.from && e.to);
         const realms = {};
         const ownerOf = { ...(EU_DATA['holdings' + year] && EU_DATA['holdings' + year].provinces || {}) };
-        // The Asian board's Yarkand/Tibet carry their setup owner on the
-        // snapshot Province; the printed holdings have no entry for them.
-        // Base Provinces carry no such realm, so this only ever fills the
-        // third start map's own towns.
+        // Scenario replacement Provinces (the Asian board's Yarkand/Tibet)
+        // declare their setup owner on the snapshot Province; the printed
+        // holdings have no entry for them. Base Provinces carry no snapshot
+        // realm, so this only ever fills synthetic entries.
         for (const [name, p] of Object.entries(provs))
             if (!(name in ownerOf) && p && p.realm) ownerOf[name] = p.realm;
         for (const r of EU_DATA.realms.realms || []) {
@@ -395,6 +404,7 @@ const EUMap = {
             };
         }
         const provinceList = [], provinceByName = {}, areaByName = {}, areaPositionByName = {}, regionAnchors = {};
+        const syntheticAreas = new Set(), syntheticProvinces = new Set();
         for (const a of areas) {
             areaByName[a.name] = { name: a.name, provinces: a.provinces.slice(), region: a.region,
                 distant: !!a.distant, territory: a.territory || null, gold: !!a.gold,
@@ -402,7 +412,12 @@ const EUMap = {
             const list = [];
             for (const name of a.provinces || []) {
                 const p = provs[name];
-                const anchor = atlas.provinces[name];
+                let anchor = atlas.provinces[name];
+                if (!anchor && this.SYNTHETIC_PROVINCE_ANCHORS[name]) {
+                    anchor = this.SYNTHETIC_PROVINCE_ANCHORS[name];
+                    syntheticAreas.add(anchor.area);
+                    syntheticProvinces.add(name);
+                }
                 if (!p || !anchor) throw new Error('Atlas is missing province ' + name);
                 const rec = {
                     name, area: p.area, region: a.region,
@@ -410,6 +425,7 @@ const EUMap = {
                     owner: ownerOf[name] || null, tax: Number(p.tax) || 0,
                     size: p.size === 'large' ? 1 : 0, capital: !!p.capital, gold: !!p.gold,
                     port: !!(p.ports && p.ports.length), ports: (p.ports || []).map(String), religion: p.religion || a.religion || '', hre: !!p.hre,
+                    synthetic: syntheticProvinces.has(name),
                 };
                 provinceList.push(rec); provinceByName[name] = rec; list.push(rec);
             }
@@ -453,6 +469,26 @@ const EUMap = {
             if (!other) return null;
             return this.project(Number(other[1]), Number(other[2]));
         };
+        if (syntheticAreas.size) {
+            // The shared atlas stays untouched: this map alone carries the
+            // synthetic Areas' label anchors, outlines and land pieces.
+            // The pieces are a real repartition of the theatre (the
+            // generator's `asianPieces` overlay: the synthetic Areas plus
+            // every printed neighbour whose cut the Asian roads change).
+            const overlay = (typeof EU_ATLAS !== 'undefined' && EU_ATLAS.asianPieces) || {};
+            const areaLabels = { ...(atlas.areaLabels || {}) }, areaRings = { ...(atlas.areas || {}) },
+                pieces = { ...(atlas.distantPieces || {}) };
+            for (const area of syntheticAreas) {
+                const spec = Object.values(this.SYNTHETIC_PROVINCE_ANCHORS).find(s => s.area === area);
+                if (!overlay[area]) throw new Error('Asian board piece missing for ' + area + ' (EUAtlasData.asianPieces)');
+                areaLabels[area] = { x: spec.labelX, z: spec.labelZ, board: spec.board };
+            }
+            for (const [area, piece] of Object.entries(overlay)) {
+                pieces[area] = piece;
+                areaRings[area] = piece.rings;
+            }
+            atlas = { ...atlas, areaLabels, areas: areaRings, distantPieces: pieces };
+        }
         return { year, scenarioId, atlas, provinces: provinceList, provinceByName, areaByName, areaPositionByName, neighborsOf, seaPositionOf,
             realms, ownerOf, tokens: [], regionAnchors, bounds: { x: this.WORLD_X, z: this.WORLD_Z } };
     },

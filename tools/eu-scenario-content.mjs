@@ -67,11 +67,6 @@ export const HRE_ITALY_1444 = {
     offMapFlags: HRE_ITALY_FLAGS,
 };
 // Defying Destiny: Eastern Europe + Asian Continent 1444 board (dd-s4-03.md).
-// The board itself is the third start map — geography.json
-// `boards['eastern-asia']` carries Yarkand/Tibet as ordinary Areas with the
-// board's roads and setup owners, EU_ATLAS.sides['eastern-asia'] the display
-// side — so the rules here only SELECT that board and carry what the printed
-// page adds on top of it: closed Regions and the setup of its two new powers.
 export const ASIAN_EASTERN_1444 = {
     board: 'eastern-asia',
     closedRegions: ['Британия и Ирландия', 'Франция и Нидерланды', 'Иберия и Атлантические острова',
@@ -90,10 +85,19 @@ export const ASIAN_EASTERN_1444 = {
         'CENTRAL ATLANTIC', 'WESTERN MEDITERRANEAN', 'GULF OF LION', 'CENTRAL MEDITERRANEAN',
         'ADRIATIC SEA', 'NORTHWESTERN ATLANTIC', 'CARIBBEAN SEA', 'EASTERN PACIFIC',
         'SOUTHEASTERN PACIFIC', 'SOUTHWESTERN ATLANTIC', 'SOUTHEASTERN ATLANTIC', 'GREAT AUSTRALIAN BIGHT'],
-    asianSetup: {
-        vassals: { yarkand: 'chagatai' },
+    // Asian Continent 1444 replacement, EU4/Допчик/ddaeff23-f6bc-49e7-b6f5-61f65500ee18.webp.
+    asianBoardExtra: {
+        areas: ['YARKAND', 'TIBET'], vassals: { yarkand: 'chagatai' },
+        owners: { yarkand: 'yarkand', tibet: 'tsang' },
+        provinces: [
+            { name: 'Yarkand', area: 'YARKAND', size: 'small', tax: 1 },
+            { name: 'Tibet', area: 'TIBET', size: 'small', tax: 1 },
+        ],
         realms: [{ id: 'tsang', name: 'Tsang', boards: ['DC'], capitalArea: 'Tibet',
             capitalArea1444: 'Tibet', religion1444: null, tax1444: 1 }],
+        addEdges: [['YARKAND', 'KAZAKHSTAN'], ['YARKAND', 'SAMARKAND'], ['YARKAND', 'BALKH'],
+            ['YARKAND', 'CHAGATAI'], ['YARKAND', 'TIBET'], ['TIBET', 'CHAGATAI'], ['TIBET', 'CHENGDU']],
+        removeEdges: [['SAMARKAND', 'CHAGATAI']],
     },
 };
 const DD_BASE = {
