@@ -872,20 +872,15 @@ const FSView = {
                 ctx.fillStyle = g; ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
             });
         };
-        // A faint galactic band runs diagonally across the whole sky: soft
-        // overlapping patches, too wide and dim to read as a pattern.
-        for (let i = 0; i < 52; i++) {
-            const t = i / 51;
-            const x = SIZE * (0.06 + 0.88 * t) + (rand() - .5) * 300;
-            const y = SIZE * (0.84 - 0.68 * t) + (rand() - .5) * 300;
-            nebula(x, y, 200 + rand() * 340, '120,140,180', .05 + rand() * .05);
-        }
-        // Layered, soft nebulae scattered over the sky; the restrained
-        // palette leaves the system tiles as the focal point.
+        // Scattered soft nebulae with no alignment between them: any
+        // structured motif (a diagonal band, a row of clouds) repeats
+        // visibly when the sky tiles 3x3, so the painting stays a
+        // structureless random field at every scale.
         const nebulaColors = ['26,76,127', '71,30,105', '16,108,120', '114,49,52', '38,64,120', '70,52,110'];
-        for (let i = 0; i < 26; i++) {
-            nebula(rand() * SIZE, rand() * SIZE, 260 + rand() * 480,
-                nebulaColors[i % nebulaColors.length], .13 + rand() * .11);
+        for (let i = 0; i < 16; i++) {
+            const big = i < 5;
+            nebula(rand() * SIZE, rand() * SIZE, big ? 620 + rand() * 280 : 300 + rand() * 380,
+                nebulaColors[i % nebulaColors.length], big ? .06 + rand() * .04 : .09 + rand() * .08);
         }
         // The star dust of the whole sky at once. Density matches the old
         // small tile (about one star per 460 square texels) so the sky does
@@ -899,18 +894,12 @@ const FSView = {
                 ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
             });
         }
-        for (let i = 0; i < 220; i++) {
-            const x = rand() * SIZE, y = rand() * SIZE, r = 1.6 + rand() * 1.3;
-            ctx.globalAlpha = 0.6 + rand() * 0.4;
+        for (let i = 0; i < 260; i++) {
+            const x = rand() * SIZE, y = rand() * SIZE, r = 1.5 + rand() * 1.2;
+            ctx.globalAlpha = 0.5 + rand() * 0.45;
             ctx.fillStyle = rand() > 0.8 ? '#ffe3b0' : '#cfe4ff';
-            wrapped(x, y, 12, (cx, cy) => {
+            wrapped(x, y, 8, (cx, cy) => {
                 ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-                ctx.globalAlpha *= 0.4; ctx.strokeStyle = '#b9d5ff'; ctx.lineWidth = .7;
-                ctx.beginPath();
-                ctx.moveTo(cx - r * 3.2, cy); ctx.lineTo(cx + r * 3.2, cy);
-                ctx.moveTo(cx, cy - r * 3.2); ctx.lineTo(cx, cy + r * 3.2);
-                ctx.stroke();
-                ctx.globalAlpha /= 0.4;
             });
         }
         ctx.globalAlpha = 1;
