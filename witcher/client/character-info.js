@@ -4,7 +4,7 @@
 // is drawn in the cell itself as icons and numbers — no hovering needed; the cursor
 // tooltip only reminds what the numbers mean. The specialization ability is described
 // once, in the header; each level cell shows only its own numbers.
-import { SCHOOLS, SKILLS, skillName, SPEC_TABLE, SKILL_VALUE, LEVEL_DRAW, isMage } from '/shared/data/rules-data.mjs';
+import { SCHOOLS, SKILLS, skillName, SPEC_TABLE, SKILL_VALUE, LEVEL_DRAW, isMage, BALANCES } from '/shared/data/rules-data.mjs';
 import { SKILLTROPHIES } from '/shared/data/gen-data.mjs';
 import { MAGES } from '/shared/data/mages-data.mjs';
 import { esc } from './cards.js';
@@ -181,7 +181,7 @@ export function schoolInfoHtml(school, { skills = null, level = null, balance = 
     const levelColumn = `<div class="skill-col level-col"><h5>Уровень</h5>${levelCells}</div>`;
     const ability = schoolAbility(school, balance);
     return `<div class="char-sheet" style="--char:${sc.color}">
-        <header><span class="char-mark"></span><div><h3>${esc(sc.hero)} · ${esc(sc.school)}</h3>${level != null ? `<span class="char-level">ур. <b>${level}</b></span>` : ''}</div></header>
+        <header><span class="char-mark"></span><div><h3>${esc(sc.hero)} · ${esc(sc.school)}</h3>${level != null ? `<span class="char-level">ур. <b>${level}</b></span>` : ''}<span class="char-balance">${esc(BALANCES[balance === 'alt' ? 'alt' : 'classic'].name)}</span></div></header>
         ${ability ? `<section class="char-ability"><h4>Способность школы</h4><p>${esc(ability).replace(/\n/g, '<br>')}</p></section>` : ''}
         <section><h4>Навыки — уровни V → I</h4><div class="skill-grid">${levelColumn}${columns}</div></section>
     </div>`;

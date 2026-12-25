@@ -1113,3 +1113,5 @@ body.tutorial-on #terrain-editor { display: none; }
 .monster-details .md-vulns .md-note { margin: 8px 0 0; color: #d4c7b5; font-size: 13px; }
 .monster-details .md-vulns article.md-gift, .monster-details .md-vulns article.md-armor, .monster-details .md-vulns article.md-ruins { opacity: 1; }
 .monster-details .md-vulns article.md-gift.taken { opacity: .48; }
+/* The balance the sheet's hints follow, named under the hero's school. */
+.char-balance { display: block; margin-top: 3px; font: 600 12px var(--serif); color: var(--gold2); letter-spacing: .3px; }
