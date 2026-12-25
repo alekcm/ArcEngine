@@ -523,10 +523,10 @@ const EUBoardLabels = {
                         const radius = overview ? overview.radius * distantScale(overview) : (w._cityRadii[rec.province] || 16);
                         const size = radius * (rec.capital ? .7 : rec.major ? .67 : .62);
                         const roof = (overview ? 46 : 37) + size * 2.1;
-                        // Vassal towns show the suzerain's coat alone: the
-                        // overlord shield over the city, no small vassal
-                        // shield beneath it, ever (also for a vassal town
-                        // whose own row owner is hidden by closed land).
+                        // A vassal town flies the suzerain's big coat with the
+                        // vassal's own small shield beneath it (shieldPair
+                        // never repeats a coat; also for a vassal town whose
+                        // own row owner is hidden by closed land).
                         const pairOwner = rec.owner || (statusPair && (statusPair.overlord || statusPair.vassalRealm)) || null;
                         const pair = typeof EUPresentation.shieldPair === 'function'
                             ? EUPresentation.shieldPair(pairOwner, rec.status)
@@ -536,6 +536,8 @@ const EUBoardLabels = {
                     const centerY = roof + shieldSize * .12;
                     addCityShield(rec, pair.big, shieldSize, centerY, radius*.16,
                         {kind:'realm',id:pair.big});
+                    if (pair.small) addCityShield(rec, pair.small, shieldSize*.43,
+                        centerY-shieldSize*.40, radius*.30, {kind:'realm',id:pair.small}, shieldSize*.40);
 
                 }
             }
