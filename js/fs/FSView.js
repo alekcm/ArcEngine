@@ -887,7 +887,7 @@ const FSView = {
         // stars carry cross spikes.
         for (let i = 0; i < 9000; i++) {
             const x = rand() * SIZE, y = rand() * SIZE, r = 0.6 + rand() * 1.2;
-            ctx.globalAlpha = 0.35 + rand() * 0.6;
+            ctx.globalAlpha = 0.16 + rand() * 0.34;
             ctx.fillStyle = rand() > 0.9 ? '#ffd9a0' : (rand() > 0.82 ? '#9ddfff' : '#d9e7ff');
             wrapped(x, y, 8, (cx, cy) => {
                 ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
@@ -895,7 +895,7 @@ const FSView = {
         }
         for (let i = 0; i < 260; i++) {
             const x = rand() * SIZE, y = rand() * SIZE, r = 1.5 + rand() * 1.2;
-            ctx.globalAlpha = 0.5 + rand() * 0.45;
+            ctx.globalAlpha = 0.28 + rand() * 0.32;
             ctx.fillStyle = rand() > 0.8 ? '#ffe3b0' : '#cfe4ff';
             wrapped(x, y, 8, (cx, cy) => {
                 ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
