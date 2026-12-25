@@ -303,7 +303,7 @@ const RIM = [248, 240, 222];
  * shoulders of a standing figure, the whole of a vehicle, monster or ship.
  * @param {{verts: number[][], tris: number[][]}} model
  */
-export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto', tier = 1, zoom = 1, tilt = 0) {
+export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto', tier = 1, zoom = 1, tilt = 0, panY = 0) {
     if (!rawModel || rawModel.verts.length < 3 || !rawModel.tris.length) return null;
     const ship = unitType === 'ship';
     let model = stripBase(rawModel);
@@ -404,6 +404,13 @@ export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto',
         wv0 = cv - side / 2; wv1 = cv + side / 2;
         span = side;
     }
+    // The tuner's vertical shift: the camera rig rises or sinks and the
+    // subject slides down or up in the frame. panY is a fraction of the
+    // frame side — positive lifts the camera, so the figure drops.
+    if (panY && Number.isFinite(panY)) {
+        const dy = panY * span;
+        wv0 += dy; wv1 += dy;
+    }
     const S = (PORTRAIT * SS) / span;
     const ou = (PORTRAIT * SS) / 2 - ((wu0 + wu1) / 2) * S;
     const ov = (PORTRAIT * SS) / 2 + ((wv0 + wv1) / 2) * S;
@@ -480,11 +487,11 @@ export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto',
 }
 
 /** The finished portrait of one unit model by its [folder, file] pair. */
-export function unitPortrait(spec, unitType, yawAdd = 0, framing = 'auto', tier = 1, zoom = 1, tilt = 0) {
+export function unitPortrait(spec, unitType, yawAdd = 0, framing = 'auto', tier = 1, zoom = 1, tilt = 0, panY = 0) {
     const [folder, file] = spec;
     const model = loadModel(path.join(ROOT, folder, file));
     if (!model) return null;
-    return renderPortrait(model, unitType, yawAdd, framing, tier, zoom, tilt);
+    return renderPortrait(model, unitType, yawAdd, framing, tier, zoom, tilt, panY);
 }
 
 // Units whose model file is authored facing away from the viewer, or in
@@ -662,6 +669,7 @@ export function portraitParams(key, unitType) {
         tier: p.tier,
         zoom: Number.isFinite(o.zoom) && o.zoom > 0 ? o.zoom : 1,
         tilt: Number.isFinite(o.tilt) ? o.tilt : 0,
+        panY: Number.isFinite(o.panY) ? o.panY : 0,
     };
 }
 
@@ -676,7 +684,7 @@ export function generateAll() {
             const unitType = types[factionId + '/' + unitId] || 'ground';
             let portrait = null;
             const P = portraitParams(factionId + '/' + unitId, unitType);
-            try { portrait = unitPortrait(spec, unitType, P.yaw, P.framing, P.tier, P.zoom, P.tilt); } catch (e) { portrait = null; }
+            try { portrait = unitPortrait(spec, unitType, P.yaw, P.framing, P.tier, P.zoom, P.tilt, P.panY); } catch (e) { portrait = null; }
             if (portrait) portrait = applyFrameMask(portrait, shapeFor(unitType, P.tier));
             if (!portrait) { missing.push(factionId + '/' + unitId + ' (' + spec[1] + ')'); continue; }
             out[factionId + '/' + unitId] = { src: spec[1], img: portraitFile(factionId, unitId).split(path.sep).join('/'), portrait };

@@ -243,6 +243,7 @@ function renderPortrait(rawModel, opts) {
         const framing = opts.framing || 'auto';
         const zoom = opts.zoom || 1;
         const tilt = opts.tilt || 0;
+        const panY = opts.panY || 0;
     if (!rawModel || rawModel.verts.length < 3 || !rawModel.tris.length) return null;
 
     let model = stripBase(rawModel);
@@ -342,6 +343,13 @@ function renderPortrait(rawModel, opts) {
         wu0 = cu - side / 2; wu1 = cu + side / 2;
         wv0 = cv - side / 2; wv1 = cv + side / 2;
         span = side;
+    }
+    // The tuner's vertical shift: the camera rig rises or sinks and the
+    // subject slides down or up in the frame. panY is a fraction of the
+    // frame side — positive lifts the camera, so the figure drops.
+    if (panY && Number.isFinite(panY)) {
+        const dy = panY * span;
+        wv0 += dy; wv1 += dy;
     }
     const S = (PORTRAIT * SS) / span;
     const ou = (PORTRAIT * SS) / 2 - ((wu0 + wu1) / 2) * S;

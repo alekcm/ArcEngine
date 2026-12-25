@@ -619,6 +619,7 @@ class FSGame {
                 framing: eff.framing,
                 zoom: eff.zoom,
                 tilt: eff.tilt,
+                panY: eff.panY || 0,
             });
             if (p && typeof p.then === 'function') p.then(done, () => done(null));
             else done(p || null);
@@ -669,7 +670,7 @@ class FSGame {
         const factionId = this.iconFaction();
         const def = this.iconUnit();
         const key = def ? factionId + '/' + def.id : '';
-        const eff = key ? FSView.iconTuneFor(key) : { baseYaw: 0, baseFraming: 'auto', tier: 1, yaw: 0, framing: 'auto', zoom: 1, tilt: 0 };
+        const eff = key ? FSView.iconTuneFor(key) : { baseYaw: 0, baseFraming: 'auto', tier: 1, yaw: 0, framing: 'auto', zoom: 1, tilt: 0, panY: 0 };
         const draft = FSView.iconDraftAll();
         const entries = Object.keys(draft).sort().map(k => {
             const slash = k.indexOf('/');
@@ -699,7 +700,7 @@ class FSGame {
             img: def ? def.img : '',
             shape: eff.shape || '',
             finalImg: (this._iconFinalKey === key ? (this._iconFinalUrl || '') : ''),
-            eff: { yaw: eff.yaw, framing: eff.framing, zoom: eff.zoom, tilt: eff.tilt },
+            eff: { yaw: eff.yaw, framing: eff.framing, zoom: eff.zoom, tilt: eff.tilt, panY: eff.panY || 0 },
             base: { yaw: eff.baseYaw, framing: eff.baseFraming },
             note: this.iconNote || '',
             jsonText: JSON.stringify(FSView.iconTuneExport(), null, 1),

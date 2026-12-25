@@ -6673,9 +6673,9 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
             if (!planets.length) return 'под юнитом нет планеты сцены';
             game.iconInfo().onFaction('имперская-гвардия');
             game.iconInfo().onUnit('танки-леман-русс');
-            game.iconInfo().onChange({ yaw: 180, framing: 'full', zoom: 1.4 });
+            game.iconInfo().onChange({ yaw: 180, framing: 'full', zoom: 1.4, panY: 0.3 });
             const eff = FS_VIEW.iconTuneFor('имперская-гвардия/танки-леман-русс');
-            if (eff.yaw !== 180 || eff.framing !== 'full' || eff.zoom !== 1.4) return 'черновик позы не записался: ' + JSON.stringify(eff);
+            if (eff.yaw !== 180 || eff.framing !== 'full' || eff.zoom !== 1.4 || eff.panY !== 0.3) return 'черновик позы не записался: ' + JSON.stringify(eff);
             if (eff.baseYaw !== 180) return 'базовый разворот из FSUnitIconTuning не подхватился: ' + eff.baseYaw;
             const shapeWant = { 'некроны/воины': 'circle', 'некроны/бессмертные': 'square', 'имперская-гвардия/танки-леман-русс': 'hexagon', 'некроны/ктан': 'cross', 'имперская-гвардия/крейсеры': 'tri-up', 'имперская-гвардия/линкоры': 'tri-down' };
             for (const [k, want] of Object.entries(shapeWant)) {
@@ -6683,9 +6683,10 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
                 if (got !== want) return 'рамка ' + k + ': ожидалась ' + want + ', получена ' + got;
             }
             if (!buttonsOf(root).some(b => textsOf(b).includes('Иконка как в финале'))) return 'в панели нет кнопки финальной иконки';
+            if (!textsOf(root).includes('Камера вверх/вниз')) return 'в панели нет ползунка «Камера вверх/вниз»';
             const exp = FS_VIEW.iconTuneExport();
             const entry = exp.units['имперская-гвардия/танки-леман-русс'];
-            if (!entry || entry.yaw !== 180 || entry.framing !== 'full' || entry.zoom !== 1.4) return 'экспорт не содержит правку: ' + JSON.stringify(exp);
+            if (!entry || entry.yaw !== 180 || entry.framing !== 'full' || entry.zoom !== 1.4 || entry.panY !== 0.3) return 'экспорт не содержит правку: ' + JSON.stringify(exp);
             if (!root.querySelector('.fs-icon-preview')) return 'в панели нет живого превью иконки';
             if (!root.querySelector('.fs-icon-json')) return 'в панели нет поля JSON';
             game.iconInfo().onReset('имперская-гвардия/танки-леман-русс');

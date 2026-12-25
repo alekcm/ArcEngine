@@ -4213,6 +4213,7 @@ const FSView = {
             framing: draft.framing || base.framing || 'auto',
             zoom: Number.isFinite(draft.zoom) && draft.zoom > 0 ? draft.zoom : 1,
             tilt: Number.isFinite(draft.tilt) ? draft.tilt : 0,
+            panY: Number.isFinite(draft.panY) ? draft.panY : 0,
             shape: base.shape || '',
         };
     },
@@ -4229,6 +4230,7 @@ const FSView = {
             if (!next.framing || next.framing === 'auto') delete next.framing;
             if (!next.zoom || next.zoom === 1) delete next.zoom;
             if (!next.tilt) delete next.tilt;
+            if (!next.panY) delete next.panY;
             if (Object.keys(next).length) all[key] = next; else delete all[key];
         }
         if (!Object.keys(all).length) Store.remove(this.ICON_TUNE_STORE);
@@ -4334,6 +4336,7 @@ const FSView = {
         cam.pitch = elDeg * Math.PI / 180;
         const scl = st.scl || 1;
         let zoom = null;
+        let panShift = 0;
         let aimFrac = resolved === 'portrait' ? 0.72 : 0.45;
         if (st.size) {
             const s = st.size;
@@ -4358,6 +4361,10 @@ const FSView = {
             }
             const clientH = (cam.view && cam.view.world && cam.view.world.canvas && cam.view.world.canvas.clientHeight) || 600;
             zoom = clientH * (eff.zoom || 1) / Math.max(span, 1e-6);
+            // The vertical shift: the whole camera rig rises or sinks by a
+            // fraction of the frame side, so the figure slides in the crop
+            // exactly as the portrait window slides in the generator.
+            if (eff.panY) panShift = eff.panY * span / (eff.zoom || 1);
         }
         if (zoom === null || !Number.isFinite(zoom)) {
             const zoomBase = { portrait: 2.5, half: 1.8, close: 1.45, full: 1.05 }[resolved] || 1.05;
@@ -4367,7 +4374,7 @@ const FSView = {
         cam.zoom = cam.zoomTarget;
         const sizeY = st.size ? st.size.y * scl : 20;
         const hover = st.type === 'ship' ? 20 : 0;
-        const aimY = st.topY + hover + sizeY * aimFrac;
+        const aimY = st.topY + hover + sizeY * aimFrac + panShift;
         let groundH = 0;
         try { groundH = view.app.location.terrain.heightAt(st.cx, st.cz); } catch (e) { groundH = 0; }
         cam.lift = Math.max(0, aimY - groundH);

@@ -2495,7 +2495,7 @@ const FSUI = {
         const box = this.el('div', 'fs-tuner fs-icon-tuner');
         box.append(this.el('div', 'fs-eyebrow', 'Иконки юнитов — как стоят перед камерой'));
         box.append(this.el('div', 'fs-tune-shared',
-            'Миниатюра стоит точно как на портрете — те же разворот, наклон, дистанция и обрезка, а ниже живой кадр иконки. ' +
+            'Миниатюра стоит точно как на портрете — те же разворот, наклон, камера вверх/вниз, дистанция и обрезка, а ниже живой кадр иконки. ' +
             'Настройте позу, скачайте файл внизу и пришлите его — портреты пересниму по нему.'));
         const pickers = this.el('div', 'fs-tune-pickers');
         const selF = this.el('select', 'fs-tune-select');
@@ -2556,7 +2556,7 @@ const FSUI = {
             row.append(input, num);
             return row;
         };
-        const eff = t.eff || { yaw: 0, framing: 'auto', zoom: 1, tilt: 0 };
+        const eff = t.eff || { yaw: 0, framing: 'auto', zoom: 1, tilt: 0, panY: 0 };
         box.append(slider('Разворот', 'ui.next', -180, 180, 5, eff.yaw || 0,
             v => (v > 0 ? '+' : '') + v + '°',
             (v, done) => (done ? t.onChange : t.onPreview) && (done ? t.onChange : t.onPreview)({ yaw: v })));
@@ -2566,6 +2566,9 @@ const FSUI = {
         box.append(slider('Наклон камеры', 'mark.world', -25, 25, 1, eff.tilt || 0,
             v => (v > 0 ? '+' : '') + v + '°',
             (v, done) => (done ? t.onChange : t.onPreview) && (done ? t.onChange : t.onPreview)({ tilt: v })));
+        box.append(slider('Камера вверх/вниз', 'ui.up', -60, 60, 2, Math.round((eff.panY || 0) * 100),
+            v => (v > 0 ? '+' : '') + v + '%',
+            (v, done) => (done ? t.onChange : t.onPreview) && (done ? t.onChange : t.onPreview)({ panY: v / 100 })));
         const frameRow = this.el('label', 'fs-tune-row');
         frameRow.append(this.iconEl('ui.card', 'fs-tune-ico'), this.el('span', 'fs-tune-label', 'Рамка'));
         const selFrame = this.el('select', 'fs-tune-select');
