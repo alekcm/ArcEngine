@@ -1952,6 +1952,12 @@ const EUWorld3D = {
         const radius = ov && ov.visible ? ov.radius : (this._cityRadii[p.name] || 16);
         const status = label.status || {};
         const entries = [];
+        // The vassal mark: the vassal realm's coat in a round medallion on the
+        // disc (never a small rectangular shield hanging under the banner).
+        const pair = typeof EUPresentation.shieldPair === 'function'
+            ? EUPresentation.shieldPair(label.owner || (status && (status.overlord || status.vassalRealm)) || null, status)
+            : null;
+        if (pair && pair.small) entries.push({ kind: 'vassal', realm: pair.small });
         if (status.ally) entries.push({ kind: status.allyKind === 'marriage' ? 'marriage' : 'ally', realm: status.ally });
         if (p.gold) entries.push({ kind: 'gold' });
         if (status.nprManpower) entries.push({ kind: 'manpower' });
@@ -2239,16 +2245,16 @@ const EUWorld3D = {
             if (status.overlord) parts.push(`<i class="cb cb-vassal" style="--bc:${P.esc(this.colorForRealm(status.overlord))}" title="${P.esc(this._t('info.overlord', 'Сюзерен'))}: ${P.esc(P.realm(status.overlord))}">♛</i>`);
             if (status.ally) parts.push(`<i class="cb cb-ally${status.allyMine ? ' mine' : ''}" data-city-realm="${P.esc(status.ally)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(status.ally))}" style="--bc:${P.esc(this.colorForRealm(status.ally))}" title="${P.esc(this._t('info.allies', 'Союзник'))}: ${P.esc(P.realm(status.ally))}">★</i>`);
         }
-        // A vassal town carries the suzerain's big coat with the vassal's own
-        // small shield beneath it (shieldPair never repeats a coat).
+        // A vassal town: the suzerain's coat is the 3D banner over the city, so
+        // the label carries just the vassal's round medallion badge.
         const pair = typeof P.shieldPair === 'function' ? P.shieldPair(owner, status) : { big: owner, small: null };
-        const authority = pair.big && pair.small
-            ? `<span class="city-authority"><span class="city-coat" data-city-realm="${P.esc(pair.big)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(pair.big))}">${P.shield(pair.big, 'city-shield')}</span><span class="city-vassal" data-city-realm="${P.esc(pair.small)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(pair.small))}">${P.shield(pair.small, 'city-vassal-shield')}</span></span>` : '';
-        const coat = !authority && owner && typeof P.shield === 'function' ? `<span class="city-coat" data-city-realm="${P.esc(owner)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(owner))}">${P.shield(owner, 'city-shield')}</span>` : '';
+        const vassalBadge = pair.big && pair.small
+            ? `<span class="city-vassal" data-city-realm="${P.esc(pair.small)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(pair.small))}">${P.shield(pair.small, 'city-vassal-shield')}</span>` : '';
+        const coat = !vassalBadge && owner && typeof P.shield === 'function' ? `<span class="city-coat" data-city-realm="${P.esc(owner)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(owner))}">${P.shield(owner, 'city-shield')}</span>` : '';
         // The harbour is a token set into the town disc on the board (see
         // _buildPortToken); the label carries no port icon.
-        el.innerHTML = `${authority || coat}<span class="city-name">${P.esc(name)}</span>${parts.length ? `<span class="city-badges">${parts.join('')}</span>` : ''}`;
-        const hasCoat = !!(coat || authority);
+        el.innerHTML = `${vassalBadge || coat}<span class="city-name">${P.esc(name)}</span>${parts.length ? `<span class="city-badges">${parts.join('')}</span>` : ''}`;
+        const hasCoat = !!(coat || vassalBadge);
         if (label._hasCoat !== hasCoat && el.classList && typeof el.classList.toggle === 'function') {
             el.classList.toggle('has-coat', hasCoat);
             label._hasCoat = hasCoat;

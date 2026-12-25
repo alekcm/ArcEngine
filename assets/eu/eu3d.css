@@ -267,7 +267,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .city-label.has-coat::before { display: none; }
 .city-coat { display: inline-flex; align-items: center; flex: 0 0 auto; }
 .city-authority { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; flex: 0 0 auto; }
-.city-vassal { display: inline-flex; width: 12px; height: 12px; align-items: center; justify-content: center; border: 1px solid #e5d39a; border-radius: 2px; background: #172525; box-shadow: 0 1px 2px #0009; }
+.city-vassal { display: inline-flex; width: 12px; height: 12px; align-items: center; justify-content: center; border: 1px solid #e5d39a; border-radius: 50%; background: #172525; box-shadow: 0 1px 2px #0009; }
 .city-vassal-shield { width: 7px; height: 8px; display: block; filter: drop-shadow(0 1px 1px #050f12d9); }
 .city-shield { width: 10px; height: 11.5px; display: block; filter: drop-shadow(0 1px 1px #050f12d9); }
 .city-label.capital-label .city-shield { width: 12px; height: 14px; }

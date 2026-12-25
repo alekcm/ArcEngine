@@ -15,6 +15,7 @@ const EUBoardLabels = {
         this.signature = '';
         this.coats = new Map();
         this.coatPages = [];
+        this.medallions = new Map();
         this.statusMat = null;
         this.seats = new Map();
         this.areaGeometry = new Map();
@@ -72,6 +73,39 @@ const EUBoardLabels = {
     // One pre-rendered flat shield per realm in a shared atlas. Only the quad
     // and its atlas coordinates are inserted into city batches on ownership or
     // diplomacy changes; no SVG/DOM work happens during rendering.
+    // The vassal mark: a round medallion (pale rim, dark field, the vassal's
+    // coat inside) laid flat on the city disc — the disc-token look of the
+    // reference board, never a small rectangular shield on the pole.
+    medallionMaterial(realm) {
+        if (this.medallions.has(realm)) return this.medallions.get(realm);
+        const tex = new BABYLON.DynamicTexture('cityVassalMedallion:' + realm, { width: 128, height: 128 }, this.world.scene, false);
+        tex.hasAlpha = true;
+        const mat = new BABYLON.StandardMaterial('cityVassalMedallionMat:' + realm, this.world.scene);
+        mat.diffuseTexture = tex; mat.useAlphaFromDiffuseTexture = true;
+        mat.disableLighting = true; mat.emissiveColor = new BABYLON.Color3(1, 1, 1);
+        mat.backFaceCulling = false;
+        const ctx = tex.getContext();
+        ctx.clearRect(0, 0, 128, 128);
+        ctx.fillStyle = '#e2d3a0';
+        ctx.beginPath(); ctx.arc(64, 64, 62, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1b2b2e';
+        ctx.beginPath(); ctx.arc(64, 64, 54, 0, Math.PI * 2); ctx.fill();
+        const schedule = () => {
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { try { tex.update(); } catch (e) { /* a disposed page */ } });
+            else { try { tex.update(); } catch (e) {} }
+        };
+        schedule();
+        if (typeof Image !== 'undefined') {
+            const svg = EUPresentation.shield(realm).replace('<svg ', '<svg width="40" height="46" xmlns="http://www.w3.org/2000/svg" ');
+            const img = new Image();
+            img.onload = () => { ctx.drawImage(img, 34, 30, 60, 68); schedule(); };
+            img.onerror = () => schedule();
+            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+        const result = { mat, uv: [0, 0, 1, 1] };
+        this.medallions.set(realm, result);
+        return result;
+    },
     coatMaterial(realm) {
         if (this.coats.has(realm)) return this.coats.get(realm);
         const index = this.coats.size, pageNo = Math.floor(index / 256), slot = index % 256;
@@ -523,10 +557,10 @@ const EUBoardLabels = {
                         const radius = overview ? overview.radius * distantScale(overview) : (w._cityRadii[rec.province] || 16);
                         const size = radius * (rec.capital ? .7 : rec.major ? .67 : .62);
                         const roof = (overview ? 46 : 37) + size * 2.1;
-                        // A vassal town flies the suzerain's big coat with the
-                        // vassal's own small shield beneath it (shieldPair
-                        // never repeats a coat; also for a vassal town whose
-                        // own row owner is hidden by closed land).
+                        // A vassal town flies the suzerain's big coat; the
+                        // vassal's own mark is the round disc medallion drawn
+                        // with the disc tokens below (never a small
+                        // rectangular shield under the banner).
                         const pairOwner = rec.owner || (statusPair && (statusPair.overlord || statusPair.vassalRealm)) || null;
                         const pair = typeof EUPresentation.shieldPair === 'function'
                             ? EUPresentation.shieldPair(pairOwner, rec.status)
@@ -536,8 +570,6 @@ const EUBoardLabels = {
                     const centerY = roof + shieldSize * .12;
                     addCityShield(rec, pair.big, shieldSize, centerY, radius*.16,
                         {kind:'realm',id:pair.big});
-                    if (pair.small) addCityShield(rec, pair.small, shieldSize*.43,
-                        centerY-shieldSize*.40, radius*.30, {kind:'realm',id:pair.small}, shieldSize*.40);
 
                 }
             }
@@ -548,8 +580,12 @@ const EUBoardLabels = {
                 for (const slot of w._cityDiscLayout(rec) || []) {
                     if (!slot.realm) continue;
                     const role = slot.kind === 'overlord' ? 6 : slot.kind === 'ally' ? 7 : slot.kind === 'marriage' ? 9 : null;
-                    const coat = this.coatMaterial(slot.realm), coatMeta = { kind: 'realm', id: slot.realm };
-                    addQuad('c' + coat.pageNo, coat.mat, rec, slot.x, slot.z, slot.diameter, slot.diameter, ov2 ? 39 + 7.4 * ovS2 : 37.18, coat.uv, coatMeta);
+                    const coatMeta = { kind: 'realm', id: slot.realm };
+                    // The vassal mark is a round medallion; every other disc
+                    // token shows the realm coat as printed.
+                    const round = slot.kind === 'vassal';
+                    const coat = round ? this.medallionMaterial(slot.realm) : this.coatMaterial(slot.realm);
+                    addQuad(round ? 'vassalMedallion' : 'c' + coat.pageNo, coat.mat, rec, slot.x, slot.z, slot.diameter, slot.diameter, ov2 ? 39 + 7.4 * ovS2 : 37.18, coat.uv, coatMeta);
                     if (role != null) addQuad('status', this.statusMat, rec, slot.x + slot.diameter * .34, slot.z - slot.diameter * .34,
                         slot.diameter * .42, slot.diameter * .42, ov2 ? 39 + 7.48 * ovS2 : 37.26, [role / 16, 0, (role + 1) / 16, 1], coatMeta);
                 }

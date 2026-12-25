@@ -75,7 +75,7 @@ test('board coat atlas rasterizes shields with an intrinsic size', () => {
     }
 });
 
-test('an owner-less vassal town still draws the overlord shield pair', () => {
+test('an owner-less vassal town draws the suzerain banner and the round vassal medallion', () => {
     const env = loadScripts(['js/eu/EUPresentation.js', 'js/eu/EUWorld3D.js', 'js/eu/EUBoardLabels.js'], { BABYLON: stub(), requestAnimationFrame: () => 0 });
     const L = env.get('EUBoardLabels');
     const W = env.get('EUWorld3D');
@@ -88,11 +88,11 @@ test('an owner-less vassal town still draws the overlord shield pair', () => {
         _portTokens: {}, _distantOverviewCities: null, _areaTokenObstacles: [], _offLimits: new Set(),
     });
     L.world = world; L.labels = []; L.pages = []; L.batches = []; L.dirty = true; L.signature = '';
-    L.coats = new Map(); L.coatPages = []; L.statusMat = null; L.seats = new Map(); L.areaGeometry = new Map();
+    L.coats = new Map(); L.coatPages = []; L.medallions = new Map(); L.statusMat = null; L.seats = new Map(); L.areaGeometry = new Map();
     L.pickLabels = []; L.pickShields = [];
     // A vassal town of a Realm's closed land: no owner row reaches it, but the
-    // status carries the overlord pair — the stacked pair (suzeren big, vassal
-    // small beneath) must still draw like on owned towns.
+    // status carries the overlord pair — the suzerain banner must still draw
+    // like on owned towns, and the vassal mark is the round disc medallion.
     L.labels.push({ text: 'Волынь', province: 'Voluine', area: 'RED RUTHENIA', x: 200, z: 200, index: 0, cellWidth: 32, owner: null, status: { overlord: 'poland', vassalRealm: 'lithuania' } });
     L.labels.push({ text: 'Кешб', province: 'Keskb', area: 'RED RUTHENIA', x: 600, z: 600, index: 1, cellWidth: 32, owner: null, status: null });
     world.camera = { radius: 5400 };
@@ -100,6 +100,11 @@ test('an owner-less vassal town still draws the overlord shield pair', () => {
     L.update();
     const coatsNear = (x, z) => JSON.parse(JSON.stringify(L.pickShields.filter(s => Math.hypot(s.x - x, s.z - z) < 80)
         .map(s => s.meta && s.meta.id).sort()));
-    assert.deepEqual(coatsNear(200, 200), ['lithuania', 'poland'], 'the stacked pair draws above the owner-less vassal town');
+    assert.deepEqual(coatsNear(200, 200), ['poland'], 'the suzerain banner draws above the owner-less vassal town');
     assert.deepEqual(coatsNear(600, 600), [], 'a plain owner-less town draws no shields');
+    // The vassal mark: a round medallion token among the disc slots, not a
+    // rectangular shield on the pole.
+    const slots = JSON.parse(JSON.stringify(world._cityDiscLayout(L.labels[0]) || []));
+    assert.deepEqual(slots.filter(s => s.kind === 'vassal').map(s => s.realm), ['lithuania'], 'the vassal medallion takes a disc slot');
+    assert.ok(L.medallions.has('lithuania'), 'the medallion material is built');
 });

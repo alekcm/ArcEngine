@@ -860,7 +860,7 @@ test('vassal realm dossier lists its provinces from the Overlord mat', () => {
     assert.equal(dossiers[1].data.actions[0].npr, false);
 });
 
-test('vassal city labels show clickable overlord and vassal realm shields', () => {
+test('vassal city labels carry the round vassal medallion — no stacked shields', () => {
     const env = loadScripts(['js/eu/EUI18n.js', 'js/eu/EUPresentation.js', 'js/eu/EUWorld3D.js']);
     const W = env.get('EUWorld3D');
     const el = { innerHTML: '', querySelector: () => null, classList: { toggle() {} } };
@@ -869,11 +869,16 @@ test('vassal city labels show clickable overlord and vassal realm shields', () =
         colorForRealm: id => id === 'france' ? '#335577' : '#775533',
     });
     world._syncCityLabel({ el, province: 'Dijon' }, 'burgundy', { overlord: 'france' });
-    assert.match(el.innerHTML, /city-authority/);
-    assert.match(el.innerHTML, /data-city-realm="france"/);
+    // The suzerain coat is the 3D banner; the label shows the round vassal badge only.
+    assert.match(el.innerHTML, /city-vassal/);
     assert.match(el.innerHTML, /data-city-realm="burgundy"/);
-    assert.match(el.innerHTML, /city-shield/);
     assert.match(el.innerHTML, /city-vassal-shield/);
+    assert.doesNotMatch(el.innerHTML, /city-authority|city-shield"/, 'no rectangular shields in the label');
+    // A plain town keeps its own coat.
+    const plain = { innerHTML: '', querySelector: () => null, classList: { toggle() {} } };
+    world._syncCityLabel({ el: plain, province: 'Paris' }, 'france', {});
+    assert.match(plain.innerHTML, /data-city-realm="france"/);
+    assert.match(plain.innerHTML, /city-coat/);
 });
 
 test('selected city explains an NPR Manpower marker in its inspector', () => {
