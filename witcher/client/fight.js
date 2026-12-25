@@ -142,7 +142,7 @@ export function renderFight() {
         const ex = mage && CARDS[id].extra;
         const payBtn = ex ? `<button class="paytog ${pay.includes(i) ? 'on' : ''}" data-pay="${i}" data-tip="${esc(`Доп. эффект за ${ex.all ? `всю энергию (не меньше ${ex.cost})` : `${ex.cost} энергии`}: ${mageFxText(ex.fx)}. Клик — включить/выключить.`)}">${pay.includes(i) ? '✓ Оплачено' : 'Включить эффект'}: ${esc(mageFxText(ex.fx))} · ${ex.all ? `вся энергия (≥${ex.cost})` : `−${ex.cost} эн.`}</button>` : '';
         return arrow + (ex ? `<div class="paycard">${card}${payBtn}</div>` : card);
-    }).join('') : oppTurn ? `<span class="empty">${f.stage === 'witcher' ? `${esc(v.players[f.seat].name)} собирает комбинацию…` : 'Ход готовится…'}</span>` : '';
+    }).join('') : oppTurn ? `<span class="empty">${f.stage === 'witcher' ? `${esc(v.players[f.seat].name)} собирает комбинацию…` : 'Ход готовится…'}</span>` : (v.prompt && v.prompt.kind === 'cards' && v.prompt.ui === 'hand' && !v.prompt.foreign && v.prompt.seat === S.you ? `<span class="empty">${esc(v.prompt.text || v.prompt.title || '')}</span>` : '');
 
     const fbtns = [];
     if (myStage && o) {
