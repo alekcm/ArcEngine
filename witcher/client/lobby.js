@@ -198,19 +198,41 @@ function openSchoolInfo(k) {
  *  The huge description lives behind the «?» window — the row itself stays compact. */
 function balanceHtml(L, isHost) {
     const active = L.settings.balance || 'classic';
-    const tabs = Object.entries(BALANCES).map(([id, b]) => `<button class="mode ${active === id ? 'on' : ''}" data-balance="${id}" ${isHost ? '' : 'disabled'}><b>${esc(b.name)}</b></button>`).join('');
-    return `<h3>Баланс</h3><div class="modes">${tabs}<button class="mode balance-help" data-balance-help type="button" ${isHost ? '' : 'disabled'} aria-label="Что меняет альтернативный баланс" data-tip="Что меняет альтернативный баланс"><b>?</b></button></div>`;
+    // The "?" sits in the top-right corner of the alternative-balance tab itself.
+    const tabs = Object.entries(BALANCES).map(([id, b]) => {
+        const tab = `<button class="mode ${active === id ? 'on' : ''}" data-balance="${id}" ${isHost ? '' : 'disabled'}><b>${esc(b.name)}</b></button>`;
+        if (id !== 'alt') return tab;
+        return `<span class="bal-tab">${tab}<button class="bal-q" data-balance-help type="button" ${isHost ? '' : 'disabled'} aria-label="Что меняет альтернативный баланс" data-tip="Что меняет альтернативный баланс">?</button></span>`;
+    }).join('');
+    return `<h3>Баланс</h3><div class="modes">${tabs}</div>`;
 }
 
 /** What the alternative balance changes: skills and levels, potions through alchemy, Dagon. */
 function openBalanceHelp() {
     openViewer('Что меняет альтернативный баланс', `<div class="balance-help">
-        <h4>Прокачка навыков и уровни</h4>
-        <p>«Сражение»: в начале битвы добирает руку до 0/0/1/2/3/3 карт по уровню навыка (I–V), а в конце хода битвы даёт добор по уровню персонажа. Рост «Защиты» даёт карту в сброс. Рост «Алхимии» даёт рецепт зелья и 2 мутагена из 5. Вместо карт при получении уровня — добор в конце хода битвы по уровню персонажа.</p>
-        <h4>Прокачка зелий через алхимию</h4>
-        <p>В городах со зельем — выбор зелья из 3 случайных. После битвы использованные эликсиры возвращает навык «Алхимия»: I уровень — 1 эликсир за 2 золота, II — 1 за 1 золото, III — до 2, каждый за 1 золото, IV — до 2: первый бесплатно, второй за 1 золото; трофей навыка — до 4 бесплатно. Взятие бомбы — выбор из 3 случайных.</p>
+        <h4>Навыки и уровни</h4>
+        <ul>
+            <li><b>Сражение:</b> в начале битвы рука добирается до 0/0/1/2/3/3 карт по уровню навыка (I–V).</li>
+            <li>Вместо карт при получении уровня — добор в конце хода битвы по уровню персонажа.</li>
+            <li><b>Защита:</b> рост даёт карту в сброс.</li>
+            <li><b>Алхимия:</b> рост даёт рецепт зелья и 2 мутагена из 5.</li>
+        </ul>
+        <h4>Зелья через алхимию</h4>
+        <ul>
+            <li>В городах со зельем — выбор зелья из 3 случайных.</li>
+            <li>После битвы использованные эликсиры возвращает «Алхимия»:
+                <ul>
+                    <li>I уровень — 1 эликсир за 2 золота;</li>
+                    <li>II — 1 эликсир за 1 золото;</li>
+                    <li>III — до 2, каждый за 1 золото;</li>
+                    <li>IV — до 2: первый бесплатно, второй за 1 золото;</li>
+                    <li>трофей навыка — до 4 бесплатно.</li>
+                </ul>
+            </li>
+            <li>Взятие бомбы — выбор из 3 случайных.</li>
+        </ul>
         <h4>Легендарная охота</h4>
-        <p>Трофей Дагона считается за 2 трофея.</p>
+        <ul><li>Трофей Дагона считается за 2 трофея.</li></ul>
     </div>`, 'balance-viewer');
 }
 
