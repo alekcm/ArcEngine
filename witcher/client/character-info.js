@@ -92,10 +92,10 @@ function skillEffect(school, skill, level, balance = 'classic') {
             : 'На этом уровне навык не даёт добора в начале битвы';
     }
     if (skill === 'defense') {
-        return mage ? `Мудрость: максимальная энергия — ${n}` : `Максимальный щит — ${n}`;
+        return mage ? `Мудрость: максимальная энергия вне битвы — ${n}, в битве — 4` : `Максимальный щит — ${n}`;
     }
     if (skill === 'alchemy') {
-        const base = balance === 'alt' && mage ? `Зарядов алхимии (эликсиры и бомбы) за битву — ${n}` : `Эликсиров и бомб за битву — ${n}`;
+        const base = balance === 'alt' && mage ? `Зарядов алхимии за битву — ${n}` : balance === 'alt' ? `Зарядов использования эликсиров за битву — ${n}` : `Эликсиров за битву — ${n}`;
         if (balance !== 'alt') return base;
         return `${base}\nПосле битвы можно вернуть в руку использованные: ${ALT_ELIXIR_BACK[level - 1]}`;
     }
@@ -128,7 +128,7 @@ function levelEffect(school, level, balance = 'classic') {
     if (balance === 'alt') {
         lines.push(`В конце своего хода битвы возьмите ${level} ${plural(level, 'карту', 'карты', 'карт')}`);
     } else if (LEVEL_DRAW[level]) {
-        lines.push(`При получении уровня: ${LEVEL_DRAW[level]} ${plural(LEVEL_DRAW[level], 'карта', 'карты', 'карт')} (с мутагенами — вместо карт мутагены)`);
+        lines.push(`При получении уровня: ${LEVEL_DRAW[level]} ${plural(LEVEL_DRAW[level], 'карта', 'карты', 'карт')} (по правилу мутагенов «По следу монстра» — вместо карт мутагены)`);
     }
     return lines.join('\n');
 }
@@ -152,7 +152,7 @@ export function schoolAbility(school, balance = 'classic') {
             : 'Прыть: один раз за битву в первый ход посмотреть верхние карты колоды и взять часть из них.';
         case 'bear': return 'Доспехи: срабатывают автоматически, когда щит достигает 0.';
         case 'viper': return 'Отравленный клинок: срабатывает, когда из запаса жизни монстра (или колоды противника) сброшена карта.';
-        case 'griffin': return 'Магия: один раз за битву вернуть карту из сброса в руку.';
+        case 'griffin': return 'Магия: один раз за битву вернуть карту из сброса в руку. На I–III уровнях берётся верхняя карта сброса, затем из руки сбрасывается 2, 1 или 0 карт.';
         case 'ciri': return 'Старшая Кровь: один раз за битву соединить карту с предыдущей связью любого цвета.';
         case 'manticore': return balance === 'alt'
             ? 'Быстрый метаболизм: один раз за битву потратить заряды алхимии, чтобы нанести урон и добрать карты.'
@@ -163,7 +163,7 @@ export function schoolAbility(school, balance = 'classic') {
 
 /** What the alternative balance changes for a mage (the engine's own rules: charges, the alchemical
  *  composition, runes, and the barrier from the shield potion). */
-const MAGE_ALT_NOTE = 'Алхимия даёт заряды (эликсиры и бомбы) за битву по уровню навыка. Эликсиры называются алхимическими составами, мутагены — рунами. Зелье, дающее у ведьмака щит, у чародея даёт барьер: 2 (улучшенное рецепт — 3).';
+const MAGE_ALT_NOTE = 'Алхимия даёт заряды за битву по уровню навыка: на эликсиры (а при включённых бомбах — и на бомбы). Эликсиры называются алхимическими составами, мутагены — рунами. Зелье, дающее у ведьмака щит, у чародея даёт барьер: 2 (улучшенное рецепт — 3).';
 export function schoolInfoHtml(school, { skills = null, level = null, balance = 'classic' } = {}) {
     const sc = SCHOOLS[school];
     if (!sc) return '';
