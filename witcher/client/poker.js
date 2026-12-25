@@ -26,7 +26,11 @@ function announce(v, p, pk) {
     return `${p.name} проиграл в покер`;
 }
 
-function pokerStateKey(v, pk) { return `${pk.seat}:${v.round}:${v.log.length > 0 ? v.log.filter(l => l.kind === 'poker').length : 0}`; }
+function pokerStateKey(v, pk) {
+    // A stable identity of this poker run, not the turn's progress: the result window must stay
+    // closed once closed — a round counter or a log line count would churn and re-open it later.
+    return `${pk.seat}:${(pk.a || []).join(',')}:${(pk.b || []).join(',')}`;
+}
 /** My own finished poker result is still on screen (not closed yet): phase III waits for it. */
 export function myPokerResultOpen(v) {
     const pk = v && v.poker;
