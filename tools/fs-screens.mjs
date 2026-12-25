@@ -6689,6 +6689,7 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
                 if (got !== want) return 'рамка ' + k + ': ожидалась ' + want + ', получена ' + got;
             }
             if (!buttonsOf(root).some(b => textsOf(b).includes('Иконка как в финале'))) return 'в панели нет кнопки финальной иконки';
+            if (!buttonsOf(root).some(b => textsOf(b).includes('Загрузить файл настроек'))) return 'в панели нет кнопки загрузки файла настроек';
             if (!textsOf(root).includes('Камера вверх/вниз')) return 'в панели нет ползунка «Камера вверх/вниз»';
             const exp = FS_VIEW.iconTuneExport();
             const entry = exp.units['имперская-гвардия/танки-леман-русс'];
@@ -6736,6 +6737,17 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
             const ogrEff = FS_VIEW.iconTuneFor('имперская-гвардия/огрины');
             if (Math.abs(view.iconStage.yawRad - (ogrBase.startYaw + ogrEff.yaw) * Math.PI / 180) > 0.01) return 'сцена Огрина не следует стартовому развороту генератора: ' + view.iconStage.yawRad;
             if (view.iconStage.humanoid !== ogrBase.humanoid) return 'сцена Огрина не следует классификации генератора';
+            // A downloaded file loads back into the draft: its units replace
+            // their stored poses, junk fields are dropped, others stay.
+            const imported = FS_VIEW.importIconTuning({
+                'некроны/воины': { tilt: 5, panX: 0.1, junk: 'x' },
+                'имперская-гвардия/огрины': { azim: 12 },
+            });
+            if (imported !== 2) return 'импорт не принял записи: ' + imported;
+            const impUnits = FS_VIEW.iconTuneExport().units;
+            if (!impUnits['некроны/воины'] || impUnits['некроны/воины'].tilt !== 5 || impUnits['некроны/воины'].junk !== undefined) return 'импорт не очистил мусор: ' + JSON.stringify(impUnits['некроны/воины']);
+            if (!impUnits['имперская-гвардия/огрины'] || impUnits['имперская-гвардия/огрины'].azim !== 12) return 'импорт Огрина не встал: ' + JSON.stringify(impUnits['имперская-гвардия/огрины']);
+            if (!impUnits['имперская-гвардия/танки-леман-русс']) return 'импорт затёр чужие правки';
             game.iconInfo().onReset('имперская-гвардия/танки-леман-русс');
             if (FS_VIEW.iconTuneExport().units['имперская-гвардия/танки-леман-русс']) return 'сброс не убрал правку';
             FS_VIEW.clearIconStage(view);

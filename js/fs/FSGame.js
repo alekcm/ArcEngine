@@ -776,6 +776,7 @@ class FSGame {
             onChange: patch => { write(patch, true); this.showLobby(); },
             onReset: k => { FSView.setIconTuneLocal(k || key, null); this.iconNote = ''; this.applyIconStage(); this.showLobby(); },
             onFinalIcon: () => this.renderFinalIcon(),
+            onImportFile: f => this.iconImportFile(f),
             onExport: () => this.iconExport(),
         };
     }
@@ -800,6 +801,29 @@ class FSGame {
         if (typeof fsCopyText === 'function') fsCopyText(json).catch(() => {});
         else if (typeof navigator !== 'undefined' && navigator.clipboard) navigator.clipboard.writeText(json).catch(() => {});
         this.showLobby();
+    }
+
+    /** The way back in: a previously downloaded settings file merges into
+     * the draft (its units replace their stored poses; the rest stays), so
+     * tuning can continue in any browser from the same poses. */
+    iconImportFile(file) {
+        const fail = () => { this.iconNote = 'Не удалось прочитать файл настроек.'; this.showLobby(); };
+        if (!file || typeof FileReader === 'undefined') { fail(); return; }
+        const reader = new FileReader();
+        reader.onload = () => {
+            let count = 0;
+            try {
+                const data = JSON.parse(String(reader.result || ''));
+                count = FSView.importIconTuning(data && data.units);
+            } catch (e) { count = 0; }
+            this.iconNote = count
+                ? 'Загружено из файла настроек: ' + count + ' юнит(а). Можно продолжать с них.'
+                : 'Не удалось прочитать файл настроек.';
+            this.applyIconStage();
+            this.showLobby();
+        };
+        reader.onerror = fail;
+        try { reader.readAsText(file); } catch (e) { fail(); }
     }
 
     /** The stage reads the tuning layers live — a single rebuild is the preview. */

@@ -2590,9 +2590,20 @@ const FSUI = {
             b.addEventListener('click', () => onClick && onClick());
             return b;
         };
+        const fileInput = this.el('input', 'fs-icon-file');
+        fileInput.type = 'file';
+        fileInput.accept = '.json,application/json';
+        if (fileInput.style) fileInput.style.display = 'none';
+        fileInput.addEventListener('change', () => {
+            const f = fileInput.files && fileInput.files[0];
+            if (f && t.onImportFile) t.onImportFile(f);
+            try { fileInput.value = ''; } catch (e) { /* stub inputs shrug */ }
+        });
+        box.append(fileInput);
         ctls.append(
             btn('Сбросить юнит', 'Убрать правки этого юнита — вернётся базовая поза', () => t.onReset && t.onReset()),
             btn('Иконка как в финале', 'Отрисовать портрет на вашей машине точно как в генераторе', () => t.onFinalIcon && t.onFinalIcon()),
+            btn('Загрузить файл настроек', 'Прочитать ранее скачанный файл и продолжить с него', () => { if (typeof fileInput.click === 'function') fileInput.click(); }),
             btn('Скачать файл настроек', 'JSON с правками всех юнитов — пришлите его файлом', () => t.onExport && t.onExport(), true),
         );
         box.append(ctls);

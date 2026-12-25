@@ -4251,6 +4251,32 @@ const FSView = {
         return { version: 1, kind: 'fs-unit-icon-tuning', units };
     },
 
+    /** A downloaded settings file back into the draft: each unit in the file
+     * replaces its stored pose (sanitised to the known fields, defaults
+     * pruned), units the file does not mention keep theirs — so tuning can
+     * continue in any browser from the same poses. Returns the unit count. */
+    importIconTuning(units) {
+        if (!units || typeof units !== 'object') return 0;
+        const FRAMINGS = ['auto', 'full', 'portrait', 'close', 'half'];
+        let count = 0;
+        for (const key of Object.keys(units)) {
+            const raw = units[key];
+            if (!raw || typeof raw !== 'object') continue;
+            const clean = {};
+            for (const f of ['yaw', 'tilt', 'azim', 'panX', 'panY']) {
+                if (Number.isFinite(raw[f])) clean[f] = raw[f];
+            }
+            if (Number.isFinite(raw.zoom) && raw.zoom > 0) clean.zoom = raw.zoom;
+            if (FRAMINGS.includes(raw.framing)) clean.framing = raw.framing;
+            this.setIconTuneLocal(key, null);
+            if (Object.keys(clean).length) {
+                this.setIconTuneLocal(key, clean);
+                if (this.iconDraftAll()[key]) count++;
+            }
+        }
+        return count;
+    },
+
     placeIconMiniature(view, key, factionId, unitType, unitId, pos, yawRad) {
         const model = this.factionModel(view, factionId, unitType, unitId,
             { primary: this.factionColor(factionId) });
