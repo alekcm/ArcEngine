@@ -4,7 +4,7 @@
 import { tutorialBattleHand, tutorialBattleLife, tutorialComboError } from './tutorial-rules.mjs';
 import { STEPS, push, ask, slotFighter } from './flow.mjs';
 import {
-    CARDS, MONSTER, ATTACK, LOC, card, log, fx, drawCards, removeFrom, shuffle, randInt, d6, skillVal, maxShield, clampShield, potionOf, shieldWord,
+    CARDS, MONSTER, ATTACK, LOC, card, log, fx, drawCards, removeFrom, shuffle, randInt, d6, skillVal, maxShield, clampShield, potionOf, shieldWord, handRoom, handFull, takeCard, HAND_FULL,
 } from './util.mjs';
 import { CAT_MULLIGAN, SPEC_TABLE, HAND_LIMIT, ELIXIR_LIMIT, TERRAIN_NAME, COLOR_SHORT, SCHOOLS, isMage, altOn, potionName } from '../data/rules-data.mjs';
 import { hasTrophy, hasWitcherTrophy, hasSkillTrophy, ACTIVE_EFFECTS, hasGear, keepOf } from './effects.mjs';
@@ -541,7 +541,8 @@ function witcherTurnRest(state) {
         f.cur.forcedFirst = p.hand[randInt(state, p.hand.length)];
         log(state, `Полуночница: первой картой комбинации будет случайная карта — «${CARDS[f.cur.forcedFirst].name}»`);
     }
-    if (r.deckFirst && p.deck.length) {
+    // «Берёт и разыгрывает верхнюю карту колоды»: a full hand can't take it — as with an empty deck, a random hand card.
+    if (r.deckFirst && p.deck.length && !handFull(state, p, 'особая атака')) {
         const id = p.deck.shift(); p.hand.push(id); f.cur.forcedFirst = id;
         log(state, `Особая атака: первой картой комбинации будет верхняя карта колоды — «${CARDS[id].name}»`);
     } else if ((r.randomFirst || r.deckFirst) && p.hand.length) {
@@ -614,8 +615,8 @@ STEPS.tranceDo = (state, step) => {
     if (step.choice !== 'yes' || !id) return;
     removeFrom(p.hand, id);
     const R = (f.cur && f.cur.r) || {};
-    const top = p.discard.length ? p.discard.pop() : null;
-    if (top) p.hand.push(top);
+    const last = p.discard[p.discard.length - 1];
+    const top = last && takeCard(state, p, p.discard, last, CARDS[id].name) ? last : null;
     if (!R.noDrawFx) f.cur.drawMod += 2;
     p.discard.push(id);
     log(state, `${p.name} разыгрывает «${CARDS[id].name}»${top ? `: берёт «${CARDS[top].name}» из сброса` : ''}${R.noDrawFx ? '' : ', в конце хода +2 карты'}`);
@@ -702,7 +703,7 @@ function applyElixirEffect(state, p, e) {
         case 'POTION-06': drawCards(state, p, 2); break;
         case 'POTION-07':
             if (up) push(state, F('anyDiscardAsk', { n: 1 }));
-            else { p.hand.push(p.discard.pop()); log(state, `${p.name}: ${nm} — верхняя карта сброса в руку`); }
+            else if (takeCard(state, p, p.discard, p.discard[p.discard.length - 1], nm)) { log(state, `${p.name}: ${nm} — верхняя карта сброса в руку`); }
             break;
     }
 }
@@ -740,6 +741,7 @@ export function bombError(state, p, inst) {
     if (id === 'BOMB-07') return vulnOn(state) ? 'Только когда срабатывает способность сброса монстра (предлагается сама)' : 'Нужно дополнение «Уязвимости и особые атаки»';
     if (f.elixirsUsed >= skillVal(p, 'alchemy')) return alchemyLimitText(state, p);
     if (id === 'BOMB-01' && !p.discard.length) return 'Сброс пуст';
+    if (id === 'BOMB-01' && !handRoom(p)) return HAND_FULL;
     if ((id === 'BOMB-04' || id === 'BOMB-05') && f.kind === 'duel') return 'Только в битве с монстром';
     if (id === 'BOMB-04' && !f.life.length) return 'Запас жизни монстра пуст';
     if (id === 'BOMB-05' && f.moonDust) return 'Лунная пыль уже действует';
@@ -783,8 +785,7 @@ STEPS.samumAsk = (state, step) => {
 STEPS.samumDo = (state, step) => {
     const p = fp(state);
     const id = step.ids[0];
-    if (!p.discard.includes(id)) return;
-    removeFrom(p.discard, id); p.hand.push(id);
+    if (!takeCard(state, p, p.discard, id, 'Самум')) return;
     log(state, `${p.name}: Самум — «${CARDS[id].name}» из сброса в руку`);
 };
 STEPS.northWindAsk = (state) => {
@@ -868,8 +869,8 @@ export function specError(state, p) {
     if (f.once.spec) return 'Специализация уже использована в этой битве';
     // Skills start at 1, but a corrupted save must not crash `options()` (the tables index by level).
     if (!(p.skills.spec > 0)) return 'Специализация не изучена';
-    if (p.school === 'cat') { if (f.wTurns !== 1) return 'Прыть — только в первый ход битвы'; if (!p.deck.length) return 'Колода пуста'; return null; }
-    if (p.school === 'griffin') { if (!p.discard.length) return 'Сброс пуст'; return null; }
+    if (p.school === 'cat') { if (f.wTurns !== 1) return 'Прыть — только в первый ход битвы'; if (!p.deck.length) return 'Колода пуста'; return handRoom(p) ? null : HAND_FULL; }
+    if (p.school === 'griffin') { if (!p.discard.length) return 'Сброс пуст'; return handRoom(p) ? null : HAND_FULL; }
     if (p.school === 'wolf') return 'Владение мечом срабатывает само после комбинации из 3+ карт';
     if (p.school === 'bear') return 'Доспехи срабатывают сами при щите 0';
     if (p.school === 'viper') return 'Отравленный клинок срабатывает сам, когда монстр теряет карты от вашей атаки';
@@ -907,10 +908,11 @@ STEPS.useSpec = (state) => {
     fx(state, { k: 'spec', seat: p.seat });
     const lvl = p.skills.spec - 1;
     if (p.school === 'cat') {
-        const [look, take] = SPEC_TABLE.cat[lvl];
+        const [look, printed] = SPEC_TABLE.cat[lvl];
         const top = p.deck.slice(0, look);
+        const take = Math.min(printed, top.length, handRoom(p));
         log(state, `${p.name}: «Прыть» — смотрит ${top.length} верхних карт колоды`);
-        ask(state, { seat: p.seat, kind: 'cards', from: 'deckTop', ids: top, min: Math.min(take, top.length), max: Math.min(take, top.length), title: 'Прыть', text: `Заберите в руку ${take} из ${top.length} карт. Остальные вернутся на верх колоды.`, op: 'catDo', args: { fight: 1 } });
+        ask(state, { seat: p.seat, kind: 'cards', from: 'deckTop', ids: top, min: take, max: take, title: 'Прыть', text: `Заберите в руку ${take} из ${top.length} карт${take < Math.min(printed, top.length) ? ' (в руке не больше 7)' : ''}. Остальные вернутся на верх колоды.`, op: 'catDo', args: { fight: 1 } });
         return;
     }
     if (p.school === 'manticore') {
@@ -965,7 +967,7 @@ STEPS.useSpec = (state) => {
         const [mod] = SPEC_TABLE.philippa[lvl];
         const r = d6(state); fx(state, { k: 'd6', v: r, seat: p.seat });
         const v = r + mod;
-        const open = PHILIPPA_FORMS.filter(o => v >= o.min && (o.id !== 'owl' || p.discard.length));
+        const open = PHILIPPA_FORMS.filter(o => v >= o.min && (o.id !== 'owl' || (p.discard.length && handRoom(p))));
         log(state, `${p.name}: «Полиморфизм» — бросок ${r}${mod ? ` ${mod > 0 ? '+' : '−'} ${Math.abs(mod)} = ${v}` : ''}${open.length ? '' : ' — нет эффекта'}`);
         if (!open.length) { afterSpec(state, p); push(state, F('awaitWitcher')); return; }
         if (open.length === 1 || p.bot || p.away) {
@@ -1029,16 +1031,15 @@ STEPS.philippaDo = (state, step) => {
 };
 STEPS.catDo = (state, step) => {
     const p = fp(state);
-    for (const id of step.ids) { removeFrom(p.deck, id); p.hand.push(id); }
-    log(state, `${p.name}: «Прыть» — взято ${step.ids.length} карт(ы)`);
+    const got = step.ids.filter(id => takeCard(state, p, p.deck, id, 'Прыть')).length;
+    log(state, `${p.name}: «Прыть» — взято ${got} карт(ы)`);
     afterSpec(state, p);
     push(state, F('awaitWitcher'));
 };
 STEPS.griffinTake = (state, step) => {
     const p = fp(state);
     const id = step.ids[0];
-    removeFrom(p.discard, id); p.hand.push(id);
-    log(state, `${p.name}: «Магия» — «${CARDS[id].name}» из сброса в руку`);
+    if (takeCard(state, p, p.discard, id, 'Магия')) log(state, `${p.name}: «Магия» — «${CARDS[id].name}» из сброса в руку`);
     const n = Math.min(step.disc, p.hand.length);
     if (n) push(state, F('discardFromHandAsk', { n, why: `Магия: сбросьте ${n} карт(ы) из руки`, choice: true }));
     afterSpec(state, p);
@@ -1063,9 +1064,9 @@ export function activeEffectError(state, p, key) {
         case 'CONT79-01': return f.wTurns !== 1 ? 'Только в первый ход битвы' : p.hand.length ? null : 'Нужна карта в руке';
         case 'CONT79-14': case 'CONT79-20': return f.wTurns !== 1 ? 'Только в первый ход битвы' : null;
         case 'CONT79-56': return p.discard.length ? null : 'Сброс пуст';
-        case 'MON-21': return p.gold >= 2 && p.discard.length ? null : 'Нужно 2 золота и карта в сбросе';
-        case 'MON-28': return p.discard.length ? null : 'Сброс пуст';
-        case 'W-griffin': return p.discard.length ? null : 'Сброс пуст';
+        case 'MON-21': return p.gold >= 2 && p.discard.length ? (handRoom(p) ? null : HAND_FULL) : 'Нужно 2 золота и карта в сбросе';
+        case 'MON-28': return p.discard.length ? (handRoom(p) ? null : HAND_FULL) : 'Сброс пуст';
+        case 'W-griffin': return p.discard.length ? (handRoom(p) ? null : HAND_FULL) : 'Сброс пуст';
         case 'W-manticore': {
             if (altOn(state)) return f.elixirsUsed < skillVal(p, 'alchemy') ? null : 'Нет свободных зарядов использования эликсиров';
             return p.elixirs.length ? null : 'Нужен неиспользованный эликсир';
@@ -1139,7 +1140,8 @@ STEPS.useActive = (state, step) => {
             break;
         }
         case 'W-griffin': {
-            const id = p.discard.pop(); p.hand.push(id);
+            const id = p.discard[p.discard.length - 1];
+            if (!takeCard(state, p, p.discard, id, 'трофей Грифона')) break;
             log(state, `${p.name}: трофей Грифона — «${CARDS[id].name}» из сброса`);
             push(state, F('discardFromHandAsk', { n: 1, why: 'Трофей Грифона: сбросьте 1 карту из руки', choice: true }));
             break;
@@ -1212,7 +1214,7 @@ STEPS.gearMedicine = (state, step) => {
 };
 STEPS.trTakeDiscard = (state, step) => {
     const p = fp(state);
-    removeFrom(p.discard, step.ids[0]); p.hand.push(step.ids[0]);
+    if (!takeCard(state, p, p.discard, step.ids[0])) return;
     log(state, `${p.name} берёт «${CARDS[step.ids[0]].name}» из сброса`);
 };
 
@@ -1678,12 +1680,13 @@ STEPS.comboAfterDamage = (state, step) => {
     if (r.shieldPerCard && step.ids.length) loseShield(state, p, step.ids.length, 'особая атака: −1 щит за карту комбинации');
     // c) other effects: top of the discard (combo cards are not in the discard yet), return this card
     for (let i = 0; i < step.top; i++) {
-        if (!p.discard.length) break;
-        const id = p.discard.pop(); p.hand.push(id);
+        const id = p.discard[p.discard.length - 1];
+        if (!id || !takeCard(state, p, p.discard, id, 'верх сброса')) break;
         log(state, `${p.name} берёт «${CARDS[id].name}» с верха сброса`);
     }
     const returned = [...f.cur.takenBack];
-    for (const id of step.ret) { if (!returned.includes(id)) { p.hand.push(id); returned.push(id); log(state, `«${CARDS[id].name}» возвращается в руку`); } }
+    // A card that has no place in the hand goes to the discard with the rest of the combo.
+    for (const id of step.ret) { if (!returned.includes(id) && !handFull(state, p, `«${CARDS[id].name}» уходит в сброс`)) { p.hand.push(id); returned.push(id); log(state, `«${CARDS[id].name}» возвращается в руку`); } }
     // MON-24: after the combo's effects, a yellow card costs 2 shield.
     const colors = new Set(step.ids.map(id => CARDS[id].color));
     if (ab(f) === 'MON-24' && colors.has('yellow')) loseShield(state, p, 2, 'Шептуха');
@@ -1737,7 +1740,7 @@ STEPS.comboAfterDamage = (state, step) => {
 STEPS.anyDiscardAsk = (state, step) => {
     if (!alive(state)) return;
     const p = fp(state);
-    if (!p.discard.length || !(step.n > 0)) return;
+    if (!p.discard.length || !(step.n > 0) || handFull(state, p, 'карта из сброса')) return;
     if (step.n > 1) push(state, F('anyDiscardAsk', { n: step.n - 1 }));
     if (p.bot || p.away || p.discard.length === 1) { push(state, F('anyDiscardDo', { ids: [p.discard.slice().sort((a, b) => cardScore(b) - cardScore(a))[0]] })); return; }
     ask(state, { seat: p.seat, kind: 'cards', from: 'discard', ids: p.discard.slice(), min: 1, max: 1, title: 'Карта из сброса', text: 'Возьмите в руку 1 любую карту из своего сброса (порядок остальных не меняется).', op: 'anyDiscardDo', args: { fight: 1 } });
@@ -1745,20 +1748,19 @@ STEPS.anyDiscardAsk = (state, step) => {
 STEPS.anyDiscardDo = (state, step) => {
     const p = fp(state);
     const id = (step.ids || [])[0];
-    if (!id || !removeFrom(p.discard, id)) return;
-    p.hand.push(id);
+    if (!id || !takeCard(state, p, p.discard, id)) return;
     log(state, `${p.name} берёт «${CARDS[id].name}» из сброса`);
 };
 STEPS.sparksAsk = (state) => {
     const p = fp(state);
-    if (!p.deck.length) return;
+    if (!p.deck.length || handFull(state, p, 'Искры из глаз')) return;
     if (p.bot) { push(state, F('sparksDo', { ids: [p.deck.slice().sort((a, b) => cardScore(b) - cardScore(a))[0]] })); return; }
     ask(state, { seat: p.seat, kind: 'cards', from: 'deck', ids: p.deck.slice(), min: 1, max: 1, title: 'Искры из глаз', text: 'Ваш щит равен 0: выберите 1 любую карту из колоды и возьмите её в руку (колода перемешается).', op: 'sparksDo', args: { fight: 1 } });
 };
 STEPS.sparksDo = (state, step) => {
     const p = fp(state);
-    if (!removeFrom(p.deck, step.ids[0])) return;
-    p.hand.push(step.ids[0]); shuffle(state, p.deck);
+    if (!takeCard(state, p, p.deck, step.ids[0], 'Искры из глаз')) return;
+    shuffle(state, p.deck);
     log(state, `${p.name}: «Искры из глаз» — «${CARDS[step.ids[0]].name}» из колоды в руку`);
 };
 const cardScore = (id) => { const c = CARDS[id]; return fxScore(c.fx) + c.links.length; };
@@ -2106,14 +2108,13 @@ STEPS.paralysisAsk = (state, step) => {
     if (!alive(state)) return;
     const p = step.seat != null ? state.players[step.seat] : fp(state);
     const ids = p.discard.filter(id => id !== step.id);
-    if (!ids.length) return;
+    if (!ids.length || handFull(state, p, 'Чары паралича')) return;
     if (p.bot) { push(state, F('paralysisDo', { ids: [ids.slice().sort((a, b) => cardScore(b) - cardScore(a))[0]], seat: step.seat })); return; }
     ask(state, { seat: p.seat, kind: 'cards', from: 'discard', ids, min: 1, max: 1, title: 'Чары паралича', text: 'Карта сброшена из колоды атакой: возьмите 1 любую карту из своего сброса (кроме неё).', op: 'paralysisDo', args: { fight: 1, seat: step.seat } });
 };
 STEPS.paralysisDo = (state, step) => {
     const p = step.seat != null ? state.players[step.seat] : fp(state);
-    if (!removeFrom(p.discard, step.ids[0])) return;
-    p.hand.push(step.ids[0]);
+    if (!takeCard(state, p, p.discard, step.ids[0], 'Чары паралича')) return;
     log(state, `${p.name}: «Чары паралича» — «${CARDS[step.ids[0]].name}» из сброса в руку`);
 };
 STEPS.removeAsk = (state) => {

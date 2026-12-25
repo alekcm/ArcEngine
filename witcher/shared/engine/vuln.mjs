@@ -3,7 +3,7 @@
 // first level III monster appears), special attacks I–IV and discard abilities of the large
 // monster cards, the Двимеритовая бомба. Operations are encoded in data/vuln-data.mjs.
 import { STEPS, push, ask } from './flow.mjs';
-import { CARDS, MONSTER, log, fx, removeFrom, shuffle, randInt, d6, clampShield, potionOf, drawCards, skillVal } from './util.mjs';
+import { CARDS, MONSTER, log, fx, removeFrom, shuffle, randInt, d6, clampShield, potionOf, drawCards, skillVal, handFull, takeCard } from './util.mjs';
 import { trailOn, SKILLS, SKILL_NAME, skillName, isMage } from '../data/rules-data.mjs';
 import { ATTACKS, DISCARD, BIG, SPECIALS, SPECIAL, isSpecial, ROMAN } from '../data/vuln-data.mjs';
 import { bombOf } from '../data/bombs-data.mjs';
@@ -483,8 +483,8 @@ STEPS.vCombo3Do = (state, step) => {
     log(state, `${p.name} разыгрывает комбинацию без урона: ${ids.map(id => '«' + CARDS[id].name + '»').join(' → ')}`, { kind: 'combo' });
     fx(state, { k: 'combo', seat: p.seat, ids });
     gainShield(state, p, shield, 'комбинация');
-    for (let i = 0; i < top && p.discard.length; i++) p.hand.push(p.discard.pop());
-    for (const id of ids) { if (ret.includes(id)) p.hand.push(id); else p.discard.push(id); }
+    for (let i = 0; i < top && p.discard.length; i++) if (!takeCard(state, p, p.discard, p.discard[p.discard.length - 1], 'верх сброса')) break;
+    for (const id of ids) { if (ret.includes(id) && !handFull(state, p, `«${CARDS[id].name}» уходит в сброс`)) p.hand.push(id); else p.discard.push(id); }
     if (draw > 0) { const g = drawCards(state, p, draw); log(state, `${p.name} берёт ${g} карт(ы)`); }
 };
 
@@ -541,7 +541,7 @@ STEPS.discApply = (state, step) => {
     }
     if (d.takeBack && combo.length) {
         const last = combo[combo.length - 1];
-        if (!c.takenBack.includes(last)) {
+        if (!c.takenBack.includes(last) && !handFull(state, p, `«${CARDS[last].name}»`)) {
             const inDiscard = p.discard.lastIndexOf(last);
             if (c.comboDone && inDiscard >= 0) { p.discard.splice(inDiscard, 1); p.hand.push(last); c.takenBack.push(last); }
             else if (!c.comboDone) { p.hand.push(last); c.takenBack.push(last); }

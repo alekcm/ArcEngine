@@ -111,6 +111,23 @@ export function drawCards(state, p, n, opts = {}) {
     return drawn;
 }
 
+/** Free places in the hand: «в любой момент не более 7 карт» (База.md pp. 9, 24) — no effect goes over it. */
+export const handRoom = (p) => Math.max(0, HAND_LIMIT - p.hand.length);
+export const HAND_FULL = `В руке уже ${HAND_LIMIT} карт`;
+/** An effect gives nothing because the hand is full: the log line; true when there is no room. */
+export function handFull(state, p, src) {
+    if (handRoom(p)) return false;
+    log(state, `${p.name}: в руке уже ${HAND_LIMIT} карт — карта не берётся${src ? ` (${src})` : ''}`);
+    return true;
+}
+/** One card from `pile` to the hand; with a full hand it stays where it lies. */
+export function takeCard(state, p, pile, id, src) {
+    if (!pile.includes(id) || handFull(state, p, src)) return false;
+    removeFrom(pile, id);
+    p.hand.push(id);
+    return true;
+}
+
 export function removeFrom(arr, id) {
     const i = arr.indexOf(id);
     if (i < 0) return false;

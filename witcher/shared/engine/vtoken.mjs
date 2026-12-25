@@ -8,7 +8,7 @@
 //     (optional, the token stays). The monster defeated or chased: all its tokens are discarded,
 //     the 6 reshuffled, the new monster gets a token.
 import { STEPS, push, ask } from './flow.mjs';
-import { CARDS, MONSTER, LOC, log, fx, removeFrom, shuffle, randInt, d6, drawCards, potionOf, skillVal, maxShield, rowOf, clearRowCard } from './util.mjs';
+import { CARDS, MONSTER, LOC, log, fx, removeFrom, shuffle, randInt, d6, drawCards, potionOf, skillVal, maxShield, rowOf, clearRowCard, handRoom, handFull, takeCard, HAND_FULL } from './util.mjs';
 import { TERRAINS, TERRAIN_NAME, SKILLS, SKILL_NAME, skillName, isMage } from '../data/rules-data.mjs';
 import { VULNS, BIG, ROMAN, vulnWindow, vulnText, isSpecial } from '../data/vuln-data.mjs';
 import { bombOf } from '../data/bombs-data.mjs';
@@ -304,6 +304,7 @@ STEPS.vtOp = (state, step) => {
         case 'fetch': {
             const ids = [...p.deck, ...p.discard].filter(id => isColor(CARDS[id], o.color));
             if (!ids.length) { say(state, n, `в колоде и сбросе нет ${COLOR_ACC[o.color].replace(/ую$/, 'ой')} карты`); return; }
+            if (handFull(state, p, `уязвимость ${ROMAN[n - 1]}`)) return;
             if (bot || ids.length === 1) { push(state, F('vtDo', { n, o, stage: 'fetch', ids: [strongest(ids)] })); return; }
             askCards(state, p, n, o, 'fetch', ids, 1, 1, `${T} Выберите карту (из колоды или сброса).`, { from: 'deck' });
             return;
@@ -396,7 +397,8 @@ STEPS.vtOp = (state, step) => {
         case 'look3': case 'look3take': {
             const top = p.deck.slice(0, 3);
             if (!top.length) return;
-            if (o.k === 'look3take') {
+            // A full hand takes nothing: the cards are only looked at and put back in any order.
+            if (o.k === 'look3take' && !handFull(state, p, `уязвимость ${ROMAN[n - 1]}`)) {
                 if (bot || top.length === 1) { push(state, F('vtDo', { n, o, stage: 'take', ids: [strongest(top)] })); return; }
                 askCards(state, p, n, o, 'take', top, 1, 1, `${T} Выберите карту, которую возьмёте в руку.`, { from: 'deck' });
                 return;
@@ -482,9 +484,8 @@ STEPS.vtDo = (state, step) => {
     switch (step.stage) {
         case 'fetch': {
             const id = ids[0];
-            const fromDeck = removeFrom(p.deck, id);
-            if (!fromDeck && !removeFrom(p.discard, id)) return;
-            p.hand.push(id);
+            const fromDeck = p.deck.includes(id);
+            if (!takeCard(state, p, fromDeck ? p.deck : p.discard, id, `уязвимость ${ROMAN[n - 1]}`)) return;
             if (fromDeck) shuffle(state, p.deck);
             say(state, n, `«${CARDS[id].name}» ${fromDeck ? 'из колоды' : 'из сброса'} в руку`);
             return;
@@ -574,8 +575,7 @@ STEPS.vtDo = (state, step) => {
         }
         case 'take': {
             const id = ids[0];
-            if (!removeFrom(p.deck, id)) return;
-            p.hand.push(id);
+            if (!takeCard(state, p, p.deck, id, `уязвимость ${ROMAN[n - 1]}`)) return;
             say(state, n, `«${CARDS[id].name}» с верха колоды в руку`);
             const rest = p.deck.slice(0, 2);
             if (rest.length === 2 && !(p.bot || p.away)) askCards(state, p, n, { k: 'look3' }, 'order', rest, 2, 2, 'Щёлкайте по порядку: первая выбранная карта окажется на верху колоды.', { from: 'deck', ordered: true });
@@ -689,15 +689,14 @@ STEPS.vtReturnAsk = (state, step) => {
     if (!alive(state)) return;
     const p = fp(state), f = state.fight;
     const ids = step.ids.filter(id => p.discard.includes(id));
-    if (!ids.length) return;
+    if (!ids.length || handFull(state, p, `уязвимость ${ROMAN[f.vt.returnOne - 1]}`)) return;
     if (p.bot || p.away || ids.length === 1) { push(state, F('vtReturnDo', { ids: [strongest(ids)] })); return; }
     ask(state, { seat: p.seat, kind: 'cards', from: 'discard', ids, min: 1, max: 1, title: `Уязвимость ${ROMAN[f.vt.returnOne - 1]}`, text: vulnText(f.mon, f.vt.returnOne) + ' Выберите карту.', op: 'vtReturnDo', args: { fight: 1 } });
 };
 STEPS.vtReturnDo = (state, step) => {
     const p = fp(state), f = state.fight;
     const id = (step.ids || [])[0];
-    if (!id || !removeFrom(p.discard, id)) return;
-    p.hand.push(id);
+    if (!id || !takeCard(state, p, p.discard, id)) return;
     say(state, f.vt.returnOne, `«${CARDS[id].name}» возвращается в руку`);
 };
 
@@ -734,7 +733,7 @@ STEPS.vtAct = (state, step) => {
     const r = d6(state); fx(state, { k: 'd6', v: r, seat: p.seat });
     if (r <= 2) { say(state, a.n, `бросок ${r} — энергия +2`); gainShield(state, p, 2, `уязвимость ${ROMAN[a.n - 1]}`); }
     else if (r <= 4) {
-        if (p.discard.length) { const id = p.discard.pop(); p.hand.push(id); say(state, a.n, `бросок ${r} — «${CARDS[id].name}» с верха сброса в руку`); }
+        if (p.discard.length) { const id = p.discard[p.discard.length - 1]; if (takeCard(state, p, p.discard, id, `уязвимость ${ROMAN[a.n - 1]}`)) say(state, a.n, `бросок ${r} — «${CARDS[id].name}» с верха сброса в руку`); }
         else say(state, a.n, `бросок ${r} — сброс пуст`);
     } else { say(state, a.n, `бросок ${r} — 2 урона`); push(state, F('dealDamage', { n: 2, src: `уязвимость ${ROMAN[a.n - 1]}` })); }
     push(state, F('awaitWitcher'));
@@ -765,6 +764,7 @@ export function vtElixirTopError(state, p, id) {
     if (!p.elixirs.includes(id)) return 'Нет такого эликсира';
     if (f.elixirsUsed >= skillVal(p, 'alchemy')) return 'Достигнут лимит алхимии на эту битву';
     if (!p.discard.length) return 'Сброс пуст';
+    if (!handRoom(p)) return HAND_FULL;
     return null;
 }
 STEPS.vtElixirTop = (state, step) => {

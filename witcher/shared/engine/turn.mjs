@@ -3,7 +3,7 @@
 import { STEPS, push, ask, run, drive, spawn, ctxs, allBoxes, openTurn, holdTurn, inDuel } from './flow.mjs';
 import { vulnPickup } from './vtoken.mjs';
 import {
-    CARDS, LOC, ADJ, MONSTER, POTION, card, log, fx, drawCards, removeFrom, shuffle, randInt, skillVal, maxShield, clampShield, potionOf, pname, rowOf, rowKey, rowSig, rowDeckOf, clearRowCard, allRowCards,
+    CARDS, LOC, ADJ, MONSTER, POTION, card, log, fx, drawCards, removeFrom, shuffle, randInt, skillVal, maxShield, clampShield, potionOf, pname, rowOf, rowKey, rowSig, rowDeckOf, clearRowCard, allRowCards, handRoom, HAND_FULL,
 } from './util.mjs';
 import {
     SCHOOLS, ROW_MODS, LOC_ACTIONS, SKILL_NAME, LEVEL_DRAW, ELIXIR_LIMIT, PHASE3_HAND, TERRAIN_NAME, EXHAUST, TRACK_GOLD, TROPHIES_TO_WIN, trailOn,
@@ -781,17 +781,19 @@ export function buyOptions(state, p) {
         if (!id) return null;
         const cost = buyCost(state, p, slot);
         if (cost < 0) return { slot, id, cost, burn: true, ok: p.hand.length >= 1 };
-        return { slot, id, cost, ok: p.hand.length >= cost };
+        // A free card does not fit into a full hand (База.md p. 9); a paid one frees its place.
+        const full = cost === 0 && !handRoom(p);
+        return { slot, id, cost, full, ok: !full && p.hand.length >= cost };
     }).filter(Boolean);
 }
 STEPS.p3buyAsk = (state) => {
     const p = state.players[state.turn.seat];
     const opts = buyOptions(state, p);
-    if (!opts.some(o => o.ok)) { log(state, `${p.name} не может оплатить ни одну карту ряда`); push(state, { op: 'endTurn' }); return; }
+    if (!opts.some(o => o.ok)) { log(state, opts.some(o => o.full) ? `${p.name}: в руке уже 7 карт — карта из ряда не берётся` : `${p.name} не может оплатить ни одну карту ряда`); push(state, { op: 'endTurn' }); return; }
     ask(state, {
         seat: p.seat, kind: 'choice', ui: 'row', title: 'Фаза III: новая карта',
         text: 'Обязательно возьмите 1 карту из ряда, сбросив из руки карты по её стоимости.',
-        options: opts.map(o => ({ id: String(o.slot), label: `${CARDS[o.id].name} — ${o.burn ? 'убрать 1 карту' : o.cost}`, cost: o.cost, burn: !!o.burn, disabled: !o.ok, hint: o.ok ? '' : o.burn ? 'Нужна карта в руке, чтобы убрать её из игры' : 'Мало карт в руке' })),
+        options: opts.map(o => ({ id: String(o.slot), label: `${CARDS[o.id].name} — ${o.burn ? 'убрать 1 карту' : o.cost}`, cost: o.cost, burn: !!o.burn, disabled: !o.ok, hint: o.ok ? '' : o.full ? HAND_FULL : o.burn ? 'Нужна карта в руке, чтобы убрать её из игры' : 'Мало карт в руке' })),
         op: 'p3buyPick', args: {}, row: rowKey(state, p), rowWatch: { seat: p.seat, step: { op: 'p3buyAsk' } },
     });
 };
