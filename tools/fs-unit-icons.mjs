@@ -222,7 +222,7 @@ const RIM = [248, 240, 222];
  * shoulders of a standing figure, the whole of a vehicle, monster or ship.
  * @param {{verts: number[][], tris: number[][]}} model
  */
-export function renderPortrait(rawModel, unitType, yawAdd = 0) {
+export function renderPortrait(rawModel, unitType, yawAdd = 0, framing = 'auto') {
     if (!rawModel || rawModel.verts.length < 3 || !rawModel.tris.length) return null;
     const ship = unitType === 'ship';
     let model = stripBase(rawModel);
@@ -266,9 +266,13 @@ export function renderPortrait(rawModel, unitType, yawAdd = 0) {
         if (p[1] < minV) minV = p[1]; if (p[1] > maxV) maxV = p[1];
     }
     // The frame: the head and shoulders of a figure, else the whole model.
+    // `framing` (set by unit tier, see portraitFraming) may force either:
+    // a tier-0 figure stands whole to its feet, a tier-2/3 vehicle whole,
+    // a tier-2 ship only its middle half across the frame.
     let wu0, wv0, wu1, wv1;
     const W = maxU - minU, H = maxV - minV;
-    if (humanoid) {
+    const portrait = framing === 'portrait' || (framing === 'auto' && humanoid);
+    if (portrait) {
         // The top of the figure down to just below the chest; a very tall
         // figure is framed tighter still, or its head drowns in robe.
         const vh = H * (H > 1.5 * W ? 0.5 : 0.62);
@@ -299,7 +303,12 @@ export function renderPortrait(rawModel, unitType, yawAdd = 0) {
         }
     } else {
         const margin = 0.06;
-        const side = Math.max(W, H) * (1 + margin * 2);
+        // A heavy ship stands close enough that only its middle half fits
+        // the frame; the necron monolith and the sisters' exorcist stand a
+        // step closer than the other vehicles do, but still whole.
+        let side = Math.max(W, H) * (1 + margin * 2);
+        if (framing === 'half') side = Math.max(W * 0.55, H * (1 + margin * 2));
+        if (framing === 'close') side = Math.max(W, H) * 0.86;
         const cu = (minU + maxU) / 2, cv = (minV + maxV) / 2;
         wu0 = cu - side / 2; wu1 = cu + side / 2;
         wv0 = cv - side / 2; wv1 = cv + side / 2;
@@ -382,11 +391,11 @@ export function renderPortrait(rawModel, unitType, yawAdd = 0) {
 }
 
 /** The finished portrait of one unit model by its [folder, file] pair. */
-export function unitPortrait(spec, unitType, yawAdd = 0) {
+export function unitPortrait(spec, unitType, yawAdd = 0, framing = 'auto') {
     const [folder, file] = spec;
     const model = loadModel(path.join(ROOT, folder, file));
     if (!model) return null;
-    return renderPortrait(model, unitType, yawAdd);
+    return renderPortrait(model, unitType, yawAdd, framing);
 }
 
 // Units whose model file is authored facing away from the viewer, or in
@@ -430,6 +439,40 @@ export function unitTypes() {
     return types;
 }
 
+/** The tier (kl) of every unit, read from FSData.js like the types. */
+let tiersCache = null;
+export function unitTiers() {
+    if (tiersCache) return tiersCache;
+    const ctx = { console };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'fs', 'FSData.js'), 'utf8'), ctx);
+    const data = vm.runInContext('FS_DATA', ctx);
+    const tiers = {};
+    for (const f of (data && data.factions) || []) {
+        for (const u of f.units || []) tiers[f.id + '/' + u.id] = u.kl;
+    }
+    tiersCache = tiers;
+    return tiers;
+}
+
+/**
+ * How far the camera stands for a unit, by its tier: tier 0 troops stand
+ * whole, to their feet, and tier 0 ships whole from afar; tier 1 figures
+ * keep the close portrait, head to waist; tier 2 vehicles stand whole and
+ * tier 2 ships close enough that only the middle half crosses the frame;
+ * a tier 3 titan stands whole — except the necron monolith and the
+ * sisters' exorcist a step closer, and the C'tan and the Living Saint,
+ * being figures and not engines, keep the close portrait.
+ */
+export function portraitFraming(key, unitType) {
+    const kl = unitTiers()[key];
+    if (unitType === 'ship') return kl >= 2 ? 'half' : 'full';
+    if (key === 'некроны/монолиты' || key === 'сестры-битвы/танки-экзорцист') return 'close';
+    if (kl === 0 || kl === 2) return 'full';
+    if (kl === 3) return (key === 'некроны/ктан' || key === 'сестры-битвы/живая-святая') ? 'portrait' : 'full';
+    return 'auto'; // tier 1 (and anything unlisted): the figure decides
+}
+
 /** Every unit of every faction: key -> { src, img, portrait buffer }. */
 export function generateAll() {
     const models = factionUnitModels();
@@ -440,7 +483,7 @@ export function generateAll() {
         for (const [unitId, spec] of Object.entries(units)) {
             const unitType = types[factionId + '/' + unitId] || 'ground';
             let portrait = null;
-            try { portrait = unitPortrait(spec, unitType, YAW_ADDS[factionId + '/' + unitId] || 0); } catch (e) { portrait = null; }
+            try { portrait = unitPortrait(spec, unitType, YAW_ADDS[factionId + '/' + unitId] || 0, portraitFraming(factionId + '/' + unitId, unitType)); } catch (e) { portrait = null; }
             if (!portrait) { missing.push(factionId + '/' + unitId + ' (' + spec[1] + ')'); continue; }
             out[factionId + '/' + unitId] = { src: spec[1], img: portraitFile(factionId, unitId).split(path.sep).join('/'), portrait };
         }
