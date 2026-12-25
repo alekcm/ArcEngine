@@ -1991,7 +1991,20 @@ const EUWorld3D = {
             }
             coin.material = this._resourceTokenMaterial(item.slot.kind, item.glyph);
             const coinProv = this._map && this._map.provinceByName[item.label.province];
-            coin.position.set(item.slot.x, coinProv && coinProv.board && coinProv.board !== 'europe' ? 46.6 : 38.3, item.slot.z);
+            const distantCoin = !!(coinProv && coinProv.board && coinProv.board !== 'europe');
+            const coinY = distantCoin ? 46.6 : 38.3;
+            const cityRoot = distantCoin && this._distantOverviewCities && this._distantOverviewCities[item.label.province];
+            if (cityRoot && cityRoot.root) {
+                // Set into the town's overview disc: riding its root makes the
+                // coin shrink (and re-seat) with the city as the camera closes
+                // in — the scaling _applyOverviewCityScale applies to the root
+                // carries it, with no per-frame work of its own.
+                coin.parent = cityRoot.root;
+                coin.position.set(item.slot.x - coinProv.x, coinY - cityRoot.root.position.y, item.slot.z - coinProv.z);
+            } else {
+                coin.parent = null;
+                coin.position.set(item.slot.x, coinY, item.slot.z);
+            }
             coin.scaling.set(item.slot.diameter, 1, item.slot.diameter);
             coin.isVisible = !!(this._tiles[item.label.province] && this._tiles[item.label.province].isVisible);
             coin.setEnabled(!this._schematic);

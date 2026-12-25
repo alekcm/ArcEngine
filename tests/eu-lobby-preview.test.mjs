@@ -225,6 +225,42 @@ test('gold and NPR manpower become separate offset 3D city coin meshes and disap
     }
 });
 
+test('distant gold and manpower coins ride the city overview root and shrink with it', () => {
+    const w = app(), previous = globalThis.BABYLON, previousLabels = globalThis.EUBoardLabels, meshes = [];
+    globalThis.BABYLON = { Vector4: class { constructor() {} }, MeshBuilder: { CreateCylinder(name, options) {
+        const mesh = { name, options, position: { set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+            scaling: { set() {} }, rotation: { z: 0, y: 0 }, setEnabled() {}, dispose() { this.disposed = true; }, parent: null };
+        meshes.push(mesh); return mesh;
+    } } };
+    globalThis.EUBoardLabels = { labels: [{ province: 'Rudohori', status: {} }] };
+    try {
+        const prov = { name: 'Rudohori', x: 12, z: 18, gold: true, board: 'india' };
+        w._map = { provinces: [prov], provinceByName: { Rudohori: prov } };
+        w._cityRadii = { Rudohori: 10 }; w._portTokens = {}; w._tiles = {}; w._schematic = false;
+        w._resourceTokens = new Map(); w._materials = {}; w.scene = {};
+        w._mat = () => ({}); w._resourceTokenMaterial = kind => ({ kind });
+        const root = { position: { x: 12, y: 39, z: 18 }, scaling: { set() {} } };
+        w._distantOverviewCities = { Rudohori: { root, radius: 70, visible: true, zoomFactor: 7 } };
+        w._syncCityResourceTokens({});
+        const gold = w._resourceTokens.get('Rudohori|gold');
+        assert.equal(gold.parent, root, 'the coin is a child of the city root, not a world-space cylinder');
+        const offset = Math.hypot(gold.position.x, gold.position.z);
+        assert.ok(Math.abs(offset - 70 * .65) < 1e-9, 'local offset sits on the overview disc (radius×.65)');
+        assert.ok(Math.abs(gold.position.y - (46.6 - 39)) < 1e-9, 'local height rides above the root origin');
+        // The root scale runs 1/zoomFactor (close) … 1 (overview). At the closed
+        // end the inherited 1/7 puts the coin exactly where a normal-size disc
+        // of radius 10 puts it: the coin shrinks with the city, not to zero.
+        assert.ok(Math.abs(offset / 7 - 10 * .65) < 1e-9, 'closed-in scale lands the coin on the normal disc');
+        const local = { x: gold.position.x, y: gold.position.y, z: gold.position.z };
+        w._syncCityResourceTokens({});
+        assert.deepEqual([gold.position.x, gold.position.y, gold.position.z], [local.x, local.y, local.z],
+            're-sync does not drift the parented coin');
+    } finally {
+        if (previous === undefined) delete globalThis.BABYLON; else globalThis.BABYLON = previous;
+        if (previousLabels === undefined) delete globalThis.EUBoardLabels; else globalThis.EUBoardLabels = previousLabels;
+    }
+});
+
 test('gold and NPR manpower use separate 3D city tokens; territories keep their atlas marker', () => {
     const w = app(); P.icon = glyph => `<svg data-icon="${glyph}"></svg>`;
     const el = {innerHTML:'', classList:{toggle(){}}, querySelector(){return null;}};
