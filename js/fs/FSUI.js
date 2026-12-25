@@ -2528,8 +2528,8 @@ const FSUI = {
             cross: 'polygon(35% 0%, 65% 0%, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0% 65%, 0% 35%, 35% 35%)',
             'tri-up': 'polygon(50% 2%, 98% 98%, 2% 98%)',
             'tri-down': 'polygon(50% 98%, 98% 2%, 2% 2%)',
-            trap: 'polygon(2% 2%, 98% 2%, 81% 98%, 19% 98%)',
-            pent: 'polygon(2% 2%, 98% 2%, 98% 58%, 50% 98%, 2% 58%)',
+            trap: 'polygon(2% 24%, 98% 24%, 81% 76%, 19% 76%)',
+            pent: 'polygon(2% 24%, 98% 24%, 98% 54%, 50% 76%, 2% 54%)',
         };
         if (CLIPS[t.shape] && live.style) live.style.clipPath = CLIPS[t.shape];
         prevRow.append(live, this.el('span', 'fs-icon-current-label', 'Кадр иконки сейчас'));

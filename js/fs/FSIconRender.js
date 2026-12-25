@@ -210,8 +210,8 @@ function applyFrameMask(buf, shape) {
     const TRI_DOWN = [[48, 94], [94, 2], [2, 2]];
     // The fleet frames the owner drew for a trial: a trapezoid wide at the
     // top (tier 0) and a pentagon pointed down (tier 2).
-    const TRAP = [[2, 2], [94, 2], [78, 94], [18, 94]];
-    const PENT = [[2, 2], [94, 2], [94, 56], [48, 94], [2, 56]];
+    const TRAP = [[2, 23], [94, 23], [78, 73], [18, 73]];
+    const PENT = [[2, 23], [94, 23], [94, 52], [48, 73], [2, 52]];
     const sdOf = (x, y) => {
         if (shape === 'circle') return Math.hypot(x - cx, y - cy) - R;
         if (shape === 'hexagon') return polySD(HEX, x, y);
