@@ -1177,8 +1177,11 @@ body.in-fight #players, body.in-fight #tools { display: none; }
 #modal .bet-side { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 #modal .bet-name { font: 600 22px var(--serif); color: var(--gold2); }
 #modal .bet-tile { all: unset; cursor: pointer; border-radius: 12px; }
-#modal .bet-tile .fart { width: min(330px, 40vw); height: min(520px, 60vh); border-width: 3px; transition: transform .12s, box-shadow .12s; }
+#modal .bet-tile .fart { background-size: cover; background-repeat: no-repeat; background-position: center top; width: min(330px, 40vw); height: min(520px, 60vh); border-width: 3px; transition: transform .12s, box-shadow .12s; }
 #modal .bet-tile:hover .fart, #modal .bet-tile:focus-visible .fart { transform: translateY(-3px); box-shadow: 0 0 0 3px var(--gold2), 0 0 26px #e5bd5480; }
 #modal .bet-vs { font: italic 600 18px var(--serif); color: var(--dim); align-self: center; }
 #modal .bet-foot { margin-top: 14px; display: flex; justify-content: center; }
 #modal .bet-note { font-size: 13px; color: var(--dim); margin: 10px 0 0; }
+
+/* A hand-pick instruction stays readable over the last-attack card beside it. */
+#fight .crow .empty { position: relative; z-index: 7; background: #100b08e6; border-radius: 6px; padding: 4px 10px; }
