@@ -6,7 +6,7 @@ import { STEPS, push, ask, slotFighter } from './flow.mjs';
 import {
     CARDS, MONSTER, ATTACK, LOC, card, log, fx, drawCards, removeFrom, shuffle, randInt, d6, skillVal, maxShield, clampShield, potionOf, shieldWord,
 } from './util.mjs';
-import { SPEC_TABLE, HAND_LIMIT, ELIXIR_LIMIT, TERRAIN_NAME, COLOR_SHORT, SCHOOLS, isMage, altOn, potionName } from '../data/rules-data.mjs';
+import { CAT_MULLIGAN, SPEC_TABLE, HAND_LIMIT, ELIXIR_LIMIT, TERRAIN_NAME, COLOR_SHORT, SCHOOLS, isMage, altOn, potionName } from '../data/rules-data.mjs';
 import { hasTrophy, hasWitcherTrophy, hasSkillTrophy, ACTIVE_EFFECTS, hasGear, keepOf } from './effects.mjs';
 import { SKILL_GEN } from './turn.mjs';
 import { bombsOn } from './bombs.mjs';
@@ -378,7 +378,6 @@ STEPS.viperDo = (state, step) => {
 // ---------------------------------------------------------------------------------------------
 /** The alternative balance at the start of a fight, once the pools are formed: the Cat's
  *  sequential mulligan (replacing «Прыть»), its level-4 bonus card, and the combat draw. */
-const CAT_MULLIGAN = [1, 2, 3, 3, 3];  // by specialization level I..V
 const COMBAT_PRE = [0, 0, 1, 2, 3, 3]; // by combat skill level: hand target 0/0/1/2/3/3 (draw up to)
 STEPS.altStart = (state, step) => {
     if (!altOn(state) || !state.fight || state.fight.over) return;

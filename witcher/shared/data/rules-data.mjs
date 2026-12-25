@@ -36,6 +36,8 @@ export const isMage = (p) => !!(p && SCHOOLS[p.school] && SCHOOLS[p.school].mage
 export const SCHOOL_ORDER = ['wolf', 'cat', 'bear', 'viper', 'griffin'];
 
 /** Specialization tables, levels I..V (Ведьмаки/Планшеты.md). */
+/** The alternative balance's Cat «Прыть»: the mulligan picks per specialization level I..V (fight.mjs). */
+export const CAT_MULLIGAN = [1, 2, 3, 3, 3];
 export const SPEC_TABLE = {
     wolf: [[1, 0], [1, 1], [1, 2], [2, 2], [2, 2]],      // damage, draw — after a combo of 3+ cards
     viper: [[3, 0], [2, 1], [4, 1], [4, 2], [4, 2]],     // look, send to discard

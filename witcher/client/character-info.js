@@ -4,7 +4,7 @@
 // is drawn in the cell itself as icons and numbers — no hovering needed; the cursor
 // tooltip only reminds what the numbers mean. The specialization ability is described
 // once, in the header; each level cell shows only its own numbers.
-import { SCHOOLS, SKILLS, skillName, SPEC_TABLE, SKILL_VALUE, LEVEL_DRAW, isMage, BALANCES } from '/shared/data/rules-data.mjs';
+import { SCHOOLS, SKILLS, skillName, SPEC_TABLE, SKILL_VALUE, LEVEL_DRAW, isMage, BALANCES, CAT_MULLIGAN } from '/shared/data/rules-data.mjs';
 import { SKILLTROPHIES } from '/shared/data/gen-data.mjs';
 import { MAGES } from '/shared/data/mages-data.mjs';
 import { esc } from './cards.js';
@@ -18,13 +18,16 @@ const plural = (n, one, few, many) => {
 };
 
 /** One icon+number chip inside a level cell. `text` is shown instead of a number when given. */
+/** The Cat's specialization row → its level (I..V) and the alternative balance's mulligan count. */
+const catLevel = (row) => { const i = SPEC_TABLE.cat.findIndex(r => r[0] === row[0] && r[1] === row[1]); return i < 0 ? 1 : i + 1; };
+const catPicks = (row) => CAT_MULLIGAN[catLevel(row) - 1] || 0;
 const chip = (name, num, text = '') => `<span class="lv-chip">${icon(name)}${text ? `<b>${esc(text)}</b>` : num != null ? `<b>${num}</b>` : ''}</span>`;
 
 /** Visible chips for a specialization level (SPEC_TABLE row). */
 function specChips(school, v, balance = 'classic') {
     switch (school) {
         case 'wolf': return [chip('sword', v[0]), ...(v[1] ? [chip('draw', v[1])] : [])];
-        case 'cat': return [chip('eye', v[0]), chip('hand', v[1])];
+        case 'cat': return balance === 'alt' ? [chip('hand', catPicks(v))] : [chip('eye', v[0]), chip('hand', v[1])];
         case 'bear': return [...(v[0] ? [chip('shield', v[0])] : []), chip('draw', v[1])];
         case 'viper': return [chip('eye', v[0]), ...(v[1] ? [chip('card', `−${v[1]}`)] : [])];
         case 'griffin': return [chip(v[0] === 'top' ? 'top' : 'card', '', v[0] === 'top' ? 'верх сброса' : 'любая из сброса'), ...(v[1] ? [chip('card', `−${v[1]}`)] : [])];
@@ -42,7 +45,9 @@ function specChips(school, v, balance = 'classic') {
 function specEffect(school, v, balance = 'classic') {
     switch (school) {
         case 'wolf': return `при комбинации из 3+ карт: урон ${signed(v[0])}${v[1] ? `, добор ${v[1]} ${plural(v[1], 'карты', 'карты', 'карт')}` : ''}`;
-        case 'cat': return `посмотреть ${v[0]} верхн. ${plural(v[0], 'карту', 'карты', 'карт')} колоды, взять ${v[1]}`;
+        case 'cat': return balance === 'alt'
+            ? `в начале битвы: до ${catPicks(v)} ${plural(catPicks(v), 'возврата', 'возвратов', 'возвратов')} карты в колоду и открытие новой карты${catLevel(v) >= 4 ? '; +1 карта в начале битвы' : ''}`
+            : `посмотреть ${v[0]} верхн. ${plural(v[0], 'карту', 'карты', 'карт')} колоды, взять ${v[1]}`;
         case 'bear': return `при щите 0: щит +${v[0]}, добор ${v[1]} ${plural(v[1], 'карты', 'карты', 'карт')}`;
         case 'viper': return `после сброса карт противником: посмотреть ${v[0]} верхн. ${plural(v[0], 'карту', 'карты', 'карт')}, отправить ${v[1]} в сброс`;
         case 'griffin': return v[0] === 'top'
@@ -142,7 +147,9 @@ export function schoolAbility(school, balance = 'classic') {
     }
     switch (school) {
         case 'wolf': return 'Специализация: при разыгрывании 3 карт и более за одну комбинацию, добавляет урон и добор, зависящий от уровня навыка';
-        case 'cat': return 'Прыть: один раз за битву в первый ход посмотреть верхние карты колоды и взять часть из них.';
+        case 'cat': return balance === 'alt'
+            ? 'Прыть: один раз за битву в начале битвы переберите карты руки. Выбранную карту верните в колоду, колоду перемешайте и откройте новую карту; её тоже можно вернуть. Остановиться можно в любой момент. Число возвратов по уровню специализации: I — 1, II — 2, III–V — 3. На IV и V уровне в начале битвы — ещё 1 карта.'
+            : 'Прыть: один раз за битву в первый ход посмотреть верхние карты колоды и взять часть из них.';
         case 'bear': return 'Доспехи: срабатывают автоматически, когда щит достигает 0.';
         case 'viper': return 'Отравленный клинок: срабатывает, когда из запаса жизни монстра (или колоды противника) сброшена карта.';
         case 'griffin': return 'Магия: один раз за битву вернуть карту из сброса в руку.';
