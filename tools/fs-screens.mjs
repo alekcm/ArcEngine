@@ -6927,6 +6927,141 @@ screen('icon-stage-real-1', 'сцена тюнера с настоящей мо�
     });
 });
 
+
+screen('icon-final-live-1', 'живая цепочка тюнера: полёт камеры колёсиком обязан уехать в черновик и перерисовать «Финал» с той же дистанции без перестройки панели и без оглядки на фокус ползунка', () => {
+    return chipScene({}, ({ B, view }) => withAltUI(({ root }) => {
+        const app = view.app;
+        Object.assign(app.location, { width: 800, height: 600, terrain: { heightAt: () => 5 } });
+        app.camera = {
+            azimuth: 0, pitch: 1, zoom: 1, zoomTarget: 1, lift: 0, free: false,
+            c: { zoomMax: 3 }, setFree(on) { this.free = !!on; },
+            target: { x: 0, y: 0, h: 0 },
+            view: { world: { canvas: { clientHeight: 600 } } },
+            lookAt(x, y) { this.target.x = x; this.target.y = y; },
+            _apply() {},
+        };
+        const savedStore = ctx.Store, savedFactionModel = FS_VIEW.factionModel;
+        const savedST = ctx.setTimeout, savedCT = ctx.clearTimeout;
+        const renderObj = vm.runInContext('FSIconRender', ctx);
+        const savedRenderFn = renderObj.renderFinalIcon;
+        const savedActive = ctx.document && ctx.document.activeElement;
+        const savedDocQuery = ctx.document && ctx.document.querySelector;
+        const originalTexture = B.DynamicTexture;
+        const noop = () => undefined;
+        FS_VIEW.factionModel = () => null;
+        B.DynamicTexture = class extends B.Texture {
+            constructor(name, size, sc) { super(null, sc); this.name = name; }
+            getContext() {
+                return {
+                    clearRect: noop, save: noop, restore: noop, translate: noop, rotate: noop, scale: noop,
+                    beginPath: noop, closePath: noop, arc: noop, clip: noop, quadraticCurveTo: noop,
+                    fillRect: noop, ellipse: noop, fill: noop, moveTo: noop, lineTo: noop,
+                    bezierCurveTo: noop, stroke: noop, strokeText: noop, fillText: noop, setLineDash: noop,
+                    measureText: t => ({ width: String(t).length * 18 }),
+                    createRadialGradient: () => ({ addColorStop: noop }),
+                    createLinearGradient: () => ({ addColorStop: noop }),
+                };
+            }
+            update() {}
+        };
+        const storeData = new Map();
+        ctx.Store = {
+            get: k => storeData.get(k) || null,
+            set: (k, v) => storeData.set(k, String(v)),
+            remove: k => storeData.delete(k),
+            getJSON: (k, fb) => { try { return storeData.has(k) ? JSON.parse(storeData.get(k)) : fb; } catch { return fb; } },
+        };
+        // The stub document has no querySelector of its own; the browser's
+        // does — route it to the stub root the panel was built into.
+        if (ctx.document) ctx.document.querySelector = sel => root.querySelector(sel);
+        let game = null;
+        try {
+            game = Object.create(FS_GAME.prototype);
+            Object.assign(game, {
+                app, view, room: 'ICON', name: 'Игрок', id: 'p1', publicId: 'p1',
+                faction: 'имперская-гвардия', ready: false, status: '', state: null,
+                lobby: { code: 'ICON', players: LOBBY_SEATS, factions: LOBBY_FACTIONS, started: false, host: 'p1', start: { ok: false, msg: '' } },
+                invites: [], palette: null, testMode: 'game', battle: { kind: 'ground', units: {}, cards: [] },
+                tuneSel: { faction: '', unit: '' }, tuneNote: '',
+                iconSel: { faction: '', unit: '' }, iconNote: '',
+                shareLink: () => 'http://localhost/?room=ICON',
+            });
+            game.showLobby();
+            const modeBtn = buttonsOf(root).find(b => textsOf(b).includes('Иконки юнитов'));
+            if (!modeBtn) return 'в лобби нет кнопки режима «Иконки юнитов»';
+            modeBtn.click();
+            if (game.testMode !== 'icons') return 'клик не переключил режим в icons';
+            game.iconInfo().onFaction('имперская-гвардия');
+            game.iconInfo().onUnit('огрины');
+            const key = 'имперская-гвардия/огрины';
+            // The stub model leaves the stage sizeless; frame by a real-sized
+            // box so spanAuto (the zoom capture's reference) exists, exactly
+            // as it does once the real OBJ lands in the browser.
+            const st = view.iconStage;
+            if (!st) return 'сцены иконок нет';
+            st.size = { x: 24, y: 27, z: 24 };
+            FS_VIEW.frameIconStage(view);
+            if (!(st.spanAuto > 0)) return 'после постановки размера нет spanAuto';
+            const cam = app.camera;
+            const zoomT0 = cam.zoomTarget;
+            // A painter stub that answers synchronously and records the pose.
+            const rendered = [];
+            renderObj.renderFinalIcon = (spec, opts) => { rendered.push(Object.assign({}, opts)); return 'data:final-' + rendered.length; };
+            let lobbyShows = 0;
+            const origShow = game.showLobby.bind(game);
+            game.showLobby = (...a) => { lobbyShows++; return origShow(...a); };
+            // Drop any real debounce timer queued before the manual clock.
+            if (game._iconFinalTimer) { clearTimeout(game._iconFinalTimer); game._iconFinalTimer = null; }
+            // Manual clock: the 700 ms settle debounce flushes deterministically.
+            const timers = new Map();
+            let tid = 0;
+            ctx.setTimeout = fn => { const id = ++tid; timers.set(id, fn); return id; };
+            ctx.clearTimeout = id => { timers.delete(id); };
+            const flush = () => { const fns = [...timers.values()]; timers.clear(); fns.forEach(f => f()); };
+            try {
+                // A slider keeps focus while the owner flies the camera —
+                // the final must render anyway (it patches in place now).
+                if (ctx.document) ctx.document.activeElement = { type: 'range' };
+                // Wheel zoom-out to roughly full height, then the watcher tick.
+                cam.zoomTarget = zoomT0 / 2.2;
+                cam.zoom = cam.zoomTarget;
+                game._iconGrabAt = -1000; game._iconCaptureAt = -1000; game._iconCamSig = '';
+                game._watchIconPreview();
+                const draftZoom = FS_VIEW.iconTuneFor(key).zoom;
+                if (Math.abs(draftZoom - 1 / 2.2) > 0.02) return 'полёт камеры не уехал в черновик: zoom=' + draftZoom;
+                flush();
+                if (!rendered.length) return 'финал не перерисовался после полёта камеры';
+                if (Math.abs(rendered[0].zoom - 1 / 2.2) > 0.02) return 'финал отрисован не с полётной дистанции: zoom=' + rendered[0].zoom;
+                if (lobbyShows > 0) return 'авто-рендер финала перестраивал панель ' + lobbyShows + ' раз(а)';
+                const fin = root.querySelector('.fs-icon-final');
+                if (!fin || fin.src !== 'data:final-1') return 'картинка «Финал» не обновилась на месте: ' + (fin && fin.src);
+                const info = root.querySelector('.fs-icon-final-info');
+                if (!info || !String(info.textContent || '').includes('Финал с вашей камеры: дистанция ×0.4')) return 'нет строки позы финала: ' + (info && info.textContent);
+                // A slider write rebuilds the stage — that path must queue a
+                // final render too, with the slider's own stance.
+                rendered.length = 0;
+                game.iconInfo().onPreview({ zoom: 0.8 });
+                if (!timers.size) return 'перестройка сцены не поставила рендер финала в очередь';
+                flush();
+                if (!rendered.length) return 'финал не перерисовался после перестройки сцены';
+                if (Math.abs(rendered[0].zoom - 0.8) > 0.02) return 'финал после слайдера не с его дистанции: zoom=' + rendered[0].zoom;
+            } finally {
+                ctx.setTimeout = savedST; ctx.clearTimeout = savedCT;
+                if (ctx.document) ctx.document.activeElement = savedActive;
+            }
+            FS_VIEW.clearIconStage(view);
+            return true;
+        } finally {
+            if (game && game._iconFinalTimer) { clearTimeout(game._iconFinalTimer); game._iconFinalTimer = null; }
+            FS_VIEW.clearIconStage(view);
+            renderObj.renderFinalIcon = savedRenderFn;
+            B.DynamicTexture = originalTexture;
+            ctx.Store = savedStore;
+            FS_VIEW.factionModel = savedFactionModel;
+            if (ctx.document) ctx.document.querySelector = savedDocQuery;
+        }
+    }));
+});
 screen('planet-stage-1', 'режим «Все планеты»: сцена выстраивает каждый мир каталога как в игре и убирает всё при очистке', () => {
     return chipScene({}, ({ B, view }) => {
         const app = view.app;

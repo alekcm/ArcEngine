@@ -2544,6 +2544,7 @@ const FSUI = {
             prevRow.append(cur, this.el('span', 'fs-icon-current-label', 'Было'));
         }
         box.append(prevRow);
+        box.append(this.el('div', 'fs-icon-final-info', t.finalInfo || ''));
         const slider = (label, icon, min, max, step, value, fmt, apply) => {
             const row = this.el('label', 'fs-tune-row');
             row.append(this.iconEl(icon, 'fs-tune-ico'));

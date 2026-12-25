@@ -428,6 +428,10 @@ class FSGame {
             Store.set('fs.name', name);
             if (this.net) this.net.rename(name);
         });
+        // A rebuilt panel starts its live preview from the shipped portrait;
+        // re-grab the standing frame into the fresh image right away, so the
+        // preview never silently falls back to «Было» after a rebuild.
+        if (this.testMode === 'icons') this.captureIconPreview();
     }
 
     // --- the test modes -------------------------------------------------------
@@ -568,6 +572,9 @@ class FSGame {
         FSView.frameIconStage(this.view);
         this.ensureIconPreviewWatch();
         this.captureIconPreview();
+        // A rebuilt stage (slider, unit switch, late model arrival) is a new
+        // stance too: the standing final must follow it, not only free flight.
+        this._iconFinalMaybeRefresh();
     }
 
     /** The tuner owns the camera (portrait elevations sit below the game's
@@ -614,16 +621,43 @@ class FSGame {
         const spec = FSView.FACTION_UNIT_MODELS[key.slice(0, slash)]
             && FSView.FACTION_UNIT_MODELS[key.slice(0, slash)][key.slice(slash + 1)];
         if (!spec) return;
+        if (this._iconFinalBusy) return;
         this.captureIconCamera();
         const eff = FSView.iconTuneFor(key);
         this.iconNote = 'Считаю честную иконку на вашей машине…';
         const done = url => {
-            if (url) { this._iconFinalUrl = url; this._iconFinalKey = key; this._iconFinalSig = this._iconCamSigNow(); }
+            this._iconFinalBusy = false;
+            if (url) {
+                this._iconFinalUrl = url; this._iconFinalKey = key; this._iconFinalSig = this._iconCamSigNow();
+                this._iconFinalPose = { zoom: eff.zoom, tilt: eff.tilt, azim: eff.azim || 0, panX: eff.panX || 0, panY: eff.panY || 0 };
+            }
             this.iconNote = url
                 ? 'Финал отрисован на вашей машине — так иконка и будет выглядеть в игре.'
                 : 'Не удалось отрисовать финал для этой модели.';
-            this.showLobby();
+            // Patch the standing panel in place instead of rebuilding it: a
+            // rebuild would tear down a slider drag in flight, reset the
+            // live-preview image to the shipped portrait and steal focus —
+            // any of which reads as «the final did not follow the camera».
+            let patched = false;
+            if (url && typeof document !== 'undefined' && document.querySelector) {
+                try {
+                    const imgEl = document.querySelector('.fs-icon-final');
+                    if (imgEl && this.testMode === 'icons' && this.iconSelKey() === key) {
+                        imgEl.src = url;
+                        const infoEl = document.querySelector('.fs-icon-final-info');
+                        if (infoEl) infoEl.textContent = this._iconFinalInfoText(key);
+                        const noteEl = document.querySelector('.fs-tune-note');
+                        if (noteEl) noteEl.textContent = this.iconNote;
+                        patched = true;
+                    }
+                } catch (e) { patched = false; }
+            }
+            if (!patched) this.showLobby();
+            // The camera kept flying while the painter worked: the pose on
+            // screen is newer than this render — queue the next one.
+            if (this._iconCamSigNow() !== this._iconFinalSig) this._iconFinalMaybeRefresh();
         };
+        this._iconFinalBusy = true;
         try {
             const p = FSIconRender.renderFinalIcon(spec, {
                 ship: def.type === 'ship',
@@ -742,10 +776,27 @@ class FSGame {
         if (this._iconFinalTimer) clearTimeout(this._iconFinalTimer);
         this._iconFinalTimer = setTimeout(() => {
             this._iconFinalTimer = null;
-            const ae = (typeof document !== 'undefined' && document.activeElement) || null;
-            if (ae && ae.type === 'range') { this._iconFinalMaybeRefresh(); return; }
             if (this.testMode === 'icons' && this.iconSel && this.iconSelKey() === key) this.renderFinalIcon();
         }, 700);
+    }
+
+    /** What the standing final was rendered from — printed under the images
+     * so a live/final disagreement is diagnosable at a glance: the exact
+     * pose the painter saw, not a promise that it followed the camera. */
+    _iconFinalInfoText(key) {
+        const k = key || (this.iconSel ? this.iconSelKey() : '');
+        const p = this._iconFinalPose;
+        if (!p || this._iconFinalKey !== k) return 'Финал подхватит позу камеры, как только вы остановите полёт.';
+        const num = (v, d) => {
+            const s = Number(v).toFixed(d).replace(/\.?0+$/, '');
+            return s === '-0' ? '0' : s;
+        };
+        let s = 'Финал с вашей камеры: дистанция ×' + num(p.zoom, 2)
+            + ' · наклон ' + (p.tilt > 0 ? '+' : '') + num(p.tilt, 1) + '°'
+            + ' · орбита ' + (p.azim > 0 ? '+' : '') + num(p.azim, 1) + '°';
+        if (Math.abs(p.panY) > 0.004) s += ' · вверх/вниз ' + Math.round(p.panY * 100) + '%';
+        if (Math.abs(p.panX) > 0.004) s += ' · сдвиг ↔ ' + Math.round(p.panX * 100) + '%';
+        return s;
     }
 
     ensureIconPreviewWatch() {
@@ -797,6 +848,7 @@ class FSGame {
             img: def ? def.img : '',
             shape: eff.shape || '',
             finalImg: (this._iconFinalKey === key ? (this._iconFinalUrl || '') : ''),
+            finalInfo: this._iconFinalInfoText(key),
             eff: { yaw: eff.yaw, framing: eff.framing, zoom: eff.zoom, tilt: eff.tilt, panY: eff.panY || 0, panX: eff.panX || 0, azim: eff.azim || 0 },
             base: { yaw: eff.baseYaw, framing: eff.baseFraming },
             note: this.iconNote || '',
