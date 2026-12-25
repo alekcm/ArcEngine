@@ -923,6 +923,86 @@ const FSUI = {
     // (draw order never leaves the server). It is the same list for every viewer
     // and at every moment: nothing here says which card lies in the pile and
     // which in the hand.
+    // The starting deck of a faction as the rules print it: its five base
+    // combat cards, two copies each. Nothing here reads a game state — in
+    // the lobby no deck has been dealt yet, and this is the recipe, not a
+    // pile of dealt cards.
+    renderStartDeckTab(body, faction) {
+        body.append(this.el('div', 'fs-drawer-eyebrow', 'Стартовая колода'));
+        /** @type {any[]} */
+        const cards = (FS_CATALOG.baseCombatCards(faction.id) || []).slice().sort((a, b) =>
+            ((a.kl || 0) - (b.kl || 0)) || ((a.cost || 0) - (b.cost || 0))
+            || String(a.name).localeCompare(String(b.name), 'ru'));
+        if (!cards.length) {
+            body.append(this.el('div', 'fs-drawer-note', 'В каталоге нет стартовых боевых карт.'));
+            return;
+        }
+        body.append(this.el('div', 'fs-drawer-note',
+            'Пять боевых карт фракции, по две копии каждой — так колода собирается в начале партии. Всего карт: ' + (cards.length * 2)));
+        const list = this.el('div', 'fs-upgrade-list is-static-list');
+        for (const card of cards) {
+            const kl = card.kl != null ? card.kl : 0;
+            const cost = card.cost != null ? card.cost : 0;
+            const row = this.el('div', 'fs-upgrade-row is-static');
+            const ico = this.el('span', 'fs-upgrade-ico');
+            if (!this.appendCubeIcons(ico, card.icons)) ico.append(this.iconEl('ui.die'));
+            row.append(ico);
+            const main = this.el('span', 'fs-upgrade-main');
+            main.append(this.el('span', 'fs-upgrade-name', card.name || ''));
+            const meta = this.el('span', 'fs-upgrade-meta');
+            meta.append(this.iconEl('ui.die', 'fs-upgrade-meta-ico'));
+            meta.append(this.el('span', '', 'КЛ ' + kl));
+            meta.append(this.iconEl('asset.materiel', 'fs-upgrade-meta-ico'));
+            meta.append(this.el('span', '', String(cost)));
+            main.append(meta);
+            row.append(main);
+            const right = this.el('span', 'fs-upgrade-right');
+            right.append(this.el('span', 'fs-deck-count', '×2'));
+            row.append(right);
+            const peek = this.peekOf(card, true);
+            peek.kind = 'Боевая карта';
+            peek.okLabel = 'В стартовой колоде';
+            this.bindPeek(row, peek);
+            list.append(row);
+        }
+        body.append(list);
+    },
+
+    // The complete printed event set of a faction, browsable before the game.
+    // The order of the shuffled deck belongs to a played game; in the lobby
+    // the cards stand side by side as they are printed.
+    renderLobbyEventsTab(body, faction) {
+        const cards = FS_CATALOG.eventCards(faction.id).slice().sort((a, b) =>
+            (a.type === b.type ? 0 : (a.type === 'scheme' ? -1 : 1))
+            || String(a.name).localeCompare(String(b.name), 'ru'));
+        body.append(this.el('div', 'fs-drawer-eyebrow', 'Колода событий фракции'));
+        if (!cards.length) {
+            body.append(this.el('div', 'fs-empty', 'В каталоге нет карт событий.'));
+            return;
+        }
+        body.append(this.el('div', 'fs-drawer-note',
+            'Полный набор из ' + cards.length + ' карт; в партии порядок розыгрыша случаен.'));
+        const list = this.el('div', 'fs-event-list');
+        for (const card of cards) {
+            const detail = FS_CARDS.detail(card.name, faction.id, 'event');
+            const row = this.el('button', 'fs-event-row');
+            row.type = 'button';
+            row.setAttribute('aria-label', [detail && detail.kind, card.name, card.text].filter(Boolean).join('. '));
+            const icon = this.el('span', 'fs-event-ico');
+            icon.append(this.iconEl(this.eventCardIcon(card.type)));
+            row.append(icon);
+            const main = this.el('span', 'fs-event-main');
+            main.append(this.el('span', 'fs-event-name', card.name));
+            main.append(this.el('span', 'fs-event-kind', card.type === 'scheme' ? 'ПЛАН' : 'ТАКТИКА'));
+            row.append(main);
+            this.bindPeek(row, Object.assign({}, detail, {
+                okLabel: 'Карта событий фракции',
+            }));
+            list.append(row);
+        }
+        body.append(list);
+    },
+
     renderDeckTab(body, state, seat, p) {
         body.append(this.el('div', 'fs-drawer-eyebrow', 'Боевая колода'));
         // The server may send the whole combat deck to every seat. If it does
@@ -1166,11 +1246,15 @@ const FSUI = {
         // full faction event set. Event order and another player's hand stay hidden.
         // A room has no dealt deck, hand or supply: its dossier is a public
         // faction sheet, not a game-state sheet with invented counters.
-        const activeTab = lobby ? 'faction' : (['deck', 'events'].includes(this.drawerTab) ? this.drawerTab : 'faction');
+        const activeTab = lobby
+            ? (['startdeck', 'events'].includes(this.drawerTab) ? this.drawerTab : 'faction')
+            : (['deck', 'events'].includes(this.drawerTab) ? this.drawerTab : 'faction');
         const tabs = this.el('div', 'fs-drawer-tabs');
         const me = Seat.of(state).me;
+        // The lobby dossier shows the printed starting deck and the complete
+        // event set of the faction: public catalogue, no game state invented.
         const tabDefs = lobby
-            ? [['faction', 'Фракция']]
+            ? [['faction', 'Фракция'], ['startdeck', 'Стартовая колода'], ['events', 'Колода событий']]
             : [['faction', 'Фракция'], ['deck', 'Боевая колода'], ['events', 'События']];
         for (const [id, label] of tabDefs) {
             const b = this.el('button', 'fs-drawer-tab' + (id === activeTab ? ' is-active' : ''));
@@ -1186,13 +1270,19 @@ const FSUI = {
         drawer.append(tabs);
 
         const body = this.el('div', 'fs-drawer-body');
+        if (activeTab === 'startdeck') {
+            this.renderStartDeckTab(body, faction);
+            drawer.append(body);
+            return drawer;
+        }
         if (activeTab === 'deck') {
             this.renderDeckTab(body, state, seat, p);
             drawer.append(body);
             return drawer;
         }
         if (activeTab === 'events') {
-            this.renderEventsTab(body, state, seat, p);
+            if (lobby) this.renderLobbyEventsTab(body, faction);
+            else this.renderEventsTab(body, state, seat, p);
             drawer.append(body);
             return drawer;
         }
@@ -2062,8 +2152,8 @@ const FSUI = {
             crest.classList.add('is-clickable');
             crest.setAttribute('role', 'button');
             crest.setAttribute('tabindex', '0');
-            crest.setAttribute('aria-label', 'Отряды и способность фракции ' + (f.name || f.id));
-            crest.title = 'Отряды и способность фракции ' + (f.name || f.id);
+            crest.setAttribute('aria-label', 'Отряды и способность, стартовая колода и события фракции ' + (f.name || f.id));
+            crest.title = 'Отряды и способность, стартовая колода и события фракции ' + (f.name || f.id);
             const openDossier = ev => {
                 if (ev && ev.stopPropagation) ev.stopPropagation();
                 if (ev && ev.preventDefault) ev.preventDefault();
@@ -2089,8 +2179,8 @@ const FSUI = {
             const ask = this.el('span', 'fs-faction-ask');
             ask.setAttribute('role', 'button');
             ask.setAttribute('tabindex', '0');
-            ask.setAttribute('aria-label', 'Отряды и способность фракции ' + (f.name || f.id));
-            ask.title = 'Отряды и способность фракции ' + (f.name || f.id);
+            ask.setAttribute('aria-label', 'Отряды и способность, стартовая колода и события фракции ' + (f.name || f.id));
+            ask.title = 'Отряды и способность, стартовая колода и события фракции ' + (f.name || f.id);
             ask.append(this.iconEl(typeof FSIcons !== 'undefined' ? 'ui.search' : ''));
             ask.addEventListener('click', openDossier);
             ask.addEventListener('keydown', ev => {

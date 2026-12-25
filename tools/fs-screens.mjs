@@ -126,7 +126,7 @@ ctx.UI = { root: null, get: () => null, def: () => ({}), init: nothing, add: not
 ctx.Store = { get: () => '', set: nothing, del: nothing };
 
 // Клиент и панель — те же файлы и тот же порядок, что в index.html.
-for (const file of ['js/CameraControl.js', 'js/fs/FSIcons.js', 'js/fs/FSModelLoaders.js', 'js/fs/FSView.js', 'js/fs/FSUI.js', 'js/fs/FSGame.js']) {
+for (const file of ['js/CameraControl.js', 'js/fs/FSUnitIconData.js', 'js/fs/FSIcons.js', 'js/fs/FSModelLoaders.js', 'js/fs/FSView.js', 'js/fs/FSUI.js', 'js/fs/FSGame.js']) {
     try {
         vm.runInContext(fs.readFileSync(path.join(ROOT, file), 'utf8'), ctx, { filename: file });
     } catch (e) {
@@ -143,6 +143,9 @@ const CAMERA = vm.runInContext('CameraController', ctx);
 const FS_GAME = vm.runInContext('FSGame', ctx);
 const BOARD_SETUP = vm.runInContext('BoardSetup', ctx);
 const FS_CATALOG_SCREENS = vm.runInContext('FS_CATALOG', ctx);
+// The icon generator doubles as the reference for the freshness check below:
+// importing it does not run it (its main() only runs as a command).
+const UNIT_ICON_GEN = await import('./fs-unit-icons.mjs');
 const FS_ICONS_SCREENS = vm.runInContext('FSIcons', ctx);
 const FS_BOT_SCREENS = vm.runInContext('FS_BOT', ctx);
 FSUI.modernRoot = el();
@@ -7287,7 +7290,44 @@ screen('unit-icons-catalog-1', 'у каждого отряда всех фрак
     return true;
 });
 
-screen('lobby-faction-drawer-1', 'герб фракции в лобби открывает тот же досье без выдуманных руки, колоды и запаса и не протекает в партию', () => {
+screen('unit-icons-catalog-2', 'иконки отрядов вырезаны из их собственных моделей и не повторяются между фракциями', () => {
+    const models = UNIT_ICON_GEN.factionUnitModels();
+    const sigs = new Map();
+    let withModel = 0, total = 0;
+    for (const faction of FS_CATALOG_SCREENS.factions) {
+        for (const def of faction.units || []) {
+            total++;
+            const shape = FS_ICONS_SCREENS.shape(FS_ICONS_SCREENS.unitIcon(faction.id, def.id, def));
+            if (!shape) return faction.id + '/' + def.id + ': иконка не нарисована';
+            const sig = JSON.stringify(shape.parts);
+            if (sigs.has(sig)) return 'одна и та же иконка у ' + sigs.get(sig) + ' и ' + faction.id + '/' + def.id;
+            sigs.set(sig, faction.id + '/' + def.id);
+            if (shape.model) {
+                withModel++;
+                if (!/\.obj$/i.test(shape.model.src)) return faction.id + '/' + def.id + ': источник иконки не OBJ-файл: ' + shape.model.src;
+                if (!(shape.model.w > 0) || !(shape.model.h > 0)) return faction.id + '/' + def.id + ': у иконки модели пустой размер';
+            }
+        }
+    }
+    if (total < 71) return 'проверено только ' + total + ' отрядов';
+    if (withModel < 65) return 'иконки моделей есть только у ' + withModel + ' из ' + total;
+    // Freshness: the file on disk must still cut into the stored engraving.
+    for (const key of ['имперская-гвардия/гвардейцы', 'имперская-гвардия/танки-леман-русс', 'космодесант/ударные-крейсера']) {
+        const [f, u] = key.split('/');
+        const spec = models[f] && models[f][u];
+        if (!spec) return key + ': модель не найдена в FACTION_UNIT_MODELS';
+        const text = fs.readFileSync(path.join(ROOT, spec[0], spec[1]), 'utf8');
+        const eng = UNIT_ICON_GEN.engravingOf(UNIT_ICON_GEN.parseObj(text));
+        const stored = FS_ICONS_SCREENS.shape(FS_ICONS_SCREENS.unitIcon(f, u)).model;
+        if (!eng || !stored) return key + ': модель или её иконка не читается';
+        if (Math.abs(eng.w - stored.w) > 0.05 || Math.abs(eng.h - stored.h) > 0.05) {
+            return key + ': иконка устарела — модель на диске другая, перезапустите node tools/fs-unit-icons.mjs';
+        }
+    }
+    return true;
+});
+
+screen('lobby-faction-drawer-1', 'герб фракции в лобби открывает досье с отрядами, стартовой колодой и колодой событий и не протекает в партию', () => {
     return withAltUI(({ root }) => {
         let chosen = '';
         drawLobby({
@@ -7307,12 +7347,37 @@ screen('lobby-faction-drawer-1', 'герб фракции в лобби откр
         let drawer = nodesWithClass(root, 'fs-faction-drawer')[0];
         if (!drawer) return 'герб не открыл досье фракции';
         const tabs = nodesWithClass(drawer, 'fs-drawer-tab');
-        if (tabs.length !== 1 || !/Фракция/.test(tabs[0].textContent)) return 'в лобби появились игровые вкладки колоды или событий';
-        const text = textsOf(drawer).join(' ');
+        const labels = tabs.map(t => t.textContent).join('|');
+        if (labels !== 'Фракция|Стартовая колода|Колода событий') return 'вкладки лобби не такие: ' + labels;
+        let text = textsOf(drawer).join(' ');
         if (!text.includes('Аспектные воины') || !text.includes('Способность фракции')) return 'досье не показывает каталог отрядов и способность';
         if (/В резерве|у вас на руке|Колода пуста/.test(text) || nodesWithClass(drawer, 'fs-unit-count').length) {
             return 'в лобби показаны счётчики запаса или руки';
         }
+        // The starting deck is the printed recipe: five base cards, two copies.
+        const base = FS_CATALOG_SCREENS.baseCombatCards('эльдары');
+        tabs.find(t => /Стартовая колода/.test(t.textContent)).click();
+        drawer = nodesWithClass(root, 'fs-faction-drawer')[0];
+        if (!drawer) return 'вкладка стартовой колоды закрыла досье';
+        text = textsOf(drawer).join(' ');
+        if (!text.includes('Стартовая колода') || !text.includes('Всего карт: 10')) return 'стартовая колода не объясняет свой состав';
+        for (const card of base) if (!text.includes(card.name)) return 'в стартовой колоде нет карты ' + card.name;
+        const counts = nodesWithClass(drawer, 'fs-deck-count');
+        if (counts.length !== base.length || !counts.every(c => c.textContent === '×2')) return 'у карт стартовой колоды нет счётчика ×2';
+        if (/В резерве|у вас на руке|Колода пуста/.test(text) || nodesWithClass(drawer, 'fs-unit-count').length) {
+            return 'стартовая колода показала игровые счётчики';
+        }
+        // The event deck is the complete printed set, no game state inside.
+        const events = FS_CATALOG_SCREENS.eventCards('эльдары');
+        nodesWithClass(drawer, 'fs-drawer-tab').find(t => /Колода событий/.test(t.textContent)).click();
+        drawer = nodesWithClass(root, 'fs-faction-drawer')[0];
+        if (!drawer) return 'вкладка колоды событий закрыла досье';
+        text = textsOf(drawer).join(' ');
+        if (!text.includes('Колода событий')) return 'вкладка событий не названа';
+        for (const card of events) if (!text.includes(card.name)) return 'в колоде событий нет карты ' + card.name;
+        if (nodesWithClass(drawer, 'fs-event-row').length !== events.length) return 'колода событий показала не все карты';
+        if (/у вас на руке|План в игре|Сейчас играет|скрытых карт на руке/.test(text)) return 'в лобби показано состояние событий партии';
+        if (/В резерве|Колода пуста/.test(text)) return 'колода событий показала игровые счётчики';
         nodesWithClass(drawer, 'fs-drawer-close')[0].click();
         if (nodesWithClass(root, 'fs-faction-drawer').length || FSUI.lobbyFactionId !== null || FSUI.factionSeat !== null) {
             return 'закрытие досье не вернуло состояние лобби';

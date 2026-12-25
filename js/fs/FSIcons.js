@@ -896,24 +896,52 @@ function fsUnitGlyphParts(kind) {
     }
 }
 
+// The three tones of the engraved unit icon, warm paper on the dark badge.
+// tools/fs-unit-icons.mjs cuts every model into the same three colours, so
+// the plate of the icons matches the palette of the game.
+const FS_ENGRAVE_TONES = { 3: FS_ICON_COLOR.paper, 2: '#c8b795', 1: '#8f8168' };
+
+// The engraved icon of one unit, if its model could be read: the generator
+// (tools/fs-unit-icons.mjs) lit the unit's own miniature and cut it into
+// tone regions, listed dark to light. They are painted in that order, so the
+// figure always stands on a solid plate and never falls apart.
+function fsUnitEngravedParts(spec) {
+    const data = typeof FS_UNIT_ICON_DATA !== 'undefined' && FS_UNIT_ICON_DATA
+        ? FS_UNIT_ICON_DATA[spec.factionId + '/' + spec.unitId] : null;
+    if (!data || !Array.isArray(data.tones)) return null;
+    const parts = [];
+    for (const tone of data.tones) {
+        const fill = FS_ENGRAVE_TONES[tone.t] || FS_ICON_COLOR.paper;
+        for (const loop of tone.polys) parts.push({ t: 'p', pts: loop, fill });
+    }
+    return parts.length ? parts : null;
+}
+
 function fsUnitShape(name) {
     const spec = fsUnitIconSpec(name);
     if (!spec) return null;
     const faction = typeof FS_CATALOG !== 'undefined' && FS_CATALOG ? FS_CATALOG.faction(spec.factionId) : null;
     const def = spec.def || (faction && faction.units.find(u => u.id === spec.unitId));
     const color = (faction && faction.color) || '#d8b873';
+    const engraved = fsUnitEngravedParts(spec);
     const kind = (FS_UNIT_ICON_GLYPHS[spec.factionId] || {})[spec.unitId]
         || (def && def.type === 'ship' ? 'ship' : 'infantry');
-    return {
+    const shape = {
         color,
         parts: [
             { t: 'c', x: 16, y: 16, r: 15.2, fill: '#0b1117', alpha: .94 },
             ...fsUnitCrestParts(spec.factionId),
             { t: 'c', x: 16, y: 16, r: 11.4, fill: '#0b1117', alpha: .68 },
             { t: 'c', x: 16, y: 16, r: 14.7, fill: 'none', ring: 1.25, stroke: 'main' },
-            ...fsUnitGlyphParts(kind),
+            // The unit's own miniature first; the hand-drawn glyph only when
+            // the model of this unit cannot be read (the Хелебор ship).
+            ...(engraved || fsUnitGlyphParts(kind)),
         ],
     };
+    const data = typeof FS_UNIT_ICON_DATA !== 'undefined' && FS_UNIT_ICON_DATA
+        ? FS_UNIT_ICON_DATA[spec.factionId + '/' + spec.unitId] : null;
+    if (data) shape.model = { src: data.src, w: data.w, h: data.h };
+    return shape;
 }
 
 // The id of a faction in the data → the key of its blazon.
