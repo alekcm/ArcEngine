@@ -6705,7 +6705,7 @@ screen('planet-stage-1', 'режим «Все планеты»: сцена вы�
     });
 });
 
-screen('space-ground-1', 'космос игры — один кусок неба прежнего размера ровно на карту, за краем карты пустота без повторов', () => {
+screen('space-ground-1', 'космос игры — небо повторяется 3x3 по карте и бесшовно продолжается за край', () => {
     return boardScene(({ B, scene }) => {
         const painter = () => {
             const store = { globalAlpha: 1, globalCompositeOperation: 'source-over' };
@@ -6734,14 +6734,14 @@ screen('space-ground-1', 'космос игры — один кусок неба
         const img = terrain.img;
         if (!img) return 'небо не передано земле как её текстура';
         if (img.width !== 2048 || img.height !== 2048) return 'небо не размером с мир: ' + img.width + 'x' + img.height;
-        if (fakeTexture.uScale !== 1 || fakeTexture.vScale !== 1 || fakeTexture.uOffset !== 0 || fakeTexture.vOffset !== 0) {
-            return 'небо увеличено или сдвинуто:масштаб ' + fakeTexture.uScale + ', сдвиг ' + fakeTexture.uOffset;
+        if (fakeTexture.uScale !== 3 || fakeTexture.vScale !== 3 || fakeTexture.uOffset !== 0 || fakeTexture.vOffset !== 0) {
+            return 'небо не повторяется 3x3 по карте: масштаб ' + fakeTexture.uScale + ', сдвиг ' + fakeTexture.uOffset;
         }
-        if (fakeTexture.wrapU !== B.Texture.CLAMP_ADDRESSMODE || fakeTexture.wrapV !== B.Texture.CLAMP_ADDRESSMODE) {
-            return 'небо повторяется за краем куска: видны склейки';
+        if (fakeTexture.wrapU !== B.Texture.WRAP_ADDRESSMODE || fakeTexture.wrapV !== B.Texture.WRAP_ADDRESSMODE) {
+            return 'небо не продолжается за краем тайла: на границах видны склейки';
         }
         if (!terrain.material.diffuseColor || !terrain.outerMaterial.diffuseColor) return 'земля не получила оттенок неба';
-        if (terrain.outerMaterial.diffuseTexture !== null) return 'кольцо за картой всё ещё тянет текстуру неба: за краем карты видны полосы';
+        if (terrain.outerMaterial.diffuseTexture === null) return 'кольцо за картой осталось без неба: за краем карты пустота вместо космоса';
         return true;
     });
 });

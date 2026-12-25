@@ -857,13 +857,12 @@ const FSView = {
         const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
         const wrapped = (x, y, margin, draw) => {
             const offs = [[0, 0]];
-            if (x < margin) offs.push([SIZE, 0]);
-            if (x > SIZE - margin) offs.push([-SIZE, 0]);
-            if (y < margin) offs.push([0, SIZE]);
-            if (y > SIZE - margin) offs.push([0, -SIZE]);
-            if (offs.length > 1) offs.push([(x < margin ? SIZE : x > SIZE - margin ? -SIZE : 0),
-                (y < margin ? SIZE : y > SIZE - margin ? -SIZE : 0)]);
-            for (const [dx, dy] of offs) draw(x + dx, y + dy);
+            const dx = x < margin ? SIZE : x > SIZE - margin ? -SIZE : 0;
+            const dy = y < margin ? SIZE : y > SIZE - margin ? -SIZE : 0;
+            if (dx) offs.push([dx, 0]);
+            if (dy) offs.push([0, dy]);
+            if (dx && dy) offs.push([dx, dy]);
+            for (const [ox, oy] of offs) draw(x + ox, y + oy);
         };
         const nebula = (x, y, radius, rgb, alpha) => {
             wrapped(x, y, radius, (cx, cy) => {
@@ -879,14 +878,14 @@ const FSView = {
             const t = i / 51;
             const x = SIZE * (0.06 + 0.88 * t) + (rand() - .5) * 300;
             const y = SIZE * (0.84 - 0.68 * t) + (rand() - .5) * 300;
-            nebula(x, y, 200 + rand() * 340, '120,140,180', .07 + rand() * .07);
+            nebula(x, y, 200 + rand() * 340, '120,140,180', .05 + rand() * .05);
         }
         // Layered, soft nebulae scattered over the sky; the restrained
         // palette leaves the system tiles as the focal point.
         const nebulaColors = ['26,76,127', '71,30,105', '16,108,120', '114,49,52', '38,64,120', '70,52,110'];
         for (let i = 0; i < 26; i++) {
             nebula(rand() * SIZE, rand() * SIZE, 260 + rand() * 480,
-                nebulaColors[i % nebulaColors.length], .16 + rand() * .14);
+                nebulaColors[i % nebulaColors.length], .13 + rand() * .11);
         }
         // The star dust of the whole sky at once. Density matches the old
         // small tile (about one star per 460 square texels) so the sky does
@@ -915,36 +914,23 @@ const FSView = {
             });
         }
         ctx.globalAlpha = 1;
-        const fade = 90;
-        const edgeFade = (x0, y0, x1, y1, rx, ry, rw, rh) => {
-            const g = ctx.createLinearGradient(x0, y0, x1, y1);
-            g.addColorStop(0, 'rgba(5,9,20,1)');
-            g.addColorStop(1, 'rgba(5,9,20,0)');
-            ctx.fillStyle = g;
-            ctx.fillRect(rx, ry, rw, rh);
-        };
-        edgeFade(0, 0, fade, 0, 0, 0, fade, SIZE);
-        edgeFade(SIZE, 0, SIZE - fade, 0, SIZE - fade, 0, fade, SIZE);
-        edgeFade(0, 0, 0, fade, 0, 0, SIZE, fade);
-        edgeFade(0, SIZE, 0, SIZE - fade, 0, SIZE - fade, SIZE, fade);
         if (app.location.terrain && app.location.terrain.setGroundImage) {
             app.location.terrain.setGroundImage(canvas);
             const terrain = app.location.terrain;
             terrain.material.diffuseColor = new BABYLON.Color3(.88, .93, 1);
-            terrain.outerMaterial.diffuseTexture = null;
-            terrain.outerMaterial.diffuseColor = new BABYLON.Color3(0, 0, 0);
-            terrain.outerMaterial.emissiveColor = new BABYLON.Color3(0.017, 0.032, 0.075);
-            // The sky piece exactly covers the map at its painted scale
-            // (uScale 1 over the location) and the map is cut off there:
-            // past the edge the clamp holds the faded border texels, which
-            // are the same tone as the void and the fog, so the outer ring
-            // reads as empty deep space with no repeat and no splice.
+            terrain.outerMaterial.diffuseColor = new BABYLON.Color3(.88, .93, 1);
+            terrain.outerMaterial.emissiveColor = new BABYLON.Color3(0, 0, 0);
+            // The sky repeats 3x3 over the map at a size where the repeat
+            // period is wider than a screenful of board. The painting is
+            // wrap-safe (every feature is also drawn shifted by one canvas
+            // size), so tile borders continue the same stars and nebulae
+            // instead of cutting them — no splice lines anywhere.
             const tex = terrain.texture;
             if (tex) {
-                tex.uScale = 1; tex.vScale = 1;
+                tex.uScale = 3; tex.vScale = 3;
                 tex.uOffset = 0; tex.vOffset = 0;
-                tex.wrapU = BABYLON.Texture.CLAMP_ADDRESSMODE;
-                tex.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
+                tex.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
+                tex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
                 if (typeof tex.update === 'function') tex.update(false);
             }
         }
