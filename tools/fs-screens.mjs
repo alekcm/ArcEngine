@@ -6717,6 +6717,13 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
             game.iconInfo().onFaction('имперская-гвардия');
             game.iconInfo().onUnit('танки-леман-русс');
             if (Math.abs(cam.azimuth - (-Math.PI / 2 + 0.5)) > 0.02) return 'камера юнита не восстановилась после возвращения: ' + cam.azimuth;
+            // The live preview follows free flight, not only rebuilds: the
+            // per-frame watcher notices the moved camera and re-grabs.
+            if (typeof game._watchIconPreview !== 'function') return 'нет живого обновления превью за свободной камерой';
+            game._iconCamSig = ''; game._iconGrabAt = -1000;
+            cam.azimuth = -Math.PI / 2 - 0.4;
+            game._watchIconPreview();
+            if (!game._iconCamSig) return 'превью не следует за свободной камерой';
             game.iconInfo().onReset('имперская-гвардия/танки-леман-русс');
             if (FS_VIEW.iconTuneExport().units['имперская-гвардия/танки-леман-русс']) return 'сброс не убрал правку';
             FS_VIEW.clearIconStage(view);

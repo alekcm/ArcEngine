@@ -566,6 +566,7 @@ class FSGame {
         if (!this.view || this.state || this.testMode !== 'icons') return;
         FSView.buildIconStage(this.app, this.view, this.iconSelKey());
         FSView.frameIconStage(this.view);
+        this.ensureIconPreviewWatch();
         this.captureIconPreview();
     }
 
@@ -642,27 +643,36 @@ class FSGame {
     /** The live portrait crop: after the stage's next render, photograph the
      * canvas centre square into the panel's preview image. A courtesy only —
      * any failure leaves the previous frame standing. */
+    /** The centre-square crop of the canvas into the panel's live preview. */
+    _grabIconPreview() {
+        try {
+            const view = this.view;
+            const canvas = view && view.app && view.app.location && view.app.location.view
+                && view.app.location.view.world && view.app.location.view.world.canvas;
+            if (canvas && canvas.width && canvas.height) {
+                const img = (typeof document !== 'undefined' && document.querySelector)
+                    ? document.querySelector('.fs-icon-preview') : null;
+                if (img) {
+                    const side = Math.min(canvas.width, canvas.height);
+                    const sx = Math.floor((canvas.width - side) / 2), sy = Math.floor((canvas.height - side) / 2);
+                    const off = document.createElement('canvas');
+                    off.width = 256; off.height = 256;
+                    const ctx2d = off.getContext && off.getContext('2d');
+                    if (ctx2d && typeof ctx2d.drawImage === 'function') {
+                        ctx2d.drawImage(canvas, sx, sy, side, side, 0, 0, 256, 256);
+                        img.src = off.toDataURL('image/png');
+                    }
+                }
+            }
+        } catch (e) { /* the preview is a courtesy, never a failure */ }
+        this._noteIconCamSig();
+    }
+
     captureIconPreview() {
         if (this._iconGrabPending) return;
         const grab = () => {
             this._iconGrabPending = false;
-            try {
-                const view = this.view;
-                const canvas = view && view.app && view.app.location && view.app.location.view
-                    && view.app.location.view.world && view.app.location.view.world.canvas;
-                if (!canvas || !canvas.width || !canvas.height) return;
-                const img = (typeof document !== 'undefined' && document.querySelector)
-                    ? document.querySelector('.fs-icon-preview') : null;
-                if (!img) return;
-                const side = Math.min(canvas.width, canvas.height);
-                const sx = Math.floor((canvas.width - side) / 2), sy = Math.floor((canvas.height - side) / 2);
-                const off = document.createElement('canvas');
-                off.width = 256; off.height = 256;
-                const ctx2d = off.getContext && off.getContext('2d');
-                if (!ctx2d || typeof ctx2d.drawImage !== 'function') return;
-                ctx2d.drawImage(canvas, sx, sy, side, side, 0, 0, 256, 256);
-                img.src = off.toDataURL('image/png');
-            } catch (e) { /* the preview is a courtesy, never a failure */ }
+            this._grabIconPreview();
         };
         try {
             const scene = this.view && this.view.scene;
@@ -675,6 +685,44 @@ class FSGame {
                 this._iconGrabPending = false;
             }
         } catch (e) { this._iconGrabPending = false; }
+    }
+
+    /** The camera pose as a comparable string — the live preview follows
+     * the flight whenever this changes while the tuner stands. */
+    _iconCamSigNow() {
+        const cam = this.app && this.app.camera;
+        if (!cam) return '';
+        const t = cam.target || {};
+        return [cam.azimuth, cam.pitch, cam.zoomTarget || cam.zoom, t.x, t.y, t.h]
+            .map(v => Math.round((Number(v) || 0) * 1000) / 1000).join('|');
+    }
+
+    _noteIconCamSig() {
+        this._iconCamSig = this._iconCamSigNow();
+        this._iconGrabAt = (typeof performance !== 'undefined' && performance.now)
+            ? performance.now() : Date.now();
+    }
+
+    /** Per-frame watcher: the owner flies the free camera himself, so the
+     * «Кадр иконки сейчас» preview must follow the flight and not only
+     * rebuilds — re-grab the centre crop whenever the pose moved. */
+    _watchIconPreview() {
+        if (this.testMode !== 'icons' || !this.view || !this.view.iconStage) return;
+        const sig = this._iconCamSigNow();
+        if (!sig || sig === this._iconCamSig) return;
+        const now = (typeof performance !== 'undefined' && performance.now)
+            ? performance.now() : Date.now();
+        if (now - (this._iconGrabAt || 0) < 100) return;
+        this._grabIconPreview();
+    }
+
+    ensureIconPreviewWatch() {
+        const scene = this.view && this.view.scene;
+        if (!scene || !scene.onAfterRenderObservable
+            || typeof scene.onAfterRenderObservable.add !== 'function') return;
+        if (this._iconWatchScene === scene && this._iconWatchObs) return;
+        this._iconWatchScene = scene;
+        this._iconWatchObs = scene.onAfterRenderObservable.add(() => this._watchIconPreview());
     }
 
     /** The payload of the lobby icon-tuner panel. */
