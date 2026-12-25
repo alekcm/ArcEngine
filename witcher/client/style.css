@@ -355,7 +355,6 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #fight .fbtns .btn { justify-content: flex-start; white-space: normal; text-align: left; }
 #fight .fmuts { width: 100%; padding: 6px 8px; flex-shrink: 0; }
 #fight .me > .wit, #fight .me > .fbtns { flex-shrink: 0; }
-#fight .flog { min-height: 60px; }
 #fight .fmuts .ttl { font-size: 11.5px; color: var(--dim); margin-bottom: 4px; }
 #fight .fmuts .row2 { display: flex; flex-wrap: wrap; gap: 6px; }
 /* The opponent's fight turn: action chips (potions, bombs, spec) and the feed of its steps. */
@@ -380,7 +379,6 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #fight .fhand .card:hover { transform: translateY(-12px) scale(1.04); }
 #fight .fhand .card.no { filter: grayscale(.8) brightness(.5); cursor: not-allowed; }
 #fight .fhand .card.no:hover { transform: none; }
-#fight .flog { font-size: 12.5px; color: #d6c7b2; max-height: 160px; overflow: auto; width: 100%; padding: 8px 10px; line-height: 1.45; }
 #fight .result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #000b; z-index: 5; }
 #fight .result > b { font: 600 52px var(--serif); color: var(--gold2); text-shadow: 0 0 40px #000; }
 #fight .result > b.lose { color: #e06a5c; }
@@ -953,9 +951,6 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #fight .fhand .card.action.huge { --cw: 125px; --ch: 172px; }
 #fight .fhand .hslot { transform: scale(.78); transform-origin: bottom center; margin-left: -22px; }
 #fight .fhand .hslot:first-child { margin-left: 0; }
-#fight .flog { display: none; position: fixed; left: 16px; top: 72px; width: min(390px, 35vw); max-height: 38vh; z-index: 8; background: #100b08f2; }
-#fight .flog.open { display: block; }
-#fight .log-toggle { cursor: pointer; }
 #fight .rules-now .forced-first { background: #514116; border-color: #e5bd54; color: #fff0b5; font-weight: 700; animation: pulseRule 1.8s infinite; }
 @keyframes pulseRule { 50% { box-shadow: 0 0 12px #e5bd5470; } }
 #fight .combo .card { animation: comboEnter .28s ease-out both; }
@@ -1008,7 +1003,6 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #fight .fhand .card.action.huge { --cw: 110px; --ch: 171px; --k: .1905; }
 #fight .fhand .hslot { transform: none; margin-left: 0; }
 #fight .fhand .hslot:first-child { margin-left: 0; }
-#fight .flog { left: 14px; top: 66px; width: min(370px, 32vw); max-height: 38vh; }
 #fight .life-note { font-size: 11px; color: var(--dim); text-align: center; line-height: 1.25; }
 #fight .mage-fight-note { padding: 5px 7px; border-radius: 6px; background: #32294b; color: #d9d1ff; font-size: 11px; line-height: 1.3; }
 #fight .paytog { min-width: 155px; font-weight: 700; }
@@ -1119,11 +1113,11 @@ body.tutorial-on #terrain-editor { display: none; }
 /* Defeat by a monster: only its face, large. */
 #fight .result .fm-face { width: 260px; height: 260px; border-radius: 50%; background-size: cover; background-position: center; border: 3px solid #8a2e25; box-shadow: 0 0 40px #000; }
 
-/* In a fight the side panels (players, tools) collapse out of the way. */
-body.in-fight #players, body.in-fight #tools { display: none; }
-/* The monster's attack: the witcher's half darkens, the monster's card grows about twice. */
+/* In a fight the side panels (players, tools, monsters) collapse out of the way: the right side is the opponent's. */
+body.in-fight #players, body.in-fight #tools, body.in-fight #monsters { display: none; }
+/* The monster's attack: the witcher's half darkens, the monster's card (already the full height) glows. */
 #fight.mon-attack .me { filter: brightness(.4); transition: filter .2s; }
-#fight.mon-attack #fMonCard { transform: scale(2); transform-origin: bottom center; z-index: 30; position: relative; transition: transform .2s; }
+#fight.mon-attack #fMonCard { box-shadow: 0 0 0 3px #e0533f, 0 0 34px #e0533faa; transition: box-shadow .2s; }
 
 /* The opponent's potions and bombs: whole cards, in a row. */
 #fight .opp-items { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
@@ -1185,3 +1179,26 @@ body.in-fight #players, body.in-fight #tools { display: none; }
 
 /* A hand-pick instruction stays readable over the last-attack card beside it. */
 #fight .crow .empty { position: relative; z-index: 7; background: #100b08e6; border-radius: 6px; padding: 4px 10px; }
+
+/* The two fighters: me in the lower left corner, the opponent over the whole height on the right.
+   Neither column scrolls: the art takes whatever height the text and the buttons leave. */
+#fight .fability { flex-shrink: 0; font-size: 13px; line-height: 1.35; color: #f0e4cf; }
+#fight .fability b { display: block; color: var(--gold2); font: 600 14px var(--serif); }
+#fight .fability.off { opacity: .5; text-decoration: line-through; }
+#fight .fchar-head .btn { margin-left: auto; font: 600 12px var(--font); }
+@media (min-width: 901px) {
+  #fight, #fight.vuln { grid-template-columns: clamp(250px, 20vw, 330px) minmax(0, 1fr) clamp(270px, 24vw, 460px); gap: 8px; padding: 8px; }
+  #fight .center { grid-column: 2; width: 100%; max-height: 46vh; }
+  #fight .fhand { grid-column: 2; }
+  /* The last attack stands beside the combo, not over it. */
+  #fight .lastatk { position: static; transform: none; zoom: .8; flex-direction: column; }
+  #fight .me { grid-column: 1 !important; grid-row: 1 / 4 !important; align-self: end; max-height: 100%; overflow: hidden; }
+  #fight .mon, #fight .mon.duel { grid-column: 3 !important; grid-row: 1 / 4 !important; align-self: stretch; max-height: none; overflow: hidden; }
+  #fight .me .fart { flex: 0 1 clamp(160px, 34vh, 360px); height: auto; min-height: 64px; }
+  #fight .mon .fart, #fight .mon .fart.fart-mon { flex: 1 1 0; height: auto; min-height: 120px; }
+  #fight .me > :not(.fart), #fight .mon > :not(.fart) { flex-shrink: 0; }
+  #fight .fbtns.two { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  #fight .fbtns.two .btn { padding: 4px 6px; font-size: 11.5px; line-height: 1.2; }
+  /* The lesson card keeps the upper left corner. */
+  body.tutorial-on #fight .me { max-height: calc(100vh - max(200px, 100vh - 450px) - 30px); }
+}

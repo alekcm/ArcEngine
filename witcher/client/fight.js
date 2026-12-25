@@ -14,12 +14,11 @@ import { linkIndex, comboTotals, comboError, bloodFx, wlinkIndex } from '/shared
 import { onceOf } from '/shared/engine/duel.mjs';
 import { COLOR_SHORT } from '/shared/data/rules-data.mjs';
 import { sfx } from './sound.js';
-import { openViewer } from './hud.js';
+import { openViewer, undoButton, undoClick } from './hud.js';
 import { schoolInfoHtml } from './character-info.js';
 import { fbar, fartHtml, lifeMaxOf, armMax } from './fightbars.js';
 
-let logFrom = 0;
-export function fightStarted(v) { logFrom = v.log.length ? v.log[v.log.length - 1].i - 8 : 0; S.ui.fightLogOpen = false; S.ui.combo = []; S.ui.mpay = []; S.ui.blood = null; S.ui.wlink = null; S.ui.mutOff = []; S.ui.mut8 = 'dmg'; S.ui.turnMark = null; }
+export function fightStarted() { S.ui.combo = []; S.ui.mpay = []; S.ui.blood = null; S.ui.wlink = null; S.ui.mutOff = []; S.ui.mut8 = 'dmg'; S.ui.turnMark = null; }
 /** «Чародеи»: indices of the combo cards whose additional effect is paid with energy. */
 const payOf = () => (S.ui.mpay || []).filter(i => i < (S.ui.combo || []).length && CARDS[S.ui.combo[i]] && CARDS[S.ui.combo[i]].extra);
 /** The index of the free «Пурга» card in the chosen combo (null — none): the printed effect
@@ -171,7 +170,7 @@ export function renderFight() {
     // The card size mirrors .card.action.huge in style.css: @media (max-height: 900px), (max-width: 1300px).
     const handN = p ? p.hand.filter(id => !combo.includes(id)).length : 0;
     const handW = window.innerWidth <= 900 ? 82 : 110;
-    const overlap = handN > 1 ? Math.max(0, (handN * (handW + 8) - Math.min(window.innerWidth - 40, 1500)) / (handN - 1)) : 0;
+    const overlap = handN > 1 ? Math.max(0, (handN * (handW + 8) - handRoom()) / (handN - 1)) : 0;
     // A hand-pick prompt during a fight (e.g. the deck is empty and the monster's attack must
     // remove a card from the hand): the prompt's slim bar confirms, but the cards themselves
     // are picked right here — without this branch every hand card rendered as inactive.
@@ -199,8 +198,6 @@ export function renderFight() {
         return `<div class="hslot" style="margin-right:${-overlap}px" ${why ? `data-tip="${esc(why)}"` : ''}>${actionCard(id, { cls: (ok ? 'pick can' : 'no') + ' huge', sel: handPrompt ? S.ui.sel.includes(id) : false })}<kbd>${i + 1}</kbd></div>`;
     }).join('') : `<span style="color:var(--dim)">Рука ${esc(fighter.name)}: ${fighter.handCount} карт</span>`;
 
-    const flog = v.log.filter(l => l.i >= logFrom).slice(-14).map(l => `<div>${esc(l.t)}</div>`).join('');
-    const logOpen = !!S.ui.fightLogOpen;
     const ps = fighter;
     // Attacker on the left, the defender/monster on the right (in a duel by the att/def roles,
     // in a monster fight the witcher is the one attacking).
@@ -213,7 +210,7 @@ export function renderFight() {
         ${f.track ? `<span class="turnbadge">${traceToken(f.terrain)} жетон следа: ведьмак ходит первым</span>` : ''}
         ${f.legend ? `<span class="turnbadge" data-tip="Урон за каждый ход битвы игрока снижается на уровень брони (памятка «Легендарной охоты», по шкале трофеев)">${icon('shield')} броня ${f.armorBase}${f.cur && f.turn === 'witcher' && f.cur.armor !== f.armorBase ? ` (в этом ходу ${f.cur.armor})` : ''}</span>` : ''}
         <span class="turnbadge" data-tip="Лимит по навыку алхимии">${(trailOn(v, 'bombs') ? elixirCategory(v, p) + ' и бомбы' : elixirCategory(v, p))}: ${f.elixirsUsed}</span>
-        ${f.noAbility ? '<span class="turnbadge">Чёртов гриб: способность монстра не действует</span>' : ''}${f.moonDust ? '<span class="turnbadge">Лунная пыль: тип следующей атаки можно сменить</span>' : ''}<button class="turnbadge log-toggle" type="button" data-fight-log="1">${logOpen ? 'Скрыть журнал' : 'Журнал боя'}</button>
+        ${f.noAbility ? '<span class="turnbadge">Чёртов гриб: способность монстра не действует</span>' : ''}${f.moonDust ? '<span class="turnbadge">Лунная пыль: тип следующей атаки можно сменить</span>' : ''}
     `;
     const myLife = ps.deckCount + ps.handCount;
     const gainMe = mine && tot ? (mage ? (tot.energyEnd || 0) - (tot.energyStart || 0) : (tot.shield || 0)) : 0;
@@ -222,26 +219,26 @@ export function renderFight() {
     el.innerHTML = `
     ${duel ? oppPanel(v, f, opp, monCol, hitOpp) : `<div class="mon" style="grid-column:${monCol};grid-row:2">
         <div id="fMonCard" class="fart fart-mon" role="button" tabindex="0" aria-label="Открыть подробную карту монстра" style="background-image:${artCss(f.mon, '#5a2a2a', 'skull')}"><span class="fart-name">${esc(m.name)}</span></div>
-        ${fbar({ kind: 'hp', cur: f.lifeCount, max: Math.max(m.life, f.lifeCount), dmg: hitMon, label: 'Здоровье' })}
+        ${fbar({ kind: 'hp', cur: f.lifeCount, max: Math.max(f.monLifeMax || m.life, f.lifeCount), dmg: hitMon, label: 'Здоровье' })}
+        ${m.ability ? `<div class="fability${f.noAbility ? ' off' : ''}"><b>Способность</b>${esc(monsterText(m.ability, isMage(fighter)))}</div>` : ''}
     </div>`}
     <div class="center">
         <div class="crow">${last}<div class="combo${oppCombo ? ' opp' : ''}" id="fCombo">${comboHtml}</div></div>
         ${myStage ? `<div style="display:flex;gap:8px">${btn({ id: 'fPlay', label: combo.length ? `Разыграть (${combo.length})` : (!p.hand.length ? 'Пропустить (рука пуста)' : !cErr ? 'Пропустить (нет разрешённых карт)' : 'Разыграть'), primary: true, why: cErr, key: 'Enter' })}${combo.length ? btn({ id: 'fClear', label: 'Сбросить выбор', key: 'Backspace' }) : ''}</div>` : ''}
     </div>
     <div class="me" style="grid-column:${meCol};grid-row:2">
-        <div class="fchar-head"><span>${esc(ps.name)} · ${esc(SCHOOLS[ps.school].name)}</span><button type="button" class="pl-info" data-fschool="1" aria-label="Подробности о персонаже ${esc(ps.name)}" data-tip="Способность и развитие персонажа">?</button></div>
+        <div class="fchar-head"><span>${esc(ps.name)} · ${esc(SCHOOLS[ps.school].name)}</span><button type="button" class="pl-info" data-fschool="1" aria-label="Подробности о персонаже ${esc(ps.name)}" data-tip="Способность и развитие персонажа">?</button>${undoButton('fUndo', 'Откатить ход')}</div>
         <div class="fbars">${fbar({ kind: mage ? 'en' : 'arm', cur: ps.shield, max: armMax(v, ps), gain: gainMe, label: mage ? 'Энергия' : 'Броня' })}${fbar({ kind: 'hp', cur: myLife, max: lifeMaxOf(f, ps.seat, myLife), barrier: mage ? ps.barrier || 0 : 0, label: 'Здоровье' })}</div>
         ${fartHtml({ id: 'fWit', cls: 'fart-me', school: ps.school, color: SCHOOLS[ps.school].color, name: ps.name })}
         <div class="fdraw next-draw-stat" data-tip="Сколько карт возьмёте в конце вашего хода битвы: с учётом комбинации, ограничений и уровня">Возьмёте в конце хода: <b>${nextDraw}</b></div>
         <div class="fbadges">${topBadges}</div>
-        <div class="fbtns">${fbtns.join('')}</div>
+        <div class="fbtns${fbtns.length > 3 ? ' two' : ''}">${fbtns.join('')}</div>
         ${mutagensHtml(ps, duel ? { ...f, once: onceOf(f, ps.seat) } : f, tot, mine)}
-        <div class="flog panel ${logOpen ? 'open' : ''}">${flog}</div>
     </div>
     <div class="fhand">${hand}</div>`;
 
-    const fl = el.querySelector('.flog'); if (fl && logOpen) fl.scrollTop = fl.scrollHeight;
-    const logToggle = el.querySelector('[data-fight-log]'); if (logToggle) logToggle.onclick = () => { S.ui.fightLogOpen = !S.ui.fightLogOpen; renderFight(); };
+    fitFighter(el.querySelector('.me'));
+    const undo = $('fUndo'); if (undo) undo.onclick = undoClick;
     for (const b of el.querySelectorAll('[data-fschool]')) b.onclick = (e) => {
         e.stopPropagation();
         openViewer(`${ps.name} — ${SCHOOLS[ps.school].school}`, schoolInfoHtml(ps.school, { skills: ps.skills, level: ps.level, balance: v.balance || 'classic' }));
@@ -287,6 +284,21 @@ export function renderFight() {
     for (const b of el.querySelectorAll('[data-act]')) b.onclick = () => cmd({ t: 'active', key: b.dataset.act }, 'трофей');
     const play = $('fPlay'); if (play) play.onclick = () => playCombo();
     const clr = $('fClear'); if (clr) clr.onclick = () => { S.ui.combo = []; S.ui.mpay = []; S.ui.blood = null; S.ui.wlink = null; renderFight(); };
+}
+
+/** Width left for the hand between the two fighters (style.css: the columns of #fight). */
+function handRoom() {
+    const w = window.innerWidth;
+    if (w <= 900) return w - 40;
+    const side = (min, vw, max) => Math.max(min, Math.min(w * vw, max));
+    return w - side(250, .2, 330) - side(270, .24, 460) - 60;
+}
+/** My column shows everything at once, without scrolling: the portrait gives way first (CSS), and
+ *  when even that is not enough — many potions, mutagens, a low window — the column is scaled down. */
+function fitFighter(me) {
+    if (!me) return;
+    me.style.zoom = '';
+    for (let z = .95; me.scrollHeight > me.clientHeight + 1 && z >= .5; z -= .05) me.style.zoom = z;
 }
 
 /** Witcher fight: the opponent panel — school, shield, deck, hand, elixirs and witcher trophies.

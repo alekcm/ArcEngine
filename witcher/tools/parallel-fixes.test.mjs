@@ -163,3 +163,15 @@ test('цена варианта события проверяется и в мо
         assert.ok(copy.players[0].gold >= 0, 'золото не уходит в минус');
     }
 });
+
+test('здоровье в битве с монстром считается от запаса на начало боя', () => {
+    const st = game(2);
+    const p = st.players[0];
+    fight(st, 0, 0);
+    resolvePrompts(st, apply);
+    const f = contextOf(st, 0).fight;
+    const total = p.deck.length + p.hand.length + p.discard.length;
+    assert.equal(f.lifeMax[0], total, 'в максимум входят и колода, и рука');
+    assert.equal(viewFor(st, 0).fight.lifeMax[0], total);
+    assert.equal(f.monLifeMax, f.life.length + f.monDiscard.length);
+});

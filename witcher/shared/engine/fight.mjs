@@ -158,6 +158,9 @@ STEPS.spinnerDo = (state, step) => {
     log(state, `${p.name}: трофей «Пряха» — обмен карты с колодой`);
 };
 
+/** The life pools at the start of the fight: the client draws both health bars against them. */
+function rememberLife(f, p) { f.lifeMax = { [p.seat]: p.deck.length + p.hand.length }; f.monLifeMax = f.life.length; }
+
 STEPS.formLife = (state) => {
     const f = state.fight, p = fp(state);
     p.deck.push(...p.discard.splice(0));
@@ -169,12 +172,14 @@ STEPS.formLife = (state) => {
         const ruins = (p.ruins || []).length;
         const k = Math.min(f.life.length - 1, state.solo ? Math.floor(ruins / 2) : ruins);
         if (k) { f.monDiscard.push(...f.life.splice(0, k)); log(state, `Жетоны руин у ${p.name}: ${ruins} — из запаса жизни легендарного монстра сброшено ${k}`); }
+        rememberLife(f, p);
         log(state, `Запасы жизней: ${p.name} — ${p.deck.length + p.hand.length} карт, ${mon.name} — ${f.life.length}`);
         fx(state, { k: 'lifeFormed', seat: p.seat });
         return;
     }
     shuffle(state, state.attackDeck);
     if (!tutorialBattleLife(state, p, f)) f.life = state.attackDeck.splice(0, vtLife(state, mon.life));
+    rememberLife(f, p);
     log(state, `Запасы жизней: ${p.name} — ${p.deck.length + p.hand.length} карт, ${mon.name} — ${f.life.length}`);
     fx(state, { k: 'lifeFormed', seat: p.seat });
 };
@@ -2245,6 +2250,7 @@ STEPS.memoryFight = (state, step) => {
         elixirsUsed: 0, usedElixirs: [], usedBombs: [], once: { spec: true }, cur: null, lastCombo: null, lastAttack: null, stage: 'busy', over: null,
         track: true, pendingHarpy: false, vuln: false, dice: 0, nextW: null, nextM: null, mCur: null, whole: {},
     };
+    rememberLife(state.fight, p);
     log(state, `Воспоминание: ${p.name} выходит против монстра (${mon.name})`, { kind: 'fight' });
     fx(state, { k: 'fightStart', seat: p.seat, mon: mon.id });
     push(state, F('witcherTurn'));
