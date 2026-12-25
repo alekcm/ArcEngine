@@ -425,7 +425,7 @@ export function elixirCard(inst, opts = {}) {
             : e.text;
     return `<div class="card elixir ${opts.small ? 'small' : ''} ${up ? 'upgraded' : ''} ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" data-tip="${esc(nm + ': ' + effect + (up ? ' (улучшенный рецепт)' : ''))}">
         <div class="art" style="background-image:${artCss(mageAlt ? id.replace('POTION-', 'MAGE-POTION-') : id, '#2c5a4a', 'potion')}"></div>
-        <div class="name">${esc(nm)}</div><div class="txt">${effect}</div>${up ? '<div class="upg">улучш.</div>' : ''}</div>`;
+        <div class="name">${esc(nm)}</div><div class="txt">${effect}</div></div>`;
 }
 
 /** Bomb card («По следу монстра»): art cut from Бомбы.jpg, name and effect. */

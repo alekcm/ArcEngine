@@ -125,7 +125,6 @@ function levelEffect(school, level, balance = 'classic') {
     } else if (LEVEL_DRAW[level]) {
         lines.push(`При получении уровня: ${LEVEL_DRAW[level]} ${plural(LEVEL_DRAW[level], 'карта', 'карты', 'карт')} (с мутагенами — вместо карт мутагены)`);
     }
-    if (level < 5) lines.push(`Действия локаций «повысить навык» поднимают навыки до уровня ${ROMAN[level]}`);
     return lines.join('\n');
 }
 
