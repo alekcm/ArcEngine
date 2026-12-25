@@ -50,7 +50,10 @@ function placeVuln(state, terrain) {
     const loc = shuffle(state, state.locPiles[terrain].slice()).find(l => !busy.has(l));
     if (loc != null) { putVuln(state, terrain, loc); return; }
     // No location token fits: the player to the right of the active player picks the location.
-    const all = Object.values(LOC).filter(l => l.n >= 1 && l.n <= 18 && l.terrain === terrain).map(l => l.n);
+    // The same locations as the location-token piles (setup): the 18 continent locations, plus the three
+    // Skellige islands 19–21 when that expansion is in play. The event islands 31–35 have no terrain.
+    const lastLoc = state.exp.includes('skellige') ? 21 : 18;
+    const all = Object.values(LOC).filter(l => l.n >= 1 && l.n <= lastLoc && l.terrain === terrain).map(l => l.n);
     const free = all.filter(l => !busy.has(l));
     const cand = free.length ? free : all;
     const n = state.players.length;
