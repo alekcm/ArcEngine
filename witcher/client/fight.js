@@ -3,7 +3,7 @@
 // trophy abilities, fight log and the result screen.
 import { S, $, cmd, me, btn, toast } from './ctx.js';
 import { icon, traceToken } from './icons.js';
-import { actionCard, monsterCard, attackCard, mutagenCard, bigMonsterCard, bigMonsterBack, fightMonsterPortrait, specialCard, esc, trophyLabel, monsterText, artCss } from './cards.js';
+import { actionCard, monsterCard, attackCard, mutagenCard, bigMonsterCard, bigMonsterBack, fightMonsterPortrait, specialCard, esc, trophyLabel, monsterText, artCss, elixirCard, bombCard } from './cards.js';
 import { BIG, nextText, ROMAN, vulnText } from '/shared/data/vuln-data.mjs';
 import { restrictError } from '/shared/engine/vuln.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
@@ -77,8 +77,10 @@ export function renderFight() {
     const v = S.view, el = $('fight');
     const f = v && v.fight;
     const res = S.ui.fightResult;
-    if (!f && !res) { el.classList.add('hidden'); return; }
+    if (!f && !res) { el.classList.add('hidden'); document.body.classList.remove('in-fight'); return; }
     el.classList.remove('hidden');
+    document.body.classList.toggle('in-fight', !!f);
+    el.classList.toggle('mon-attack', !!f && f.turn === 'monster' && f.kind !== 'duel');
     el.classList.toggle('vuln', !!(f && f.vuln));
     el.classList.toggle('my-stage', !!(f && f.stage === 'witcher' && f.seat === S.you && !v.prompt));
     if (!f && res) { renderResult(el, res); return; }
@@ -213,9 +215,9 @@ export function renderFight() {
     const ps = fighter;
     // Attacker on the left, the defender/monster on the right (in a duel by the att/def roles,
     // in a monster fight the witcher is the one attacking).
-    const attLeft = !duel || focus === f.att;
-    const monCol = attLeft ? 3 : 1;
-    const meCol = attLeft ? 1 : 3;
+    // Me in the left corner, the opponent or the monster in the right corner.
+    const monCol = 3;
+    const meCol = 1;
     el.innerHTML = `
     <div class="ftop"><b>${duel ? `Битва ведьмаков: ${esc(v.players[f.att].name)} против ${esc(v.players[f.def].name)}` : `${esc(fighter.name)} против: ${esc(m.name)}`}</b>
         <span class="turnbadge ${f.stage === 'witcher' && (!duel || mine) ? 'me' : ''}">${duel ? `Ходит ${esc(v.players[f.seat].name)} · ход ${Math.max(1, f.wTurns)}` : f.stage === 'witcher' ? `Ход ${isMage(v.players[f.seat]) ? 'чародея' : 'ведьмака'} ${Math.max(1, f.wTurns)}` : 'Ход монстра'}</span>
@@ -229,7 +231,7 @@ export function renderFight() {
         <div class="pool"><div class="stack" id="fPool">${f.lifeCount}</div><div>Здоровье монстра<div class="lifebar"><i style="width:${lifePct}%"></i></div><small style="color:var(--dim)">здоровье противника</small></div></div>
     </div>`}
     <div class="center">
-        <div class="crow">${last}<div class="combo" id="fCombo">${comboHtml}</div></div>
+        <div class="crow">${last}<div class="combo${oppCombo ? ' opp' : ''}" id="fCombo">${comboHtml}</div></div>
         <div class="totals">${tot ? `<span class="fx dmg">${icon('sword')}<b>${tot.dmg}</b></span>${mage ? `${tot.energyStart !== tot.energyEnd ? `<span class="fx shield" data-tip="Энергия до и после комбинации">${icon('wisdom')}<b>${tot.energyStart}→${tot.energyEnd}</b></span>` : ''}${tot.barrier ? `<span class="fx barrier" data-tip="Барьер: снижает урон следующего хода противника">${icon('barrier')}<b>${tot.barrier || 0}</b></span>` : ''}${tot.drawE ? `<span class="fx draw" data-tip="Добор + энергия (на этапе 4)">${icon('draw')}<b>+${tot.drawE}×эн.</b></span>` : ''}` : `${tot.shield ? `<span class="fx shield">${icon('shield')}<b>+${tot.shield}</b></span>` : ''}`}<span class="fx draw" data-tip="Столько карт будет взято после этого хода битвы — в следующую руку">${icon('draw')}<b>след. ход ${nextDraw}</b></span>${tot.top ? `<span class="fx top">${icon('top')}<b>${tot.top}</b></span>` : ''}${tot.ret.length ? `<span class="fx ret">${icon('ret')}<b>${tot.ret.length}</b></span>` : ''}${tot.dice.length ? `<span class="fx dice" data-tip="Бросок кубика при розыгрыше">${icon('dice')}<b>${tot.dice.length}</b></span>` : ''}${tot.fixedDraw != null ? '<span class="bloodnote">Решающий удар: в конце хода — 0 карт</span>' : ''}${freeAt != null ? `<span style="color:#9ccff0">Пурга: ${f.cur.blizzardAny ? `карта №${freeAt + 1} без связки` : 'последняя карта без связки'}</span>` : ''}${tot.blood ? `<span class="bloodnote">Старшая Кровь: ${esc(COLOR_SHORT[tot.blood.color])} связь${tot.blood.off ? ' (подавлена)' : ''}</span>` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта — любого цвета</span>' : ''}` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта после первой — любого цвета</span>' : ''}</div>
         ${rulesNow.length ? `<div class="rules-now">${rulesNow.join('')}</div>` : ''}
         ${myStage ? `<div style="display:flex;gap:8px">${btn({ id: 'fPlay', label: combo.length ? `Разыграть (${combo.length})` : (!p.hand.length ? 'Пропустить (рука пуста)' : !cErr ? 'Пропустить (нет разрешённых карт)' : 'Разыграть'), primary: true, why: cErr, key: 'Enter' })}${combo.length ? btn({ id: 'fClear', label: 'Сбросить выбор', key: 'Backspace' }) : ''}</div>` : ''}
@@ -326,7 +328,7 @@ function oppPanel(v, f, q, col) {
                 <span class="c-shield">${icon(isMage(q) ? 'wisdom' : 'shield')}${q.shield}<small>${isMage(q) ? 'энергия' : 'щит'}</small></span>${q.barrier ? `<span>${icon('barrier')}${q.barrier}<small>барьер</small></span>` : ''}
                 <span>${icon('deck')}${q.deckCount}<small>колода</small></span>
                 <span>${icon('hand')}${q.handCount}<small>рука</small></span>
-                <span data-tip="${esc(q.elixirs.length ? q.elixirs.map(id => potionName(v, q, id) + ((q.recipes || []).includes(id.split('#')[0]) ? ' (улучш.)' : '')).join(', ') : 'Эликсиров нет')}">${icon('elixir', 'c-forest')}${q.elixirs.length}<small>${esc(elixirCategory(v, q).toLowerCase())}</small></span>
+                <div class="opp-items">${q.elixirs.map(id => elixirCard(id)).join('')}${(q.bombs || []).map(id => bombCard(id)).join('')}</div>
             </div>
             <div style="font-size:12px;color:var(--dim);text-align:center">Жизнь = колода + рука: ${q.deckCount + q.handCount} · сброс: ${q.discard.length}</div>
             ${tro ? `<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center">${tro}</div>` : ''}

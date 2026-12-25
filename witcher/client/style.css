@@ -1118,3 +1118,17 @@ body.tutorial-on #terrain-editor { display: none; }
 
 /* Defeat by a monster: only its face, large. */
 #fight .result .fm-face { width: 260px; height: 260px; border-radius: 50%; background-size: cover; background-position: center; border: 3px solid #8a2e25; box-shadow: 0 0 40px #000; }
+
+/* In a fight the side panels (players, tools) collapse out of the way. */
+body.in-fight #players, body.in-fight #tools { display: none; }
+/* The monster's attack: the witcher's half darkens, the monster's card grows about twice. */
+#fight.mon-attack .me { filter: brightness(.4); transition: filter .2s; }
+#fight.mon-attack #fMonCard { transform: scale(2); transform-origin: bottom center; z-index: 30; position: relative; transition: transform .2s; }
+
+/* The opponent's potions and bombs: whole cards, in a row. */
+#fight .opp-items { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+#fight .opp-items .card { width: 64px; height: auto; min-height: 92px; }
+
+/* The opponent's combo being built in a duel: the window and its cards grow like the monster's card. */
+#fight .combo.opp { min-height: 200px; }
+#fight .combo.opp .card { transform: scale(2); transform-origin: center top; }
