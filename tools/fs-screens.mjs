@@ -6705,7 +6705,7 @@ screen('planet-stage-1', 'режим «Все планеты»: сцена вы�
     });
 });
 
-screen('space-ground-1', 'космос игры — один цельный кусок неба на весь стол с внешним кольцом, без повторов и склеек', () => {
+screen('space-ground-1', 'космос игры — один кусок неба прежнего размера ровно на карту, за краем карты пустота без повторов', () => {
     return boardScene(({ B, scene }) => {
         const painter = () => {
             const store = { globalAlpha: 1, globalCompositeOperation: 'source-over' };
@@ -6734,10 +6734,8 @@ screen('space-ground-1', 'космос игры — один цельный ку
         const img = terrain.img;
         if (!img) return 'небо не передано земле как её текстура';
         if (img.width !== 2048 || img.height !== 2048) return 'небо не размером с мир: ' + img.width + 'x' + img.height;
-        const span = 2048 + 2400 * 2;
-        if (Math.abs(fakeTexture.uScale - 2048 / span) > 1e-9 || Math.abs(fakeTexture.vScale - 2048 / span) > 1e-9
-            || Math.abs(fakeTexture.uOffset - 2400 / span) > 1e-9 || Math.abs(fakeTexture.vOffset - 2400 / span) > 1e-9) {
-            return 'небо не одним куском на весь стол с кольцом: масштаб ' + fakeTexture.uScale + ', сдвиг ' + fakeTexture.uOffset;
+        if (fakeTexture.uScale !== 1 || fakeTexture.vScale !== 1 || fakeTexture.uOffset !== 0 || fakeTexture.vOffset !== 0) {
+            return 'небо увеличено или сдвинуто:масштаб ' + fakeTexture.uScale + ', сдвиг ' + fakeTexture.uOffset;
         }
         if (fakeTexture.wrapU !== B.Texture.CLAMP_ADDRESSMODE || fakeTexture.wrapV !== B.Texture.CLAMP_ADDRESSMODE) {
             return 'небо повторяется за краем куска: видны склейки';

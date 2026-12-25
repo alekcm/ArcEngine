@@ -932,19 +932,15 @@ const FSView = {
             const terrain = app.location.terrain;
             terrain.material.diffuseColor = new BABYLON.Color3(.88, .93, 1);
             terrain.outerMaterial.diffuseColor = new BABYLON.Color3(.88, .93, 1);
-            // One single piece of sky under the whole table: ground UVs run
-            // (x/W, y/H) across the location, so scale/offset the texture to
-            // cover the location plus the outer ring exactly once. Nothing
-            // repeats anywhere; past the piece the clamp holds the faded
-            // border, which is the same tone as the void and the fog.
+            // The sky piece exactly covers the map at its painted scale
+            // (uScale 1 over the location) and the map is cut off there:
+            // past the edge the clamp holds the faded border texels, which
+            // are the same tone as the void and the fog, so the outer ring
+            // reads as empty deep space with no repeat and no splice.
             const tex = terrain.texture;
             if (tex) {
-                const spanX = (terrain.worldW || app.location.width || SIZE) + (terrain.outerRing || 2400) * 2;
-                const spanY = (terrain.worldH || app.location.height || SIZE) + (terrain.outerRing || 2400) * 2;
-                tex.uScale = (terrain.worldW || app.location.width || SIZE) / spanX;
-                tex.vScale = (terrain.worldH || app.location.height || SIZE) / spanY;
-                tex.uOffset = (terrain.outerRing || 2400) / spanX;
-                tex.vOffset = (terrain.outerRing || 2400) / spanY;
+                tex.uScale = 1; tex.vScale = 1;
+                tex.uOffset = 0; tex.vOffset = 0;
                 tex.wrapU = BABYLON.Texture.CLAMP_ADDRESSMODE;
                 tex.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
                 if (typeof tex.update === 'function') tex.update(false);
