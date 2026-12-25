@@ -5224,7 +5224,7 @@ const FSView = {
                             }
                             return box;
                         };
-                        chip.appendChild(mk('die.blank', it.dice || 0, 'Кубы бойца: ' + (it.dice || 0)));
+                        chip.appendChild(mk('ui.die', it.dice || 0, 'Кубы бойца: ' + (it.dice || 0)));
                         chip.appendChild(mk('mark.health', it.hp));
                         chip.appendChild(mk('icon.morale', it.morale));
                     } else {
