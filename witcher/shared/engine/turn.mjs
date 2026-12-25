@@ -760,7 +760,8 @@ STEPS.p3buyPick = (state, step) => {
     if (cost === 0) { push(state, { op: 'p3buyPay', slot, ids: [] }); return; }
     ask(state, {
         seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids: p.hand.slice(), min: cost, max: cost,
-        title: `Оплата: ${cost}`, text: `Чтобы взять «${CARDS[rowOf(state, p)[slot]].name}».`,
+        title: `Оплата «${CARDS[rowOf(state, p)[slot]].name}»: сбросьте ${cost}`,
+        text: `Выделите в руке ровно ${cost} ${cost === 1 ? 'карту' : cost < 5 ? 'карты' : 'карт'} и нажмите «Готово» — карта «${CARDS[rowOf(state, p)[slot]].name}» перейдёт к вам.`,
         op: 'p3buyPay', args: { slot },
     });
 };

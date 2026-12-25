@@ -89,7 +89,7 @@ STEPS.duelBetAsk = (state, step) => {
         return;
     }
     ask(state, {
-        seat: p.seat, kind: 'choice', title: 'Ставка на битву ведьмаков',
+        seat: p.seat, kind: 'choice', title: 'Ставка на битву ведьмаков', timer: 10,
         text: `${a.name} нападает на ${d.name}. Можно поставить 1 золото на исход: при победе вашего ведьмака золото вернётся, и вы получите столько же, сколько победитель (по репутации побеждённого).`,
         options: [{ id: 'att', label: `На нападающего: ${a.name}` }, { id: 'def', label: `На защищающегося: ${d.name}` }, { id: 'skip', label: 'Не ставить' }],
         op: 'duelBetDo', args: { fight: 1, seat: p.seat },

@@ -31,7 +31,17 @@ export function renderPrompt() {
     // My finished poker result is still on screen: phase III prompts wait until I close it.
     if (pr.kind !== 'dice' && myPokerResultOpen(v)) { el.classList.add('hidden'); return; }
     const key = JSON.stringify([pr.title, pr.ids, pr.options, pr.text, pr.card, pr.stage]);
-    if (key !== lastKey) { S.ui.sel = []; S.ui.folded = false; lastKey = key; sfx('card'); }
+    if (key !== lastKey) {
+        S.ui.sel = []; S.ui.folded = false; lastKey = key; sfx('card');
+        // A timed choice (the duel bet): after its time the seat answers «не ставить» by itself.
+        if (pr.timer && pr.seat === S.you) {
+            const askedKey = key;
+            setTimeout(() => {
+                const cur = S.view && S.view.prompt;
+                if (cur && lastKey === askedKey && cur.seat === S.you && cur.timer) cmd({ t: 'answer', choice: 'skip' }, cur.title);
+            }, pr.timer * 1000);
+        }
+    }
     // Folded: only a small bar — the board underneath stays visible and clickable (the server
     // still refuses any command until the choice is answered).
     if (S.ui.folded) {
