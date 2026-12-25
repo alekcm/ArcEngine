@@ -379,7 +379,9 @@ const EUGame3D = {
     },
 
     lobbyAction(action, payload = {}) {
-        const scenario = payload.scenario || this.client.scenario || '';
+        // An empty lobby renders before any scenario is chosen: the payload
+        // may be null and must not crash the first render.
+        const scenario = (payload && payload.scenario) || this.client.scenario || '';
         if (action === 'load-save') { if (!this.client.load?.(payload.text)) this.hud.toast('Нет соединения с комнатой.'); return; }
         const mine = this.view && (this.view.seats || []).find(s => s.you);
         if (action === 'create' || action === 'start' && !this.client.connected) {
