@@ -6683,7 +6683,7 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
             const eff = FS_VIEW.iconTuneFor('имперская-гвардия/танки-леман-русс');
             if (eff.yaw !== 180 || eff.framing !== 'full' || eff.zoom !== 1.4 || eff.panY !== 0.3) return 'черновик позы не записался: ' + JSON.stringify(eff);
             if (eff.baseYaw !== 180) return 'базовый разворот из FSUnitIconTuning не подхватился: ' + eff.baseYaw;
-            const shapeWant = { 'некроны/воины': 'circle', 'некроны/бессмертные': 'square', 'имперская-гвардия/танки-леман-русс': 'hexagon', 'некроны/ктан': 'cross', 'имперская-гвардия/крейсеры': 'tri-up', 'имперская-гвардия/линкоры': 'tri-down' };
+            const shapeWant = { 'некроны/воины': 'circle', 'некроны/бессмертные': 'square', 'имперская-гвардия/танки-леман-русс': 'hexagon', 'некроны/ктан': 'cross', 'имперская-гвардия/крейсеры': 'trap', 'имперская-гвардия/линкоры': 'pent' };
             for (const [k, want] of Object.entries(shapeWant)) {
                 const got = FS_VIEW.iconBaseFor(k).shape;
                 if (got !== want) return 'рамка ' + k + ': ожидалась ' + want + ', получена ' + got;

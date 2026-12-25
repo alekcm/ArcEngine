@@ -564,7 +564,7 @@ export function unitTiers() {
  * hexagon, cross; ships — a triangle by weight (apex up for the light
  * hulls, apex down for the heavy ones). */
 export function shapeFor(unitType, tier) {
-    if (unitType === 'ship') return tier >= 2 ? 'tri-down' : 'tri-up';
+    if (unitType === 'ship') return tier === 0 ? 'trap' : tier === 2 ? 'pent' : tier >= 3 ? 'tri-down' : 'tri-up';
     return tier === 0 ? 'circle' : tier === 2 ? 'hexagon' : tier === 3 ? 'cross' : 'square';
 }
 
@@ -596,11 +596,17 @@ export function applyFrameMask(buf, shape) {
     const HEX = [[48, 2], [87.8, 25], [87.8, 71], [48, 94], [8.2, 71], [8.2, 25]];
     const TRI_UP = [[48, 2], [94, 94], [2, 94]];
     const TRI_DOWN = [[48, 94], [94, 2], [2, 2]];
+    // The fleet frames the owner drew for a trial: a trapezoid wide at the
+    // top (tier 0) and a pentagon pointed down (tier 2).
+    const TRAP = [[2, 2], [94, 2], [78, 94], [18, 94]];
+    const PENT = [[2, 2], [94, 2], [94, 56], [48, 94], [2, 56]];
     const sdOf = (x, y) => {
         if (shape === 'circle') return Math.hypot(x - cx, y - cy) - R;
         if (shape === 'hexagon') return polySD(HEX, x, y);
         if (shape === 'tri-up') return polySD(TRI_UP, x, y);
         if (shape === 'tri-down') return polySD(TRI_DOWN, x, y);
+        if (shape === 'trap') return polySD(TRAP, x, y);
+        if (shape === 'pent') return polySD(PENT, x, y);
         if (shape === 'cross') return Math.min(boxSD(x, y, 26, R), boxSD(x, y, R, 26));
         return boxSD(x, y, R, R); // square
     };
