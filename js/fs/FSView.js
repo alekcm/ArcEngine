@@ -43,7 +43,7 @@ const fsPlanetRecipe = (type, base, light, land, shadow, accent, motif, x, y, an
 const FS_PLANET_PROFILES = Object.freeze({
     'alco': fsPlanetRecipe('hive','#424950','#b6aa8c','#77766d','#111820','#ff9a57','city-core',.53,.24,-.18),
     'smgrna': fsPlanetRecipe('terran','#12536f','#d8e5d4','#748a4d','#081a28','#b7d3ce','continent-west',.32,.36,-.3),
-    'awoda': fsPlanetRecipe('hive','#252c34','#a69c87','#6d706e','#080d13','#ee895a','city-fractured',.35,.28,.62),
+    'awoda': fsPlanetRecipe('hive','#3d454f','#a69c87','#8b8578','#080d13','#ee895a','city-fractured',.48,.46,.35),
     'et glor bh': fsPlanetRecipe('terran','#163c54','#a8b8b2','#77735e','#081622','#b6d7dc','ice-channel',.57,.53,-.25),
     'hiveo': fsPlanetRecipe('hive','#3b4144','#cfb899','#858177','#10151a','#fa8b3f','city-radial',.5,.23,.35),
     'zandirea': fsPlanetRecipe('polar','#31556a','#ecede3','#8ca39b','#081522','#cde5ec','polar-broken',.49,.48,.12),
@@ -840,37 +840,94 @@ const FSView = {
         scene.fogDensity = 0.00008;
         const canvas = document.createElement('canvas');
         if (!canvas || typeof canvas.getContext !== 'function') return;
-        canvas.width = canvas.height = 512;
+        // One sky for the whole table: the location is 2048x2048 world units
+        // and the sky is painted once at that size instead of a small tile
+        // repeated under the board. The painting is wrap-safe (every feature
+        // is also drawn shifted by one canvas size), and the texture wraps,
+        // so the sea of space past the location edge continues seamlessly —
+        // clamping smeared the dark rim texels into streaks across the ring.
+        const SIZE = 2048;
+        canvas.width = canvas.height = SIZE;
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
-        ctx.fillStyle = '#050914'; ctx.fillRect(0, 0, 512, 512);
-        // Layered, soft nebulae; the restrained palette leaves the system tiles as the focal point.
-        const nebulae = /** @type {[number, number, number, string][]} */ ([
-            [92, 118, 210, 'rgba(26,76,127,.30)'], [390, 370, 220, 'rgba(71,30,105,.25)'],
-            [355, 72, 150, 'rgba(16,108,120,.19)'], [119, 422, 165, 'rgba(114,49,52,.12)'],
-        ]);
-        for (const [x, y, radius, color] of nebulae) {
-            const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
-            g.addColorStop(0, color); g.addColorStop(1, 'rgba(4,8,18,0)');
-            ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
-        }
+        ctx.fillStyle = '#050914'; ctx.fillRect(0, 0, SIZE, SIZE);
         let seed = 417;
         const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-        for (let i = 0; i < 520; i++) {
-            const x = rand() * 512, y = rand() * 512, r = 0.35 + rand() * 1.25;
-            ctx.globalAlpha = 0.3 + rand() * 0.65;
-            ctx.fillStyle = rand() > 0.82 ? '#9ddfff' : '#d9e7ff';
-            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-            if (r > 1.25) {
-                ctx.globalAlpha *= 0.34; ctx.strokeStyle = '#b9d5ff'; ctx.lineWidth = .5;
-                ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4); ctx.stroke();
-            }
+        const wrapped = (x, y, margin, draw) => {
+            const offs = [[0, 0]];
+            if (x < margin) offs.push([SIZE, 0]);
+            if (x > SIZE - margin) offs.push([-SIZE, 0]);
+            if (y < margin) offs.push([0, SIZE]);
+            if (y > SIZE - margin) offs.push([0, -SIZE]);
+            if (offs.length > 1) offs.push([(x < margin ? SIZE : x > SIZE - margin ? -SIZE : 0),
+                (y < margin ? SIZE : y > SIZE - margin ? -SIZE : 0)]);
+            for (const [dx, dy] of offs) draw(x + dx, y + dy);
+        };
+        const nebula = (x, y, radius, rgb, alpha) => {
+            wrapped(x, y, radius, (cx, cy) => {
+                const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+                g.addColorStop(0, 'rgba(' + rgb + ',' + alpha + ')');
+                g.addColorStop(1, 'rgba(4,8,18,0)');
+                ctx.fillStyle = g; ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+            });
+        };
+        // A faint galactic band runs diagonally across the whole sky: soft
+        // overlapping patches, too wide and dim to read as a pattern.
+        for (let i = 0; i < 52; i++) {
+            const t = i / 51;
+            const x = SIZE * (0.06 + 0.88 * t) + (rand() - .5) * 300;
+            const y = SIZE * (0.84 - 0.68 * t) + (rand() - .5) * 300;
+            nebula(x, y, 200 + rand() * 340, '120,140,180', .07 + rand() * .07);
+        }
+        // Layered, soft nebulae scattered over the sky; the restrained
+        // palette leaves the system tiles as the focal point.
+        const nebulaColors = ['26,76,127', '71,30,105', '16,108,120', '114,49,52', '38,64,120', '70,52,110'];
+        for (let i = 0; i < 26; i++) {
+            nebula(rand() * SIZE, rand() * SIZE, 260 + rand() * 480,
+                nebulaColors[i % nebulaColors.length], .16 + rand() * .14);
+        }
+        // The star dust of the whole sky at once. Density matches the old
+        // small tile (about one star per 460 square texels) so the sky does
+        // not thin out when it stops repeating; a few brighter navigational
+        // stars carry cross spikes.
+        for (let i = 0; i < 9000; i++) {
+            const x = rand() * SIZE, y = rand() * SIZE, r = 0.6 + rand() * 1.2;
+            ctx.globalAlpha = 0.35 + rand() * 0.6;
+            ctx.fillStyle = rand() > 0.9 ? '#ffd9a0' : (rand() > 0.82 ? '#9ddfff' : '#d9e7ff');
+            wrapped(x, y, 8, (cx, cy) => {
+                ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+            });
+        }
+        for (let i = 0; i < 220; i++) {
+            const x = rand() * SIZE, y = rand() * SIZE, r = 1.6 + rand() * 1.3;
+            ctx.globalAlpha = 0.6 + rand() * 0.4;
+            ctx.fillStyle = rand() > 0.8 ? '#ffe3b0' : '#cfe4ff';
+            wrapped(x, y, 12, (cx, cy) => {
+                ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha *= 0.4; ctx.strokeStyle = '#b9d5ff'; ctx.lineWidth = .7;
+                ctx.beginPath();
+                ctx.moveTo(cx - r * 3.2, cy); ctx.lineTo(cx + r * 3.2, cy);
+                ctx.moveTo(cx, cy - r * 3.2); ctx.lineTo(cx, cy + r * 3.2);
+                ctx.stroke();
+                ctx.globalAlpha /= 0.4;
+            });
         }
         ctx.globalAlpha = 1;
         if (app.location.terrain && app.location.terrain.setGroundImage) {
             app.location.terrain.setGroundImage(canvas);
-            app.location.terrain.material.diffuseColor = new BABYLON.Color3(.76, .81, 1);
-            app.location.terrain.outerMaterial.diffuseColor = new BABYLON.Color3(.76, .81, 1);
+            const terrain = app.location.terrain;
+            terrain.material.diffuseColor = new BABYLON.Color3(.88, .93, 1);
+            terrain.outerMaterial.diffuseColor = new BABYLON.Color3(.88, .93, 1);
+            // The sky covers the location exactly once (uScale 1) instead of
+            // repeating every GROUND_TILE_SIZE, and wraps past the edge: the
+            // wrap-safe painting continues the same sky over the outer ring.
+            const tex = terrain.texture;
+            if (tex) {
+                tex.uScale = 1; tex.vScale = 1;
+                tex.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
+                tex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+                if (typeof tex.update === 'function') tex.update(false);
+            }
         }
     },
 
@@ -1741,21 +1798,26 @@ const FSView = {
                 ctx.beginPath(); ctx.ellipse(x + dx, y + dy, r, r * .72, a, 0, Math.PI * 2); ctx.stroke();
             }
         } else if (/^impact-basin-debris$/.test(p.motif)) {
-            // An Torren Tooth: one major impact basin with broad, branching
-            // cold flows; small true craters stay on the surface, debris does not.
-            const bx = x, by = y, basin = 72;
-            ctx.globalAlpha = .88; ctx.fillStyle = dark;
+            // An Torren Tooth and Tolgorin: one unmistakable impact basin;
+            // small true craters stay on the surface, debris does not.
+            const bx = x, by = y, basin = 78;
+            // Ejecta blanket: paler ground the raised rim stands on.
+            ctx.globalAlpha = .5; ctx.fillStyle = light;
+            ctx.beginPath(); ctx.ellipse(bx, by, basin * 1.28, basin * 1.28 * .79, a, 0, Math.PI * 2); ctx.fill();
+            // The bowl: a radial fall from a dark heart to the lit inner wall,
+            // so the crater reads as a hole in the ground, not a stain.
+            const bowl = ctx.createRadialGradient(bx - basin * .18, by - basin * .18, basin * .1, bx, by, basin);
+            bowl.addColorStop(0, dark);
+            bowl.addColorStop(.62, dark);
+            bowl.addColorStop(.88, land);
+            bowl.addColorStop(1, light);
+            ctx.globalAlpha = .95; ctx.fillStyle = bowl;
             ctx.beginPath(); ctx.ellipse(bx, by, basin, basin * .79, a, 0, Math.PI * 2); ctx.fill();
-            ctx.globalAlpha = .44; ctx.strokeStyle = light; ctx.lineWidth = 8;
-            ctx.beginPath(); ctx.ellipse(bx - 4, by - 5, basin + 13, (basin + 13) * .78, a, .1, 5.7); ctx.stroke();
-            for (let i = 0; i < 5; i++) {
-                const startX = bx - 16 + i * 10, startY = by - 42;
-                stroke(i % 2 ? accent : light, .30, 13 + (i % 2) * 4, () => {
-                    ctx.moveTo(startX, startY);
-                    ctx.bezierCurveTo(startX - 34, startY - 74, startX - 114, startY - 130, startX - 135, startY - 210);
-                    ctx.bezierCurveTo(startX - 95, startY - 166, startX - 41, startY - 122, startX + 20, startY - 82);
-                });
-            }
+            // The rim crest stands proud; its far inner wall falls in shadow.
+            ctx.globalAlpha = .75; ctx.strokeStyle = light; ctx.lineWidth = 7;
+            ctx.beginPath(); ctx.ellipse(bx - 3, by - 4, basin + 6, (basin + 6) * .79, a, .15, 5.9); ctx.stroke();
+            ctx.globalAlpha = .5; ctx.strokeStyle = dark; ctx.lineWidth = 8;
+            ctx.beginPath(); ctx.ellipse(bx + 4, by + 5, basin - 7, (basin - 7) * .79, a, .7, 3.6); ctx.stroke();
             for (const [dx, dy, r] of [[-110,-54,13],[-44,-154,10],[126,-86,14],[54,130,9],[-148,104,11]]) {
                 ctx.globalAlpha = .4; ctx.fillStyle = dark;
                 ctx.beginPath(); ctx.ellipse(x + dx, y + dy, r, r * .72, a, 0, Math.PI * 2); ctx.fill();
@@ -1967,13 +2029,18 @@ const FSView = {
             ctx.restore();
         } else if (/organic|vein|eye|molten|plasma|node|forge|hotspot/.test(p.motif)) {
             for (let i = 0; i < 13; i++) {
-                const t = rand() * Math.PI * 2, d = 20 + rand() * 145;
-                const ex = x + Math.cos(t) * d, ey = y + Math.sin(t) * d * .72;
+                const t = rand() * Math.PI * 2;
+                // Each line runs from the node out to the limb, bowing wide on
+                // the way, so the strokes wrap the whole globe rather than
+                // stopping inside a small patch around the focal point.
+                const ex = R + Math.cos(t) * R * .99, ey = R + Math.sin(t) * R * .99;
+                const bow = (rand() - .5) * 130;
                 stroke(i % 3 ? accent : light, .25 + rand() * .2, 2 + rand() * 3, () => {
-                    ctx.moveTo(x, y); ctx.quadraticCurveTo((x + ex) / 2 + (rand() - .5) * 34,
-                        (y + ey) / 2 + (rand() - .5) * 30, ex, ey);
+                    ctx.moveTo(x, y); ctx.quadraticCurveTo((x + ex) / 2 - Math.sin(t) * bow,
+                        (y + ey) / 2 + Math.cos(t) * bow, ex, ey);
                 });
-                patch(ex, ey, 4 + rand() * 7, 3 + rand() * 5, accent, .35, t);
+                const nx = x + (ex - x) * .8, ny = y + (ey - y) * .8;
+                if (Math.hypot(nx - R, ny - R) < R - 12) patch(nx, ny, 4 + rand() * 7, 3 + rand() * 5, accent, .35, t);
             }
         } else if (/plate|machine|circuit|etched|cyan/.test(p.motif)) {
             for (let i = 0; i < 6; i++) {
@@ -2489,45 +2556,36 @@ const FSView = {
                 }
             }
         } else if (type === 'polar') {
-            // Zandirea: the reference is almost all ice, with two huge pale caps
-            // leaving one visible, broken equatorial sea. Keep coastlines brushed,
-            // but let the ice dominate the whole globe instead of reading as islands.
-            patch(R - 5, 32, 266, 174, '#d7e0d9', .94, -.025);
-            patch(R + 14, 48, 222, 147, '#f0eee0', .58, .025);
-            patch(R - 18, 76, 204, 123, '#becdc6', .5, -.07);
-            patch(R + 5, size - 32, 263, 173, '#ccd9d8', .93, .025);
-            patch(R - 16, size - 50, 220, 143, '#eeeede', .56, -.025);
-            patch(R + 8, size - 75, 205, 121, '#b6c7c5', .46, .07);
-            // Uneven, feathered ice tongues press into the ocean from both caps.
-            for (let i = 0; i < 18; i++) {
-                const x = 26 + rand() * 460, edge = 193 + rand() * 48;
-                const rx = 20 + rand() * 61, ry = 12 + rand() * 31;
-                patch(x, edge, rx, ry, i % 3 ? '#e5e9df' : '#b9cbc8', .45 + rand() * .24, (rand() - .5) * .5);
-                patch(x + (rand() - .5) * 22, size - edge, rx * .9, ry * .85, i % 3 ? '#dce5e0' : '#b4c8c7', .44 + rand() * .2, (rand() - .5) * .5);
+            // Zandirea: one solid ice globe. Layered pale frost covers the
+            // whole disc; the only marks on it are a few small grey rift
+            // cracks splitting the ice — no ocean, no continents.
+            const iceGrad = ctx.createRadialGradient(R * .72, R * .62, R * .12, R, R, R);
+            iceGrad.addColorStop(0, '#eef1ea'); iceGrad.addColorStop(.55, '#dde5e0'); iceGrad.addColorStop(1, '#b9c8c4');
+            ctx.globalAlpha = 1; ctx.fillStyle = iceGrad; ctx.fillRect(0, 0, size, size);
+            for (let i = 0; i < 26; i++) {
+                patch(rand() * size, rand() * size, 30 + rand() * 90, 14 + rand() * 40,
+                    i % 3 ? '#e9ede6' : '#c3d2cd', .16 + rand() * .18, (rand() - .5) * .8);
             }
-            // One continuous, meandering equatorial ocean channel. The channel
-            // sits over the ice tongues so it cannot collapse into disconnected
-            // blue flecks; the circular clip naturally tapers it at both limbs.
-            ctx.globalAlpha = .94; ctx.fillStyle = '#17485d';
-            ctx.beginPath();
-            ctx.moveTo(-12, 218);
-            ctx.bezierCurveTo(48, 203, 93, 229, 145, 220);
-            ctx.bezierCurveTo(207, 210, 253, 232, 309, 220);
-            ctx.bezierCurveTo(378, 207, 425, 228, 524, 212);
-            ctx.lineTo(524, 305);
-            ctx.bezierCurveTo(453, 321, 408, 294, 348, 306);
-            ctx.bezierCurveTo(283, 320, 229, 293, 166, 307);
-            ctx.bezierCurveTo(105, 320, 55, 294, -12, 311);
-            ctx.closePath(); ctx.fill();
-            // Painterly current streaks follow the same continuous sea.
-            for (let i = 0; i < 9; i++) {
-                const x = 24 + rand() * 464, y = 239 + rand() * 43;
-                patch(x, y, 26 + rand() * 75, 3 + rand() * 7, i % 3 ? '#79a5a2' : '#a3bbb1', .18 + rand() * .13, (rand() - .5) * .2);
+            // Small grey rift cracks: short jagged splits wandering a little
+            // and stopping well inside the limb.
+            ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            for (let i = 0; i < 15; i++) {
+                let px = 30 + rand() * (size - 60), py = 30 + rand() * (size - 60);
+                if (Math.hypot(px - R, py - R) > R - 46) continue;
+                let ang = rand() * Math.PI * 2;
+                const steps = 3 + Math.floor(rand() * 3), stepLen = 9 + rand() * 13;
+                ctx.beginPath(); ctx.moveTo(px, py);
+                for (let sIdx = 0; sIdx < steps; sIdx++) {
+                    ang += (rand() - .5) * 1.1;
+                    const nx = px + Math.cos(ang) * stepLen, ny = py + Math.sin(ang) * stepLen;
+                    if (Math.hypot(nx - R, ny - R) > R - 36) break;
+                    px = nx; py = ny;
+                    ctx.lineTo(px, py);
+                }
+                ctx.globalAlpha = .5; ctx.strokeStyle = '#77828a'; ctx.lineWidth = 2.2; ctx.stroke();
+                ctx.globalAlpha = .28; ctx.strokeStyle = '#aebac2'; ctx.lineWidth = 1.1; ctx.stroke();
             }
-            // Only a handful of large, irregular islands interrupt the water.
-            for (const [x, y, rx, ry] of [[92, 251, 34, 17], [214, 270, 27, 14], [343, 244, 38, 18], [440, 273, 25, 13]]) {
-                brushLand(x + (rand() - .5) * 12, y + (rand() - .5) * 8, Math.max(rx, ry) * 1.3, '#858b6d');
-            }
+            ctx.globalAlpha = 1;
         } else if (type === 'ocean' || type === 'storm') {
             // Water worlds have no continents: broad, curved cloud-water strokes
             // and quiet tonal eddies replace all land patches.
@@ -2566,32 +2624,6 @@ const FSView = {
             for (let i = 0; i < 22; i++) {
                 const x = 24 + rand() * 464, y = 24 + rand() * 464;
                 patch(x, y, 9 + rand() * 32, 4 + rand() * 13, i % 2 ? '#f0f3ec' : '#4a5459', .10 + rand() * .10, (rand() - .5) * 1.1);
-            }
-            if (String(name).toLowerCase() === 'isthar') {
-                // Isthar has a visible equatorial sea through its cold grey crust.
-                // Its shoreline bends like a natural channel instead of a stripe.
-                // The channel fades at both shores instead of ending in a
-                // hard horizontal cut.
-                const seaGrad = ctx.createLinearGradient(0, 216, 0, 310);
-                seaGrad.addColorStop(0, 'rgba(49,91,108,0)');
-                seaGrad.addColorStop(.16, 'rgba(49,91,108,.82)');
-                seaGrad.addColorStop(.84, 'rgba(49,91,108,.82)');
-                seaGrad.addColorStop(1, 'rgba(49,91,108,0)');
-                ctx.globalAlpha = .92; ctx.fillStyle = seaGrad;
-                ctx.beginPath(); ctx.moveTo(-12, 226);
-                ctx.bezierCurveTo(55, 214, 96, 238, 152, 226);
-                ctx.bezierCurveTo(210, 213, 260, 240, 317, 226);
-                ctx.bezierCurveTo(388, 212, 435, 232, 524, 215);
-                ctx.lineTo(524, 294);
-                ctx.bezierCurveTo(445, 311, 393, 288, 327, 302);
-                ctx.bezierCurveTo(260, 316, 216, 288, 152, 302);
-                ctx.bezierCurveTo(96, 314, 51, 290, -12, 305); ctx.closePath(); ctx.fill();
-                ctx.globalAlpha = .2; ctx.strokeStyle = '#c9d8d5'; ctx.lineWidth = 8; ctx.lineCap = 'round';
-                ctx.beginPath(); ctx.moveTo(12, 255); ctx.bezierCurveTo(128, 237, 194, 275, 294, 254);
-                ctx.bezierCurveTo(377, 237, 439, 270, 505, 247); ctx.stroke();
-                // A few grey ice shelves cut into the sea, not a scattered island field.
-                patch(132, 261, 26, 10, '#b9c4bd', .54, -.14);
-                patch(366, 278, 34, 12, '#aeb9b5', .48, .1);
             }
         } else if (type === 'rocky' || type === 'dwarf' || type === 'belted') {
             // Dry stone: broad, solid shelves of highland over the darker basin,
@@ -2781,12 +2813,17 @@ const FSView = {
             if (!profile || profile.motif !== 'lava-limb') {
                 ctx.lineCap = 'round'; ctx.lineJoin = 'round';
                 for (let i = 0; i < 3; i++) {
-                    const a0 = rand() * Math.PI * 2, len = 110 + rand() * 130;
-                    const x0 = R + Math.cos(a0) * (R - 60), y0 = R + Math.sin(a0) * (R - 60);
-                    const a1 = a0 + Math.PI + (rand() - .5) * 1.2;
-                    const x1 = R + Math.cos(a1) * len * .55, y1 = R + Math.sin(a1) * len * .55;
-                    const c1x = R + Math.cos(a0 + .5) * len, c1y = R + Math.sin(a0 + .5) * len;
-                    const c2x = R + Math.cos(a1 - .4) * len * .8, c2y = R + Math.sin(a1 - .4) * len * .8;
+                    // Each flow enters at one limb, bows wide across the disc
+                    // and leaves at the opposite limb, so the fire lines wrap
+                    // the whole planet instead of dying inside the crust.
+                    const a0 = rand() * Math.PI * 2;
+                    const a1 = a0 + Math.PI + (rand() - .5) * .9;
+                    const x0 = R + Math.cos(a0) * (R - 6), y0 = R + Math.sin(a0) * (R - 6);
+                    const x1 = R + Math.cos(a1) * (R - 6), y1 = R + Math.sin(a1) * (R - 6);
+                    const dx = x1 - x0, dy = y1 - y0, span = Math.hypot(dx, dy) || 1;
+                    const bow = (i % 2 ? -1 : 1) * (.35 + rand() * .25) * R;
+                    const c1x = x0 + dx * .28 - dy / span * bow, c1y = y0 + dy * .28 + dx / span * bow;
+                    const c2x = x0 + dx * .72 + dy / span * bow * .7, c2y = y0 + dy * .72 - dx / span * bow * .7;
                     ctx.beginPath(); ctx.moveTo(x0, y0);
                     ctx.bezierCurveTo(c1x, c1y, c2x, c2y, x1, y1);
                     ctx.globalAlpha = .22; ctx.strokeStyle = '#ff5a20'; ctx.lineWidth = 9 + rand() * 4; ctx.stroke();
@@ -3806,6 +3843,161 @@ const FSView = {
         return base + this.PLANET_H + .12;
     },
 
+    // One printed world exactly as updatePlanets builds it — rim body, face,
+    // two cloud decks, halo, and the profile's rings, cage or debris — but
+    // standing at an explicit place of the lobby planet stage and never
+    // pickable. The record joins view.planets under a 'stage:' key, so the
+    // clouds drift and a living world pulses just like on the board;
+    // clearPlanetStage takes it away again.
+    createStagePlanetWorld(app, view, entry, x, z) {
+        const world = entry.world, name = entry.name, tile = entry.tile;
+        const capital = this.isShipWorld(name, world);
+        const mats = this.planetMaterial(view, name, world, tile);
+        const diameter = this.worldDiameter(name, world, tile);
+        const radius = diameter / 2;
+        const base = app.location.terrain.heightAt(x, z) + 6.5;
+        const body = BABYLON.MeshBuilder.CreateCylinder('fs-stage-world-body-' + entry.id,
+            { diameter, height: this.PLANET_H, tessellation: 64 }, view.scene);
+        body.material = mats.rim; body.isPickable = false;
+        World3D.addObject(app.location.view, body, 'prop', { castShadow: true, ink: false, outline: false });
+        const face = BABYLON.MeshBuilder.CreateDisc('fs-stage-world-' + entry.id,
+            { radius, tessellation: 64 }, view.scene);
+        face.rotation.x = Math.PI / 2;
+        face.material = mats.surface; face.isPickable = false;
+        World3D.addObject(app.location.view, face, 'prop', { castShadow: false, ink: false, outline: false });
+        const clouds = BABYLON.MeshBuilder.CreateDisc('fs-stage-world-clouds-' + entry.id,
+            { radius: radius - 1, tessellation: 64 }, view.scene);
+        clouds.rotation.x = Math.PI / 2;
+        clouds.material = mats.clouds; clouds.isPickable = false;
+        World3D.addObject(app.location.view, clouds, 'prop', { castShadow: false, ink: false, outline: false });
+        const clouds2 = BABYLON.MeshBuilder.CreateDisc('fs-stage-world-clouds-high-' + entry.id,
+            { radius: radius - 2, tessellation: 64 }, view.scene);
+        clouds2.rotation.x = Math.PI / 2;
+        clouds2.material = mats.clouds2 || mats.clouds; clouds2.isPickable = false;
+        World3D.addObject(app.location.view, clouds2, 'prop', { castShadow: false, ink: false, outline: false });
+        const glow = BABYLON.MeshBuilder.CreateTorus('fs-stage-world-halo-' + entry.id,
+            { diameter: diameter + 5, thickness: 1.6, tessellation: 64 }, view.scene);
+        glow.material = mats.glow; glow.isPickable = false;
+        World3D.addObject(app.location.view, glow, 'prop', { castShadow: false, ink: false, outline: false });
+        let rings = null; const features = [];
+        const profile = fsPlanetProfile(name, tile);
+        if (profile && profile.motif === 'ringed-continents') {
+            rings = this.planetRingMesh(view, 'stage:' + entry.id, radius, mats.ring);
+            World3D.addObject(app.location.view, rings, 'prop', { castShadow: false, ink: false, outline: false });
+        }
+        if (profile && profile.motif === 'wire-cage-craters') {
+            const cage = this.planetCageMesh(view, 'stage:' + entry.id, radius, mats.cage);
+            cage.metadata = Object.assign({}, cage.metadata, { fsOrbitOffset: [0, 0, .45] });
+            features.push(cage);
+            World3D.addObject(app.location.view, cage, 'prop', { castShadow: false, ink: false, outline: false });
+        }
+        if (profile && profile.motif === 'impact-basin-debris') {
+            for (const rock of this.planetDebrisMeshes(view, 'stage:' + entry.id, radius, mats.debris)) {
+                features.push(rock);
+                World3D.addObject(app.location.view, rock, 'prop', { castShadow: true, ink: false, outline: false });
+            }
+        }
+        const planet = { mesh: face, clouds, clouds2, atmosphere: glow, rim: body, rings, features, diameter, ship: capital };
+        planet.layers = [body, face, clouds, clouds2, glow, rings, ...features].filter(Boolean);
+        const type = this.worldType(name, world, tile);
+        const forge = !!(world.assets || []).includes('forge');
+        if (!capital && (/volcanic/.test(type) || /hive|necron/.test(type) || forge)) {
+            const hex = /volcanic/.test(type) ? '#ff7136' : /necron/.test(type) ? '#5fd3c0' : '#e39a56';
+            let phase = 0;
+            for (let i = 0; i < name.length; i++) phase = (phase * 31 + name.charCodeAt(i)) % 1000;
+            planet.life = {
+                color: BABYLON.Color3.FromHexString(hex),
+                min: .012, amp: .026, speed: .42 + (phase % 7) * .018,
+                phase: phase / 1000 * Math.PI * 2,
+            };
+        }
+        planet.rim.position.set(x, base + this.PLANET_H / 2, z);
+        planet.mesh.position.set(x, base + this.PLANET_H + .12, z);
+        planet.clouds.position.set(x, base + this.PLANET_H + .34, z);
+        if (planet.clouds2) planet.clouds2.position.set(x, base + this.PLANET_H + .44, z);
+        planet.atmosphere.position.set(x, base + this.PLANET_H + .2, z);
+        if (planet.rings) planet.rings.position.set(x, base + this.PLANET_H + .22, z);
+        for (const feature of planet.features || []) {
+            const orbit = feature.metadata && feature.metadata.fsOrbit;
+            if (orbit) {
+                feature.position.set(x + Math.cos(orbit.angle) * orbit.radius,
+                    base + this.PLANET_H + orbit.height,
+                    z + Math.sin(orbit.angle) * orbit.radius);
+            } else {
+                const [dx, dz, dy] = (feature.metadata && feature.metadata.fsOrbitOffset) || [0, 0, .45];
+                feature.position.set(x + dx, base + this.PLANET_H + dy, z + dz);
+            }
+        }
+        planet.center = { x, y: base + this.PLANET_H, z };
+        const meta = { fs: 'planetStage', world: name, tile };
+        for (const layer of planet.layers) { layer.metadata = meta; layer.isPickable = false; }
+        if (!view.planets) view.planets = new Map();
+        view.planets.set('stage:' + entry.id, planet);
+        return planet;
+    },
+
+    // Every printed world of the catalogue, tile by tile in catalogue order:
+    // the same worlds the board draws, each occurrence on its own tile.
+    allWorlds() {
+        const out = [];
+        const catalog = typeof FS_CATALOG !== 'undefined' ? FS_CATALOG : null;
+        for (const tile of (catalog && catalog.tiles) || []) {
+            for (const area of tile.areas || []) {
+                if (!area || !area.world) continue;
+                out.push({ id: tile.id + ':' + area.pos, tile: tile.id, pos: area.pos, name: area.world.name, world: area.world });
+            }
+        }
+        return out;
+    },
+
+    // The planet stage of the lobby test mode «Все планеты»: every world of
+    // the catalogue laid out in a grid in tile order, so each one can be
+    // looked at exactly as the board draws it. The places are kept in
+    // view.planetStage for the lobby list that flies the camera to a world.
+    buildPlanetStage(app, view) {
+        this.clearModelStage(view);
+        this.clearPlanetStage(view);
+        if (!app || !app.location) return;
+        const worlds = this.allWorlds();
+        const cx = app.location.width / 2, cz = app.location.height / 2;
+        const cols = Math.max(1, Math.ceil(Math.sqrt(worlds.length)));
+        const rows = Math.ceil(worlds.length / cols);
+        const step = this.PLANET_D + 46;
+        view.planetStage = worlds.map((entry, i) => {
+            const col = i % cols, row = Math.floor(i / cols);
+            const x = cx + (col - (cols - 1) / 2) * step;
+            const z = cz + (row - (rows - 1) / 2) * step;
+            this.createStagePlanetWorld(app, view, entry, x, z);
+            return {
+                id: entry.id, tile: entry.tile, name: entry.name, x, z,
+                type: this.worldType(entry.name, entry.world, entry.tile),
+                capacity: entry.world.capacity, materiel: entry.world.materiel,
+                assets: (entry.world.assets || []).slice(),
+            };
+        });
+    },
+
+    // The stage worlds leave the table with the mode; their shared materials
+    // stay cached for the board, exactly as in clearModelStage.
+    clearPlanetStage(view) {
+        if (!view) return;
+        const locationView = view.app && view.app.location && view.app.location.view;
+        for (const [key, planet] of [...(view.planets || new Map())]) {
+            if (!key.startsWith('stage:')) continue;
+            for (const layer of planet.layers || [planet.mesh]) {
+                try {
+                    if (locationView && typeof World3D !== 'undefined' && layer && layer.getTotalVertices) {
+                        World3D.removeObject(locationView, layer);
+                    } else if (layer) {
+                        layer.dispose(false, false);
+                    }
+                } catch (e) { /* already gone */ }
+            }
+            view.planets.delete(key);
+        }
+        view.planetStage = null;
+    },
+
     placeStageMiniature(view, tag, factionId, unitType, unitId, pos, rowYaw) {
         const tune = this.tuneFor(factionId, unitType, unitId);
         const model = this.factionModel(view, factionId, unitType, unitId,
@@ -3953,6 +4145,8 @@ const FSView = {
             'империя-тау': { ground: ['Warhammer/Тау/', 'httppastebincomrawphpi9HhMFJgb.obj'], ship: ['Warhammer/Тау/', 'httpsmymixtapemoecxnotmobj.obj'] },
         };
         const key = faction + ':' + unitType + ':' + (unitId || '') + ':' + pKey;
+        if (!view.modelCache) view.modelCache = new Map();
+        if (!view.modelLoads) view.modelLoads = new Map();
         if (view.modelCache.has(key)) return view.modelCache.get(key);
         if (view.modelLoads.has(key)) return null;
         if (typeof FSModelLoaders !== 'undefined') FSModelLoaders.register();
@@ -4022,6 +4216,22 @@ const FSView = {
         });
         view.modelLoads.set(key, promise);
         return null;
+    },
+
+    // Kick off the load of every miniature of every playing faction (and of the
+    // three structure models) the moment the board is drawn: a unit placed a
+    // minute later finds its model already in the cache and appears as itself
+    // at once, with no stand-in shape in between.
+    preloadArmyModels(view, state) {
+        if (!state || !Array.isArray(state.players)) return;
+        for (const p of state.players) {
+            const faction = typeof FS_CATALOG !== 'undefined' && FS_CATALOG ? FS_CATALOG.faction(p.faction) : null;
+            if (!faction || !faction.units) continue;
+            for (const def of faction.units) {
+                this.factionModel(view, p.faction, def.type, def.id, p.palette);
+            }
+        }
+        for (const type of Object.keys(this.STRUCTURE_MODELS)) this.structureModel(view, type);
     },
 
     placeFactionModel(holder, model, pos, scale, routed, yaw) {
@@ -4138,58 +4348,15 @@ const FSView = {
         const look = [u.id, u.unit, u.faction, def ? def.type : '', q.color, this.paletteKey(q.palette),
             q.reinforcement ? 1 : 0, view.matte ? 'matte' : ''].join('|');
         const spot = { x: q.x, y: q.y, z: q.z }, area = { system: q.sysId, pos: q.pos };
-        this.piece(view, 'unit:' + u.id, model ? look + '|M' + model.uid : look + '|F|' + place, rec => {
+        // Until the OBJ of this unit has loaded there is NOTHING in its place:
+        // no cone, no stand-in hull. The key carries the model uid, so the
+        // moment the file arrives the piece is rebuilt as the real miniature.
+        this.piece(view, 'unit:' + u.id, model ? look + '|M' + model.uid : look + '|W', rec => {
+            if (!model) return;
             const holder = def && this.addFactionUnit(view, u, q.base, q.off, q.color, def.type, q.onWorld, q.palette);
-            if (holder) {
-                rec.holder = holder; rec.model = model;
-                this.placeHolder(holder, model, spot, q.mScale, q.routed, yaw, area);
-                return;
-            }
-            // Until a faction OBJ loads (or if it fails), use sculpted silhouettes rather than
-            // identical flat counters: ships read as long hulls, ground units as raised pieces.
-            const ship = def && def.type === 'ship';
-            const unitMeta = { fs: 'unit', unit: u.id, system: q.sysId, pos: q.pos };
-            const unitMaterial = view.material(q.reinforcement ? 'unit-reinforcement' : 'unit' + u.seat, q.color, { emissive: !view.matte });
-            if (ship) {
-                // Distinct fallback silhouette: a tapered hull, broad swept wings and a lit cockpit.
-                const craft = new BABYLON.TransformNode('fs-u' + u.id, view.scene);
-                // The hull is 30 long and 8 wide: after tipping it up,
-                // its half-length, not its half-width, rests above the board.
-                craft.position.set(q.base.x + q.off.x, q.base.y + (u.routed ? 15 : 4), q.base.z + q.off.y);
-                craft.metadata = unitMeta;
-                const hull = BABYLON.MeshBuilder.CreateCylinder('fs-ship-hull-' + u.id,
-                    { height: 30, diameterTop: 2.5, diameterBottom: 8, tessellation: 8 }, view.scene);
-                hull.parent = craft; hull.rotation.z = Math.PI / 2; hull.material = unitMaterial;
-                const wing = BABYLON.MeshBuilder.CreateBox('fs-ship-wing-' + u.id,
-                    { width: 13, depth: 23, height: 2 }, view.scene);
-                wing.parent = craft; wing.position.x = -2; wing.material = unitMaterial;
-                const engine = BABYLON.MeshBuilder.CreateBox('fs-ship-engine-' + u.id,
-                    { width: 7, depth: 4, height: 3 }, view.scene);
-                engine.parent = craft; engine.position.set(-10, 0, 0);
-                engine.material = view.material(q.reinforcement ? 'unit-engine-reinforcement' : 'unit-engine-' + u.seat, q.color, { emissive: !view.matte });
-                const cockpit = BABYLON.MeshBuilder.CreateSphere('fs-ship-cockpit-' + u.id,
-                    { diameter: 4, segments: 8 }, view.scene);
-                cockpit.parent = craft; cockpit.position.set(4, 2, 0);
-                cockpit.material = view.material('unit-cockpit', '#a9e7ff', { emissive: true });
-                for (const part of [hull, wing, engine, cockpit]) {
-                    part.isPickable = true; part.metadata = unitMeta;
-                }
-                if (u.routed) craft.rotation.z = Math.PI / 2;
-                else if (yaw) craft.rotation.y = yaw;
-                craft.scaling.scaleInPlace(q.scl);
-                this.addMarker(view, craft, 'actor');
-            } else {
-                const mesh = BABYLON.MeshBuilder.CreateCylinder('fs-u' + u.id,
-                    { diameterTop: 16, diameterBottom: 24, height: 18, tessellation: 8 }, view.scene);
-                // The fallback is 18 high and 24 wide at its base.
-                mesh.position.set(q.base.x + q.off.x, q.base.y + (u.routed ? 12 : 9), q.base.z + q.off.y);
-                mesh.material = unitMaterial;
-                if (u.routed) mesh.rotation.z = Math.PI / 2;
-                else if (yaw) mesh.rotation.y = yaw;
-                mesh.scaling.scaleInPlace(q.scl);
-                mesh.isPickable = true; mesh.metadata = unitMeta;
-                this.addMarker(view, mesh, 'actor');
-            }
+            if (!holder) return;
+            rec.holder = holder; rec.model = model;
+            this.placeHolder(holder, model, spot, q.mScale, q.routed, yaw, area);
         }, model ? { sig: place, apply: rec => this.placeHolder(rec.holder, rec.model, spot, q.mScale, q.routed, yaw, area) } : undefined);
     },
 
@@ -4201,70 +4368,28 @@ const FSView = {
         const sz = disc.z - diag;
         if (s.type === 'factory') sx -= 10;   // the factory stands a touch further left
         const tileH = h(sx, sz) + 6.5;   // the flat printed top of the tile
+        // Until the OBJ of the structure has loaded there is NOTHING in its
+        // place: no procedural boxes standing in for the miniature. The
+        // piece key carries the model uid, so the real model appears as soon
+        // as the file arrives.
+        if (!structModel) return;
         const root = new BABYLON.TransformNode('fs-structure-' + s.id, view.scene);
         // 30% smaller than the landmark size the models normalise to —
         // the fort keeps its own extra notch below the rest.
         const scaleMul = s.type === 'bastion' ? 0.6 : 0.7;
-        if (structModel) {
-            root.scaling.setAll(structModel.scale * scaleMul);
-            root.position.set(sx + structModel.offset.x * scaleMul, tileH + structModel.offset.y * scaleMul, sz + structModel.offset.z * scaleMul);
-        } else {
-            root.scaling.setAll(this.STRUCTURE_SIZE / 28 * scaleMul);
-            root.position.set(sx, tileH, sz);
-        }
+        root.scaling.setAll(structModel.scale * scaleMul);
+        root.position.set(sx + structModel.offset.x * scaleMul, tileH + structModel.offset.y * scaleMul, sz + structModel.offset.z * scaleMul);
         const meta = { fs: 'structure', structure: s.id, system: s.system, pos: s.area };
         root.metadata = meta;
-        const main = view.material('struct-' + s.type, color);
-        const dark = view.material('struct-metal', '#26313c');
-        const trim = view.material('struct-trim-' + ownerSeat, color);
-        const light = view.material('struct-lights', '#8bdcf4');
-        // The real tabletop model of the structure, in the owner's colour;
-        // until it loads (or if it fails) the procedural miniature stands.
-        if (structModel) {
-            const mat = view.material('struct-obj-' + s.type + '-' + ownerSeat, color);
-            for (let i = 0; i < structModel.parts.length; i++) {
-                const clone = structModel.parts[i].clone('fs-struct-part-' + s.id + '-' + i, root, false);
-                if (!clone) continue;
-                clone.material = mat;
-                clone.isPickable = true;
-                clone.metadata = meta;
-                clone.setEnabled(true);
-            }
-            this.addMarker(view, root, 'actor');
-            return;
-        }
-        const part = (name, shape, x, y, z, material) => {
-            const mesh = shape.kind === 'box'
-                ? BABYLON.MeshBuilder.CreateBox(name, shape.opts, view.scene)
-                : BABYLON.MeshBuilder.CreateCylinder(name, shape.opts, view.scene);
-            mesh.parent = root; mesh.position.set(x, y, z); mesh.material = material;
-            mesh.isPickable = true; mesh.metadata = meta;
-            return mesh;
-        };
-        if (s.type === 'factory') {
-            part('fs-factory-pad-' + s.id, { kind: 'box', opts: { width: 28, depth: 25, height: 3 } }, 0, 1.5, 0, dark);
-            part('fs-factory-hall-' + s.id, { kind: 'box', opts: { width: 14, depth: 12, height: 12 } }, -2, 9, 1, main);
-            part('fs-factory-silo-' + s.id, { kind: 'cyl', opts: { diameter: 10, height: 20, tessellation: 12 } }, 7, 11.5, -5, dark);
-            part('fs-factory-cap-' + s.id, { kind: 'cyl', opts: { diameter: 12, height: 2.5, tessellation: 12 } }, 7, 22, -5, trim);
-            part('fs-factory-stack-' + s.id, { kind: 'cyl', opts: { diameterTop: 2.5, diameterBottom: 5, height: 17, tessellation: 10 } }, -9, 10, -6, trim);
-            for (let i = 0; i < 3; i++) part('fs-factory-light-' + s.id + '-' + i, { kind: 'box', opts: { width: 2.5, height: 1.5, depth: .8 } }, -8 + i * 5, 7, 7.1, light);
-        } else if (s.type === 'city') {
-            part('fs-city-pad-' + s.id, { kind: 'box', opts: { width: 30, depth: 28, height: 2.5 } }, 0, 1.25, 0, dark);
-            part('fs-city-tower-' + s.id, { kind: 'box', opts: { width: 11, depth: 10, height: 22 } }, 0, 13.5, 0, main);
-            part('fs-city-wing-a-' + s.id, { kind: 'box', opts: { width: 8, depth: 10, height: 14 } }, -9, 9.5, 3, dark);
-            part('fs-city-wing-b-' + s.id, { kind: 'box', opts: { width: 8, depth: 10, height: 17 } }, 9, 11, -3, main);
-            part('fs-city-spire-' + s.id, { kind: 'cyl', opts: { diameterTop: 1, diameterBottom: 4, height: 8, tessellation: 8 } }, 0, 28.5, 0, trim);
-            for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
-                part('fs-city-window-' + s.id + '-' + row + '-' + col, { kind: 'box', opts: { width: 1.4, height: 2.1, depth: .6 } }, -3.5 + col * 3.5, 7 + row * 5, 5.25, light);
-            }
-        } else {
-            part('fs-bastion-pad-' + s.id, { kind: 'box', opts: { width: 31, depth: 31, height: 3 } }, 0, 1.5, 0, dark);
-            part('fs-bastion-keep-' + s.id, { kind: 'box', opts: { width: 17, depth: 16, height: 19 } }, 0, 12.5, 0, main);
-            for (const [i, x, z, towerH] of [[0,-10,-10,13],[1,10,-10,16],[2,-10,10,16],[3,10,10,13]]) {
-                part('fs-bastion-tower-' + s.id + '-' + i, { kind: 'box', opts: { width: 7, depth: 7, height: towerH } }, x, 1.5 + towerH / 2, z, dark);
-                part('fs-bastion-cap-' + s.id + '-' + i, { kind: 'cyl', opts: { diameter: 5, height: 2, tessellation: 8 } }, x, 2.5 + towerH, z, trim);
-            }
-            part('fs-bastion-beacon-' + s.id, { kind: 'cyl', opts: { diameterTop: 1, diameterBottom: 3, height: 6, tessellation: 8 } }, 0, 25, 0, light);
+        // The real tabletop model of the structure, in the owner's colour.
+        const mat = view.material('struct-obj-' + s.type + '-' + ownerSeat, color);
+        for (let i = 0; i < structModel.parts.length; i++) {
+            const clone = structModel.parts[i].clone('fs-struct-part-' + s.id + '-' + i, root, false);
+            if (!clone) continue;
+            clone.material = mat;
+            clone.isPickable = true;
+            clone.metadata = meta;
+            clone.setEnabled(true);
         }
         this.addMarker(view, root, 'actor');
     },
@@ -4471,6 +4596,7 @@ const FSView = {
         this.beginMarkers(view);
         const h = (x, y) => app.location.terrain.heightAt(x, y);
         // The units.
+        this.preloadArmyModels(view, state);
         const byArea = new Map();
         for (const u of state.units) {
             const key = u.system + ':' + u.area;
@@ -4862,47 +4988,27 @@ const FSView = {
                 view.reinforceAnchors.push({ side: side.id, index: i, routed: isRouted, x: pt.x, y: groundY(pt.x, pt.z), z: pt.z });
                 const place = [spot.x, spot.y, spot.z, isRouted ? 1 : 0, reinScale, reinYaw].join(',');
                 const look = [side.id, i, field.system, field.pos, sidePlayer.faction].join('|');
-                // An OBJ token is kept while it only changes its place; the flat
-                // disc that stands in for it is made again.
-                this.piece(view, 'rein:' + side.id + ':' + i, reinModel ? look + '|M' + reinModel.uid : look + '|F|' + place, rec => {
+                // An OBJ token is kept while it only changes its place. Until the
+                // model of the reinforcement has loaded there is NOTHING in its
+                // place — no stand-in disc; the key carries the model uid, so
+                // the white miniature appears the moment the file arrives.
+                this.piece(view, 'rein:' + side.id + ':' + i, reinModel ? look + '|M' + reinModel.uid : look + '|W', rec => {
+                    if (!reinModel) return;
                     const node = new BABYLON.TransformNode('fs-rein-' + side.id + '-' + i, view.scene);
                     node.position.set(pt.x, groundY(pt.x, pt.z) + 1.4, pt.z);
                     // The id is what the damage command names; the white miniature
                     // on the board is therefore pickable like any other unit.
                     node.metadata = { fs: 'token', system: field.system, pos: field.pos, side: side.id,
                         reinforce: true, index: i, reinforceId: 'reinforce-' + side.id + '-' + i };
-                    if (reinModel) {
-                        rec.holder = node; rec.model = reinModel;
-                        this.placeHolder(node, reinModel, spot, reinScale, isRouted, reinYaw);
-                        for (let p = 0; p < reinModel.parts.length; p++) {
-                            const clone = reinModel.parts[p].clone('fs-rein-part-' + side.id + '-' + i + '-' + p, node, false);
-                            if (!clone) continue;
-                            clone.material = whiteMat;
-                            clone.isPickable = true;
-                            clone.metadata = node.metadata;
-                            clone.setEnabled(true);
-                        }
-                    } else {
-                        const tokenDisc = BABYLON.MeshBuilder.CreateCylinder('fs-rein-body-' + side.id + '-' + i,
-                            { diameter: 10, height: 2.8, tessellation: 24 }, view.scene);
-                        tokenDisc.parent = node;
-                        tokenDisc.material = view.material('rein-' + side.id + '-' + i, '#e8e2d2', { emissive: true });
-                        const face = BABYLON.MeshBuilder.CreateDisc('fs-rein-face-' + side.id + '-' + i,
-                            { radius: 4.4, tessellation: 24 }, view.scene);
-                        face.parent = node;
-                        face.rotation.x = Math.PI / 2;
-                        face.position.y = 1.45;
-                        const fmat = view.material('rein-face-' + side.id + '-' + i, '#f4ecd9');
-                        fmat.diffuseTexture = this.iconTexture(view, 'order.event', '#3a3428');
-                        fmat.opacityTexture = fmat.diffuseTexture;
-                        fmat.useAlphaFromDiffuseTexture = true;
-                        fmat.backFaceCulling = false;
-                        face.material = fmat;
-                        if (isRouted) {
-                            node.rotation.z = Math.PI / 2;
-                            node.position.y = groundY(pt.x, pt.z) + 5; // half the disc's diameter
-                        }
-                        for (const part of [tokenDisc, face]) { part.isPickable = true; part.metadata = node.metadata; }
+                    rec.holder = node; rec.model = reinModel;
+                    this.placeHolder(node, reinModel, spot, reinScale, isRouted, reinYaw);
+                    for (let p = 0; p < reinModel.parts.length; p++) {
+                        const clone = reinModel.parts[p].clone('fs-rein-part-' + side.id + '-' + i + '-' + p, node, false);
+                        if (!clone) continue;
+                        clone.material = whiteMat;
+                        clone.isPickable = true;
+                        clone.metadata = node.metadata;
+                        clone.setEnabled(true);
                     }
                     this.addMarker(view, node, 'prop');
                 }, reinModel ? { sig: place, apply: rec => this.placeHolder(rec.holder, rec.model, spot, reinScale, isRouted, reinYaw) } : undefined);
@@ -5054,7 +5160,8 @@ const FSView = {
                         const mk = (icon, text, title) => {
                             const box = document.createElement('span');
                             const ico = document.createElement('span');
-                            ico.className = 'fs-ico fs-ico-svg';
+                            const portrait = FSIcons.hasPortrait && FSIcons.hasPortrait(icon);
+                            ico.className = 'fs-ico fs-ico-svg' + (portrait ? ' fs-ico-portrait' : '');
                             ico.dataset.icon = icon;
                             ico.style.backgroundImage = FSIcons.url(icon);
                             if (title) { ico.title = title; ico.setAttribute('aria-label', title); }

@@ -299,6 +299,7 @@ const FS_SHAPES = {
         ],
     }),
     'ui.close': () => ({ color: '#cbd3dc', parts: [{ t: 'l', pts: [[9, 9], [23, 23]], width: 3.4 }, { t: 'l', pts: [[23, 9], [9, 23]], width: 3.4 }] }),
+    'ui.search': () => ({ color: '#cbd3dc', parts: [{ t: 'c', x: 13.5, y: 13.5, r: 7, fill: 'none', ring: 3, stroke: 'main' }, { t: 'l', pts: [[18.5, 18.5], [26, 26]], width: 3.6 }] }),
     'ui.undo': () => ({ color: '#cbd3dc', parts: [{ t: 'l', pts: [[10, 18], [18, 10], [26, 18]], width: 3.4 }, { t: 'l', pts: [[18, 10], [18, 26]], width: 3.4, alpha: 0.6 }] }),
     'ui.next': () => ({ color: '#cbd3dc', parts: [{ t: 'l', pts: [[10, 8], [20, 16], [10, 24]], width: 4 }] }),
     'ui.die': () => ({
@@ -895,6 +896,54 @@ function fsUnitGlyphParts(kind) {
     }
 }
 
+// The painted portraits of the units, rendered from the models themselves by
+// tools/fs-unit-icons.mjs: lit and shaded like the unit icons of strategy
+// games, transparent PNGs listed in FSUnitIconData.js. They are loaded once,
+// in the background; the DOM shows them through CSS backgrounds and the
+// canvas painters draw them the moment they are ready.
+const FS_UNIT_PORTRAITS = (() => {
+    /** @type {Record<string, {img: any, ready: boolean}>} */
+    const reg = {};
+    if (typeof Image === 'undefined' || typeof FS_UNIT_ICON_DATA === 'undefined' || !FS_UNIT_ICON_DATA) return reg;
+    for (const key of Object.keys(FS_UNIT_ICON_DATA)) {
+        const entry = FS_UNIT_ICON_DATA[key];
+        if (!entry || !entry.img) continue;
+        const img = new Image();
+        const rec = { img, ready: false };
+        try { img.decoding = 'async'; } catch (e) { /* older canvas */ }
+        img.onload = () => { rec.ready = true; };
+        img.src = entry.img;
+        reg[key] = rec;
+    }
+    return reg;
+})();
+
+// The portrait record of one unit icon name, if the unit has one.
+function fsUnitPortrait(name) {
+    const spec = fsUnitIconSpec(name);
+    if (!spec) return null;
+    return FS_UNIT_PORTRAITS[spec.factionId + '/' + spec.unitId] || null;
+}
+
+// The image path of one unit's portrait, or '' when it has none.
+function fsUnitPortraitPath(name) {
+    const spec = fsUnitIconSpec(name);
+    if (!spec || typeof FS_UNIT_ICON_DATA === 'undefined' || !FS_UNIT_ICON_DATA) return '';
+    const entry = FS_UNIT_ICON_DATA[spec.factionId + '/' + spec.unitId];
+    return (entry && entry.img) || '';
+}
+
+// The dark badge under every unit icon: the plate the portrait lies on, or
+// the frame of the hand-drawn glyph for a unit without a readable model.
+function fsUnitBadgeParts(spec) {
+    return [
+        { t: 'c', x: 16, y: 16, r: 15.2, fill: '#0b1117', alpha: .94 },
+        ...fsUnitCrestParts(spec.factionId),
+        { t: 'c', x: 16, y: 16, r: 11.4, fill: '#0b1117', alpha: .68 },
+        { t: 'c', x: 16, y: 16, r: 14.7, fill: 'none', ring: 1.25, stroke: 'main' },
+    ];
+}
+
 function fsUnitShape(name) {
     const spec = fsUnitIconSpec(name);
     if (!spec) return null;
@@ -903,16 +952,17 @@ function fsUnitShape(name) {
     const color = (faction && faction.color) || '#d8b873';
     const kind = (FS_UNIT_ICON_GLYPHS[spec.factionId] || {})[spec.unitId]
         || (def && def.type === 'ship' ? 'ship' : 'infantry');
-    return {
+    // The vector shape keeps the hand-drawn glyph: it is the fallback for
+    // svg(), and what a canvas shows while the portrait image is loading.
+    // The portrait itself is shown by url() (CSS backgrounds) and canvas().
+    const shape = {
         color,
-        parts: [
-            { t: 'c', x: 16, y: 16, r: 15.2, fill: '#0b1117', alpha: .94 },
-            ...fsUnitCrestParts(spec.factionId),
-            { t: 'c', x: 16, y: 16, r: 11.4, fill: '#0b1117', alpha: .68 },
-            { t: 'c', x: 16, y: 16, r: 14.7, fill: 'none', ring: 1.25, stroke: 'main' },
-            ...fsUnitGlyphParts(kind),
-        ],
+        parts: fsUnitBadgeParts(spec).concat(fsUnitGlyphParts(kind)),
     };
+    const entry = typeof FS_UNIT_ICON_DATA !== 'undefined' && FS_UNIT_ICON_DATA
+        ? FS_UNIT_ICON_DATA[spec.factionId + '/' + spec.unitId] : null;
+    if (entry) shape.model = { src: entry.src, img: entry.img };
+    return shape;
 }
 
 // The id of a faction in the data → the key of its blazon.
@@ -1041,6 +1091,9 @@ const FSIcons = {
     canvas(ctx, name, cx, cy, size, opts) {
         const shape = this.shape(name);
         if (!shape || !ctx) return false;
+        // A unit icon with a painted portrait shows the portrait, not the
+        // glyph: the dark badge first, then the lit miniature on top.
+        const portrait = /^unit\./.test(String(name || '')) ? fsUnitPortrait(name) : null;
         const k = size / 32;
         ctx.save();
         ctx.translate(cx - size / 2, cy - size / 2);
@@ -1100,6 +1153,16 @@ const FSIcons = {
             }
         }
         paint(0, 0, null);
+        if (portrait && portrait.ready) {
+            // The glyph is already on the badge; the painted portrait of the
+            // unit lies over it and replaces it whole.
+            const k2 = size / 32;
+            ctx.save();
+            ctx.translate(cx - size / 2, cy - size / 2);
+            ctx.scale(k2, k2);
+            try { ctx.drawImage(portrait.img, 3.5, 3.5, 25, 25); } catch (e) { /* not ready */ }
+            ctx.restore();
+        }
         ctx.restore();
         return true;
     },
@@ -1132,10 +1195,19 @@ const FSIcons = {
     },
 
     // The icon as a CSS background: a span of any size shows it without a font.
+    // A unit icon with a painted portrait is that portrait — a real image of
+    // the miniature, the way strategy games show their units.
     url(name, opts) {
+        const img = /^unit\./.test(String(name || '')) ? fsUnitPortraitPath(name) : '';
+        if (img) return 'url("' + img + '")';
         const svg = this.svg(name, opts);
         if (!svg) return 'none';
         return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
+    },
+
+    // Does this icon show a painted portrait (and want the dark badge under it)?
+    hasPortrait(name) {
+        return !!(/^unit\./.test(String(name || '')) && fsUnitPortraitPath(name));
     },
 
     // The icons a hand of cards may need: the cubes, the tokens and the dice.

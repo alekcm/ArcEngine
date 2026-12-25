@@ -28,13 +28,15 @@ const DICE_VERBS = {
     destroyFoeUnlessPays: ['Потратить', 'Не платить'],
 };
 
-// The three ways into the game on the lobby screen. The first one is the party
-// itself; the other two are test modes for a single person who plays both seats.
+// The ways into the game on the lobby screen. The first one is the party
+// itself; the others are test modes for a single person who plays both seats
+// (and two pure viewers: the model tuner and the planet stage).
 const FS_TEST_MODES = [
     { id: 'game', icon: 'ui.menu', title: 'Обычная игра', text: 'Сборка галактики с нуля и партия по сети: 2–4 игрока.' },
     { id: 'map', icon: 'ui.card', title: 'Готовая карта', text: 'Галактика уже собрана, 1 на 1: игра начинается с планирования. Вы играете за обоих.' },
     { id: 'battle', icon: 'icon.att', title: 'Тест боя', text: 'Наземный или космический бой: выберите свои отряды и карты в колоде.' },
     { id: 'models', icon: 'mark.ground', title: 'Настройка моделей', text: 'Поворот передней стороны и размер миниатюр: модели стоят друг против друга, как в бою.' },
+    { id: 'planets', icon: 'mark.world', title: 'Все планеты', text: 'Каждая планета каталога крупным планом без партии: смотрите, как отрисованы миры.' },
 ];
 
 class FSGame {
@@ -345,6 +347,8 @@ class FSGame {
             status: this.status,
             battle: this.battleInfo(),
             tuning: this.testMode === 'models' ? this.tuningInfo() : null,
+            planets: this.testMode === 'planets' ? this.planetsInfo() : null,
+            onPlanet: id => this.focusPlanet(id),
             onMode: id => { this.testMode = id; this.applyModelStage(); this.showLobby(); },
             onBattle: patch => { this.onBattle(patch); },
             onStart: () => this.startTest(),
@@ -518,8 +522,49 @@ class FSGame {
     /** The stage reads the tuning layers live — a single rebuild is the preview. */
     applyModelStage() {
         if (!this.view || typeof FSView.buildModelStage !== 'function') return;
-        if (this.testMode !== 'models' || this.state) { FSView.clearModelStage(this.view); return; }
+        if (this.state || (this.testMode !== 'models' && this.testMode !== 'planets')) {
+            FSView.clearModelStage(this.view);
+            FSView.clearPlanetStage(this.view);
+            return;
+        }
+        if (this.testMode === 'planets') {
+            // buildPlanetStage clears the model tuner stage itself.
+            FSView.buildPlanetStage(this.app, this.view);
+            this.framePlanetStage();
+            return;
+        }
+        FSView.clearPlanetStage(this.view);
         FSView.buildModelStage(this.app, this.view, this.tuneFaction());
+    }
+
+    // The worlds of the catalogue with their places on the planet stage:
+    // the lobby list names them, and a click flies the camera there.
+    planetsInfo() {
+        const stage = this.view && this.view.planetStage;
+        if (stage) return stage;
+        return FSView.allWorlds().map(w => ({
+            id: w.id, tile: w.tile, name: w.name,
+            type: FSView.worldType(w.name, w.world, w.tile),
+            capacity: w.world.capacity, materiel: w.world.materiel,
+            assets: (w.world.assets || []).slice(),
+        }));
+    }
+
+    // The whole planet grid at the widest zoom: every world on the stage is
+    // in view at once, and the list flies the camera to a single one.
+    framePlanetStage() {
+        const cam = this.app.camera;
+        if (!cam || typeof cam.lookAt !== 'function') return;
+        cam.lookAt(this.app.location.width / 2, this.app.location.height / 2);
+        cam.zoomTarget = 0.5; cam.zoom = 0.5;
+    }
+
+    focusPlanet(id) {
+        const p = ((this.view && this.view.planetStage) || []).find(w => w.id === id);
+        if (!p || !this.app.camera || typeof this.app.camera.lookAt !== 'function') return;
+        this.app.camera.lookAt(p.x, p.z);
+        // Close enough to read the painting: the widest zoom the camera allows.
+        this.app.camera.zoomTarget = 3; this.app.camera.zoom = 3;
     }
 
     /** The export: the whole merged tuning as the file's JSON, into the clipboard. */
@@ -630,9 +675,10 @@ class FSGame {
 
     // --- the state -------------------------------------------------------------
     onState(view) {
-        // A state arriving ends the lobby: the tuner stage of the mode «models»
-        // must not stand behind a running board.
+        // A state arriving ends the lobby: the tuner stage of the modes
+        // «models» and «planets» must not stand behind a running board.
         FSView.clearModelStage(this.view);
+        FSView.clearPlanetStage(this.view);
         const setupKey = view.setup ? [view.setup.stage, view.setup.turn, view.setup.currentSystem].join(':') : '';
         this.setupSubmitting = false;
         if (this.setupKey !== setupKey) {
@@ -1582,7 +1628,15 @@ class FSGame {
                 this.moveKind = null;
                 this.selected = [];
             }
-            if (this.mode !== 'move') { this.mode = 'move'; this.pending = null; }
+            if (this.mode !== 'move') {
+                this.mode = 'move'; this.pending = null;
+                // The march group holds only own troops: a foreign creature
+                // picked for inspection in the calm never walks with the group.
+                this.selected = (this.selected || []).filter(id => {
+                    const u = s.units.find(x => x.id === id);
+                    return !!u && Teams.of(s).sameTeam(u.seat, me);
+                });
+            }
             // Движение идёт двумя шагами: сначала корабли, затем наземные войска.
             const step = march.step;
             /** @type {'ship' | 'ground'} */
@@ -4357,12 +4411,14 @@ class FSGame {
             return;
         }
         if (this.mode === 'idle') {
-            // Outside a march a miniature is still inspectable. Keep one own (or
-            // teammate's) unit picked: its ring and plaque stay visible in idle,
-            // but no movement targets are offered until an order is actually run.
-            if (meta && meta.fs === 'unit') {
-                const unit = s.units.find(u => u.id === meta.unit);
-                if (unit && Teams.of(s).sameTeam(unit.seat, me)) {
+            // Outside a march a miniature is still inspectable: any creature
+            // can be picked for a look — its ring and plate stay visible in
+            // idle, but no movement targets are offered until an order runs.
+                if (meta && meta.fs === 'unit') {
+                    const unit = s.units.find(u => u.id === meta.unit);
+                    // Outside an order any creature can be picked for a look:
+                    // re-clicking it deselects, so the rings and the plate go.
+                    if (unit) {
                     const picked = this.selected || [];
                     this.selected = picked.length === 1 && picked[0] === unit.id ? [] : [unit.id];
                     this.moveKind = null;
