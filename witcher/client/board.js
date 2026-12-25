@@ -58,6 +58,9 @@ const CITY_HIT_OVERRIDES = {
     // a smaller oval pulled south of the fortress, clear of the Wolf school's own hit area.
     4: { rx: 0.8, rz: 0.9, shiftZ: -0.38 },
     3: { rx: 0.88, rz: 1.18, shiftZ: 0.14 },
+    // Ard Modron: widen the pick oval a little toward its bottom-right, where the printed action
+    // strip lies beside the buildings.
+    18: { rx: 0.98, rz: 1.5, shiftX: 0.18, shiftZ: -0.2 },
 };
 function cityHitWorld(n) {
     const building = CITY_BUILDINGS.get(CITY_BUILDING_BY_LOC[n]);
@@ -323,7 +326,7 @@ export class Board {
         const hitCenter = cityHitWorld(n);
         // Start just above the printed board. resnap() later places in-board hit areas at the
         // actual foundation height under their city center; off-board Skellige pins stay here.
-        disc.position.set(hitCenter.x, 0.006, hitCenter.z + (hitShape.shiftZ || 0));
+        disc.position.set(hitCenter.x + (hitShape.shiftX || 0), 0.006, hitCenter.z + (hitShape.shiftZ || 0));
         disc.visibility = 0.0001; disc.isPickable = true; disc.metadata = { loc: n };
         // Invisible picking surfaces must not write depth: at visibility 0.0001 they still render,
         // and their depth (above the flat decals) hid school crests and ability decals under them.
@@ -552,14 +555,14 @@ export class Board {
                 if (made.model) { made.model.isPickable = true; made.model.metadata = { monSlot: i }; }
                 const battling = fight && fight.kind === 'monster' && !fight.legend && fight.slot === i;
                 made.root.position = battling ? this.combatSpot(loc, 1) : this.monsterSpot(loc, MONSTER[s.mon].level);
-                made.root.rotation.y = battling ? Math.PI / 2 : m.baseRot;
+                made.root.rotation.y = battling ? -Math.PI / 2 : m.baseRot;
                 this.appear(made.root);
             }
             const current = this.monsters[i];
             if (current && !current.loading && current.root) {
                 const battling = fight && fight.kind === 'monster' && !fight.legend && fight.slot === i;
                 const target = battling ? this.combatSpot(loc, 1) : this.monsterSpot(loc, MONSTER[s.mon].level);
-                current.root.rotation.y = battling ? Math.PI / 2 : current.baseRot;
+                current.root.rotation.y = battling ? -Math.PI / 2 : current.baseRot;
                 if (BABYLON.Vector3.Distance(current.root.position, target) > 0.02) this.slide(current.root, target);
             }
         }
@@ -576,7 +579,7 @@ export class Board {
         if (cur && cur.mon === L.mon) {
             if (cur.root) {
                 const target = at();
-                cur.root.rotation.y = battling ? Math.PI / 2 : Math.PI * 1.85;
+                cur.root.rotation.y = battling ? -Math.PI / 2 : Math.PI * 1.85;
                 if (BABYLON.Vector3.Distance(cur.root.position, target) > 0.02) this.slide(cur.root, target);
             }
             cur.loc = L.loc;
@@ -589,7 +592,7 @@ export class Board {
         Object.assign(m, made, { loading: false, baseRot: Math.PI * 1.85 });
         if (made.model) { made.model.isPickable = true; made.model.metadata = { monLegend: true }; }
         made.root.position = at();
-        made.root.rotation.y = battling ? Math.PI / 2 : Math.PI * 1.85;
+        made.root.rotation.y = battling ? -Math.PI / 2 : Math.PI * 1.85;
         this.appear(made.root);
     }
     appear(node) {

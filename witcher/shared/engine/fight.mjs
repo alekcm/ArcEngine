@@ -162,6 +162,9 @@ STEPS.formLife = (state) => {
     const f = state.fight, p = fp(state);
     p.deck.push(...p.discard.splice(0));
     shuffle(state, p.deck);
+    // The witcher's life pool when the pools are formed (deck + hand) — the client draws its
+    // health bar against it; discards and draws never touch the maximum.
+    f.lifeMax = { [p.seat]: p.deck.length + p.hand.length };
     const mon = MONSTER[f.mon];
     if (f.legend) {
         // All 20 legendary combat cards; 1 discarded per ruin token of the attacker (solo: per 2).
