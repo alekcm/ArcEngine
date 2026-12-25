@@ -55,7 +55,10 @@ STEPS.closeTurn = (state) => {
  */
 export function phase3Blockers(state, t) {
     if (!t || t.seq == null) return [];
-    return allBoxes(state).filter(c => c.turn && c.turn !== t && c.turn.seq != null && c.turn.seq < t.seq && !c.turn.ended).map(c => c.turn.seat);
+    // Mages wait only for mages, witchers only for witchers: a mage's open turn does not hold a witcher.
+    const mine = isMage(state.players[t.seat]);
+    return allBoxes(state).filter(c => c.turn && c.turn !== t && c.turn.seq != null && c.turn.seq < t.seq && !c.turn.ended
+        && isMage(state.players[c.turn.seat]) === mine).map(c => c.turn.seat);
 }
 function resumePhase3(state) {
     for (const c of ctxs(state)) {

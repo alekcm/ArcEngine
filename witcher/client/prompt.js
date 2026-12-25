@@ -30,6 +30,8 @@ export function renderPrompt() {
     }
     // My finished poker result is still on screen: phase III prompts wait until I close it.
     if (pr.kind !== 'dice' && myPokerResultOpen(v)) { el.classList.add('hidden'); return; }
+    // The same for the fight's result window: phase III waits until it is closed.
+    if (S.ui.fightResult) { el.classList.add('hidden'); return; }
     const key = JSON.stringify([pr.title, pr.ids, pr.options, pr.text, pr.card, pr.stage]);
     if (key !== lastKey) {
         S.ui.sel = []; S.ui.folded = false; lastKey = key; sfx('card');
