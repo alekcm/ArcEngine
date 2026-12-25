@@ -460,11 +460,7 @@ const EUGame3D = {
         // The lobby board shows the side of the map the Scenario is played on
         // (1618 for Napoleon Rising: Russia exists there), not always 1444.
         const side = Number(pv.year || 0);
-        // Not just the year/scenario: a board variant (the Asian map's
-        // Yarkand/Tibet) changes the Province set within one scenario.
-        const variantsKey = ((view && view.opts && view.opts.variants) || []).join(',');
-        if (side && this.map && (this.map.year !== side || (this.map.scenarioId || '') !== pv.scenario || (this._mapVariantsKey || '') !== variantsKey) && typeof EUMap !== 'undefined' && EUMap.build) {
-            this._mapVariantsKey = variantsKey;
+        if (side && this.map && (this.map.year !== side || (this.map.scenarioId || '') !== pv.scenario) && typeof EUMap !== 'undefined' && EUMap.build) {
             this.map = EUMap.build({ opts: { scenario: pv.scenario, startYear: side,
                 variants: (view && view.opts && view.opts.variants) || [] } });
             if (this.world.setMap) this.world.setMap(this.map);
@@ -503,14 +499,6 @@ const EUGame3D = {
         const minorTag = typeof EUI18n !== 'undefined' && EUI18n.t ? EUI18n.t('roster.minor') : 'Малая держава';
         for (const id of pv.dnprs || []) if (!seats[id]) seats[id] = { name: minorTag, bot: false, minor: true };
         const holdings = this._previewHoldings(pv.scenario, realms, side || (this.map && this.map.year) || 1444, pv.dnprs || [], offLimits);
-        // Synthetic replacement-board Provinces (the Asian board's Yarkand
-        // and Tibet) are owned from the setup by their printed owners — part
-        // of the board the lobby shows, like DNPR lands. Without this their
-        // cities resolve to no owner in the preview and stay hidden.
-        if (this.map && this.map.atlas && this.map.atlas.distantPieces) for (const p of this.map.provinces || []) {
-            const piece = p.area && this.map.atlas.distantPieces[p.area];
-            if (piece && piece.synthetic && p.owner && !holdings[p.name]) holdings[p.name] = p.owner;
-        }
         this.world.setScenarioPreview({ realms, offLimits, seats, holdings, dnprs: pv.dnprs || [], offLimitsSeas: sc && sc.offLimitsSeas || pv.offLimitsSeas || [] });
         if (repaint) this.world.applyView(board);
         const frameKey = pv.scenario + '|' + side;
@@ -798,12 +786,10 @@ const EUGame3D = {
         if (view.phase !== 'lobby' && this._pendingStart) this._cancelStart();
         const year = Number(view.opts?.startYear || 1444);
         const scenarioId = view.opts?.scenario || '';
-        const variantsKey = (view.opts?.variants || []).join(',');
-        if (typeof EUMap !== 'undefined' && EUMap.build && (this.map.year !== year || (this.map.scenarioId || '') !== scenarioId || (this._mapVariantsKey || '') !== variantsKey)) {
+        if (typeof EUMap !== 'undefined' && EUMap.build && (this.map.year !== year || (this.map.scenarioId || '') !== scenarioId)) {
             // The State (via the view's opts) carries replacement boards such
             // as S4-03's Asian Continent Map: their synthetic Provinces exist
             // only in the scenario snapshot, never in the base atlas.
-            this._mapVariantsKey = variantsKey;
             this.map = EUMap.build(view);
             if (this.world.setMap) this.world.setMap(this.map);
             this.selected = null; this.selectedArea = null; this.selectedArmy = null;

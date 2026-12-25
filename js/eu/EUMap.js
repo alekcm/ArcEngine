@@ -400,12 +400,6 @@ const EUMap = {
         const edges = (EUGeography.book().edges || []).filter(e => e && e.from && e.to);
         const realms = {};
         const ownerOf = { ...(EU_DATA['holdings' + year] && EU_DATA['holdings' + year].provinces || {}) };
-        // Scenario replacement Provinces (the Asian board's Yarkand/Tibet)
-        // declare their setup owner on the snapshot Province; the printed
-        // holdings have no entry for them. Base Provinces carry no snapshot
-        // realm, so this only ever fills synthetic entries.
-        for (const [name, p] of Object.entries(provs))
-            if (!(name in ownerOf) && p && p.realm) ownerOf[name] = p.realm;
         for (const r of EU_DATA.realms.realms || []) {
             realms[r.id] = {
                 id: r.id,
