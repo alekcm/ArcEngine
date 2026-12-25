@@ -294,16 +294,18 @@ function fsTerraLandPlan(rand, R, motif) {
             return [spot(-.02, .33, .39, .57, .25, false),
                 spot(-.34, -.39, .12, .68, -.3), spot(.31, -.35, .13, .62, .4)];
         case 'ice-bands-islands': {
-            // Eisen is a true archipelago: a golden-angle field of one hundred
-            // tiny islands, individually seeded rather than five larger blobs.
-            const total = 100, phase = rand() * Math.PI * 2, islands = [];
+            // Eisen is a true archipelago: a golden-angle field of islands,
+            // individually seeded rather than five larger blobs. Each island
+            // is big enough to read as land at board zoom; the count trades
+            // against island size so the sea stays open water.
+            const total = 25, phase = rand() * Math.PI * 2, islands = [];
             for (let i = 0; i < total; i++) {
                 const angle = phase + i * 2.399963229728653;
-                const distance = R * (.06 + .84 * Math.sqrt((i + .5) / total));
+                const distance = R * (.08 + .82 * Math.sqrt((i + .5) / total));
                 islands.push({
                     x: R + Math.cos(angle) * distance + (rand() - .5) * 5,
                     y: R + Math.sin(angle) * distance * .88 + (rand() - .5) * 5,
-                    s: R * (.014 + rand() * .013),
+                    s: R * (.028 + rand() * .026),
                     angle: angle + (rand() - .5) * 1.1,
                     aspect: .46 + rand() * .4,
                     single: true, simple: true,
@@ -2047,19 +2049,81 @@ const FSView = {
             for (let i = 0; i < 9; i++) patch(-72 + i * 17, (i % 2 ? -1 : 1) * 8, 5 + rand() * 5, 3 + rand() * 3, accent, .45, a);
             ctx.restore();
         } else if (/organic|vein|eye|molten|plasma|node|forge|hotspot/.test(p.motif)) {
-            for (let i = 0; i < 13; i++) {
-                const t = rand() * Math.PI * 2;
-                // Each line runs from the node out to the limb, bowing wide on
-                // the way, so the strokes wrap the whole globe rather than
-                // stopping inside a small patch around the focal point.
-                const ex = R + Math.cos(t) * R * .99, ey = R + Math.sin(t) * R * .99;
-                const bow = (rand() - .5) * 130;
-                stroke(i % 3 ? accent : light, .25 + rand() * .2, 2 + rand() * 3, () => {
-                    ctx.moveTo(x, y); ctx.quadraticCurveTo((x + ex) / 2 - Math.sin(t) * bow,
-                        (y + ey) / 2 + Math.cos(t) * bow, ex, ey);
-                });
-                const nx = x + (ex - x) * .8, ny = y + (ey - y) * .8;
-                if (Math.hypot(nx - R, ny - R) < R - 12) patch(nx, ny, 4 + rand() * 7, 3 + rand() * 5, accent, .35, t);
+            // A dendritic river system, drawn the way lava actually runs: one
+            // main channel enters at a limb, winds across the disc and leaves
+            // at the opposite limb; tributaries join it at acute confluence
+            // angles and split again, each thinner than its parent; bright
+            // pools gather at bends and junctions. A hotspot world instead
+            // feeds its veins from one bright source and branches outward.
+            // Either way the eye reads flowing channels in crust, not strokes.
+            const warm = parseInt((accent || '#ff6037').slice(1, 3), 16) >= 160;
+            const glowCol = warm ? '#ff5a20' : accent;
+            const coreCol = warm ? '#ffe9c4' : '#e6f6ff';
+            const drawChannel = (pts, w) => {
+                const path = () => { ctx.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]); };
+                stroke(glowCol, .30, w * 2.7, path);
+                stroke(accent, .85, w, path);
+                stroke(coreCol, .9, w * .38, path);
+            };
+            const pool = (px, py, r) => {
+                patch(px, py, r, r * .72, accent, .55, rand() * 3);
+                patch(px, py, r * .45, r * .34, coreCol, .85, rand() * 3);
+            };
+            // Walk a branching channel from (sx, sy) along heading `dir`,
+            // wandering a little at every step; returns its polyline.
+            const walk = (sx, sy, dir, len, bend) => {
+                const pts = [[sx, sy]];
+                let px = sx, py = sy, steps = Math.max(2, Math.round(len / 62));
+                for (let k = 0; k < steps; k++) {
+                    dir += (rand() - .5) * bend;
+                    px += Math.cos(dir) * 62; py += Math.sin(dir) * 62;
+                    if (Math.hypot(px - R, py - R) > R * .97) break;
+                    pts.push([px, py]);
+                }
+                return pts;
+            };
+            const dirAt = (pts, i) => Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]);
+            const branch = (pts, w, depth) => {
+                // Tributaries leave the parent at acute confluence angles
+                // (pointing back upstream), then split once more, thinner.
+                const joins = depth === 0 ? 2 + Math.floor(rand() * 2) : 1 + Math.floor(rand() * 2);
+                for (let j = 0; j < joins; j++) {
+                    const i = 1 + Math.floor(rand() * (pts.length - 1));
+                    const side = rand() > .5 ? 1 : -1;
+                    const back = dirAt(pts, i) + Math.PI + side * (0.65 + rand() * 0.4);
+                    const trib = walk(pts[i][0], pts[i][1], back, (depth === 0 ? 150 : 85) + rand() * 60, .8);
+                    if (trib.length < 2) continue;
+                    drawChannel(trib, w * .62);
+                    pool(pts[i][0], pts[i][1], 7 + rand() * 6);
+                    if (depth === 0) branch(trib, w * .62, 1);
+                }
+            };
+            if (/hotspot|eye/.test(p.motif)) {
+                // Sylvaris: veins feed from the one bright hotspot at the
+                // focal point and branch outward to the limbs.
+                pool(x, y, 15 + rand() * 5);
+                const arms = 3 + Math.floor(rand() * 2);
+                for (let i = 0; i < arms; i++) {
+                    const dir = (i / arms) * Math.PI * 2 + rand() * .8;
+                    const vein = walk(x, y, dir, R * 1.15, .75);
+                    if (vein.length < 2) continue;
+                    drawChannel(vein, 4.4 - i * .3);
+                    branch(vein, 4, 0);
+                }
+            } else {
+                // Ferricus / Fidis Alte: a main river limb to limb across the
+                // whole globe, fed by tributaries, pools at its bends.
+                const a0 = rand() * Math.PI * 2;
+                const sx = R + Math.cos(a0) * (R - 4), sy = R + Math.sin(a0) * (R - 4);
+                const main = walk(sx, sy, a0 + Math.PI + (rand() - .5) * .5, R * 2.1, .55);
+                // Stretch the last leg to the opposite limb so the river
+                // visibly enters and leaves the disc.
+                const last = main[main.length - 1];
+                const out = Math.atan2(last[1] - R, last[0] - R);
+                main.push([R + Math.cos(out) * (R - 4), R + Math.sin(out) * (R - 4)]);
+                drawChannel(main, 5.2);
+                branch(main, 5.2, 0);
+                for (let i = 1; i < main.length - 1; i += 2) pool(main[i][0], main[i][1], 6 + rand() * 7);
             }
         } else if (/plate|machine|circuit|etched|cyan/.test(p.motif)) {
             for (let i = 0; i < 6; i++) {

@@ -7100,10 +7100,10 @@ screen('planet-paint-1', 'у планет есть разные устойчив
             return canvases.at(-1).fills.filter(p => p.closed && p.pts.length === 11);
         };
         const eisenIslands = drawEisenIslands();
-        if (eisenIslands.length !== 100) return 'у Эйзена должно быть сто малых островов: ' + eisenIslands.length;
+        if (eisenIslands.length !== 25) return 'у Эйзена должно быть двадцать пять островов: ' + eisenIslands.length;
         const islandTooLarge = eisenIslands.some(p => {
             const xs = p.pts.map(point => point[0]), ys = p.pts.map(point => point[1]);
-            return Math.max(...xs) - Math.min(...xs) > 34 || Math.max(...ys) - Math.min(...ys) > 34;
+            return Math.max(...xs) - Math.min(...xs) > 70 || Math.max(...ys) - Math.min(...ys) > 70;
         });
         if (islandTooLarge) return 'острова Эйзена стали слишком крупными';
         const islandShape = spots => JSON.stringify(spots.map(p => p.pts));
@@ -7206,16 +7206,19 @@ screen('planet-paint-1', 'у планет есть разные устойчив
                 });
                 if (long.length < 2) return 'у ' + name + ' потоки не огибают всю планету: ' + long.length;
             }
-            // Линии узлов: от краевой точки к краевой через центр.
-            for (const name of ['Ferricus', 'Fidis Alte', 'Sylvaris']) {
-                const lines2 = canvasOf(name).strokes.filter(p => p.pts.length >= 2);
-                const full = lines2.filter(p => {
-                    const a = p.pts[0], b = p.pts[p.pts.length - 1];
-                    const limb = q => Math.hypot(q[0] - R, q[1] - R) > R - 14;
-                    return (limb(a) || limb(b)) && Math.hypot(a[0] - b[0], a[1] - b[1]) > R * .9;
-                });
-                if (full.length < 10) return 'у ' + name + ' линии узлов не огибают всю планету: ' + full.length;
+            // Лавовые реки: русло от лимба до лимба с притоками, а не веер штрихов.
+            const limbOf = q => Math.hypot(q[0] - R, q[1] - R) > R - 14;
+            for (const name of ['Ferricus', 'Fidis Alte']) {
+                const paths = canvasOf(name).strokes.filter(p => p.pts.length >= 3);
+                const main = paths.filter(p => p.pts.length >= 4
+                    && limbOf(p.pts[0]) && limbOf(p.pts[p.pts.length - 1])
+                    && Math.hypot(p.pts[0][0] - p.pts[p.pts.length - 1][0], p.pts[0][1] - p.pts[p.pts.length - 1][1]) > R * 1.2);
+                if (main.length < 2) return 'у ' + name + ' нет главного русла от края до края: ' + main.length;
+                if (paths.length < 12) return 'у ' + name + ' русло без притоков: путей ' + paths.length;
             }
+            // Сильварис: жилы расходятся от одной горячей точки ветвящимся рисунком.
+            const sylPaths = canvasOf('Sylvaris').strokes.filter(p => p.pts.length >= 4);
+            if (sylPaths.length < 6) return 'у Сильвариса жилы не ветвятся от горячей точки: ' + sylPaths.length;
         }
         const isthar = sampleLand('Isthar');
         if (isthar.length !== 1) return 'у Истара потерян цельный шельф';
