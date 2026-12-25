@@ -53,14 +53,14 @@ select option { background: #15272e; color: #eee6d2; }
 
 /* Compact, continuous top rail. The resource hierarchy stays stable in every phase. */
 #eu-top { position: absolute; inset: 0 0 auto; height: 76px; padding: 0 22px; display: flex; align-items: center; gap: 16px; background: #101e23f5; border-bottom: 1px solid #8e87614d; box-shadow: 0 4px 25px #06131840; pointer-events: auto; }
-#eu-realm { display: flex; align-items: center; gap: 12px; min-width: 180px; padding: 3px 12px 3px 6px; background: #14292ddc; border: 1px solid #9ca88c29; border-radius: 2px; text-align: left; box-shadow: 0 5px 15px #06151925; cursor: pointer; }
+#eu-realm { display: flex; align-items: center; gap: 12px; min-width: 180px; height: 48px; padding: 1px 12px 1px 6px; background: #14292ddc; border: 1px solid #9ca88c29; border-radius: 2px; text-align: left; box-shadow: 0 5px 15px #06151925; cursor: pointer; }
 #eu-realm:hover { border-color: #d3b67988; }
 #eu-realm .realm-shield { width: 37px; height: 44px; }
 #eu-realm small { display: block; color: var(--gold-dim); font-size: 8px; letter-spacing: .18em; margin-bottom: 3px; }
 #eu-realm strong { display: block; font: 600 25px/1 var(--serif); }
 #eu-stats { display: flex; align-items: center; gap: clamp(10px, 1.8vw, 28px); flex: 1; min-width: 0; }
 .stat { display: flex; align-items: center; gap: 9px; min-width: 55px; }
-.stat-btn { border: 1px solid #9ca88c3a; background: #16292f; color: inherit; font: inherit; padding: 5px 9px; cursor: pointer; border-radius: 3px; text-align: left; }
+.stat-btn { border: 1px solid #9ca88c3a; background: #16292f; color: inherit; font: inherit; padding: 5px 9px; height: 48px; cursor: pointer; border-radius: 3px; text-align: left; }
 .stat-btn:hover, .stat-btn:focus-visible { background: #223a3b; border-color: #d3b67966; }
 .stat-btn:hover, .stat-btn:focus-visible { background: #223a3b; }
 .stat > .eu-icon { width: 25px; height: 25px; color: #b5ab85; }
@@ -155,7 +155,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
    a live figure and a green dot when something there is affordable now. */
 #eu-realm-tools { display: flex; gap: 4px; flex: 0 1 auto; min-width: 0; margin-right: 6px; }
 #eu-realm-tools[hidden] { display: none; }
-#eu-realm-tools button { position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px; height: 44px; padding: 0 7px; background: #14292ddc; border: 1px solid #9ca88c29; border-radius: 2px; color: #d9dfcb; text-align: left; box-shadow: 0 5px 15px #06151925; }
+#eu-realm-tools button { position: relative; flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px; height: 48px; padding: 0 7px; background: #14292ddc; border: 1px solid #9ca88c29; border-radius: 2px; color: #d9dfcb; text-align: left; box-shadow: 0 5px 15px #06151925; }
 #eu-realm-tools button:hover { border-color: #d3b67988; color: #efe2be; }
 #eu-realm-tools button > .eu-icon { flex: 0 0 auto; width: 16px; height: 16px; color: #b5ab85; }
 #eu-realm-tools button > span { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
@@ -961,8 +961,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .lang-switch button[aria-pressed="true"] { background: #364538; color: #f0d797; }
 .top-undo { color: #d8c79a; border-color: #8f9e8333; }
 .top-undo:hover:not(:disabled) { border-color: var(--gold); background: #2c3e36; }
-.power-pills { display: flex; align-items: center; gap: 6px; padding: 2px 6px 2px 14px; border: 0; border-left: 1px solid var(--line); flex: 0 0 auto; background: transparent; color: inherit; font: inherit; cursor: pointer; border-radius: 0; }
-.power-pills:hover, .power-pills:focus-visible { background: #1d3238; }
+.power-pills { display: flex; align-items: center; gap: 6px; height: 48px; padding: 2px 6px 2px 14px; border: 0; border-left: 1px solid var(--line); flex: 0 0 auto; background: transparent; color: inherit; font: inherit; cursor: default; border-radius: 0; }
 .power-sep { color: #7f8d84; font-style: normal; font-size: 13px; font-weight: 600; }
 .power-pill { display: flex; align-items: center; gap: 8px; min-width: 82px; padding: 5px 10px; background: #16292f; border: 1px solid color-mix(in srgb, var(--mp, #8f9a8b) 55%, #0d1c21); border-left: 3px solid var(--mp, #8f9a8b); border-radius: 2px; }
 .power-pill .eu-icon { width: 14px; height: 14px; color: color-mix(in srgb, var(--mp, #c8b381) 70%, #f5ebd0); }
@@ -1110,6 +1109,11 @@ button.guide-step:hover:not(:disabled) { border-color: #c8b07480; background: #2
 .char-list li, .char-row-single { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; background: #142a30; border: 1px solid #8f9e832a; font-size: 10px; }
 .char-list li small, .char-row-single small { display: block; font-size: 8.5px; color: var(--muted); }
 .char-list li button, .char-row-single button { min-height: 26px; padding: 2px 8px; font-size: 9px; border: 1px solid #8f9e8350; background: #263838; flex: 0 0 auto; }
+/* The Ideas section: one column per deck (adm | dip | mil) side by side. */
+.idea-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.idea-columns .compact-details { min-width: 0; }
+.idea-columns .idea-item { break-inside: avoid; }
+@media (max-width: 900px) { .idea-columns { grid-template-columns: 1fr; } }
 .idea-list { display: grid; gap: 6px; }
 .idea-item { padding: 7px 8px; background: #142a30; border: 1px solid #8f9e832a; border-radius: 2px; }
 .idea-item.done { border-color: #77bf8d66; background: #193226; }
@@ -1897,7 +1901,14 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .colonize-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 
 /* Save files are full server snapshots, including private hands. */
-.save-game-button { flex: 0 0 auto; white-space: nowrap; }
+/* The right rail buttons match the left realm chip: same height, border,
+   background and rest — one row of equal boxes across the top rail. */
+.top-right-group .icon-button { width: 48px; height: 48px; background: #14292ddc; border: 1px solid #9ca88c29; border-radius: 2px; box-shadow: 0 5px 15px #06151925; color: #d9dfcb; }
+.top-right-group .icon-button:hover { border-color: #d3b67988; }
+.save-game-button { flex: 0 0 auto; white-space: nowrap; height: 48px; padding: 0 14px; background: #14292ddc; border: 1px solid #9ca88c29; border-radius: 2px; box-shadow: 0 5px 15px #06151925; color: #d9dfcb; }
+.save-game-button:hover { border-color: #d3b67988; }
+.lang-switch { height: 48px; }
+.lang-switch button { min-width: 40px; height: 46px; padding: 0 8px; }
 .top-right-group { display: flex; align-items: center; gap: 16px; margin-left: auto; }
 .lobby-save { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0; }
 .lobby-save small { flex-basis: 100%; opacity: .8; }

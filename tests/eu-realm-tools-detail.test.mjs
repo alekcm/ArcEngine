@@ -82,3 +82,12 @@ test('one stability row is highlighted at every value from minus three to plus t
         assert.ok(part.includes(`<li class="current"><b>${label}</b>`));
     }
 });
+
+test('the Ideas section lays the three decks out as columns',()=>{
+    const {hud,panel,view}=fixture(); hud._renderRealmPanel(view); const html=panel.innerHTML;
+    assert.match(html,/class="idea-columns"/, 'the three deck blocks are wrapped in a columns grid');
+    const cols=html.match(/idea-columns/);
+    assert.ok(cols,'idea-columns present');
+    const inside=html.split('idea-columns')[1].split('</div>\n').join('');
+    assert.equal((inside.match(/<details class="compact-details">/g)||[]).length,3,'one column per deck');
+});

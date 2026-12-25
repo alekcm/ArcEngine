@@ -74,3 +74,32 @@ test('board coat atlas rasterizes shields with an intrinsic size', () => {
         assert.match(svg, /xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
     }
 });
+
+test('an owner-less vassal town still draws the suzerain shield — alone', () => {
+    const env = loadScripts(['js/eu/EUPresentation.js', 'js/eu/EUWorld3D.js', 'js/eu/EUBoardLabels.js'], { BABYLON: stub(), requestAnimationFrame: () => 0 });
+    const L = env.get('EUBoardLabels');
+    const W = env.get('EUWorld3D');
+    const world = Object.assign(Object.create(W), {
+        _labelsOn: true, _schematic: false, _lobby: false, _layer: 'political',
+        _selection: null, _selectionArea: '', _hoverName: '', _moveNames: new Set(), _highlight: null,
+        _map: { provinceByName: { Voluine: { name: 'Voluine', board: 'europe', area: 'RED RUTHENIA' }, Keskb: { name: 'Keskb', board: 'europe', area: 'RED RUTHENIA' } } },
+        _tiles: { Voluine: { isVisible: true }, Keskb: { isVisible: true } },
+        _cityRadii: { Voluine: 16, Keskb: 16 },
+        _portTokens: {}, _distantOverviewCities: null, _areaTokenObstacles: [], _offLimits: new Set(),
+    });
+    L.world = world; L.labels = []; L.pages = []; L.batches = []; L.dirty = true; L.signature = '';
+    L.coats = new Map(); L.coatPages = []; L.statusMat = null; L.seats = new Map(); L.areaGeometry = new Map();
+    L.pickLabels = []; L.pickShields = [];
+    // A vassal town of a Realm's closed land: no owner row reaches it, but the
+    // status carries the overlord pair — the suzerain shield must still draw
+    // like on owned towns, alone (never a stacked small vassal shield).
+    L.labels.push({ text: 'Волынь', province: 'Voluine', area: 'RED RUTHENIA', x: 200, z: 200, index: 0, cellWidth: 32, owner: null, status: { overlord: 'poland', vassalRealm: 'lithuania' } });
+    L.labels.push({ text: 'Кешб', province: 'Keskb', area: 'RED RUTHENIA', x: 600, z: 600, index: 1, cellWidth: 32, owner: null, status: null });
+    world.camera = { radius: 5400 };
+    L._lastBuildAt = Date.now() - 500;
+    L.update();
+    const coatsNear = (x, z) => JSON.parse(JSON.stringify(L.pickShields.filter(s => Math.hypot(s.x - x, s.z - z) < 80)
+        .map(s => s.meta && s.meta.id).sort()));
+    assert.deepEqual(coatsNear(200, 200), ['poland'], 'the suzerain shield alone draws above the owner-less vassal town');
+    assert.deepEqual(coatsNear(600, 600), [], 'a plain owner-less town draws no shields');
+});

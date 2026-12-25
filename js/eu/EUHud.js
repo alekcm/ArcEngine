@@ -55,9 +55,9 @@ const EUHud = {
                 <div id="eu-stats" aria-label="${esc(L('hud.stats'))}" data-i18n-aria="hud.stats">
                     ${[['ducats','coin','stat.ducats','stat.ducatsTip','ducats','treasury'],['army','swords','stat.army','stat.armyTip','army','reserve'],['stability','balance','stat.stability','stat.stabilityTip','stability','stability']].map(([key, glyph, label, tip, term, card]) => `<button type="button" class="stat stat-btn" data-term="${term}" data-realm-open="${card}" data-i18n-title="${label}" title="${esc(L(label))}">${icon(glyph)}<span><b><span data-s="${key}">—</span>${key === 'ducats' ? `<span class="income-indicator" data-income-indicator tabindex="0" aria-label="${esc(L('income.preview'))}"><span class="income-value" data-income-total>—</span><span class="income-tooltip" data-income-detail></span></span>` : ''}</b><small data-i18n="${label}">${esc(L(label))}</small></span></button>`).join('')}
                 </div>
-                <button type="button" id="eu-powers" class="power-pills" data-realm-open="court" aria-label="Власть монарха · Двор" title="Власть монарха · Двор">
+                <div id="eu-powers" class="power-pills">
                     ${[['adm','crown','stat.adm','stat.admTip','#4e745d'],['dip','quill','stat.dip','stat.dipTip','#4b7187'],['mil','swords','stat.mil','stat.milTip','#995c51']].map(([key, glyph, label, tip, color], i) => `${i ? '<i class="power-sep">|</i>' : ''}<span class="power-pill" data-term="${key}" style="--mp:${color}" >${icon(glyph)}<span><b><span data-s="${key}">—</span><span class="income-indicator" data-power-indicator="${key}" tabindex="0" aria-label="${esc(L('income.powerPreview'))}"><span class="income-value" data-power-income="${key}">—</span><span class="income-tooltip" data-power-detail="${key}"></span></span></b><small data-i18n="${label}">${esc(L(label))}</small></span></span>`).join('')}
-                </button>
+                </div>
                 <nav id="eu-realm-tools" aria-label="${esc(L('hud.realmTools'))}" data-i18n-aria="hud.realmTools" hidden>
                     ${[['ideas','book','realm.ideas','act.ideas','I']].map(([id, glyph, label, term, key]) => `<button type="button" data-realm-open="${id}" data-term="${term}" data-i18n-title="${label}" title="${esc(L(label))}">${icon(glyph)}<span><small data-i18n="${label}">${esc(L(label))}</small><b data-realm-tool="${id}">—</b></span>${key ? `<kbd>${key}</kbd>` : ''}<i class="tab-ready-dot" data-realm-tool-dot="${id}" hidden></i></button>`).join('')}
                     <button type="button" data-open-tab="missions" data-term="mission" data-i18n-title="hud.tabs.missions" title="${esc(L('hud.tabs.missions'))}">${icon('flag')}<span><small data-i18n="hud.tabs.missions">${esc(L('hud.tabs.missions'))}</small><b data-realm-tool="missions"></b></span><i class="tab-ready-dot" data-realm-tool-dot="missions" hidden></i></button>
@@ -2927,7 +2927,7 @@ const EUHud = {
             </section>
             <section class="realm-card" data-realm-card="ideas">
                 <div class="realm-card-head"><h4>${P.icon('book')} ${P.esc(L('realm.ideas'))} ${P.helpBtn ? P.helpBtn('act.ideas', 'eu-help-inline') : ''}</h4><span class="cost-chip main">${P.esc(L('realm.tagMain'))}</span></div>
-                ${['adm','dip','mil'].map(deck => {
+                <div class="idea-columns">${['adm','dip','mil'].map(deck => {
                     const list = ideas[deck] || [];
                     const label = P.deckLabel(deck);
                     const pool = monarch[deck] || 0;
@@ -2939,7 +2939,7 @@ const EUHud = {
                         ${it.done ? '' : `<div class="idea-action">${reasonHtml(!active ? turnReason : '')}<button type="button" data-realm-cmd="research" data-idea="${P.esc(it.id)}" ${active && pool >= Number(it.cost || 0) ? '' : 'disabled'}>${P.esc(L('realm.research'))} ${P.mpChip(deck, it.cost)}</button></div>`}
                     </article>`;
                     }).join('')}</div></details>`;
-                }).join('')}
+                }).join('')}</div>
             </section>
             <section class="realm-card" data-realm-card="religion">
                 <div class="realm-card-head"><h4>${P.icon('shield')} ${P.esc(L('realm.religion'))} ${P.helpBtn ? P.helpBtn('act.religion', 'eu-help-inline') : ''}</h4></div>
