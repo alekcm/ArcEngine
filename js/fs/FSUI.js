@@ -978,7 +978,7 @@ const FSUI = {
         const cards = FS_CATALOG.eventCards(faction.id).slice().sort((a, b) =>
             (a.type === b.type ? 0 : (a.type === 'scheme' ? -1 : 1))
             || String(a.name).localeCompare(String(b.name), 'ru'));
-        body.append(this.el('div', 'fs-drawer-eyebrow', 'Колода событий фракции'));
+        body.append(this.el('div', 'fs-drawer-eyebrow', 'События фракции'));
         if (!cards.length) {
             body.append(this.el('div', 'fs-empty', 'В каталоге нет карт событий.'));
             return;
@@ -1257,7 +1257,7 @@ const FSUI = {
         // The lobby dossier shows the printed starting deck and the complete
         // event set of the faction: public catalogue, no game state invented.
         const tabDefs = lobby
-            ? [['faction', 'Фракция'], ['startdeck', 'Стартовая колода'], ['events', 'Колода событий']]
+            ? [['faction', 'Фракция'], ['startdeck', 'Стартовая колода'], ['events', 'События']]
             : [['faction', 'Фракция'], ['deck', 'Боевая колода'], ['events', 'События']];
         for (const [id, label] of tabDefs) {
             const b = this.el('button', 'fs-drawer-tab' + (id === activeTab ? ' is-active' : ''));
@@ -2241,6 +2241,7 @@ const FSUI = {
         body.append(modes);
         if (info.mode === 'battle' && info.battle) body.append(this.renderBattleSetup(info.battle, info));
         if (info.mode === 'models' && info.tuning) body.append(this.renderModelTuner(info.tuning));
+        if (info.mode === 'planets' && info.planets) body.append(this.renderPlanetViewer(info));
         if (info.mode === 'game') body.append(this.renderLobbyStart(info));
         if (info.mode === 'map' || info.mode === 'battle') {
             const start = this.el('button', 'fs-start-test');
@@ -2257,6 +2258,8 @@ const FSUI = {
             ? 'Каждый выбирает фракцию и нажимает «Готов»; хозяин комнаты (первый вошедший) запускает партию кнопкой «Начать игру». Фракцию можно менять, пока игра не началась. Отправьте код комнаты друзьям.'
             : info.mode === 'models'
             ? 'На сцене за окном все отряды фракции стоят двумя рядами лицом к лицу, как в бою: верхний ряд смотрит «вниз», нижний — «вверх». Та сторона модели, что смотрит на противника, и есть передняя. Крутите модель, пока ряды не встанут правильно.'
+            : info.mode === 'planets'
+            ? 'На сцене за окном лежат все планеты каталога в порядке тайлов — каждая отрисована ровно как на игровой доске. Камера свободная: крутите и приближайте; в списке выше нажмите планету, чтобы подлететь к ней.'
             : 'Тест играется одним человеком: оба места за вами, интерфейс показывает, чей сейчас ход. Обновите страницу, чтобы вернуться к выбору режима.');
         body.append(foot);
         card.append(body); overlay.append(card); root.append(overlay);
@@ -2306,6 +2309,35 @@ const FSUI = {
     // unit of the picked faction twice, in two rows facing each other like a
     // battle. Yaw marks which side is the front (what the combat code looks at
     // the enemy with); the size multiplies the normalised model size.
+    // The planet viewer of the lobby test mode: every world of the catalogue
+    // stands on the stage behind the lobby; this list only names them (grouped
+    // by tile, in stage order) and flies the camera to the chosen one.
+    renderPlanetViewer(info) {
+        const box = this.el('div', 'fs-planets');
+        box.append(this.el('div', 'fs-eyebrow', 'Все планеты игры'));
+        const list = info.planets || [];
+        box.append(this.el('div', 'fs-planets-note',
+            'Сцена за окном: все ' + list.length + ' мира каталога по порядку тайлов. Нажмите планету — камера подлетит к ней.'));
+        const wrap = this.el('div', 'fs-planets-list');
+        let lastTile = '';
+        for (const p of list) {
+            if (p.tile !== lastTile) {
+                lastTile = p.tile;
+                wrap.append(this.el('div', 'fs-planets-tile', 'Тайл ' + p.tile));
+            }
+            const row = this.el('button', 'fs-planet-row');
+            row.type = 'button';
+            row.append(this.iconEl('mark.world', 'fs-planet-ico'));
+            const meta = [p.type, p.capacity != null ? 'вместимость ' + p.capacity : '', p.materiel != null ? 'ресурсы ' + p.materiel : '']
+                .filter(v => v !== '').join(' · ');
+            row.append(this.el('span', 'fs-planet-name', p.name), this.el('span', 'fs-planet-meta', meta));
+            row.addEventListener('click', () => info.onPlanet && info.onPlanet(p.id));
+            wrap.append(row);
+        }
+        box.append(wrap);
+        return box;
+    },
+
     renderModelTuner(t) {
         const box = this.el('div', 'fs-tuner');
         box.append(this.el('div', 'fs-eyebrow', 'Модели на сцене — передняя сторона и размер'));

@@ -359,8 +359,8 @@ const TABLE = [
     {
         check: 'setup-undo-1',
         file: 'js/fs/FSView.js',
-        old: '            view.planets.delete(key);',
-        new: '            void key;',
+        old: "            if (planet.root) planet.root.dispose(false, false);\n            view.planets.delete(key);",
+        new: "            if (planet.root) planet.root.dispose(false, false);\n            void key;",
         why: 'кэш планет сохраняет прежние миры после отмены',
     },
     {
@@ -2108,6 +2108,37 @@ const TABLE = [
         old: "        const coalition = Teams.of(s).coalition;\n        ctx.text = step === 'units'",
         new: "        const coalition = false;\n        ctx.text = step === 'units'",
         why: "панель «Коалиции» не говорит, что постройка одна на всю команду",
+    },
+    // --- Космос игры и сцена планет лобби --------------------------------------
+    {
+        check: 'space-ground-1', file: 'js/fs/FSView.js',
+        old: "                tex.wrapU = BABYLON.Texture.CLAMP_ADDRESSMODE;",
+        new: "                tex.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;",
+        why: "небо продолжается за краем мира и снова читается как повторяющийся узор",
+    },
+    {
+        check: 'space-ground-1', file: 'js/fs/FSView.js',
+        old: "        const SIZE = 2048;",
+        new: "        const SIZE = 512;",
+        why: "небо снова маленькая плитка на весь стол: туманности и звёзды повторяются под доской",
+    },
+    {
+        check: 'planet-stage-1', file: 'js/fs/FSView.js',
+        old: "        const step = this.PLANET_D + 46;",
+        new: "        const step = this.PLANET_D * 0.5;",
+        why: "планеты сцены налезают друг на друга и не дают рассмотреть каждую",
+    },
+    {
+        check: 'planet-stage-1', file: 'js/fs/FSView.js',
+        old: "            if (!key.startsWith('stage:')) continue;",
+        new: "            if (true) continue;",
+        why: "очистка сцены планет оставляет фигуры на столе за окном лобби",
+    },
+    {
+        check: 'lobby-faction-drawer-1', file: 'js/fs/FSUI.js',
+        old: "[['faction', 'Фракция'], ['startdeck', 'Стартовая колода'], ['events', 'События']]",
+        new: "[['faction', 'Фракция'], ['startdeck', 'Стартовая колода'], ['events', 'Колода событий']]",
+        why: "вкладка событий в лобби снова названа «Колода событий» вместо короткого «События»",
     },
 ];
 

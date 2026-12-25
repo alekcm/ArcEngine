@@ -840,37 +840,74 @@ const FSView = {
         scene.fogDensity = 0.00008;
         const canvas = document.createElement('canvas');
         if (!canvas || typeof canvas.getContext !== 'function') return;
-        canvas.width = canvas.height = 512;
+        // One sky for the whole table: the location is 2048x2048 world units,
+        // and the sky is painted once at that size instead of being a small
+        // tile repeated under the board — nothing visibly loops anywhere.
+        // The terrain ring past the edge clamps to the dark rim texels, and
+        // the fog takes what is left of it.
+        const SIZE = 2048;
+        canvas.width = canvas.height = SIZE;
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
-        ctx.fillStyle = '#050914'; ctx.fillRect(0, 0, 512, 512);
-        // Layered, soft nebulae; the restrained palette leaves the system tiles as the focal point.
-        const nebulae = /** @type {[number, number, number, string][]} */ ([
-            [92, 118, 210, 'rgba(26,76,127,.30)'], [390, 370, 220, 'rgba(71,30,105,.25)'],
-            [355, 72, 150, 'rgba(16,108,120,.19)'], [119, 422, 165, 'rgba(114,49,52,.12)'],
-        ]);
-        for (const [x, y, radius, color] of nebulae) {
-            const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
-            g.addColorStop(0, color); g.addColorStop(1, 'rgba(4,8,18,0)');
-            ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
-        }
+        ctx.fillStyle = '#050914'; ctx.fillRect(0, 0, SIZE, SIZE);
         let seed = 417;
         const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-        for (let i = 0; i < 520; i++) {
-            const x = rand() * 512, y = rand() * 512, r = 0.35 + rand() * 1.25;
-            ctx.globalAlpha = 0.3 + rand() * 0.65;
-            ctx.fillStyle = rand() > 0.82 ? '#9ddfff' : '#d9e7ff';
+        const nebula = (x, y, radius, rgb, alpha) => {
+            const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
+            g.addColorStop(0, 'rgba(' + rgb + ',' + alpha + ')');
+            g.addColorStop(1, 'rgba(4,8,18,0)');
+            ctx.fillStyle = g; ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+        };
+        // A faint galactic band runs diagonally across the whole sky: soft
+        // overlapping patches, too wide and dim to read as a pattern.
+        for (let i = 0; i < 46; i++) {
+            const t = i / 45;
+            const x = SIZE * (0.08 + 0.84 * t) + (rand() - .5) * 260;
+            const y = SIZE * (0.82 - 0.64 * t) + (rand() - .5) * 260;
+            nebula(x, y, 170 + rand() * 280, '120,140,180', .05 + rand() * .05);
+        }
+        // Layered, soft nebulae scattered over the sky; the restrained
+        // palette leaves the system tiles as the focal point.
+        const nebulaColors = ['26,76,127', '71,30,105', '16,108,120', '114,49,52', '38,64,120', '70,52,110'];
+        for (let i = 0; i < 18; i++) {
+            nebula(rand() * SIZE, rand() * SIZE, 200 + rand() * 460,
+                nebulaColors[i % nebulaColors.length], .10 + rand() * .14);
+        }
+        // The star dust of the whole sky at once: thousands of points, a few
+        // brighter navigational stars with cross spikes.
+        for (let i = 0; i < 2600; i++) {
+            const x = rand() * SIZE, y = rand() * SIZE, r = 0.5 + rand() * 1.1;
+            ctx.globalAlpha = 0.25 + rand() * 0.65;
+            ctx.fillStyle = rand() > 0.9 ? '#ffd9a0' : (rand() > 0.82 ? '#9ddfff' : '#d9e7ff');
             ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-            if (r > 1.25) {
-                ctx.globalAlpha *= 0.34; ctx.strokeStyle = '#b9d5ff'; ctx.lineWidth = .5;
-                ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4); ctx.stroke();
-            }
+        }
+        for (let i = 0; i < 130; i++) {
+            const x = rand() * SIZE, y = rand() * SIZE, r = 1.4 + rand() * 1.3;
+            ctx.globalAlpha = 0.55 + rand() * 0.4;
+            ctx.fillStyle = rand() > 0.8 ? '#ffe3b0' : '#cfe4ff';
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha *= 0.4; ctx.strokeStyle = '#b9d5ff'; ctx.lineWidth = .7;
+            ctx.beginPath();
+            ctx.moveTo(x - r * 3.2, y); ctx.lineTo(x + r * 3.2, y);
+            ctx.moveTo(x, y - r * 3.2); ctx.lineTo(x, y + r * 3.2);
+            ctx.stroke();
         }
         ctx.globalAlpha = 1;
         if (app.location.terrain && app.location.terrain.setGroundImage) {
             app.location.terrain.setGroundImage(canvas);
-            app.location.terrain.material.diffuseColor = new BABYLON.Color3(.76, .81, 1);
-            app.location.terrain.outerMaterial.diffuseColor = new BABYLON.Color3(.76, .81, 1);
+            const terrain = app.location.terrain;
+            terrain.material.diffuseColor = new BABYLON.Color3(.76, .81, 1);
+            terrain.outerMaterial.diffuseColor = new BABYLON.Color3(.76, .81, 1);
+            // The sky covers the location exactly once (uScale 1) instead of
+            // repeating every GROUND_TILE_SIZE, and the wrap clamps at the
+            // rim instead of continuing the pattern past the edge.
+            const tex = terrain.texture;
+            if (tex) {
+                tex.uScale = 1; tex.vScale = 1;
+                tex.wrapU = BABYLON.Texture.CLAMP_ADDRESSMODE;
+                tex.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
+                if (typeof tex.update === 'function') tex.update(false);
+            }
         }
     },
 
@@ -3804,6 +3841,161 @@ const FSView = {
         }
         view.stageNodes.push(body, face, clouds, glow);
         return base + this.PLANET_H + .12;
+    },
+
+    // One printed world exactly as updatePlanets builds it — rim body, face,
+    // two cloud decks, halo, and the profile's rings, cage or debris — but
+    // standing at an explicit place of the lobby planet stage and never
+    // pickable. The record joins view.planets under a 'stage:' key, so the
+    // clouds drift and a living world pulses just like on the board;
+    // clearPlanetStage takes it away again.
+    createStagePlanetWorld(app, view, entry, x, z) {
+        const world = entry.world, name = entry.name, tile = entry.tile;
+        const capital = this.isShipWorld(name, world);
+        const mats = this.planetMaterial(view, name, world, tile);
+        const diameter = this.worldDiameter(name, world, tile);
+        const radius = diameter / 2;
+        const base = app.location.terrain.heightAt(x, z) + 6.5;
+        const body = BABYLON.MeshBuilder.CreateCylinder('fs-stage-world-body-' + entry.id,
+            { diameter, height: this.PLANET_H, tessellation: 64 }, view.scene);
+        body.material = mats.rim; body.isPickable = false;
+        World3D.addObject(app.location.view, body, 'prop', { castShadow: true, ink: false, outline: false });
+        const face = BABYLON.MeshBuilder.CreateDisc('fs-stage-world-' + entry.id,
+            { radius, tessellation: 64 }, view.scene);
+        face.rotation.x = Math.PI / 2;
+        face.material = mats.surface; face.isPickable = false;
+        World3D.addObject(app.location.view, face, 'prop', { castShadow: false, ink: false, outline: false });
+        const clouds = BABYLON.MeshBuilder.CreateDisc('fs-stage-world-clouds-' + entry.id,
+            { radius: radius - 1, tessellation: 64 }, view.scene);
+        clouds.rotation.x = Math.PI / 2;
+        clouds.material = mats.clouds; clouds.isPickable = false;
+        World3D.addObject(app.location.view, clouds, 'prop', { castShadow: false, ink: false, outline: false });
+        const clouds2 = BABYLON.MeshBuilder.CreateDisc('fs-stage-world-clouds-high-' + entry.id,
+            { radius: radius - 2, tessellation: 64 }, view.scene);
+        clouds2.rotation.x = Math.PI / 2;
+        clouds2.material = mats.clouds2 || mats.clouds; clouds2.isPickable = false;
+        World3D.addObject(app.location.view, clouds2, 'prop', { castShadow: false, ink: false, outline: false });
+        const glow = BABYLON.MeshBuilder.CreateTorus('fs-stage-world-halo-' + entry.id,
+            { diameter: diameter + 5, thickness: 1.6, tessellation: 64 }, view.scene);
+        glow.material = mats.glow; glow.isPickable = false;
+        World3D.addObject(app.location.view, glow, 'prop', { castShadow: false, ink: false, outline: false });
+        let rings = null; const features = [];
+        const profile = fsPlanetProfile(name, tile);
+        if (profile && profile.motif === 'ringed-continents') {
+            rings = this.planetRingMesh(view, 'stage:' + entry.id, radius, mats.ring);
+            World3D.addObject(app.location.view, rings, 'prop', { castShadow: false, ink: false, outline: false });
+        }
+        if (profile && profile.motif === 'wire-cage-craters') {
+            const cage = this.planetCageMesh(view, 'stage:' + entry.id, radius, mats.cage);
+            cage.metadata = Object.assign({}, cage.metadata, { fsOrbitOffset: [0, 0, .45] });
+            features.push(cage);
+            World3D.addObject(app.location.view, cage, 'prop', { castShadow: false, ink: false, outline: false });
+        }
+        if (profile && profile.motif === 'impact-basin-debris') {
+            for (const rock of this.planetDebrisMeshes(view, 'stage:' + entry.id, radius, mats.debris)) {
+                features.push(rock);
+                World3D.addObject(app.location.view, rock, 'prop', { castShadow: true, ink: false, outline: false });
+            }
+        }
+        const planet = { mesh: face, clouds, clouds2, atmosphere: glow, rim: body, rings, features, diameter, ship: capital };
+        planet.layers = [body, face, clouds, clouds2, glow, rings, ...features].filter(Boolean);
+        const type = this.worldType(name, world, tile);
+        const forge = !!(world.assets || []).includes('forge');
+        if (!capital && (/volcanic/.test(type) || /hive|necron/.test(type) || forge)) {
+            const hex = /volcanic/.test(type) ? '#ff7136' : /necron/.test(type) ? '#5fd3c0' : '#e39a56';
+            let phase = 0;
+            for (let i = 0; i < name.length; i++) phase = (phase * 31 + name.charCodeAt(i)) % 1000;
+            planet.life = {
+                color: BABYLON.Color3.FromHexString(hex),
+                min: .012, amp: .026, speed: .42 + (phase % 7) * .018,
+                phase: phase / 1000 * Math.PI * 2,
+            };
+        }
+        planet.rim.position.set(x, base + this.PLANET_H / 2, z);
+        planet.mesh.position.set(x, base + this.PLANET_H + .12, z);
+        planet.clouds.position.set(x, base + this.PLANET_H + .34, z);
+        if (planet.clouds2) planet.clouds2.position.set(x, base + this.PLANET_H + .44, z);
+        planet.atmosphere.position.set(x, base + this.PLANET_H + .2, z);
+        if (planet.rings) planet.rings.position.set(x, base + this.PLANET_H + .22, z);
+        for (const feature of planet.features || []) {
+            const orbit = feature.metadata && feature.metadata.fsOrbit;
+            if (orbit) {
+                feature.position.set(x + Math.cos(orbit.angle) * orbit.radius,
+                    base + this.PLANET_H + orbit.height,
+                    z + Math.sin(orbit.angle) * orbit.radius);
+            } else {
+                const [dx, dz, dy] = (feature.metadata && feature.metadata.fsOrbitOffset) || [0, 0, .45];
+                feature.position.set(x + dx, base + this.PLANET_H + dy, z + dz);
+            }
+        }
+        planet.center = { x, y: base + this.PLANET_H, z };
+        const meta = { fs: 'planetStage', world: name, tile };
+        for (const layer of planet.layers) { layer.metadata = meta; layer.isPickable = false; }
+        if (!view.planets) view.planets = new Map();
+        view.planets.set('stage:' + entry.id, planet);
+        return planet;
+    },
+
+    // Every printed world of the catalogue, tile by tile in catalogue order:
+    // the same worlds the board draws, each occurrence on its own tile.
+    allWorlds() {
+        const out = [];
+        const catalog = typeof FS_CATALOG !== 'undefined' ? FS_CATALOG : null;
+        for (const tile of (catalog && catalog.tiles) || []) {
+            for (const area of tile.areas || []) {
+                if (!area || !area.world) continue;
+                out.push({ id: tile.id + ':' + area.pos, tile: tile.id, pos: area.pos, name: area.world.name, world: area.world });
+            }
+        }
+        return out;
+    },
+
+    // The planet stage of the lobby test mode «Все планеты»: every world of
+    // the catalogue laid out in a grid in tile order, so each one can be
+    // looked at exactly as the board draws it. The places are kept in
+    // view.planetStage for the lobby list that flies the camera to a world.
+    buildPlanetStage(app, view) {
+        this.clearModelStage(view);
+        this.clearPlanetStage(view);
+        if (!app || !app.location) return;
+        const worlds = this.allWorlds();
+        const cx = app.location.width / 2, cz = app.location.height / 2;
+        const cols = Math.max(1, Math.ceil(Math.sqrt(worlds.length)));
+        const rows = Math.ceil(worlds.length / cols);
+        const step = this.PLANET_D + 46;
+        view.planetStage = worlds.map((entry, i) => {
+            const col = i % cols, row = Math.floor(i / cols);
+            const x = cx + (col - (cols - 1) / 2) * step;
+            const z = cz + (row - (rows - 1) / 2) * step;
+            this.createStagePlanetWorld(app, view, entry, x, z);
+            return {
+                id: entry.id, tile: entry.tile, name: entry.name, x, z,
+                type: this.worldType(entry.name, entry.world, entry.tile),
+                capacity: entry.world.capacity, materiel: entry.world.materiel,
+                assets: (entry.world.assets || []).slice(),
+            };
+        });
+    },
+
+    // The stage worlds leave the table with the mode; their shared materials
+    // stay cached for the board, exactly as in clearModelStage.
+    clearPlanetStage(view) {
+        if (!view) return;
+        const locationView = view.app && view.app.location && view.app.location.view;
+        for (const [key, planet] of [...(view.planets || new Map())]) {
+            if (!key.startsWith('stage:')) continue;
+            for (const layer of planet.layers || [planet.mesh]) {
+                try {
+                    if (locationView && typeof World3D !== 'undefined' && layer && layer.getTotalVertices) {
+                        World3D.removeObject(locationView, layer);
+                    } else if (layer) {
+                        layer.dispose(false, false);
+                    }
+                } catch (e) { /* already gone */ }
+            }
+            view.planets.delete(key);
+        }
+        view.planetStage = null;
     },
 
     placeStageMiniature(view, tag, factionId, unitType, unitId, pos, rowYaw) {

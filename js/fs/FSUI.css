@@ -948,3 +948,14 @@ button.fs-room-pill:hover{border-color:#d8b87366;color:#efe6c8;background:#d8b87
    strategy games show their units. The badge colour sits under the
    transparent PNG and fills whatever box the icon is given. */
 .fs-ico-portrait{background-color:#0b1117;border-radius:50%;background-size:cover;box-shadow:inset 0 0 0 1px rgba(216,184,115,.35)}
+
+/* The planet viewer of the lobby test mode: the catalogue of worlds, grouped
+   by tile. A row flies the camera to the world's place on the stage. */
+.fs-planets{display:flex;flex-direction:column;gap:8px;font-size:11px}
+.fs-planets-note{color:#93a09d;font-size:10px;line-height:1.4}
+.fs-planets-list{display:flex;flex-direction:column;gap:2px;max-height:36vh;overflow-y:auto;padding-right:4px}
+.fs-planets-tile{margin-top:8px;font-size:9px;letter-spacing:.14em;color:var(--gold);text-transform:uppercase}
+.fs-planet-row{display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid #ffffff14;border-radius:7px;background:#ffffff08;color:inherit;font-size:10px;cursor:pointer;text-align:left}
+.fs-planet-row:hover{background:#d8b87318;border-color:#d8b87366}
+.fs-planet-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fs-planet-meta{color:#93a09d;font-size:9px;white-space:nowrap}

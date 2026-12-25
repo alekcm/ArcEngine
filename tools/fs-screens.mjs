@@ -6616,6 +6616,135 @@ screen('lobby-models-tuner-1', 'режим «Настройка моделей»
     }));
 });
 
+screen('planet-stage-1', 'режим «Все планеты»: сцена выстраивает каждый мир каталога как в игре и убирает всё при очистке', () => {
+    return chipScene({}, ({ B, view }) => {
+        const app = view.app;
+        Object.assign(app.location, { width: 2048, height: 2048, terrain: { heightAt: () => 6.5 } });
+        const originalTexture = B.DynamicTexture;
+        const noop = () => undefined;
+        // The planet painters run for real; only the canvas itself is faked —
+        // a brush that accepts every call and remembers its numeric state.
+        const painter = () => {
+            const store = { globalAlpha: 1, globalCompositeOperation: 'source-over' };
+            const brush = new Proxy(function () {}, {
+                get: (target, key) => key === 'measureText' ? () => ({ width: 10 })
+                    : (key in store ? store[key] : brush),
+                set: (target, key, value) => { store[key] = value; return true; },
+                apply: () => brush,
+            });
+            return brush;
+        };
+        B.DynamicTexture = class extends B.Texture {
+            constructor(name, size, sc) { super(null, sc); this.name = name; }
+            getContext() { return painter(); }
+            update() {}
+        };
+        try {
+            if (typeof FS_VIEW.buildPlanetStage !== 'function' || typeof FS_VIEW.allWorlds !== 'function') {
+                return 'нет сцены планет в FSView';
+            }
+            const worlds = FS_VIEW.allWorlds();
+            if (worlds.length < 90) return 'каталог миров подозрительно мал: ' + worlds.length;
+            FS_VIEW.buildPlanetStage(app, view);
+            const stage = view.planetStage;
+            if (!stage || stage.length !== worlds.length) {
+                return 'на сцене не все миры каталога: ' + (stage && stage.length) + ' из ' + worlds.length;
+            }
+            const byId = new Map(stage.map(p => [p.id, p]));
+            for (const w of worlds) {
+                const p = byId.get(w.id);
+                if (!p || p.name !== w.name || p.tile !== w.tile) return 'на сцене нет мира ' + w.id;
+                if (!Number.isFinite(p.x) || !Number.isFinite(p.z)) return 'мир ' + w.id + ' без места на сцене';
+                const planet = view.planets.get('stage:' + w.id);
+                if (!planet) return 'мир ' + w.id + ' не построен как планета';
+                const mats = view.planetMaterials.get(w.tile + ':' + w.name);
+                if (!mats) return 'у мира ' + w.id + ' нет игрового материала по его тайлу';
+                if (!planet.mesh || planet.mesh.isPickable || planet.mesh.material !== mats.surface) {
+                    return 'планета сцены ' + w.id + ' не та игровая поверхность или кликабельна';
+                }
+                if ((planet.layers || []).length < 5) return 'у планеты ' + w.id + ' меньше игровых слоёв: ' + (planet.layers || []).length;
+                if (!planet.center || planet.center.x !== p.x || planet.center.z !== p.z) return 'планета ' + w.id + ' стоит не на своём месте сцены';
+            }
+            // Worlds do not overlap on the stage.
+            for (let i = 0; i < stage.length; i++) {
+                for (let j = i + 1; j < stage.length; j++) {
+                    const d = Math.hypot(stage[i].x - stage[j].x, stage[i].z - stage[j].z);
+                    if (d < FS_VIEW.PLANET_D) return 'планеты налезают друг на друга: ' + stage[i].id + ' и ' + stage[j].id;
+                }
+            }
+            // The same name on two tiles is two different printings.
+            const grindis = worlds.filter(w => w.name === 'Grindis');
+            if (grindis.length >= 2) {
+                const a = view.planetMaterials.get(grindis[0].tile + ':' + grindis[0].name);
+                const b = view.planetMaterials.get(grindis[1].tile + ':' + grindis[1].name);
+                if (!a || !b || a === b) return 'Grindis на разных тайлах делит один материал';
+            }
+            // The signature constructions of the board are on the stage too:
+            // Sarder's ring system, Talferin's wire cage, Tolgorin's debris belt.
+            const stagePlanet = name => {
+                const p = stage.find(w => w.name.toLowerCase() === name);
+                return p && view.planets.get('stage:' + p.id);
+            };
+            const sarder = stagePlanet('sarder');
+            if (!sarder || !sarder.rings) return 'у Сардера на сцене нет его кольцевой системы';
+            const talferin = stagePlanet('talferin');
+            if (!talferin || !(talferin.features || []).length) return 'у Талферина на сцене нет проволочного каркаса';
+            const tolgorin = stagePlanet('tolgorin');
+            if (!tolgorin || !(tolgorin.features || []).length) return 'у Толгорина на сцене нет пояса осколков';
+            // Clearing takes every stage world away and keeps the shared materials.
+            const mats = view.planetMaterials.get('1A:Alco');
+            FS_VIEW.clearPlanetStage(view);
+            if (view.planetStage) return 'сцена планет не очистила список миров';
+            if ([...view.planets.keys()].some(k => k.startsWith('stage:'))) return 'сцена планет оставила фигуры на столе';
+            if (!mats || view.planetMaterials.get('1A:Alco') !== mats) return 'очистка сцены уничтожила общий материал планеты';
+            return true;
+        } finally {
+            B.DynamicTexture = originalTexture;
+            FS_VIEW.clearPlanetStage(view);
+        }
+    });
+});
+
+screen('space-ground-1', 'космос игры — одно небо на весь стол: текстура размером с мир и без повторов', () => {
+    return boardScene(({ B, scene }) => {
+        const painter = () => {
+            const store = { globalAlpha: 1, globalCompositeOperation: 'source-over' };
+            const brush = new Proxy(function () {}, {
+                get: (target, key) => key === 'measureText' ? () => ({ width: 10 })
+                    : (key in store ? store[key] : brush),
+                set: (target, key, value) => { store[key] = value; return true; },
+                apply: () => brush,
+            });
+            return brush;
+        };
+        const fakeCanvas = () => ({ width: 0, height: 0, getContext: () => painter() });
+        const fakeTexture = { uScale: 4, vScale: 4, wrapU: 1, wrapV: 1, updated: false, update() { this.updated = true; } };
+        const terrain = {
+            img: null, texture: fakeTexture, material: {}, outerMaterial: {},
+            setGroundImage(img) { this.img = img; },
+        };
+        const fakeApp = { location: { view: { scene }, terrain, width: 2048, height: 2048 } };
+        const oldCreate = ctx.document.createElement;
+        ctx.document.createElement = tag => tag === 'canvas' ? fakeCanvas() : oldCreate(tag);
+        try {
+            FS_VIEW.spaceGround(fakeApp);
+        } finally {
+            ctx.document.createElement = oldCreate;
+        }
+        const img = terrain.img;
+        if (!img) return 'небо не передано земле как её текстура';
+        if (img.width !== 2048 || img.height !== 2048) return 'небо не размером с мир: ' + img.width + 'x' + img.height;
+        if (fakeTexture.uScale !== 1 || fakeTexture.vScale !== 1) {
+            return 'небо повторяется по столу: масштаб текстуры ' + fakeTexture.uScale + 'x' + fakeTexture.vScale;
+        }
+        if (fakeTexture.wrapU !== B.Texture.CLAMP_ADDRESSMODE || fakeTexture.wrapV !== B.Texture.CLAMP_ADDRESSMODE) {
+            return 'небо продолжается за краем мира вместо зажатия на тёмной кромке';
+        }
+        if (!terrain.material.diffuseColor || !terrain.outerMaterial.diffuseColor) return 'земля не получила оттенок неба';
+        return true;
+    });
+});
+
 head('Модели отрядов всех фракций и загрузчики 3D');
 
 screen('faction-unit-models-1', 'каждый отряд всех 12 фракций имеет существующий файл модели в FACTION_UNIT_MODELS', () => {
@@ -7324,7 +7453,7 @@ screen('unit-icons-catalog-2', 'иконки отрядов — портреты
     }
     return true;
 });
-screen('lobby-faction-drawer-1', 'герб фракции в лобби открывает досье с отрядами, стартовой колодой и колодой событий и не протекает в партию', () => {
+screen('lobby-faction-drawer-1', 'герб фракции в лобби открывает досье с отрядами, стартовой колодой и событиями и не протекает в партию', () => {
     return withAltUI(({ root }) => {
         let chosen = '';
         drawLobby({
@@ -7345,7 +7474,7 @@ screen('lobby-faction-drawer-1', 'герб фракции в лобби откр
         if (!drawer) return 'герб не открыл досье фракции';
         const tabs = nodesWithClass(drawer, 'fs-drawer-tab');
         const labels = tabs.map(t => t.textContent).join('|');
-        if (labels !== 'Фракция|Стартовая колода|Колода событий') return 'вкладки лобби не такие: ' + labels;
+        if (labels !== 'Фракция|Стартовая колода|События') return 'вкладки лобби не такие: ' + labels;
         let text = textsOf(drawer).join(' ');
         if (!text.includes('Аспектные воины') || !text.includes('Способность фракции')) return 'досье не показывает каталог отрядов и способность';
         if (/В резерве|у вас на руке|Колода пуста/.test(text) || nodesWithClass(drawer, 'fs-unit-count').length) {
@@ -7366,11 +7495,11 @@ screen('lobby-faction-drawer-1', 'герб фракции в лобби откр
         }
         // The event deck is the complete printed set, no game state inside.
         const events = FS_CATALOG_SCREENS.eventCards('эльдары');
-        nodesWithClass(drawer, 'fs-drawer-tab').find(t => /Колода событий/.test(t.textContent)).click();
+        nodesWithClass(drawer, 'fs-drawer-tab').find(t => t.textContent === 'События').click();
         drawer = nodesWithClass(root, 'fs-faction-drawer')[0];
         if (!drawer) return 'вкладка колоды событий закрыла досье';
         text = textsOf(drawer).join(' ');
-        if (!text.includes('Колода событий')) return 'вкладка событий не названа';
+        if (!text.includes('События фракции')) return 'вкладка событий не названа';
         for (const card of events) if (!text.includes(card.name)) return 'в колоде событий нет карты ' + card.name;
         if (nodesWithClass(drawer, 'fs-event-row').length !== events.length) return 'колода событий показала не все карты';
         if (/у вас на руке|План в игре|Сейчас играет|скрытых карт на руке/.test(text)) return 'в лобби показано состояние событий партии';
