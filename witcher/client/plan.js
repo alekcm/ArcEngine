@@ -180,12 +180,16 @@ export function renderPlanBar() {
     const sum = planSummary(PLAN.cmds.map(x => x.cmd));
     const mine = !!(S.options && S.options.acting);
     const other = v.turn && v.players[v.turn.seat] ? v.players[v.turn.seat].name : '';
+    // Not my turn: the plan is recorded by itself, once for each turn — no start or save button.
+    const turnKey = v.turn ? `${v.turn.seat}:${v.turn.phase || ''}:${v.turn.seq || ''}` : '';
+    if (!mine && !PLAN.mode && PLAN.autoFor !== turnKey) { PLAN.autoFor = turnKey; startPlan(); }
+    // My turn: the repetition ends first, so the replay goes to the real table.
+    if (mine && PLAN.mode) { stopPlan(true); return; }
     let html = '';
     if (PLAN.mode) {
-        html = `<span class="pb-t">Заготовка фазы I</span><span class="pb-s">${PLAN.cmds.length ? `шагов: ${sum.steps} (${sum.text})` : 'кликните локацию на карте — шаг запишется в заготовку'}</span>
+        html = `<span class="pb-t">Ходит ${esc(other)}</span><span class="pb-s">Заготовка фазы I: ${PLAN.cmds.length ? `шагов: ${sum.steps} (${sum.text})` : 'кликните локацию на карте — шаг запишется в заготовку'}</span>
             ${btn({ id: 'pbBack', label: 'Шаг назад', small: true, why: PLAN.cmds.length ? null : 'В заготовке нет шагов' })}
-            ${btn({ id: 'pbReset', label: 'Сбросить', small: true, why: PLAN.cmds.length ? null : 'В заготовке нет шагов' })}
-            ${btn({ id: 'pbDone', label: 'Сохранить заготовку', small: true, primary: true })}`;
+            ${btn({ id: 'pbReset', label: 'Сбросить', small: true, why: PLAN.cmds.length ? null : 'В заготовке нет шагов' })}`;
     } else if (mine && PLAN.cmds.length) {
         PLAN.asking = true;      // ход прошёл без ответа — заготовка устареет
         html = `<span class="pb-t">Ваш ход</span><span class="pb-s">Разыграть заготовленную фазу I? В ней шагов: ${sum.steps} (${sum.text}). На карте — её путь.</span>
@@ -210,7 +214,6 @@ export function renderPlanBar() {
     on('pbEdit', () => startPlan());
     on('pbBack', () => stepBack());
     on('pbReset', () => resetPlan());
-    on('pbDone', () => stopPlan(true));
     on('pbDrop', () => { stopPlan(false); syncPhantom(); });
     on('pbReplay', () => replay());
     on('pbNo', () => { PLAN.asking = false; stopPlan(false); syncPhantom(); toast('Заготовка отменена — играйте фазу I как обычно', 'info'); });
