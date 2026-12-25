@@ -51,15 +51,38 @@ test('the lobby board hides the towns of Realms that are not at the table instea
 
 test('capital labels name the player or the bot sitting on that Realm', () => {
     const w = app();
-    const el = { innerHTML: '', classList: { toggle() {} }, querySelector() { return null; } };
-    const label = { el, province: 'Paris', capital: true };
-    w._syncCityLabel(label, 'france', { seat: { name: 'Anna', bot: false } });
-    assert.match(el.innerHTML, /<i class="cb cb-seat" title="Игрок">Anna<\/i>/);
-    w._syncCityLabel(label, 'france', { seat: { name: 'Бот', bot: true } });
-    assert.match(el.innerHTML, /cb cb-seat bot/);
-    w._syncCityLabel(label, null, null);
-    assert.doesNotMatch(el.innerHTML, /cb-seat/);
-    assert.doesNotMatch(el.innerHTML, /data-shield/, 'an inactive town carries no coat of arms');
+    // Who sits on a capital is an HTML plaque over the town (lobby only,
+    // readable at the schematic zoom); the label itself carries the Realm's
+    // coat, and an inactive town carries neither.
+    const provinces = [
+        { name: 'Paris', owner: 'france', area: 'FRANCE', board: 'europe', capital: true, size: 1 },
+        { name: 'Stockholm', owner: 'sweden', area: 'SWEDEN', board: 'europe', capital: true, size: 1 }];
+    w._map = { realms: {}, provinces, provinceByName: Object.fromEntries(provinces.map(p => [p.name, p])) };
+    const live = globalThis.document;
+    const made = [];
+    globalThis.document = { createElement: () => ({ className: '', textContent: '', style: {}, classList: { toggle() {} }, addEventListener() {}, remove() {} }) };
+    w._labelRoot = { appendChild: el => made.push(el) };
+    try {
+        w.setScenarioPreview({ realms: ['france'], offLimits: [], seats: { france: { name: 'Anna', bot: false } } });
+        assert.equal(made.length, 1, 'the seat signature is a plaque on the label root');
+        assert.equal(made[0].textContent, 'Anna');
+        assert.equal(made[0].className, 'seat-sig');
+        // A bot signs the same plaque with the bot tag.
+        w.setScenarioPreview({ realms: ['france'], offLimits: [], seats: { france: { name: 'Бот', bot: true } } });
+        assert.match(made[made.length - 1].className, /seat-sig bot/);
+        // The label still names the Realm by its coat of arms…
+        const el = { innerHTML: '', classList: { toggle() {} }, querySelector() { return null; } };
+        const label = { el, province: 'Paris', capital: true };
+        w._syncCityLabel(label, 'france', null);
+        assert.match(el.innerHTML, /data-shield="france"/);
+        // …and dropping the preview takes the plaque and the coat away.
+        w.setScenarioPreview(null);
+        assert.equal(w._seatLabels.size, 0, 'an inactive town carries no seat signature');
+        w._syncCityLabel(label, null, null);
+        assert.doesNotMatch(el.innerHTML, /data-shield/, 'an inactive town carries no coat of arms');
+    } finally {
+        if (live) globalThis.document = live; else delete globalThis.document;
+    }
 });
 
 test('the HUD publishes the chosen scenario roster, bots and closed Areas as the map preview', () => {
@@ -83,7 +106,9 @@ test('the HUD publishes the chosen scenario roster, bots and closed Areas as the
     assert.equal(JSON.stringify(pv.realms), JSON.stringify(['france', 'castile', 'england', 'austria']));
     assert.ok(pv.offLimits.includes('KAZAN') && pv.offLimits.includes('EGYPT'), 'S1-01 closes the east and the Levant');
     assert.ok(!pv.realms.includes('sweden') && !pv.realms.includes('papalStates') && !pv.realms.includes('ottomans'));
-    assert.ok(previews.some(p => p.scenario === 'S1-01'), 'the app is told whenever the preview changes');
+    // The empty lobby clears the map with a null preview; every chosen
+    // Scenario still announces itself.
+    assert.ok(previews.some(p => p && p.scenario === 'S1-01'), 'the app is told whenever the preview changes');
     hud._selectScenario('S2-04', false);
     const nap = hud.lobbyPreview();
     assert.ok(nap.realms.includes('russia'), 'Napoleon: Russia is at the table');
