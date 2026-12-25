@@ -97,13 +97,6 @@ const EUWorld3D = {
         scene.onPointerObservable.add(info => {
             if (info.type === BABYLON.PointerEventTypes.POINTERMOVE) {
                 if (info.event.buttons) return;
-                // Hover picking raycasts the whole board, merged label batches
-                // included. Throttle it: a few px / tens of ms of hover lag is
-                // invisible; a full pick per mousemove event stutters the camera.
-                const now = Date.now(), px = scene.pointerX, py = scene.pointerY;
-                if (this._hoverPickAt && now - this._hoverPickAt < 45
-                    && Math.hypot(px - (this._hoverPickX || 0), py - (this._hoverPickY || 0)) < 6) return;
-                this._hoverPickAt = now; this._hoverPickX = px; this._hoverPickY = py;
                 const hit = scene.pick(scene.pointerX, scene.pointerY, mesh => !!(mesh.metadata && mesh.metadata.kind));
                 const meta = this._pickMapMetadata(hit);
                 canvas.classList.toggle('pointer', !!(meta && meta.kind));
@@ -1258,21 +1251,6 @@ const EUWorld3D = {
         // card face) has no factual anchor; pinning it to a neighbouring Area
         // would draw a marker in the wrong country.
         return null;
-    },
-
-    /** Distant overview cities ease in size with camera distance instead of
-     *  popping between fixed sizes at the schematic threshold. The build-time
-     *  radius already caps neighbours, so a gentle band around 1 is safe. */
-    _overviewCityScale() {
-        const r = this.camera ? this.camera.radius : 5400;
-        return Math.min(1.3, Math.max(.75, r / 5400));
-    },
-    _applyOverviewCityScale() {
-        const s = this._overviewCityScale();
-        if (this._overviewScaleApplied && Math.abs(s - this._overviewScaleApplied) < .005) return;
-        this._overviewScaleApplied = s;
-        for (const rec of Object.values(this._distantOverviewCities || {}))
-            if (rec.root && rec.root.scaling) rec.root.scaling.set(s, s, s);
     },
 
     /** Hide the town miniatures (and their labels) while the camera shows the schema. */
@@ -3674,7 +3652,6 @@ const EUWorld3D = {
     },
     renderFrame(now) {
         if (!this.scene) return;
-        this._applyOverviewCityScale();
         const sample = this._performanceSample;
         const start = sample ? performance.now() : 0;
         this.scene.render();
