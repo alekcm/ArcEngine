@@ -4213,6 +4213,7 @@ const FSView = {
             framing: draft.framing || base.framing || 'auto',
             zoom: Number.isFinite(draft.zoom) && draft.zoom > 0 ? draft.zoom : 1,
             tilt: Number.isFinite(draft.tilt) ? draft.tilt : 0,
+            shape: base.shape || '',
         };
     },
 
@@ -4248,7 +4249,7 @@ const FSView = {
         const holder = new BABYLON.TransformNode('fs-icon-' + unitId, view.scene);
         holder.metadata = { iconUnit: unitId, iconFaction: factionId, iconKey: key };
         if (model) {
-            const scl = (unitType === 'ship' ? 1 : this.ON_WORLD) * 2.1;
+            const scl = (unitType === 'ship' ? 1 : this.ON_WORLD) * 7;
             this.placeFactionModel(holder, model, pos, scl, false, yawRad);
             for (let pi = 0; pi < model.parts.length; pi++) {
                 const source = model.parts[pi];
@@ -4308,7 +4309,7 @@ const FSView = {
             yawRad = baseYaw + (stage.humanoid ? 0.42 : 0.5) + eff.baseYaw * Math.PI / 180 + eff.yaw * Math.PI / 180;
             if (stage.resolved === 'auto') stage.resolved = stage.humanoid ? 'portrait' : 'full';
         }
-        stage.scl = (def.type === 'ship' ? 1 : this.ON_WORLD) * 2.1;
+        stage.scl = (def.type === 'ship' ? 1 : this.ON_WORLD) * 7;
         stage.yawRad = yawRad;
         const posY = topY + (def.type === 'ship' ? 20 : 0);
         this.placeIconMiniature(view, key, factionId, def.type, unitId, { x: cx, y: posY, z: cz }, yawRad);
@@ -4362,7 +4363,7 @@ const FSView = {
             const zoomBase = { portrait: 2.5, half: 1.8, close: 1.45, full: 1.05 }[resolved] || 1.05;
             zoom = zoomBase * (eff.zoom || 1);
         }
-        cam.zoomTarget = Math.max(0.12, Math.min(6, zoom));
+        cam.zoomTarget = Math.max(0.12, Math.min(24, zoom));
         cam.zoom = cam.zoomTarget;
         const sizeY = st.size ? st.size.y * scl : 20;
         const hover = st.type === 'ship' ? 20 : 0;

@@ -573,7 +573,56 @@ class FSGame {
      * pitch floor): free while the mode stands, restored on the way out. */
     iconCamFree(on) {
         const cam = this.app && this.app.camera;
-        if (cam && typeof cam.setFree === 'function' && !!cam.free !== !!on) cam.setFree(on);
+        if (!cam) return;
+        if (on) {
+            if (typeof cam.setFree === 'function' && !cam.free) cam.setFree(true);
+            // The portrait distance at stage scale solves to zooms far past
+            // the game's wheel clamp; while the tuner stands, the clamp
+            // goes with it (and is restored on the way out).
+            if (cam.c && cam._iconZoomMaxPrev === undefined) {
+                cam._iconZoomMaxPrev = cam.c.zoomMax;
+                cam.c.zoomMax = Math.max(cam.c.zoomMax || 0, 24);
+            }
+        } else {
+            if (typeof cam.setFree === 'function' && cam.free) cam.setFree(false);
+            if (cam.c && cam._iconZoomMaxPrev !== undefined) {
+                cam.c.zoomMax = cam._iconZoomMaxPrev;
+                delete cam._iconZoomMaxPrev;
+            }
+        }
+    }
+
+    /** The honest final: the portrait painted on this machine by the browser
+     * port of the generator (FSIconRender), shown in the panel. */
+    renderFinalIcon() {
+        const key = this.iconSelKey();
+        const def = this.iconUnit();
+        if (!key || !def || typeof FSIconRender === 'undefined' || !FSIconRender.renderFinalIcon) return;
+        const slash = key.indexOf('/');
+        const spec = FSView.FACTION_UNIT_MODELS[key.slice(0, slash)]
+            && FSView.FACTION_UNIT_MODELS[key.slice(0, slash)][key.slice(slash + 1)];
+        if (!spec) return;
+        const eff = FSView.iconTuneFor(key);
+        this.iconNote = 'Считаю честную иконку на вашей машине…';
+        const done = url => {
+            if (url) { this._iconFinalUrl = url; this._iconFinalKey = key; }
+            this.iconNote = url
+                ? 'Финал отрисован на вашей машине — так иконка и будет выглядеть в игре.'
+                : 'Не удалось отрисовать финал для этой модели.';
+            this.showLobby();
+        };
+        try {
+            const p = FSIconRender.renderFinalIcon(spec, {
+                ship: def.type === 'ship',
+                tier: eff.tier,
+                yawAdd: (eff.baseYaw + eff.yaw) * Math.PI / 180,
+                framing: eff.framing,
+                zoom: eff.zoom,
+                tilt: eff.tilt,
+            });
+            if (p && typeof p.then === 'function') p.then(done, () => done(null));
+            else done(p || null);
+        } catch (e) { done(null); }
     }
 
     /** The live portrait crop: after the stage's next render, photograph the
@@ -648,6 +697,8 @@ class FSGame {
             unit: def ? def.id : '',
             key,
             img: def ? def.img : '',
+            shape: eff.shape || '',
+            finalImg: (this._iconFinalKey === key ? (this._iconFinalUrl || '') : ''),
             eff: { yaw: eff.yaw, framing: eff.framing, zoom: eff.zoom, tilt: eff.tilt },
             base: { yaw: eff.baseYaw, framing: eff.baseFraming },
             note: this.iconNote || '',
@@ -658,6 +709,7 @@ class FSGame {
             onPreview: patch => write(patch, false),
             onChange: patch => { write(patch, true); this.showLobby(); },
             onReset: k => { FSView.setIconTuneLocal(k || key, null); this.iconNote = ''; this.applyIconStage(); this.showLobby(); },
+            onFinalIcon: () => this.renderFinalIcon(),
             onExport: () => this.iconExport(),
         };
     }

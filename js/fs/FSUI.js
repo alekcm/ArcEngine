@@ -2522,7 +2522,19 @@ const FSUI = {
         const live = this.el('img', 'fs-icon-preview');
         live.src = t.img || '';
         live.alt = '';
+        const CLIPS = {
+            circle: 'circle(48% at 50% 50%)',
+            hexagon: 'polygon(50% 2%, 93% 26%, 93% 74%, 50% 98%, 7% 74%, 7% 26%)',
+            cross: 'polygon(35% 0%, 65% 0%, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0% 65%, 0% 35%, 35% 35%)',
+            'tri-up': 'polygon(50% 2%, 98% 98%, 2% 98%)',
+            'tri-down': 'polygon(50% 98%, 98% 2%, 2% 2%)',
+        };
+        if (CLIPS[t.shape] && live.style) live.style.clipPath = CLIPS[t.shape];
         prevRow.append(live, this.el('span', 'fs-icon-current-label', 'Кадр иконки сейчас'));
+        const fin = this.el('img', 'fs-icon-final');
+        fin.src = t.finalImg || t.img || '';
+        fin.alt = '';
+        prevRow.append(fin, this.el('span', 'fs-icon-current-label', 'Финал'));
         if (t.img) {
             const cur = this.el('img', 'fs-icon-thumb');
             cur.src = t.img;
@@ -2577,6 +2589,7 @@ const FSUI = {
         };
         ctls.append(
             btn('Сбросить юнит', 'Убрать правки этого юнита — вернётся базовая поза', () => t.onReset && t.onReset()),
+            btn('Иконка как в финале', 'Отрисовать портрет на вашей машине точно как в генераторе', () => t.onFinalIcon && t.onFinalIcon()),
             btn('Скачать файл настроек', 'JSON с правками всех юнитов — пришлите его файлом', () => t.onExport && t.onExport(), true),
         );
         box.append(ctls);

@@ -550,6 +550,70 @@ export function unitTiers() {
     return tiers;
 }
 
+/** The frame shape of a portrait, by tier: ground — circle, square,
+ * hexagon, cross; ships — a triangle by weight (apex up for the light
+ * hulls, apex down for the heavy ones). */
+export function shapeFor(unitType, tier) {
+    if (unitType === 'ship') return tier >= 2 ? 'tri-down' : 'tri-up';
+    return tier === 0 ? 'circle' : tier === 2 ? 'hexagon' : tier === 3 ? 'cross' : 'square';
+}
+
+/** Clips a portrait buffer to its tier frame shape: a one-pixel feathered
+ * alpha edge, so the bone paint ends where the frame ends. */
+export function applyFrameMask(buf, shape) {
+    if (!buf || !shape) return buf;
+    const S = 96, cx = S / 2, cy = S / 2, R = 46;
+    const boxSD = (x, y, hw, hh) => {
+        const dx = Math.abs(x - cx) - hw, dy = Math.abs(y - cy) - hh;
+        return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0);
+    };
+    const polySD = (poly, x, y) => {
+        let minD = Infinity, pos = true, neg = true;
+        for (let i = 0; i < poly.length; i++) {
+            const x1 = poly[i][0], y1 = poly[i][1];
+            const x2 = poly[(i + 1) % poly.length][0], y2 = poly[(i + 1) % poly.length][1];
+            const ex = x2 - x1, ey = y2 - y1;
+            const len2 = ex * ex + ey * ey || 1;
+            let t = ((x - x1) * ex + (y - y1) * ey) / len2;
+            t = Math.max(0, Math.min(1, t));
+            minD = Math.min(minD, Math.hypot(x - (x1 + ex * t), y - (y1 + ey * t)));
+            const cross = ex * (y - y1) - ey * (x - x1);
+            if (cross < 0) pos = false;
+            if (cross > 0) neg = false;
+        }
+        return (pos || neg) ? -minD : minD;
+    };
+    const HEX = [[48, 2], [87.8, 25], [87.8, 71], [48, 94], [8.2, 71], [8.2, 25]];
+    const TRI_UP = [[48, 2], [94, 94], [2, 94]];
+    const TRI_DOWN = [[48, 94], [94, 2], [2, 2]];
+    const sdOf = (x, y) => {
+        if (shape === 'circle') return Math.hypot(x - cx, y - cy) - R;
+        if (shape === 'hexagon') return polySD(HEX, x, y);
+        if (shape === 'tri-up') return polySD(TRI_UP, x, y);
+        if (shape === 'tri-down') return polySD(TRI_DOWN, x, y);
+        if (shape === 'cross') return Math.min(boxSD(x, y, 26, R), boxSD(x, y, R, 26));
+        return boxSD(x, y, R, R); // square
+    };
+    for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+            const sd = sdOf(x + 0.5, y + 0.5);
+            const cov = Math.min(1, Math.max(0, 0.5 - sd));
+            const idx = (y * S + x) * 4;
+            let a = buf[idx + 3] * cov;
+            // The frame's own rim: a bone edge hugging the shape from inside.
+            if (sd <= 0 && sd >= -2.5 && cov > 0) {
+                const t = Math.min(1, Math.max(0, 1 + sd / 2.5));
+                buf[idx] = buf[idx] * (1 - t) + 233 * t;
+                buf[idx + 1] = buf[idx + 1] * (1 - t) + 223 * t;
+                buf[idx + 2] = buf[idx + 2] * (1 - t) + 200 * t;
+                a = Math.max(a, 255 * t * cov);
+            }
+            buf[idx + 3] = Math.round(a);
+        }
+    }
+    return buf;
+}
+
 /**
  * How far the camera stands for a unit, by its tier: tier 0 troops stand
  * whole, to their feet, and tier 0 ships whole from afar; tier 1 figures
@@ -613,6 +677,7 @@ export function generateAll() {
             let portrait = null;
             const P = portraitParams(factionId + '/' + unitId, unitType);
             try { portrait = unitPortrait(spec, unitType, P.yaw, P.framing, P.tier, P.zoom, P.tilt); } catch (e) { portrait = null; }
+            if (portrait) portrait = applyFrameMask(portrait, shapeFor(unitType, P.tier));
             if (!portrait) { missing.push(factionId + '/' + unitId + ' (' + spec[1] + ')'); continue; }
             out[factionId + '/' + unitId] = { src: spec[1], img: portraitFile(factionId, unitId).split(path.sep).join('/'), portrait };
         }
@@ -634,7 +699,7 @@ function renderTuningModule(icons, types) {
     for (const key of Object.keys(icons).sort((a, b) => a.localeCompare(b, 'ru'))) {
         const p = basePortraitParams(key, types[key] || 'ground');
         const yawDeg = Math.round(p.yaw * 180 / Math.PI * 10) / 10;
-        lines.push('    ' + JSON.stringify(key) + ': { yaw: ' + yawDeg + ', framing: ' + JSON.stringify(p.framing) + ', tier: ' + p.tier + ' },');
+        lines.push('    ' + JSON.stringify(key) + ': { yaw: ' + yawDeg + ', framing: ' + JSON.stringify(p.framing) + ', tier: ' + p.tier + ', shape: ' + JSON.stringify(shapeFor(types[key] || 'ground', p.tier)) + ' },');
     }
     lines.push('};');
     lines.push('');

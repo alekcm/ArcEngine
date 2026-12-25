@@ -126,7 +126,7 @@ ctx.UI = { root: null, get: () => null, def: () => ({}), init: nothing, add: not
 ctx.Store = { get: () => '', set: nothing, del: nothing };
 
 // Клиент и панель — те же файлы и тот же порядок, что в index.html.
-for (const file of ['js/CameraControl.js', 'js/fs/FSUnitIconData.js', 'js/fs/FSUnitIconTuning.js', 'js/fs/FSIcons.js', 'js/fs/FSModelLoaders.js', 'js/fs/FSView.js', 'js/fs/FSUI.js', 'js/fs/FSGame.js']) {
+for (const file of ['js/CameraControl.js', 'js/fs/FSUnitIconData.js', 'js/fs/FSUnitIconTuning.js', 'js/fs/FSIconRender.js', 'js/fs/FSIcons.js', 'js/fs/FSModelLoaders.js', 'js/fs/FSView.js', 'js/fs/FSUI.js', 'js/fs/FSGame.js']) {
     try {
         vm.runInContext(fs.readFileSync(path.join(ROOT, file), 'utf8'), ctx, { filename: file });
     } catch (e) {
@@ -6677,6 +6677,12 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
             const eff = FS_VIEW.iconTuneFor('имперская-гвардия/танки-леман-русс');
             if (eff.yaw !== 180 || eff.framing !== 'full' || eff.zoom !== 1.4) return 'черновик позы не записался: ' + JSON.stringify(eff);
             if (eff.baseYaw !== 180) return 'базовый разворот из FSUnitIconTuning не подхватился: ' + eff.baseYaw;
+            const shapeWant = { 'некроны/воины': 'circle', 'некроны/бессмертные': 'square', 'имперская-гвардия/танки-леман-русс': 'hexagon', 'некроны/ктан': 'cross', 'имперская-гвардия/крейсеры': 'tri-up', 'имперская-гвардия/линкоры': 'tri-down' };
+            for (const [k, want] of Object.entries(shapeWant)) {
+                const got = FS_VIEW.iconBaseFor(k).shape;
+                if (got !== want) return 'рамка ' + k + ': ожидалась ' + want + ', получена ' + got;
+            }
+            if (!buttonsOf(root).some(b => textsOf(b).includes('Иконка как в финале'))) return 'в панели нет кнопки финальной иконки';
             const exp = FS_VIEW.iconTuneExport();
             const entry = exp.units['имперская-гвардия/танки-леман-русс'];
             if (!entry || entry.yaw !== 180 || entry.framing !== 'full' || entry.zoom !== 1.4) return 'экспорт не содержит правку: ' + JSON.stringify(exp);
@@ -7666,7 +7672,8 @@ screen('unit-icons-catalog-2', 'иконки отрядов — портреты
         if (!spec) return key + ': модель не найдена в FACTION_UNIT_MODELS';
         const stored = FS_ICONS_SCREENS.shape(FS_ICONS_SCREENS.unitIcon(f, u)).model;
         const P = UNIT_ICON_GEN.portraitParams(key, types[key] || 'ground');
-        const portrait = UNIT_ICON_GEN.unitPortrait(spec, types[key] || 'ground', P.yaw, P.framing, P.tier, P.zoom, P.tilt);
+        let portrait = UNIT_ICON_GEN.unitPortrait(spec, types[key] || 'ground', P.yaw, P.framing, P.tier, P.zoom, P.tilt);
+        if (portrait) portrait = UNIT_ICON_GEN.applyFrameMask(portrait, UNIT_ICON_GEN.shapeFor(types[key] || 'ground', P.tier));
         if (!portrait || !stored) return key + ': модель или её портрет не читается';
         const fresh = UNIT_ICON_GEN.encodePng(portrait, 96, 96);
         const onDisk = fs.readFileSync(path.join(ROOT, stored.img));
