@@ -6748,6 +6748,12 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
             if (!impUnits['некроны/воины'] || impUnits['некроны/воины'].tilt !== 5 || impUnits['некроны/воины'].junk !== undefined) return 'импорт не очистил мусор: ' + JSON.stringify(impUnits['некроны/воины']);
             if (!impUnits['имперская-гвардия/огрины'] || impUnits['имперская-гвардия/огрины'].azim !== 12) return 'импорт Огрина не встал: ' + JSON.stringify(impUnits['имперская-гвардия/огрины']);
             if (!impUnits['имперская-гвардия/танки-леман-русс']) return 'импорт затёр чужие правки';
+            // A ship's stage framing runs on the stripped hull (extents +
+            // stand height from the tuning base), not the raw bounds: the
+            // cruiser's stand used to drag the portrait window down.
+            const cruBase = FS_VIEW.iconBaseFor('имперская-гвардия/крейсеры');
+            if (!Array.isArray(cruBase.ext) || cruBase.ext.length !== 3) return 'у крейсера нет габаритов корпуса в базе тюнера';
+            if (!(cruBase.hullY0 > 0.5)) return 'у крейсера не записана высота стойки: ' + cruBase.hullY0;
             game.iconInfo().onReset('имперская-гвардия/танки-леман-русс');
             if (FS_VIEW.iconTuneExport().units['имперская-гвардия/танки-леман-русс']) return 'сброс не убрал правку';
             FS_VIEW.clearIconStage(view);

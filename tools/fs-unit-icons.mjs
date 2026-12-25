@@ -706,7 +706,16 @@ export function portraitStart(spec, unitType, key) {
         && box.extY >= 0.45 * Math.max(box.extX, box.extZ);
     const baseYaw = (box.extX >= box.extZ) ? 0 : Math.PI / 2;
     const yaw0 = baseYaw + (humanoid ? 0.42 : 0.5) + (YAW_ADDS[key] || 0);
-    return { startYaw: Math.round(yaw0 * 180 / Math.PI * 10) / 10, humanoid };
+    // The stripped hull in the loader's normalised units (largest side 36
+    // for ships, 27 on foot), and how high the stripped-away stand/base
+    // lifts it: the stage frames and aims by these, not by the raw bounds
+    // that include the stand — a cruiser's stand is a third of its height,
+    // and aiming by the raw box put the hull low in the final portrait.
+    const rawBox = modelBox(rawModel.verts);
+    const loaderScale = (ship ? 36 : 27) / Math.max(rawBox.extX, rawBox.extY, rawBox.extZ);
+    const ext = [box.extX, box.extY, box.extZ].map(v => Math.round(v * loaderScale * 100) / 100);
+    const hullY0 = Math.round((box.minY - rawBox.minY) * loaderScale * 100) / 100;
+    return { startYaw: Math.round(yaw0 * 180 / Math.PI * 10) / 10, humanoid, ext, hullY0 };
 }
 
 /** Every unit of every faction: key -> { src, img, portrait buffer }. */
@@ -746,7 +755,7 @@ function renderTuningModule(icons, types, starts) {
         const p = basePortraitParams(key, types[key] || 'ground');
         const yawDeg = Math.round(p.yaw * 180 / Math.PI * 10) / 10;
         const st = (starts && starts[key]) || null;
-        lines.push('    ' + JSON.stringify(key) + ': { yaw: ' + yawDeg + ', framing: ' + JSON.stringify(p.framing) + ', tier: ' + p.tier + ', shape: ' + JSON.stringify(shapeFor(types[key] || 'ground', p.tier)) + (st ? ', startYaw: ' + st.startYaw + ', humanoid: ' + !!st.humanoid : '') + ' },');
+        lines.push('    ' + JSON.stringify(key) + ': { yaw: ' + yawDeg + ', framing: ' + JSON.stringify(p.framing) + ', tier: ' + p.tier + ', shape: ' + JSON.stringify(shapeFor(types[key] || 'ground', p.tier)) + (st ? ', startYaw: ' + st.startYaw + ', humanoid: ' + !!st.humanoid + ', ext: [' + st.ext.join(',') + '], hullY0: ' + st.hullY0 : '') + ' },');
     }
     lines.push('};');
     lines.push('');

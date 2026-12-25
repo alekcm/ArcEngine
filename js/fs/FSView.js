@@ -4218,6 +4218,8 @@ const FSView = {
             azim: Number.isFinite(draft.azim) ? draft.azim : 0,
             startYaw: typeof base.startYaw === 'number' ? base.startYaw : null,
             humanoid: base.humanoid === true,
+            ext: Array.isArray(base.ext) ? base.ext : null,
+            hullY0: Number.isFinite(base.hullY0) ? base.hullY0 : 0,
             shape: base.shape || '',
         };
     },
@@ -4342,7 +4344,13 @@ const FSView = {
             { primary: this.factionColor(factionId) });
         if (model && model.size) {
             const s = model.size;
-            stage.size = s;
+            // Frame and aim by the stripped hull (the generator's extents),
+            // not the raw bounds with their stand: a ship's stand is a third
+            // of its height, and the raw box centred the portrait window on
+            // the pole instead of the hull.
+            stage.size = Array.isArray(base.ext) && base.ext.length === 3
+                ? { x: base.ext[0], y: base.ext[1], z: base.ext[2] } : s;
+            stage.hullY0 = Number.isFinite(base.hullY0) ? base.hullY0 : 0;
             if (typeof base.humanoid !== 'boolean') {
                 stage.humanoid = def.type !== 'ship'
                     && s.y >= 0.9 * Math.min(s.x, s.z) && s.y >= 0.45 * Math.max(s.x, s.z);
@@ -4419,7 +4427,7 @@ const FSView = {
         cam.zoom = cam.zoomTarget;
         const sizeY = st.size ? st.size.y * scl : 20;
         const hover = st.type === 'ship' ? 20 : 0;
-        const aimAutoY = st.topY + hover + sizeY * aimFrac;
+        const aimAutoY = st.topY + hover + (st.hullY0 || 0) * scl + sizeY * aimFrac;
         st.aimAutoY = aimAutoY;
         const aimY = aimAutoY + panShift;
         if (typeof cam.lookAt === 'function') {
