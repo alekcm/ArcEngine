@@ -14,6 +14,7 @@ import { onceOf } from '/shared/engine/duel.mjs';
 import { COLOR_SHORT } from '/shared/data/rules-data.mjs';
 import { sfx } from './sound.js';
 import { openViewer, undoButton, undoClick, openMonsterCard } from './hud.js';
+import { renderPrompt } from './prompt.js';
 import { schoolInfoHtml } from './character-info.js';
 import { fbar, fartHtml, lifeMaxOf, armMax } from './fightbars.js';
 
@@ -410,7 +411,7 @@ export function playCombo() {
 }
 export function fightKey(e) {
     const v = S.view;
-    if (!v || !v.fight) { if (S.ui.fightResult && (e.key === 'Enter' || e.key === 'Escape')) { S.ui.fightResult = null; renderFight(); return true; } return false; }
+    if (!v || !v.fight) { if (S.ui.fightResult && (e.key === 'Enter' || e.key === 'Escape')) { closeFightResult(); return true; } return false; }
     if (v.fight.seat !== S.you || v.fight.stage !== 'witcher' || v.prompt) return false;
     const p = me();
     if (e.key === 'Enter') { playCombo(); return true; }
@@ -426,6 +427,10 @@ export function fightKey(e) {
     return false;
 }
 
+/** Close the fight-result overlay (button or key): the phase-III prompt underneath must
+ *  be re-rendered — renderFight alone leaves #modal hidden from renderPrompt's fightResult gate. */
+export function closeFightResult() { S.ui.fightResult = null; renderFight(); renderPrompt(); }
+
 function renderResult(el, r) {
     const v = S.view;
     if (r.kind === 'duel') {
@@ -435,7 +440,7 @@ function renderResult(el, r) {
             : `${d.name} отбивается от ${a.name}: золото по репутации, 4 карты. ${a.name} берёт карту стоимостью 0, в фазу III — на 1 карту меньше.`;
         el.innerHTML = `<div class="result"><b class="${lost ? 'lose' : ''}">Победа: ${esc(w.name)}</b>
             <span>${esc(text)} Корчма в этой локации закрыта для битв ведьмаков.</span>${btn({ id: 'fResOk', label: 'Продолжить', primary: true, key: 'Enter' })}</div>`;
-        $('fResOk').onclick = () => { S.ui.fightResult = null; renderFight(); };
+        $('fResOk').onclick = closeFightResult;
         return;
     }
     const m = MONSTER[r.mon];
@@ -450,7 +455,7 @@ function renderResult(el, r) {
     el.innerHTML = `<div class="result"><div>${r.result === 'lose' ? face : monsterCard(r.mon, { big: true })}</div>
         <b class="${r.result === 'lose' ? 'lose' : ''}">${r.result === 'win' ? 'Победа' : r.result === 'chase' ? 'Монстр изгнан' : 'Поражение'}</b>
         <span>${esc(text)}</span>${btn({ id: 'fResOk', label: 'Продолжить', primary: true, key: 'Enter' })}</div>`;
-    $('fResOk').onclick = () => { S.ui.fightResult = null; renderFight(); };
+    $('fResOk').onclick = closeFightResult;
 }
 
 /** Visual feedback for fight events (damage numbers, shakes); `prev` marks where the current
