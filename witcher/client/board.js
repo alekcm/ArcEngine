@@ -71,6 +71,18 @@ const badgeWorld = n => {
     const [x, y] = pxImage(PINS[n]), [dx, dy] = markerOffset(n);
     return imageWorld([x + dx, y + dy]);
 };
+// «Скеллиге»: the printed terrain badge of the islands sits over the banner at the island's foot,
+// so the move/search rings and the phantom route land on the island itself instead — on its
+// painted valley floor (measured on continent.jpg against the relief's land polygons).
+const SK_ISLAND_RING_SPOT = {
+    19: [560, 1760],      // Ard Skellig — the flat valley floor between the peaks
+    20: [352, 2158],      // the Isle of Mists — the sculpted valley under the notch
+    21: [660, 2840],      // Eyna — the open green between the huts
+};
+const ringSpot = n => {
+    const p = SK_ISLAND_RING_SPOT[n];
+    return p ? imageWorld([p[0], p[1]]) : badgeWorld(n);
+};
 /** Board pins are in the pixels of the original scan; continent.jpg is its crop (4096 × 3370). */
 const pxImage = ([x, y]) => [(x - 2050) * 4096 / 3375, (y - 270) * 3370 / 2777];
 export function figureSpot(loc, size = 1) {
@@ -343,7 +355,7 @@ export class Board {
         disc.material = this.pinMat;
         this.pins[n] = disc;
         const ring = BABYLON.MeshBuilder.CreateTorus('ring' + n, { diameter: 0.62, thickness: 0.05, tessellation: 40 }, scene);
-        ring.position = badgeWorld(n).add(new BABYLON.Vector3(0, 0.13, 0));
+        ring.position = ringSpot(n).add(new BABYLON.Vector3(0, 0.13, 0));
         const rm = new BABYLON.StandardMaterial('rm' + n, scene);
         rm.emissiveColor = new BABYLON.Color3(0.55, 0.95, 0.4); rm.diffuseColor = new BABYLON.Color3(0, 0, 0); rm.disableLighting = true; rm.alpha = 0.9;
         ring.material = rm; ring.isPickable = false; ring.setEnabled(false);
@@ -387,7 +399,7 @@ export class Board {
             m.emissiveColor = new BABYLON.Color3(1, 0.78, 0.3); m.disableLighting = true; r.material = m; r.isPickable = false;
         }
         if (activeLoc == null) this.activeRing.setEnabled(false);
-        else { this.activeRing.setEnabled(true); this.activeRing.position = this.ground(badgeWorld(activeLoc).add(new BABYLON.Vector3(0, 0.13, 0))); }
+        else { this.activeRing.setEnabled(true); this.activeRing.position = this.ground(ringSpot(activeLoc).add(new BABYLON.Vector3(0, 0.13, 0))); }
     }
 
     /**
@@ -399,7 +411,7 @@ export class Board {
         this.phantom = [];
         const list = (Array.isArray(locs) ? locs : []).filter(n => Number.isFinite(Number(n)));
         if (!list.length) return;
-        const spot = (n) => this.ground((PINS[n] != null ? badgeWorld(n) : pinWorld(n)).add(new BABYLON.Vector3(0, 0.22, 0)));
+        const spot = (n) => this.ground((PINS[n] != null ? ringSpot(n) : pinWorld(n)).add(new BABYLON.Vector3(0, 0.22, 0)));
         const points = list.map(spot);
         if (points.length > 1) {
             const line = BABYLON.MeshBuilder.CreateLines('phantomPath', { points }, this.scene);
@@ -434,7 +446,7 @@ export class Board {
                 const r = BABYLON.MeshBuilder.CreateTorus('search' + n, { diameter: 0.78, thickness: 0.055, tessellation: 40 }, this.scene);
                 const m = new BABYLON.StandardMaterial('searchm' + n, this.scene);
                 m.emissiveColor = BABYLON.Color3.FromHexString('#54d9ee'); m.diffuseColor = new BABYLON.Color3(0, 0, 0); m.disableLighting = true; m.alpha = 0.95;
-                r.material = m; r.isPickable = false; r.position = this.ground(badgeWorld(n).add(new BABYLON.Vector3(0, 0.13, 0)));
+                r.material = m; r.isPickable = false; r.position = this.ground(ringSpot(n).add(new BABYLON.Vector3(0, 0.13, 0)));
                 this.searchRings[n] = r;
             }
             this.searchRings[n].setEnabled(true);
