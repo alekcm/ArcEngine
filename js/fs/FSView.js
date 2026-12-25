@@ -5076,9 +5076,11 @@ const FSView = {
         this.drawUnitChips(app, view, state);
     },
 
-    // The health and the morale of every fighter in the contested sector are
-    // printed under its miniature: the rulebook's own attributes, updated on
-    // every state change — never after a frame has gone by.
+    // The dice, health and morale of every fighter in the contested sector
+    // are printed under its miniature: the rulebook's own attributes, updated
+    // on every state change — never after a frame has gone by. The first
+    // segment is the fighter's dice count (its `combat` profile), shown
+    // instead of a unit portrait, which said nothing about the fight.
     drawUnitChips(app, view, state) {
         const layer = typeof document !== 'undefined' ? document.getElementById('fs-unit-chips') : null;
         if (layer) layer.replaceChildren();
@@ -5097,12 +5099,6 @@ const FSView = {
             if (meta.fs === 'unit' && meta.unit != null) roots.set(meta.unit, mesh);
             if (meta.fs === 'token' && meta.reinforceId) roots.set(meta.reinforceId, mesh);
         }
-        const iconFor = (faction, unit, def, fallbackType) => {
-            if (typeof FSIcons !== 'undefined' && FSIcons.unitIcon && faction && unit) {
-                return FSIcons.unitIcon(faction, unit, def);
-            }
-            return fallbackType === 'ship' ? 'mark.ship' : 'mark.ground';
-        };
         const field = c ? BattleField.of(c) : null;
         for (const u of (state.units || [])) {
             // Outside a battle every miniature keeps its printed plaque. During
@@ -5118,12 +5114,11 @@ const FSView = {
             // Outside combat there are no combat-card modifiers yet.
             const hp = c ? CombatDamage.of(c).health(u.seat, def.health || 1) : (def.health || 1);
             items.push({
-                key: u.id + ':' + hp + ':' + (u.routed ? 1 : 0) + ':' + (def.morale || 0),
+                key: u.id + ':' + hp + ':' + (u.routed ? 1 : 0) + ':' + (def.morale || 0) + ':' + (def.combat || 0),
                 x: p.x, y: p.y + 1, z: p.z, root: roots.get(u.id),
-                hp, morale: u.routed ? 0 : (def.morale || 0),
+                hp, morale: u.routed ? 0 : (def.morale || 0), dice: def.combat || 0,
                 routed: !!u.routed,
                 label: def.name || 'Отряд',
-                icon: iconFor(u.faction, u.unit, def, def.type),
                 unit: { faction: u.faction, unit: u.unit }, unitId: u.id,
             });
         }
@@ -5135,12 +5130,11 @@ const FSView = {
             const seat = CombatSides.seatOf(c, slot.side);
             const faction = seat != null && state.players[seat] ? state.players[seat].faction : null;
             items.push({
-                key: 'rein:' + slot.side + ':' + slot.index + ':' + hp + ':' + (slot.routed ? 1 : 0),
+                key: 'rein:' + slot.side + ':' + slot.index + ':' + hp + ':' + (slot.routed ? 1 : 0) + ':' + (def0 ? def0.combat || 0 : 0),
                 x: slot.x, y: slot.y + 1, z: slot.z, root: roots.get('reinforce-' + slot.side + '-' + slot.index),
-                hp, morale: slot.routed ? 0 : (def0 ? def0.morale || 0 : 0),
+                hp, morale: slot.routed ? 0 : (def0 ? def0.morale || 0 : 0), dice: def0 ? def0.combat || 0 : 0,
                 routed: !!slot.routed,
                 label: def0 ? def0.name : 'Подкрепление',
-                icon: iconFor(faction, def0 && def0.id, def0, def0 && def0.type),
                 unit: def0 && faction ? { faction, unit: def0.id } : null,
                 unitId: 'reinforce-' + slot.side + '-' + slot.index,
             });
@@ -5209,10 +5203,9 @@ const FSView = {
                 // even when the numbers under the miniature have not changed.
                 const isSelected = !!(view.selectedUnitIds && it.unitId && view.selectedUnitIds.includes(it.unitId));
                 chip.className = 'fs-unit-chip' + (it.routed ? ' is-routed' : '') + (isSelected ? ' is-selected' : '');
-                chip.title = it.label + ' · Здоровье: ' + it.hp + ' · Мораль: ' + it.morale;
-                if (chip.dataset.key !== it.key || chip.dataset.icon !== (it.icon || '')) {
+                chip.title = it.label + ' · Кубы: ' + (it.dice || 0) + ' · Здоровье: ' + it.hp + ' · Мораль: ' + it.morale;
+                if (chip.dataset.key !== it.key) {
                     chip.dataset.key = it.key;
-                    chip.dataset.icon = it.icon || '';
                     chip.innerHTML = '';
                     if (typeof FSIcons !== 'undefined' && FSIcons.url) {
                         const mk = (icon, text, title) => {
@@ -5231,7 +5224,7 @@ const FSView = {
                             }
                             return box;
                         };
-                        chip.appendChild(mk(it.icon || 'mark.ground', '', it.label));
+                        chip.appendChild(mk('die.blank', it.dice || 0, 'Кубы бойца: ' + (it.dice || 0)));
                         chip.appendChild(mk('mark.health', it.hp));
                         chip.appendChild(mk('icon.morale', it.morale));
                     } else {
