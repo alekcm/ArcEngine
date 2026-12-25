@@ -196,18 +196,29 @@ function printedAction(c, opts) {
 }
 /** Mutagen card («По следу монстра»): printed scan. opts: {sel, cls, used, off, owner}
  *  — mages under the alternative balance see glyphs instead of mutagens. */
+/** A mage's effect face: the witcher's shield becomes energy (never a barrier). */
+function mageFace(f) {
+    if (!f || !f.shield) return f;
+    const { shield, ...rest } = f;
+    return { ...rest, energy: (rest.energy || 0) + shield };
+}
 export function mutagenCard(id, opts = {}) {
     const m = MUTAGEN[id];
     if (!m) return '';
     const nm = mutagenName(S.view, ownerOf(opts), id);
-    const fx = fxText(m.fx) + (m.alt ? ' или ' + fxText(m.alt) : '');
+    const mageOwner = altOn(S.view) && isMage(ownerOf(opts));
+    const eff = mageOwner ? mageFace : (f) => f;
+    const fx = fxText(eff(m.fx)) + (m.alt ? ' или ' + fxText(eff(m.alt)) : '');
+    // The effect itself is drawn with the battle-card glyphs (no words); the condition stays text.
+    const row = (f) => `<span class="fx-row">${fxGlyphs(eff(f))}</span>`;
+    const effRow = row(m.fx) + (m.alt ? `<span class="fx-or">или</span>${row(m.alt)}` : '');
     // Same face as potions and bombs: the illustration fading into a dark panel with the text
     // (the printed scan carries its text on parchment, so only its illustration is used).
     const rune = altOn(S.view) && isMage(ownerOf(opts));
     const art = rune ? artCss('MAGE-RUNE-' + { 'Руна Даждьбог': '01', 'Руна Девана': '02', 'Руна Зоря': '03', 'Руна Марена': '04', 'Руна Стрибог': '05' }[nm]) : artCss(id, CARD_COLOR[m.color] || '#555', 'alchemy');
     return `<div class="card elixir mutagen mut-face ${rune ? 'mage-rune' : ''} ${opts.small ? 'small' : ''} ${opts.big ? 'big' : ''} ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${CARD_COLOR[m.color] || '#6b5a43'}" data-tip="${esc(`${nm}. ${m.cond}: ${fx}. Раз за битву.`)}">
         <div class="art" style="background-image:${art}"></div>
-        <div class="name">${esc(nm)}</div><div class="txt">${esc(m.cond)}: <b>${esc(fx)}</b>. Раз за битву.</div></div>`;
+        <div class="name">${esc(nm)}</div><div class="txt">${esc(m.cond)}: ${effRow}. Раз за битву.</div></div>`;
 }
 
 export function cardBack(kind = 'action', label = '') {
