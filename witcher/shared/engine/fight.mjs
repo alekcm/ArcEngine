@@ -405,7 +405,19 @@ STEPS.altStart = (state, step) => {
 STEPS.altCombatDraw = (state, step) => {
     if (!altOn(state) || !state.fight || state.fight.over) return;
     const p = state.players[step.seat];
-    const target = COMBAT_PRE[Math.max(0, Math.min(5, p.skills.combat))] || 0;
+    const f = state.fight;
+    const level = (q) => COMBAT_PRE[Math.max(0, Math.min(5, q.skills.combat))] || 0;
+    let target = level(p);
+    if (f.kind === 'duel') {
+        // Player vs player: the defender already finished the turn, so the defender's combat
+        // skill never applies to the defender. The attacker's hand target is cut by the
+        // defender's combat level (skill 4 vs 3: 3 − 2 = 1 card).
+        if (step.seat !== f.att) {
+            log(state, `${p.name}: защищаясь в битве с игроком, навык Сражения не добирает карты`, { kind: 'draw' });
+            return;
+        }
+        target = Math.max(0, level(p) - level(state.players[f.def]));
+    }
     if (!target) return;
     const before = p.hand.length;
     const need = target - before;

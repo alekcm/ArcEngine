@@ -5,7 +5,7 @@
 import { S } from './ctx.js';
 import { CARDS, MONSTER, ATTACK, POTION, LOC } from '/shared/engine/util.mjs';
 import { bombOf } from '/shared/data/bombs-data.mjs';
-import { COLOR_NAME, TERRAIN_NAME, SKILL_NAME, SCHOOLS, potionName, mutagenName, isMage, altOn } from '/shared/data/rules-data.mjs';
+import { COLOR_NAME, COLOR_SHORT, TERRAIN_NAME, SKILL_NAME, SCHOOLS, potionName, mutagenName, isMage, altOn } from '/shared/data/rules-data.mjs';
 import { SKILLTROPHIES, WITCHERTROPHIES } from '/shared/data/gen-data.mjs';
 import { MAGE_TROPHY_TEXT } from '/shared/data/mages-data.mjs';
 import { EVENTS, SORCERER_EVENTS } from '/shared/data/events-data.mjs';
@@ -72,11 +72,15 @@ export function artCss(id, base, emblem) {
 }
 
 // ---------------------------------------------------------------------------------------------
+const plural = (n, one, few, many) => {
+    const m = Math.abs(n) % 100, d = Math.abs(n) % 10;
+    return m >= 11 && m <= 14 ? many : d === 1 ? one : d >= 2 && d <= 4 ? few : many;
+};
 export function fxText(f) {
     const p = [];
     if (f.dmg) p.push(`урон ${f.dmg}`);
     if (f.shield) p.push(`щит +${f.shield}`);
-    if (f.draw) p.push(`взять ${f.draw}`);
+    if (f.draw) p.push(f.draw < 0 ? `взять на ${-f.draw} ${plural(-f.draw, 'карту', 'карты', 'карт')} меньше` : `взять ${f.draw}`);
     if (f.top) p.push('взять верхнюю карту сброса');
     if (f.ret) p.push('эта карта вернётся в руку');
     if (f.dice) p.push(f.dice === 'aard' ? 'кубик: 4–6 — урон 2' : 'кубик: урон 2/3/4');
@@ -90,6 +94,16 @@ export function fxText(f) {
     if (f.anyDiscard) p.push('любая карта из сброса');
     if (f.anyLink) p.push('связь любого цвета');
     return p.join(', ') || 'нет эффекта';
+}
+
+/** Buy-row hover: only what the card does — its own effect, then combo effects by colour name
+ *  (no card name, no artistic link names, no cost/terrain prose; no combos — no combo line). */
+function rowTip(c) {
+    const links = (c.links || []).filter(l => l.fx && Object.keys(l.fx).length);
+    const own = fxText(c.fx);
+    const parts = (own !== 'нет эффекта' || !links.length) ? [own] : [];
+    for (const l of links) parts.push(`Связка (${COLOR_SHORT[l.color] || 'любая'}): ${fxText(l.fx)}${l.cond ? `; условие: ${fxText(l.cond.fx)}` : ''}`);
+    return parts.join('. ');
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -146,7 +160,7 @@ export function actionCard(id, opts = {}) {
             <i style="background-image:url('${A}tab-${l.color}.webp')"></i>
             <div class="ic ${l.color === 'green' ? 'up' : ''}">${fxGlyphs(l.fx)}</div></div>`;
     }).join('');
-    const tip = `${c.name} — ${COLOR_NAME[c.color]}. ${fxText(c.fx)}. Стоимость ${c.cost}. Местность: ${TERRAIN_NAME[terr]}.` + c.links.map(l => ` Связка (${COLOR_NAME[l.color]}): ${fxText(l.fx)}${l.cond ? `; условие: ${fxText(l.cond.fx)}` : ''}.`).join('') + (c.text ? ` ${c.text}` : '');
+    const tip = opts.rowTip ? rowTip(c) : `${c.name} — ${COLOR_NAME[c.color]}. ${fxText(c.fx)}. Стоимость ${c.cost}. Местность: ${TERRAIN_NAME[terr]}.` + c.links.map(l => ` Связка (${COLOR_NAME[l.color]}): ${fxText(l.fx)}${l.cond ? `; условие: ${fxText(l.cond.fx)}` : ''}.`).join('') + (c.text ? ` ${c.text}` : '');
     const cc = cost < c.cost ? 'down' : cost > c.cost ? 'up' : '';
     return `<div class="card action ${c.mageCard ? 'mage-card' : ''} ${c.color === 'grey' && c.illustratedExtra ? 'mage-grey' : ''} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${col}" data-tip="${esc(tip)}">
         <div class="face">

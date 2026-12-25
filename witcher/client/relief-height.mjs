@@ -212,8 +212,13 @@ export function heightField(rgba, w, h, opt = {}) {
     };
     for (const z of opt.boost || []) applyZone(z, (i, k) => { rock[i] = Math.max(rock[i], k * (z.k ?? 0.9)); });
     for (const z of opt.calm || []) applyZone(z, (i, k) => { rock[i] *= 1 - k * (z.k ?? 1); });
+    // A pale stroke among the mountains is snow, a glint or a wet rock, not a river: inside a
+    // massif the mask mostly dies, so no bed climbs a peak and no halo melts the rock around it
+    // (the stream north of Kaer Morhen ran up the pass and smeared wide over the slope).
+    const massifRaw = blur2(rock, w, h, 22);
     const river = blur(riverMask(rgba, w, h), w, h, 2);
-    for (let i = 0; i < n; i++) rock[i] *= 1 - smooth(0.1, 0.4, river[i]);   // a river is never a mountain
+    for (let i = 0; i < n; i++) river[i] *= 1 - smooth(0.4, 0.65, massifRaw[i]);
+    for (let i = 0; i < n; i++) rock[i] *= 1 - smooth(0.2, 0.5, river[i]);   // a river is never a mountain
     const slope = blur2(rock, w, h, 7);
     const massif = blur2(rock, w, h, 22);
     // The painted light is detail, not shape: blurred enough that a brushstroke does not become a
@@ -288,7 +293,8 @@ export function heightField(rgba, w, h, opt = {}) {
             bed[y * w + x] = Math.max(bed[y * w + x], k);
         }
     }
-    for (let i = 0; i < n; i++) out[i] -= depth * smooth(0.06, 0.3, bed[i]);
+    // the carve follows the mask core only: a faint halo cut a wide shallow groove into the banks
+    for (let i = 0; i < n; i++) out[i] -= depth * smooth(0.18, 0.5, bed[i]);
     // terraces of 3D buildings, before the slope cap (a spur is gentler than the cap, so the cap
     // only grinds down rock that would tower over the terrace)
     // distance from a terrace's centre in units of its x radius (elliptical terraces squeezed in y)

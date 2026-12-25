@@ -203,6 +203,8 @@ export function installSkillTip() {
             document.body.appendChild(tip);
         }
         const text = cell.dataset.tip || '';
+        // An empty hint renders no box at all — a blank tooltip over a plain cell reads as a bug.
+        if (!text.trim()) { tip.style.display = 'none'; return; }
         const head = text.split(':')[0], body = text.slice(text.indexOf(':') + 1).trim();
         tip.innerHTML = head && text.includes(':') ? `<b>${esc(head)}</b>: ${esc(body)}` : esc(text);
         tip.style.display = 'block';

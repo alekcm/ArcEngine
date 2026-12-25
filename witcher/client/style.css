@@ -182,7 +182,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #hand .card.sel:hover { transform: translateY(-40px) scale(1.6); }
 #mine { position: absolute; left: 10px; bottom: 10px; width: 290px; padding: 9px 11px; }
 #mine .r { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 13px; }
-#mine .elixirs { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+#mine .elixirs { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; align-items: flex-end; }
 #mine .el { display: inline-flex; align-items: center; gap: 4px; background: #1d3a33; border: 1px solid #2e6b5c; border-radius: 12px; padding: 2px 8px 2px 5px; font-size: 12px; }
 #mine .zones { display: flex; gap: 6px; margin-top: 7px; }
 
@@ -258,7 +258,9 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card.elixir .art, .card.skilltrophy .art { position: relative; flex: 1 1 0; height: auto; min-height: 30%; background-position: center top; }
 .card.elixir .art::after, .card.skilltrophy .art::after { background: linear-gradient(transparent 45%, #100d0b80 70%, #100d0be0 88%, #100d0b); inset: 0 0 -1px; }
 .card.elixir .name, .card.skilltrophy .name { position: relative; top: auto; left: auto; right: auto; flex: none; margin: -12px 7px 0; z-index: 1; text-shadow: 0 1px 3px #000; }
-.card.elixir .txt, .card.skilltrophy .txt { position: relative; top: auto; left: auto; right: auto; flex: 0 1 auto; min-height: 0; overflow: auto; margin: 3px 7px 7px; text-align: center; }
+/* Potion text is never scrolled: the card grows to fit it (its height is a minimum), and cards in a row share the bottom edge. */
+.card.elixir, .card.skilltrophy { height: auto; min-height: var(--ch); }
+.card.elixir .txt, .card.skilltrophy .txt { position: relative; top: auto; left: auto; right: auto; flex: 0 0 auto; min-height: 0; overflow: visible; margin: 3px 7px 7px; text-align: center; }
 .card.elixir .name { font-size: 10.5px; line-height: 1.08; }
 .card.elixir .txt { font-size: 8.5px; line-height: 1.15; }
 .card.elixir.small { --cw: 84px; --ch: 168px; }
@@ -395,19 +397,17 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #poker .side { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 14px 0; }
 #poker .side .who { width: auto; text-align: center; font-family: var(--serif); font-size: 16px; }
 #poker .side .who small { display: block; color: #cfe3c8; font-family: var(--font); font-size: 12.5px; margin-top: 2px; }
-#poker .dice { display: flex; gap: 14px; perspective: 700px; }
-.die { width: 58px; height: 58px; position: relative; transform-style: preserve-3d; transition: transform .9s cubic-bezier(.2, .8, .3, 1.05); cursor: default; }
+#poker .dice { display: flex; gap: 14px; }
+/* Flat dice: the same square face as the event dice, no cube and no 3D transform. */
+.die { width: 58px; height: 58px; position: relative; box-sizing: border-box; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 7px; border-radius: 10px; background: linear-gradient(145deg, #f7f0e1, #d9ccb1); border: 1px solid #a8987a; box-shadow: 0 4px 10px rgba(0,0,0,.5), inset 0 -3px 0 rgba(0,0,0,.18); cursor: default; }
 .die.pick { cursor: pointer; }
-.die .f { position: absolute; inset: 0; border-radius: 10px; background: linear-gradient(145deg, #f7f0e1, #d9ccb1); border: 1px solid #a8987a; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 7px; box-shadow: inset 0 0 8px #0003; backface-visibility: hidden; }
-.die.dark .f { background: linear-gradient(145deg, #7a4a2c, #4a2c16); border-color: #c9974a; }
-.die.dark .f i { background: #ffe9a8; }
-.die .f i { width: 10px; height: 10px; border-radius: 50%; background: #2a1a10; align-self: center; justify-self: center; visibility: hidden; }
-.die .f i.on { visibility: visible; }
-.die .f1 { transform: translateZ(29px); } .die .f6 { transform: rotateY(180deg) translateZ(29px); }
-.die .f2 { transform: rotateY(90deg) translateZ(29px); } .die .f5 { transform: rotateY(-90deg) translateZ(29px); }
-.die .f3 { transform: rotateX(-90deg) translateZ(29px); } .die .f4 { transform: rotateX(90deg) translateZ(29px); }
-.die.sel { filter: drop-shadow(0 0 8px #f1cf7a); }
-.die.sel::after { content: ''; position: absolute; left: 50%; bottom: -16px; width: 8px; height: 8px; border-radius: 50%; background: #f1cf7a; transform: translateX(-50%) translateZ(30px); }
+.die.dark { background: linear-gradient(145deg, #7a4a2c, #4a2c16); border-color: #c9974a; }
+.die.dark i { background: #ffe9a8; }
+.die i { width: 10px; height: 10px; border-radius: 50%; background: #2a1a10; align-self: center; justify-self: center; visibility: hidden; }
+.die i.on { visibility: visible; }
+.die.roll { animation: evroll .6s ease-out; }
+.die.sel { outline: 2px solid #f1cf7a; outline-offset: 3px; }
+.die.sel::after { content: ''; position: absolute; left: 50%; bottom: -14px; width: 8px; height: 8px; border-radius: 50%; background: #f1cf7a; transform: translateX(-50%); }
 #poker .res { text-align: center; font: 600 22px var(--serif); color: var(--gold2); min-height: 30px; }
 #poker .foot { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
 #poker .ranks { margin-top: 10px; }
@@ -433,6 +433,8 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #viewer.deck-viewer .box { pointer-events: auto; width: min(420px, 30vw); max-width: 420px; max-height: calc(100vh - 72px); }
 /* Player sheets and legendary cards get enough viewport to read their printed text. */
 #viewer.player-viewer { z-index: 84; }
+/* The ruin token just taken sits above the other windows, potion and hand included. */
+#viewer.ruin-viewer { z-index: 140; }
 #viewer.player-viewer .box { width: min(1700px, 98vw); max-width: 1700px; max-height: 96vh; }
 #viewer.player-viewer .player-card-list .card.small { --cw: 130px; --ch: 190px; }
 #viewer.player-viewer .player-card-list .card.small .name { top: 43%; font-size: 11px; line-height: 1.08; }
@@ -681,6 +683,10 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 /* Phase III purchase pinned to the top (in place of the centre modal): compact cards, the map
    stays visible in the middle, the hand at the bottom. The bar never moves when the own-deck
    drawer opens on the right — it simply sits under it until the drawer closes. */
+/* Bomb choice: the card itself is the button. */
+#modal .bomb-pick { cursor: pointer; border-radius: 12px; transition: transform .15s, filter .15s; }
+#modal .bomb-pick:hover { transform: translateY(-4px); filter: brightness(1.12); }
+#modal .bomb-pick.dis { cursor: not-allowed; opacity: .45; filter: grayscale(.6); }
 #modal.rowpick { background: transparent; pointer-events: none; align-items: flex-start; padding-top: 52px; }
 #modal.rowpick .box { pointer-events: auto; width: min(1060px, 96vw); min-width: 0; max-width: 96vw; max-height: 48vh; overflow: visible; padding: 8px 12px 6px; background: #17130fe8; }
 #modal.rowpick h2 { font-size: 16px; margin: 0; }
@@ -817,6 +823,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #viewer .player-card-list .card.small .name { font-size: 8px; }
 #viewer .player-card-list .card.small .txt { font-size: 7px; left: 4px; right: 4px; }
 #viewer .player-inline-cards .card.small { --cw: 72px; --ch: 104px; }
+#viewer .player-inline-cards .card.elixir { --cw: 112px; --ch: 210px; }
 #viewer .player-actions { margin-top: 2px; padding: 7px 9px; border: 1px solid #657b79; border-radius: 8px; background: #152526; }
 #viewer .player-actions > b { color: var(--gold); font-size: 13px; }
 #viewer .player-actions > div { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }

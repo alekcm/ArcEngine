@@ -437,8 +437,13 @@ function onMessage(sock, m) {
             if (!isHost(sock) || room.phase !== 'lobby') return;
             room.seats = room.seats.filter(s => s.socket || s.bot);
             if (!room.seats.length) return;
-            room.settings.exp = normalizeLobbyExp(room.settings.exp, room.settings.mode);
-            if (room.settings.mode === 'mmr') {
+            // Solo is always the custom game: the MMR choice exists only for a table of several
+            // players. A lone seat starts with the remembered house rules, never MMR's all-on set.
+            const solo = room.seats.length === 1;
+            const startMode = solo ? 'custom' : room.settings.mode;
+            const startRules = solo && room.settings.mode === 'mmr' ? normalizeRules('custom', room.customRules || {}).rules : room.settings.rules;
+            room.settings.exp = normalizeLobbyExp(room.settings.exp, startMode);
+            if (startMode === 'mmr') {
                 room.settings.randomFirst = true;
                 room.settings.exp = normalizeLobbyExp(room.settings.exp, 'mmr');
             }
@@ -453,7 +458,7 @@ function onMessage(sock, m) {
                 const idx = seatOf(c);
                 c.send({ t: 'welcome', token: idx >= 0 ? room.seats[idx].token : null, seat: idx, build: BUILD });
             }
-            room.state = createGame({ seed, players: room.seats.map(s => ({ name: s.name, school: s.school, bot: s.bot })), mode: room.settings.mode, rules: room.settings.rules, exp: room.settings.exp, balance: room.settings.balance });
+            room.state = createGame({ seed, players: room.seats.map(s => ({ name: s.name, school: s.school, bot: s.bot })), mode: startMode, rules: startRules, exp: room.settings.exp, balance: room.settings.balance });
             room.phase = 'playing'; room.undo = []; room.plans.clear();
             console.log('Game started:', room.seats.map(s => s.name + '/' + s.school).join(', '));
             broadcastLobby(); broadcastState(); scheduleBots();

@@ -7,7 +7,7 @@ import { Store } from './store.js';
 import { Board } from './board.js';
 import { loadArtIndex, esc } from './cards.js';
 import { renderLobby, closeLobbyPreview } from './lobby.js';
-import { renderHud, renderChat, startMove, confirmMove, cancelMove, mapTip, phase2, doLocAction, renderRow, openHelp, openPlayer, openMonsterCard } from './hud.js';
+import { showRuinWindow, renderHud, renderChat, startMove, confirmMove, cancelMove, mapTip, phase2, doLocAction, renderRow, openHelp, openPlayer, openMonsterCard } from './hud.js';
 import { renderPrompt, promptKey, initZoom } from './prompt.js';
 import { renderFight, fightKey, fightEvents, fightStarted } from './fight.js';
 import { renderPoker, pokerKey } from './poker.js';
@@ -230,7 +230,7 @@ function feedback(events, prev) {
             // «Легендарная охота»
             case 'legendCard': sfx('roar', 0.05); toast(`Легендарный монстр: ${e.pts} очк. перемещения`, 'info'); break;
             case 'legendMove': if (board && prev) board.focus(e.to, 9); break;
-            case 'ruin': sfx('card'); if (e.seat === S.you) banner('Жетон руин', (RUIN[e.id] || {}).text || '', 2200); else toast(`${v.players[e.seat].name} получает жетон руин`, 'info'); break;
+            case 'ruin': sfx('card'); if (e.seat === S.you) showRuinWindow(e.id); else toast(`${v.players[e.seat].name} получает жетон руин`, 'info'); break;
             case 'lost': sfx('lose'); break;
             case 'mutagen': sfx('elixir'); if (MUTAGEN[e.id]) toast(`${v.players[e.seat].name}: ${mutagenName(v, v.players[e.seat], e.id)}`, 'info'); break;
         }

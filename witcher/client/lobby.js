@@ -27,7 +27,10 @@ export function renderLobby() {
     if (!L || L.phase !== 'lobby') { el.classList.add('hidden'); return; }
     el.classList.remove('hidden');
     const mySeat = L.seats[S.you];
-    const mode = L.settings.mode || 'custom';
+    // Solo is always the custom game: the MMR choice does not exist for one player (the server
+    // starts solo rooms in custom mode too).
+    const solo = L.seats.length === 1;
+    const mode = solo ? 'custom' : (L.settings.mode || 'custom');
     const isHost = mySeat && mySeat.host;
     const mySchool = mySeat ? mySeat.school : 'wolf';
     const taken = new Set(L.seats.filter((s, i) => i !== S.you).map(s => s.school));
@@ -53,7 +56,6 @@ export function renderLobby() {
         return `<select class="bsel" data-botschool="${s.id}" aria-label="Школа бота">${opts}</select>`;
     };
     const seats = L.seats.map(s => `<div class="seat" style="--sc:${SCHOOLS[s.school].color}"><span class="dot"></span><span class="nm">${s.bot ? icon('bot') + ' ' : ''}${esc(s.name)}</span><span class="tag ${s.host ? 'host' : ''}">${s.host ? 'хозяин' : s.bot ? 'бот' : s.online ? 'в сети' : 'не в сети'} · ${esc(SCHOOLS[s.school].name)}</span>${isHost && s.bot ? botSchoolSel(s) : ''}${isHost && s.id !== S.you ? btn({ label: '', icon: icon('close'), small: true, data: `data-kick="${s.id}"` }) : ''}</div>`).join('');
-    const solo = L.seats.length === 1;
     const prevActive = document.activeElement && document.activeElement.id;
     const scrollTop = el.querySelector('.lobby-box')?.scrollTop || 0;
     el.innerHTML = `<div class="lobby-box">
@@ -69,7 +71,7 @@ export function renderLobby() {
             <h3>Партия</h3>
             <div style="color:var(--dim);font-size:13px;margin-bottom:8px">${legendOpts(L.settings.exp) ? (solo ? 'Одиночная «Легендарная охота»: победите легендарного монстра, пока не кончились карты его перемещения.' : `${L.seats.length} игрока(ов): цель — победить легендарного монстра.`) : solo ? 'Одиночная игра (по правилам соло: 3 монстра I–III, победа — убить всех и получить трофей навыка).' : `${L.seats.length} игрока(ов): цель — 4 трофея.`}</div>
             ${balanceHtml(L, isHost)}
-            ${modeHtml(L, isHost)}
+            ${modeHtml(L, isHost, solo)}
             ${isHost ? `<label class="check ${mode === 'mmr' ? 'locked' : ''}" data-tip="${mode === 'mmr' ? 'Первый игрок определяется случайно в MMR' : ''}"><input type="checkbox" id="lRandom" ${mode === 'mmr' || L.settings.randomFirst ? 'checked' : ''} ${mode === 'mmr' ? 'disabled' : ''}> Случайный первый игрок</label>
 ` : '<div style="color:var(--dim)">Настройки выбирает хозяин стола.</div>'}
             <h3>Дополнения</h3>
@@ -92,9 +94,12 @@ export function renderLobby() {
     if (prevActive === 'lName') { nameIn.focus(); nameIn.setSelectionRange(nameIn.value.length, nameIn.value.length); }
     for (const b of el.querySelectorAll('[data-school-info]')) b.onclick = (e) => {
         e.stopPropagation();
-        const sc = SCHOOLS[b.dataset.schoolInfo];
-        openViewer(`${sc.hero} — ${sc.school}`, schoolInfoHtml(b.dataset.schoolInfo, { balance: L.settings.balance || 'classic' }));
+        openSchoolInfo(b.dataset.schoolInfo);
     };
+    // The school sheet shows balance-dependent hints: while it is open, every lobby update
+    // (the balance switch above all) re-typesets it with the current settings.
+    const viewer = $('viewer');
+    if (!viewer.classList.contains('hidden') && viewer.classList.contains('school-viewer') && viewer.dataset.school) openSchoolInfo(viewer.dataset.school);
     for (const c of el.querySelectorAll('.school')) c.onclick = () => {
         if (c.classList.contains('taken')) return;
         const previousName = S.name;
@@ -112,6 +117,7 @@ export function renderLobby() {
     on('lTutorial', 'onclick', () => send({ t: 'tutorialStart' }));
     for (const b of el.querySelectorAll('[data-mode]')) b.onclick = () => { if (isHost) send({ t: 'lobby', settings: { mode: b.dataset.mode } }); };
     for (const b of el.querySelectorAll('[data-balance]')) b.onclick = () => { if (isHost) send({ t: 'lobby', settings: { balance: b.dataset.balance } }); };
+    for (const b of el.querySelectorAll('[data-balance-help]')) b.onclick = openBalanceHelp;
     for (const c of el.querySelectorAll('[data-exp]')) c.onchange = () => {
         let exp = [...el.querySelectorAll('[data-exp]:checked')].map(x => x.dataset.exp);
         // «Легендарная охота»: the monster / difficulty selects stay while the expansion is on.
@@ -180,17 +186,40 @@ function magesParts(L, isHost) {
     </div>`;
 }
 
-/** Balance choice: the printed rules or the alternative balance (a separate setting, not a house rule). */
-function balanceHtml(L, isHost) {
-    const active = L.settings.balance || 'classic';
-    return `<h3>Баланс</h3><div class="modes">${Object.entries(BALANCES).map(([id, b]) => `<button class="mode ${active === id ? 'on' : ''}" data-balance="${id}" ${isHost ? '' : 'disabled'} data-tip="${esc(b.text)}"><b>${esc(b.name)}</b><small>${esc(b.text)}</small></button>`).join('')}</div>`;
+/** The school sheet, opened from a school's «?»: the current balance decides its hints. */
+function openSchoolInfo(k) {
+    const L = S.lobby;
+    const sc = SCHOOLS[k];
+    openViewer(`${sc.hero} — ${sc.school}`, schoolInfoHtml(k, { balance: (L && L.settings.balance) || 'classic' }), 'school-viewer');
+    $('viewer').dataset.school = k;
 }
 
-/** Game creation mode: «Кастомная игра» (house rules toggled freely) or «Игра на MMR» (all on). */
-function modeHtml(L, isHost) {
-    const mode = L.settings.mode || 'custom';
+/** Balance choice: the printed rules or the alternative balance (a separate setting, not a house rule).
+ *  The huge description lives behind the «?» window — the row itself stays compact. */
+function balanceHtml(L, isHost) {
+    const active = L.settings.balance || 'classic';
+    const tabs = Object.entries(BALANCES).map(([id, b]) => `<button class="mode ${active === id ? 'on' : ''}" data-balance="${id}" ${isHost ? '' : 'disabled'}><b>${esc(b.name)}</b></button>`).join('');
+    return `<h3>Баланс</h3><div class="modes">${tabs}<button class="mode balance-help" data-balance-help type="button" ${isHost ? '' : 'disabled'} aria-label="Что меняет альтернативный баланс" data-tip="Что меняет альтернативный баланс"><b>?</b></button></div>`;
+}
+
+/** What the alternative balance changes: skills and levels, potions through alchemy, Dagon. */
+function openBalanceHelp() {
+    openViewer('Что меняет альтернативный баланс', `<div class="balance-help">
+        <h4>Прокачка навыков и уровни</h4>
+        <p>«Сражение»: в начале битвы добирает руку до 0/0/1/2/3/3 карт по уровню навыка (I–V), а в конце хода битвы даёт добор по уровню персонажа. Рост «Защиты» даёт карту в сброс. Рост «Алхимии» даёт рецепт зелья и 2 мутагена из 5. Вместо карт при получении уровня — добор в конце хода битвы по уровню персонажа.</p>
+        <h4>Прокачка зелий через алхимию</h4>
+        <p>В городах со зельем — выбор зелья из 3 случайных. После битвы использованные эликсиры возвращает навык «Алхимия»: I уровень — 1 эликсир за 2 золота, II — 1 за 1 золото, III — до 2, каждый за 1 золото, IV — до 2: первый бесплатно, второй за 1 золото; трофей навыка — до 4 бесплатно. Взятие бомбы — выбор из 3 случайных.</p>
+        <h4>Легендарная охота</h4>
+        <p>Трофей Дагона считается за 2 трофея.</p>
+    </div>`, 'balance-viewer');
+}
+
+/** Game creation mode: «Кастомная игра» (house rules toggled freely) or «Игра на MMR» (all on).
+ *  Solo hides the choice entirely — one player is always the custom game. */
+function modeHtml(L, isHost, solo = false) {
+    const mode = solo ? 'custom' : (L.settings.mode || 'custom');
     const rules = L.settings.rules || {};
-    const tabs = Object.entries(GAME_MODES).map(([id, m]) => `<button class="mode ${mode === id ? 'on' : ''}" data-mode="${id}" ${isHost ? '' : 'disabled'} data-tip="${esc(m.text)}"><b>${esc(m.name)}</b><small>${esc(m.text)}</small></button>`).join('');
+    const tabs = solo ? '' : Object.entries(GAME_MODES).map(([id, m]) => `<button class="mode ${mode === id ? 'on' : ''}" data-mode="${id}" ${isHost ? '' : 'disabled'} data-tip="${esc(m.text)}"><b>${esc(m.name)}</b><small>${esc(m.text)}</small></button>`).join('');
     const alt = (L.settings.balance || 'classic') === 'alt';
     const list = HOUSE_RULES.map(r => {
         const locked = !isHost || mode === 'mmr' || false;
@@ -198,6 +227,6 @@ function modeHtml(L, isHost) {
         const on = !!rules[r.id] && !false;
         return `<label class="check rule ${locked ? 'locked' : ''}" data-tip="${esc(why)}"><input type="checkbox" data-rule="${r.id}" ${on ? 'checked' : ''} ${locked ? 'disabled' : ''}><span><b>${esc(r.name)}</b> — ${esc(r.text)}${r.needsText ? `<em>${esc(r.needsText)}</em>` : ''}</span></label>`;
     }).join('');
-    return `<div class="modes">${tabs}</div><div class="rules">${list}</div>`;
+    return `${tabs ? `<div class="modes">${tabs}</div>` : '<div style="color:var(--dim);font-size:12px;margin-bottom:6px">Одиночная игра идёт в кастомном режиме.</div>'}<div class="rules">${list}</div>`;
 }
 export function closeLobbyPreview() { if (preview) { preview.engine.stopRenderLoop(); } }

@@ -1,4 +1,4 @@
-// Dice poker table: 3D CSS dice, reroll selection, result. Rolls come from the server RNG; the
+// Dice poker table: flat dice (like the event dice), reroll selection, result. Rolls come from the server RNG; the
 // client only animates towards the faces it receives. The dice DOM is built once per round and
 // only their transforms are updated in place, so a reroll really spins the cube to the new
 // face and picking a die never rebuilds (or collapses) it.
@@ -8,11 +8,9 @@ import { pokerValue, POKER_NAMES, POKER_EXAMPLES, SOLO_POKER } from '/shared/eng
 import { sfx } from './sound.js';
 
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-const FACE_ROT = { 1: [0, 0], 6: [0, 180], 2: [0, -90], 5: [0, 90], 3: [90, 0], 4: [-90, 0] };
 let closedKey = null, sel = [];
 let diceKey = null;
 let lastDice = { a: null, b: null };
-const spins = { a: [0, 0, 0, 0, 0], b: [0, 0, 0, 0, 0] };
 const diceEls = { a: [], b: [] };   // built once per round; only transforms are touched after
 // Collapsed window (only while I wait inside my own poker), plus per-round flags: the result
 // was already toasted. Keyed off done-transitions, not off the log: the result log line would
@@ -34,18 +32,16 @@ export function myPokerResultOpen(v) {
     const pk = v && v.poker;
     return !!(pk && pk.done && pk.seat === S.you && closedKey !== pokerStateKey(v, pk));
 }
-/** One face of a die (all six are built once; the cube rotation picks the visible one). */
-function faceEl(n) {
-    const f = document.createElement('div');
-    f.className = 'f f' + n;
-    f.innerHTML = Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'on' : ''}"></i>`).join('');
-    return f;
+/** A flat die: one square with its pips, drawn like the event dice (no 3D cube). */
+function setFace(d, n) {
+    d.dataset.v = String(n);
+    d.innerHTML = Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'on' : ''}"></i>`).join('');
 }
 function buildDie(side, i, dark) {
     const d = document.createElement('div');
     d.className = 'die' + (dark ? ' dark' : '');
     d.dataset.i = i;
-    for (let n = 1; n <= 6; n++) d.appendChild(faceEl(n));
+    setFace(d, 1);
     d.addEventListener('click', () => {
         if (!d.classList.contains('pick')) return;
         const idx = Number(d.dataset.i);
@@ -78,11 +74,11 @@ function syncDice(side, values, pickable, events) {
         if (d.parentNode !== host) host.appendChild(d);
         d.classList.toggle('pick', !!pickable);
         const changed = !prev || prev[i] !== val || events.some(e => e.k === 'pokerRoll' || (e.k === 'pokerReroll' && e.who === side && Array.isArray(e.idx) && e.idx.includes(i)));
-        if (changed) spins[side][i] += 1;
-        const [rx, ry] = FACE_ROT[val];
-        const s = spins[side][i];
-        const next = `rotateX(${rx + s * 360}deg) rotateY(${ry + s * 720}deg)`;
-        if (d.style.transform !== next) d.style.transform = next;
+        // A new value (or a roll covering this die) shows the new face and replays the roll pop.
+        if (changed || Number(d.dataset.v) !== val) {
+            setFace(d, val);
+            d.classList.remove('roll'); void d.offsetWidth; d.classList.add('roll');
+        }
         d.classList.toggle('sel', sel.includes(i));
     }
     lastDice[side] = values.slice();
@@ -140,7 +136,6 @@ export function renderPoker(events = []) {
     }
     if (diceKey !== key) { // a new round: rebuild the dice from scratch
         diceKey = key;
-        spins.a.fill(0); spins.b.fill(0);
         lastDice = { a: null, b: null };
         diceEls.a = []; diceEls.b = [];
         sel = [];

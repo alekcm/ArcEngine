@@ -51,18 +51,24 @@ export function renderPrompt() {
     if (pr.kind === 'choice') {
         const opts = pr.options.map((o, i) => {
             let extra = '';
-            if (pr.ui === 'row' && v.row[Number(o.id)]) extra = actionCard(v.row[Number(o.id)], { small: true, cost: Math.max(0, CARDS[v.row[Number(o.id)]].cost + ROW_MODS[Number(o.id)]) });
+            if (pr.ui === 'row' && v.row[Number(o.id)]) extra = actionCard(v.row[Number(o.id)], { small: true, cost: Math.max(0, CARDS[v.row[Number(o.id)]].cost + ROW_MODS[Number(o.id)]), rowTip: true });
             if (pr.ui === 'bombType') extra = bombCard(o.id, { cls: 'big' });
             const ic = o.id === 'strike' ? icon('strike') : o.id === 'bite' ? icon('bite') : '';
-            return pr.ui === 'row' || pr.ui === 'bombType'
+            // A bomb is picked by clicking the card itself (no name button under it).
+            if (pr.ui === 'bombType') return `<div class="bomb-pick ${o.disabled ? 'dis' : ''}" data-c="${esc(o.id)}" data-tip="${esc(o.disabled ? (o.hint || 'Недоступно') : o.label)}">${extra}</div>`;
+            return pr.ui === 'row'
                 ? `<div style="display:flex;flex-direction:column;gap:6px;align-items:center">${extra}${btn({ label: esc(o.label), why: o.disabled ? (o.hint || 'Недоступно') : null, data: `data-c="${esc(o.id)}"`, small: true, key: String(i + 1) })}</div>`
                 : btn({ label: esc(o.label), icon: ic, why: o.disabled ? (o.hint || 'Недоступно') : null, data: `data-c="${esc(o.id)}"`, key: String(i + 1) });
         }).join('');
+        // "Эликсир или бомба": below the choice, the player's current elixirs and bombs as full cards.
+        const owner = pr.ui === 'bombOffer' && pr.seat === S.you ? v.players?.find(p => p.seat === pr.seat) : null;
+        const ownStock = owner && ((owner.elixirs || []).length || (owner.bombs || []).length)
+            ? `<h3 style="margin:10px 0 4px;font-size:14px">Сейчас у вас</h3><div class="cards">${(owner.elixirs || []).map(id => elixirCard(id, { owner, cls: 'big' })).join('')}${(owner.bombs || []).map(id => bombCard(id, { cls: 'big' })).join('')}</div>` : '';
         const revealed = v.fight && v.fight.lastAttack && v.fight.lastAttack.type === null ? attackCard(v.fight.lastAttack.id) : '';
         const fightMon = v.fight && pr.ui === 'attack' ? `<div style="display:flex;justify-content:center;gap:14px;margin-bottom:10px">${monsterCard(v.fight.mon, {})}${revealed}</div>`
             : pr.ui === 'bomb' && pr.card ? `<div style="display:flex;justify-content:center;gap:14px;margin-bottom:10px">${bombCard(pr.card, { cls: 'big' })}${v.fight ? monsterCard(v.fight.mon, {}) : ''}</div>` : '';
         el.innerHTML = `<div class="box"><h2>${esc(pr.title || 'Выбор')}</h2>${pr.text ? `<p>${esc(pr.text)}</p>` : ''}${fightMon}
-            <div class="${pr.ui === 'row' || pr.ui === 'bombType' ? 'cards' : 'opts'}">${opts}</div>
+            <div class="${pr.ui === 'row' || pr.ui === 'bombType' ? 'cards' : 'opts'}">${opts}</div>${ownStock}
             <div class="foot">${S.view?.fight ? btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') }) : ''}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div>`;
         const deckB = $('pDeck'); if (deckB) deckB.onclick = () => openMyDeck();
         const foldB = $('pFold'); if (foldB) foldB.onclick = () => { S.ui.folded = true; renderPrompt(); };
@@ -172,7 +178,7 @@ function renderRow(el, pr) {
         if (!id) return '';
         const cost = o.cost != null ? o.cost : Math.max(0, CARDS[id].cost + ROW_MODS[slot]);
         return `<div class="buyslot ${o.disabled ? 'dis' : ''}" data-c="${esc(o.id)}" ${o.disabled ? `data-tip="${esc(o.hint || 'Недоступно')}"` : ''}>
-            ${actionCard(id, { cls: 'buy ' + (o.disabled ? 'no' : 'pick'), cost })}
+            ${actionCard(id, { cls: 'buy ' + (o.disabled ? 'no' : 'pick'), cost, rowTip: true })}
             <div class="buycap">${o.disabled ? esc(o.hint || 'Недоступно') : o.burn ? 'убрать из игры 1 карту' : ''}</div></div>`;
     }).join('');
     el.innerHTML = `<div class="box rowbox"><h2>${esc(pr.title || 'Выбор')}</h2>${pr.text ? `<p>${esc(pr.text)}</p>` : ''}
@@ -200,24 +206,40 @@ export function initZoom() {
         if (c === cur) return;
         reset();
         if (!c) return;
+        // Neutralize the hover lift BEFORE measuring: `.altzoom` without `--zt` replaces the
+        // `:hover` transform with none, but its transition would still report the inflated rect
+        // mid-flight — the zoom used to be computed from the hover-scaled card, so Alt on an
+        // already-hovered hand card barely grew it at all.
+        c.style.transition = 'none';
+        c.classList.add('altzoom');
         const r = c.getBoundingClientRect();
         const s = Math.min(TARGET_H / r.height, (innerHeight - 16) / r.height, (innerWidth - 16) / r.width);
-        if (s < 1.08) return;
+        if (s < 1.08) { c.classList.remove('altzoom'); c.style.removeProperty('transition'); return; }
         const w = r.width * s, h = r.height * s;
         const L = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
         const T = Math.max(8, Math.min(innerHeight - h - 8, r.top + r.height / 2 - h / 2));
         // The origin is the card's own top-left corner: translate by the offset of the new box.
         c.style.setProperty('--zt', `translate(${(L - r.left).toFixed(1)}px, ${(T - r.top).toFixed(1)}px) scale(${s.toFixed(3)})`);
+        c.style.removeProperty('transition');   // the zoom itself eases in through .altzoom's transition
         for (let e = c.parentElement; e && e !== document.body; e = e.parentElement) {
             const st = getComputedStyle(e);
             if (st.overflow !== 'visible' || st.overflowX !== 'visible' || st.overflowY !== 'visible') { e.classList.add('zoomhost'); hosts.push(e); }
         }
-        c.classList.add('altzoom');
         cur = c;
     };
     document.addEventListener('pointermove', (e) => { pointer = [e.clientX, e.clientY]; over = e.target; if (e.altKey) show(true); });
     document.addEventListener('mouseover', (e) => { if (cur && cur.contains(e.target)) return; over = e.target; show(e.altKey); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Alt') { e.preventDefault(); if (pointer && !cur) over = document.elementFromPoint(...pointer) || over; show(true); } });
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Alt') return;
+        e.preventDefault();
+        // Alt pressed while already hovering: trust the hit only when it is a card — a stray
+        // overlay under the pointer must not cancel the card the pointer is really over.
+        if (pointer && !cur) {
+            const hit = document.elementFromPoint(...pointer);
+            if (hit && hit.closest?.('.card, .evcard, .ruin')) over = hit;
+        }
+        show(true);
+    });
     document.addEventListener('keyup', (e) => { if (e.key === 'Alt') { e.preventDefault(); show(false); } });
     window.addEventListener('blur', () => show(false));
     // Suppress native browser tooltips on card faces; the card remains clickable for its full view.
@@ -240,9 +262,18 @@ function renderEvent(el, pr) {
     // House rule «Открытые последствия»: both outcomes are printed before the choice.
     // Only the bold effects are opened; flavour text stays covered until it is picked.
     const open = !!(S.view.rules && S.view.rules.openEvents);
-    const card = eventCard(pr.card, { stage: choose ? (open ? 'open' : 'choose') : pr.stage === 'outcome' ? 'outcome' : 'full', pick: pr.pick, dice: pr.sum != null ? pr.sum : pr.dice, choose, open, mage: isMage(S.view.players[pr.seat]) });
+    // Skellige voyage before the roll: no card is drawn yet, the window shows the two sea outcomes.
+    const seaFirst = pr.stage === 'searoll';
+    const card = seaFirst
+        ? '<div class="evcard small" style="display:flex;align-items:center;justify-content:center;width:200px;min-height:280px;border-radius:10px;background:#1d2a33;color:#d8ccb7;text-align:center;padding:14px;font-family:var(--serif)">Карта исследования Скеллиге ещё не открыта</div>'
+        : eventCard(pr.card, { stage: choose ? (open ? 'open' : 'choose') : pr.stage === 'outcome' ? 'outcome' : 'full', pick: pr.pick, dice: pr.sum != null ? pr.sum : pr.dice, choose, open, mage: isMage(S.view.players[pr.seat]) });
     const opts = pr.options.map((o, i) => btn({ label: esc(o.label), why: o.disabled ? (o.hint || 'Недоступно') : null, data: `data-c="${esc(o.id)}"`, key: String(i + 1), primary: !choose && i === 0 })).join('');
-    const sub = pr.stage === 'outcome' ? `<p class="eff" style="color:var(--gold2)">${esc(pr.effect || '')}</p>`
+    const dieLine = pr.rollKind === 'sea' && pr.dice != null
+        ? `<div style="display:flex;align-items:center;gap:12px"><span class="evdie" role="img" aria-label="куб ${pr.dice}">${Array.from({ length: 9 }, (_, i) => `<i class="${EV_PIPS[pr.dice]?.includes(i) ? 'on' : ''}"></i>`).join('')}</span><span style="color:var(--dim)">Скеллиге: результат сравнивается с делением Дагона на шкале</span></div>`
+        : '';
+    const sub = seaFirst ? `<p style="white-space:pre-line">${esc(pr.text || '')}</p>`
+        : pr.stage === 'outcome' ? `<p class="eff" style="color:var(--gold2)">${esc(pr.effect || '')}</p>`
+        : dieLine ? dieLine
         : pr.stage === 'roll' ? `<div style="display:flex;align-items:center;gap:12px"><span class="evdie" role="img" aria-label="куб ${pr.dice}">${Array.from({ length: 9 }, (_, i) => `<i class="${EV_PIPS[pr.dice]?.includes(i) ? 'on' : ''}"></i>`).join('')}</span>${pr.rollKind === 'sea' ? '<span style="color:var(--dim)">Скеллиге: результат сравнивается с делением Дагона на шкале</span>' : ''}</div>`
         : choose ? `<p style="color:var(--dim)">Выберите вариант: щёлкните строку на карте или кнопку.${open ? ' Эффекты последствий открыты (правило стола), описание — после выбора.' : ''}</p>` : '';
     // «Продолжение истории» по квесту: предыдущая карта цепочки (та, что выдала квест)

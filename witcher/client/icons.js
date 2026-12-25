@@ -1,7 +1,9 @@
 // Vector icons (inline SVG, 24×24 viewBox). No emoji anywhere: they render as empty boxes on
 // some systems. icon(name, cls) returns markup; colour follows currentColor unless fixed.
+// One sword, hilt at the bottom-left, tip at the top-right; the combat icon is a pair of these.
+const SWORD = '<path d="M19.5 2.5 21.5 4.5 10 16l-1.5-.5L8 15l-.5-1.5Z" fill="currentColor"/><path d="m5 13.5 5.5 5.5-1.5 1.5-1.8-1.8L4.6 21.3 2.7 19.4l2.6-2.6-1.8-1.8Z" fill="currentColor"/>';
 const P = {
-    sword: '<path d="M19.5 2.5 21.5 4.5 10 16l-1.5-.5L8 15l-.5-1.5Z" fill="currentColor"/><path d="m5 13.5 5.5 5.5-1.5 1.5-1.8-1.8L4.6 21.3 2.7 19.4l2.6-2.6-1.8-1.8Z" fill="currentColor"/>',
+    sword: SWORD,
     shield: '<path d="M12 2 20 5v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5Z" fill="currentColor"/><path d="M12 5.2 17 7v4c0 3.3-2 6.3-5 7.7Z" fill="#fff" opacity=".22"/>',
     barrier: '<path d="M12 2.5 20 7v10L12 21.5 4 17V7Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8l3.6 6.2H8.4Z" fill="currentColor"/>',
     draw: '<rect x="4" y="4" width="11" height="15" rx="2" fill="currentColor" opacity=".55"/><rect x="9" y="6" width="11" height="15" rx="2" fill="currentColor"/><path d="M14.5 10v7M11 13.5h7" stroke="#111" stroke-width="2"/>',
@@ -16,7 +18,8 @@ const P = {
     water: '<path d="M2 9c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0M2 14c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0M2 19c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5 0" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
     // The wildcard terrain, as on the printed badge: a wave, a fir and a mountain in one disc.
     joker: '<circle cx="12" cy="12" r="10.6" fill="#2b2a2e"/><path d="M1.9 9.2C3.4 5 6.4 2.4 10 1.7v19.2C5.6 20 2.3 16.6 1.6 12Z" fill="#3f8fc4"/><path d="M3.2 13c.4-3 2.6-5 5-4.6 1.6.3 1.7 2.2.3 2.6.2-.9-.7-1.5-1.6-1-1.3.8-1 3.4 1.4 4.4-2.6.8-4.6.2-5.1-1.4Z" fill="#e8f6ff"/><path d="M14 1.7c4.7.9 8.4 5 8.6 10.1L19 18.6 14 21Z" fill="#8d939d"/><path d="m13.6 12.2 4-5.6 4.3 6-2-.9-1.2 1.5-1.4-2-1.3 1.6Z" fill="#f2f4f6"/><path d="M12 2.6 8.6 9.2h1.7l-3 5.4h2l-2.6 5h4v2.9h2.6v-2.9h4l-2.6-5h2l-3-5.4h1.7Z" fill="#5fae46" stroke="#1c2a18" stroke-width=".8" stroke-linejoin="round"/><circle cx="12" cy="12" r="10.6" fill="none" stroke="#d8cfbc" stroke-width="1.3"/>',
-    combat: '<path d="m4 4 9 9-1.6 1.6L2.5 5.6V4Zm16 0v1.6l-8.9 9L9.5 13l9-9Z" fill="currentColor"/><path d="m5 15 4 4-1.4 1.4-1.3-1.3-2 2-1.4-1.4 2-2-1.3-1.3Zm14 0 1.4 1.4-1.3 1.3 2 2-1.4 1.4-2-2-1.3 1.3L15 19Z" fill="currentColor"/>',
+    // Two crossed swords — the combat skill reads as an «X», never as a letter.
+    combat: `<g transform="rotate(-6 12 12)">${SWORD}</g><g transform="translate(24 0) scale(-1 1) rotate(-6 12 12)">${SWORD}</g>`,
     defense: '<path d="M12 2 20 5v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 6v12M7.5 10.5h9" stroke="currentColor" stroke-width="2"/>',
     alchemy: '<path d="M9.5 2.5h5M10.5 2.5v6L5 18.5A2 2 0 0 0 6.8 21.5h10.4a2 2 0 0 0 1.8-3L13.5 8.5v-6" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M7.3 15h9.4l2 3.6a1 1 0 0 1-.9 1.4H6.2a1 1 0 0 1-.9-1.4Z" fill="currentColor"/>',
     spec: '<path d="m12 2 2.6 6.4 6.9.5-5.3 4.4 1.7 6.7L12 16.3 6.1 20l1.7-6.7L2.5 8.9l6.9-.5Z" fill="currentColor"/>',

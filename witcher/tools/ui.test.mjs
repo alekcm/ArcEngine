@@ -58,7 +58,8 @@ test('ui: личные жетоны целей — только свои (пол
 
 test('ui: панель монстров открывает карточку до фокуса камеры; Board.focusCity/focusDagonTrack существуют', () => {
     const board = read('board.js');
-    assert.match(board, /focusCity\(loc, radius = 7\.5\) \{ this\.focus\(loc, radius\); \}/, 'Board.focusCity определён (раньше панель звала несуществующий метод — клик падал исключением до открытия карточки)');
+    assert.match(board, /focusCity\(loc, radius = 7\.5\) \{/, 'Board.focusCity определён (раньше панель звала несуществующий метод — клик падал исключением до открытия карточки)');
+    assert.match(board, /focusCity[\s\S]{0,400}cityHitWorld\(loc\)/, 'камера летит в центр города, а не в угол пина');
     assert.match(board, /focusDagonTrack\(track, radius = 7\.5\)/, 'Board.focusDagonTrack определён');
     assert.match(board, /specDecal\(mk\.loc, mk\.mage\)/, 'иконка способности чародея ставится в клетку школы');
     const hud = read('hud.js');

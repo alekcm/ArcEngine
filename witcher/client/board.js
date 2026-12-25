@@ -18,7 +18,8 @@ const PINS = {
     14: [4361, 2500], 15: [5347, 2382], 16: [3898, 2919], 17: [4674, 2857], 18: [5293, 2937], 19: [2659, 1873], 20: [2487, 2220], 21: [2706, 2777],
     // «Скеллиге»: the Dagon location (the top circle of his track) and the islands of the event
     // cards, laid on the table to the left of the Skellige strip.
-    30: [2232, 430], 31: [1840, 1250], 32: [1840, 1650], 33: [1840, 2050], 34: [1840, 2450], 35: [1840, 2850],
+    // The event islands sit in a column at the top-left of the map (2D map-art placement).
+    30: [2232, 430], 31: [2322, 624], 32: [2322, 921], 33: [2322, 1217], 34: [2322, 1514], 35: [2322, 1811],
 };
 /** Locations whose name banner is printed to the right of the badge (elsewhere it is to the left). */
 const BANNER_RIGHT = new Set([0, 1, 5, 6, 9, 12, 13]);
@@ -26,6 +27,8 @@ const BANNER_RIGHT = new Set([0, 1, 5, 6, 9, 12, 13]);
 const DAGON_TRACK = [[2035, 1300], [2035, 1100], [2035, 905], [2035, 715], [2232, 430]];
 const pxWorld = ([x, y]) => new BABYLON.Vector3(((x - 2050) / 3375 - 0.5) * MAP_W, 0, (0.5 - (y - 270) / 2777) * MAP_H);
 const MAP_W = 16, MAP_H = 16 * 2777 / 3375;
+/** Height of the sea surface: the relief sea level (base 0.045 less 0.012). */
+const SEA_SURFACE_Y = 0.033;
 export const dagonSpot = track => {
     const index = Math.min(track, DAGON_TRACK.length - 1);
     const [x, y] = DAGON_TRACK[index];
@@ -617,7 +620,9 @@ export class Board {
             const index = berths.get(s.loc) || 0;
             berths.set(s.loc, index + 1);
             const to = at(s.loc).add(new BABYLON.Vector3(0, 0, -index * 0.75));
-            to.y = this.relief ? this.relief.heightAt(to.x, to.z) : 0;
+            // A ship floats on the sea: never below the sea surface (the relief is lower at river
+            // beds and beyond the painted regions, where a ship would otherwise sink into the water).
+            to.y = Math.max(this.relief ? this.relief.heightAt(to.x, to.z) : 0, SEA_SURFACE_Y);
             if (!s.placed) { s.node.position = to; s.placed = true; }
             else if (BABYLON.Vector3.Distance(s.node.position, to) > 0.01) this.slide(s.node, to);
         }
@@ -678,8 +683,9 @@ export class Board {
         const tile = BABYLON.MeshBuilder.CreateGround('tile' + n, { width: 1.25, height: 1.25 }, this.scene);
         const m = new BABYLON.StandardMaterial('tilem' + n, this.scene);
         m.diffuseTexture = tex; m.specularColor = new BABYLON.Color3(0, 0, 0);
-        tile.material = m; tile.isPickable = false; tile.receiveShadows = true;
-        tile.position = pinWorld(n).add(new BABYLON.Vector3(0, 0.005, 0.2));
+        // Flat, like a printed map picture: centred on its own pin, so the tokens on the island sit on it.
+        tile.material = m; tile.isPickable = false; tile.receiveShadows = false;
+        tile.position = pinWorld(n).add(new BABYLON.Vector3(0, 0.005, 0));
         return tile;
     }
 
@@ -839,8 +845,12 @@ export class Board {
         else this.flyTo(this.ground(pinWorld(loc).add(new BABYLON.Vector3(0, 0, 0.3))), radius, this.cam.alpha, Math.min(this.cam.beta, 0.95));
     }
 
-    /** Camera asked for by the monster panel / board monster click: fly to a city (or the Dagon track). */
-    focusCity(loc, radius = 7.5) { this.focus(loc, radius); }
+    /** Camera asked for by the monster panel / board city-name click: the centre of the city
+     *  itself (the printed number pin can sit far from the buildings, in the map corner). */
+    focusCity(loc, radius = 7.5) {
+        if (loc == null) return this.focus(loc, radius);
+        this.flyTo(this.ground(cityHitWorld(loc)), radius, this.cam.alpha, Math.min(this.cam.beta, 0.95));
+    }
 
     focusDagonTrack(track, radius = 7.5) {
         this.flyTo(this.ground(dagonSpot(track)), radius, this.cam.alpha, Math.min(this.cam.beta, 0.95));

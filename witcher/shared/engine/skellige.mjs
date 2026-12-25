@@ -145,21 +145,36 @@ STEPS.skVoyage = (state, step) => {
         });
         return;
     }
-    // Bots / no real choice: the calm result (the upper half is the friendlier one).
-    const r = dice.slice().sort((a, b) => b - a)[0];
-    push(state, { op: 'skVoyageRoll', seat: p.seat, r });
+    // A real player rolls by their own button in the voyage window (the sea text is shown first);
+    // bots and away players roll at once.
+    if (p.bot || p.away) {
+        const r = dice.slice().sort((a, b) => b - a)[0];
+        push(state, { op: 'skVoyageRoll', seat: p.seat, r });
+        return;
+    }
+    ask(state, {
+        seat: p.seat, kind: 'choice', ui: 'event', stage: 'searoll', title: 'Скеллиге: море', text: seaText(sk.track),
+        options: [{ id: 'roll', label: 'Бросить кубик' }], op: 'skVoyageRoll', args: { seat: p.seat },
+    });
 };
+/** The two sea outcomes before the roll, in the words of the table (calm from 2, danger from 1). */
+function seaText(track) {
+    return `${calmRange(track)} — море спокойное, преимущественно положительное событие. Дагон пробуждается.\n${dangerRange(track)} — море неспокойное, преимущественно негативное событие.`;
+}
 STEPS.skVoyageRoll = (state, step) => {
     const p = state.players[step.seat], sk = state.sk;
-    const r = step.r != null ? step.r : Number(step.choice);
+    // The button roll ('roll') is made here; a spyglass choice and bots pass the number.
+    const rolled = step.r == null && step.choice === 'roll';
+    const r = step.r != null ? step.r : rolled ? d6(state) : Number(step.choice);
+    if (rolled) fx(state, { k: 'd6', v: r, seat: p.seat });
     const plus = hasGear(p, 'SK-EV-06') ? 1 : 0;
     const calm = isCalm(state, r + plus);
     sk.voyage.half = calm ? 'calm' : 'danger';
     log(state, `${p.name} бросает кубик: ${r}${plus ? ' + 1 (ожерелье)' : ''} — в океане ${calm ? 'спокойно' : 'опасно'} (деление ${sk.track + 1}: спокойно ${calmRange(sk.track)})`, { kind: 'explore' });
+    // The die stays in the voyage's own event window: the read card shows it (see skVoyageRead).
     push(state,
-        { op: 'skRollShow', seat: p.seat, r, plus, calm },
         ...(calm ? [{ op: 'skDagonMove', n: 1, why: 'в океане спокойно' }] : []),
-        { op: 'skVoyageRead', seat: p.seat });
+        { op: 'skVoyageRead', seat: p.seat, r, plus, calm });
 };
 STEPS.skRollShow = (state, step) => {
     ask(state, {
@@ -180,8 +195,10 @@ STEPS.skVoyageRead = (state, step) => {
     log(state, `${n > 1 ? reader.name + ' зачитывает карту' : 'Зачитывается карта'} исследования Скеллиге (${calm ? 'спокойно — верхняя часть' : 'опасно — нижняя часть'})`, { kind: 'explore' });
     fx(state, { k: 'explore', seat: p.seat, deck: 'skellige', id: half });
     const title = `Скеллиге: в океане ${calm ? 'спокойно' : 'опасно'}`;
-    if (eventFor(half, mage).a) { askChoose(state, p, half, title, { mage }); return; }
-    ask(state, { seat: p.seat, kind: 'choice', ui: 'event', stage: 'event', card: half, title, options: [{ id: 'ok', label: 'Продолжить' }], op: 'eventApply', args: { seat: p.seat, id: half, mage } });
+    // The rolled die (if any) is shown on the card's window: the roll and the card are one window.
+    const dice = step.r != null ? { dice: step.r, rollKind: 'sea' } : {};
+    if (eventFor(half, mage).a) { askChoose(state, p, half, title, { mage, ...dice }); return; }
+    ask(state, { seat: p.seat, kind: 'choice', ui: 'event', stage: 'event', card: half, title, ...dice, options: [{ id: 'ok', label: 'Продолжить' }], op: 'eventApply', args: { seat: p.seat, id: half, mage } });
 };
 STEPS.skVoyageEnd = (state, step) => {
     const sk = state.sk, v = sk && sk.voyage;

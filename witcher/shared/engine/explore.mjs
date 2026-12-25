@@ -88,6 +88,7 @@ export function askChoose(state, p, id, title, extra = {}) {
     const ev = eventFor(id, mage);
     ask(state, {
         seat: p.seat, kind: 'choice', ui: 'event', stage: 'choose', card: id, prev: extra.prev, title,
+        ...(extra.dice != null ? { dice: extra.dice, rollKind: extra.rollKind } : {}),
         options: ['a', 'b'].map(k => {
             const e = optionCostError(p, ev[k]);
             const missionChoice = state.tutorial && extra.explore && id === 'CITY1-16' && k === 'a';

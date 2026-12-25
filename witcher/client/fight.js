@@ -3,7 +3,7 @@
 // trophy abilities, fight log and the result screen.
 import { S, $, cmd, me, btn, toast } from './ctx.js';
 import { icon, traceToken } from './icons.js';
-import { actionCard, monsterCard, attackCard, mutagenCard, bigMonsterCard, bigMonsterBack, fightMonsterPortrait, specialCard, esc, trophyLabel } from './cards.js';
+import { actionCard, monsterCard, attackCard, mutagenCard, bigMonsterCard, bigMonsterBack, fightMonsterPortrait, specialCard, esc, trophyLabel, monsterText } from './cards.js';
 import { BIG, nextText, ROMAN, vulnText } from '/shared/data/vuln-data.mjs';
 import { restrictError } from '/shared/engine/vuln.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
@@ -128,7 +128,7 @@ export function renderFight() {
         ...(f.nextM && f.nextM.plus ? [`<span class="next">след. атака монстра: +${f.nextM.plus} урона</span>`] : []),
         ...(f.whole && f.whole.shieldCap != null ? [`<span>до конца битвы: щит растёт не больше чем на ${f.whole.shieldCap} за ход</span>`] : []),
         ...(f.whole && f.whole.defLess ? [`<span>до конца битвы: навык защиты −${f.whole.defLess}</span>`] : []),
-        ...(f.vt && f.vt.ns.length ? [`<span class="vt" data-tip="${esc(f.vt.ns.map(n => ROMAN[n - 1] + ': ' + vulnText(f.mon, n)).join('\n'))}">уязвимости: ${f.vt.ns.map(n => ROMAN[n - 1]).join(', ')}</span>`] : []),
+        ...(f.vt && f.vt.ns.length ? [`<span class="vt" data-tip="${esc(f.vt.ns.map(n => ROMAN[n - 1] + ': ' + monsterText(vulnText(f.mon, n), mage)).join('\n'))}">уязвимости: ${f.vt.ns.map(n => ROMAN[n - 1]).join(', ')}</span>`] : []),
         ...(f.cur && f.cur.forcedFirst && f.stage === 'witcher' ? [`<span class="forced-first">Особенность монстра: первой обязательно сыграйте «${esc(CARDS[f.cur.forcedFirst]?.name || 'указанную карту')}»</span>`] : []),
         ...(f.cur && f.cur.onlyOne && f.stage === 'witcher' ? ['<span class="forced-first">Особенность монстра: в этом ходу разрешена только 1 карта</span>'] : []),
         ...(f.cur && f.cur.ign && f.stage === 'witcher' && (f.cur.ign.all || f.cur.ign.half) ? [`<span>монстр игнорирует ${f.cur.ign.all ? 'весь урон' : 'половину урона'}</span>`] : []),

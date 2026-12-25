@@ -26,8 +26,9 @@ export class TerrainEditor {
     makePanel() {
         this.root = document.getElementById('terrain-editor');
         if (!this.root) return;
-        this.root.innerHTML = `<button class="te-open" type="button">⛰ Рельеф</button>
-            <div class="te-panel hidden">
+        // The open button is gone by request (the editor stays for console/imports): no entry
+        // point in the UI, the panel can only be shown from devtools.
+        this.root.innerHTML = `<div class="te-panel hidden">
                 <header><b>Ручная настройка рельефа</b><button class="te-close" type="button" aria-label="Закрыть">×</button></header>
                 <p class="te-help">Ведите ЛКМ по карте. Изменения нигде не сохраняются и пропадут после обновления страницы — скачайте файл правок.</p>
                 <div class="te-tools" role="group" aria-label="Инструмент">
@@ -46,8 +47,8 @@ export class TerrainEditor {
                 <small class="te-status">Кисть готова</small>
             </div>`;
         this.panel = this.root.querySelector('.te-panel');
-        this.openButton = this.root.querySelector('.te-open');
-        this.openButton.addEventListener('click', () => this.setActive(!this.active));
+        this.openButton = this.root.querySelector('.te-open');   // no button rendered — null unless a dev adds one
+        this.openButton?.addEventListener('click', () => this.setActive(!this.active));
         this.root.querySelector('.te-close').addEventListener('click', () => this.setActive(false));
         this.root.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => {
             this.tool = b.dataset.tool;

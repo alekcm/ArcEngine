@@ -4,10 +4,10 @@ import { S, $, cmd, send, me, btn, toast, askText, askConfirm } from './ctx.js';
 import { PLAN, stepBack } from './plan.js';
 import { bombOf } from '/shared/data/bombs-data.mjs';
 import { icon, traceToken, TERRAIN_COLOR, SKILL_ICON } from './icons.js';
-import { actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, monsterText, bigMonsterCard, bigMonsterBack, monsterDetails, legendCard, legendDetails } from './cards.js';
+import { ruinToken, actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, monsterText, bigMonsterCard, bigMonsterBack, monsterDetails, legendCard, legendDetails } from './cards.js';
 import { BIG, ROMAN as VROMAN, vulnText } from '/shared/data/vuln-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
-import { ARMOR, LEG_MOVE } from '/shared/data/legend-data.mjs';
+import { ARMOR, LEG_MOVE, SOLO_MOVES, RUIN } from '/shared/data/legend-data.mjs';
 import { GIFT, GIFT_SECOND, TRACK_TOP, calmRange, dangerRange } from '/shared/data/skellige-data.mjs';
 import { EVENTS, questLabel } from '/shared/data/events-data.mjs';
 import { SCHOOLS, SKILLS, SKILL_NAME, skillName, isMage, TERRAIN_NAME, COLOR_NAME, ROW_MODS, LOC_ACTION_TEXT, LOC_ACTIONS, TROPHIES_TO_WIN, GAME_MODES, HOUSE_RULES, trailOn, potionName, mutagenName, elixirCategory, mutagenCategory, altOn } from '/shared/data/rules-data.mjs';
@@ -89,9 +89,18 @@ function renderTop(v) {
     $('topbar').innerHTML = `<span class="round">Раунд ${v.round}</span>
         ${p ? `<span class="who" style="--sc:${SCHOOLS[p.school].color}"><i></i><span class="nm">${esc(p.name)}</span></span>` : ''}
         <div class="phases">${step(1, 'I. Путь', 'Перемещение и действие локации')}${step(2, v.fight ? 'II. Битва' : 'II. Действие', 'II: битва, медитация или исследование')}${step(3, 'III. Развитие', 'Добор до 3 карт и покупка карты из ряда')}</div>
-        ${S.you != null && v.players[S.you] ? btn({ id: 'topDeck', label: 'Моя колода', icon: icon('deck'), small: true, title: 'Все карты колоды, вместе с рукой и сбросом' }) : ''}
-        ${v.solo ? '<span class="solotag" style="color:var(--dim)">Одиночная игра</span>' : ''}${modeTag(v)}`;
-    const deck = $('topDeck'); if (deck) deck.onclick = () => openMyDeck();
+        ${btn({ id: 'tRow', label: '', icon: icon('card'), small: true, key: 'R', title: 'Ряд карт' })}
+        ${legendClock(v)}${v.solo ? '<span class="solotag" style="color:var(--dim)">Одиночная игра</span>' : ''}${modeTag(v)}`;
+    const rowBtn = $('tRow'); if (rowBtn) rowBtn.onclick = () => { S.ui.rowOpen = !S.ui.rowOpen; renderRow(S.view); };
+}
+/** Solo Legendary Hunt: the movement deck is the clock (rules p. 7) — the turn counter in the top bar. */
+function legendClock(v) {
+    if (!v.solo || !v.legend || !v.legend.solo) return '';
+    const total = SOLO_MOVES[v.legend.solo] || 0;
+    const p = v.players[0];
+    const used = p ? p.turns || 0 : 0;
+    const left = Math.max(0, total - used);
+    return `<span class="solotag clock" data-tip="Карты перемещения легендарного монстра — лимит ходов. Кончились до победы — поражение. Осталось: ${left}">Ход ${used} / ${total}</span>`;
 }
 /** Mode badge with the active house rules in its tooltip; the alt balance gets its own mark. */
 function modeTag(v) {
@@ -104,8 +113,8 @@ function renderTools() {
     const u = S.undo || {};
     const canUndo = u.depth > 0 && (u.self || S.host);
     $('tools').innerHTML = [
+        btn({ id: 'topDeck', label: '', icon: icon('deck'), small: true, title: 'Моя колода — все карты колоды, вместе с рукой и сбросом' }),
         btn({ id: 'tSide', label: '', icon: icon('chat'), small: true, title: 'Открыть или закрыть журнал и чат' }),
-        btn({ id: 'tRow', label: '', icon: icon('card'), small: true, key: 'R', title: 'Ряд карт' }),
         btn({ id: 'tUndo', label: '', icon: icon('undo'), small: true, key: 'Z', title: PLAN.mode ? 'Отменить шаг заготовки' : `Отменить: ${u.label || ''}`, why: PLAN.mode ? (PLAN.cmds.length ? null : 'В заготовке нет шагов') : canUndo ? null : (u.depth ? 'Отменить чужое или открывшее скрытое действие может только хозяин стола' : 'Нечего отменять') }),
         S.host ? btn({ id: 'tSave', label: '', icon: icon('save'), small: true, title: 'Сохранить партию' }) : '',
         S.host ? btn({ id: 'tLobby', label: 'Лобби', small: true, title: 'Завершить партию и вернуться в лобби (сохраните её перед этим)' }) : '',
@@ -115,7 +124,7 @@ function renderTools() {
     const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
     on('tSide', () => { const side = $('side'); side.classList.toggle('hidden'); $('tSide').setAttribute('aria-expanded', String(!side.classList.contains('hidden'))); });
     $('tSide').setAttribute('aria-expanded', String(!$('side').classList.contains('hidden')));
-    on('tRow', () => { S.ui.rowOpen = !S.ui.rowOpen; renderRow(S.view); });
+    on('topDeck', () => openMyDeck());
     // In rehearsal the undo button steps the draft back (like Z) — a real undo here would
     // restore a snapshot on the shared table for everyone.
     on('tUndo', () => { if (PLAN.mode) { if (PLAN.cmds.length) stepBack(); } else send({ t: 'undo' }); });
@@ -221,7 +230,7 @@ export function renderRow(v) {
     const el = $('row');
     el.classList.toggle('open', !!S.ui.rowOpen);
     if (!S.ui.rowOpen) return;
-    const cells = (row) => row.map((id, i) => id ? actionCard(id, { small: true, cost: Math.max(0, CARDS[id].cost + ROW_MODS[i]), mod: ROW_MODS[i], hideMod: true }) : '<div class="card small blank" style="opacity:.2"></div>').join('');
+    const cells = (row) => row.map((id, i) => id ? actionCard(id, { small: true, cost: Math.max(0, CARDS[id].cost + ROW_MODS[i]), mod: ROW_MODS[i], hideMod: true, rowTip: true }) : '<div class="card small blank" style="opacity:.2"></div>').join('');
     // «Чародеи» (mixed game): the mage row lies above the normal one; taking a card removes the
     // card of the same position from the other row.
     el.innerHTML = (v.mrow ? `<div class="ttl"><span>Ряд чародеев · карта той же позиции в другом ряду уходит из игры</span><span>${icon('deck')} ${v.mactionDeck}</span></div>
@@ -402,7 +411,7 @@ function renderMine(v) {
         <div class="r" style="margin-top:4px;color:var(--dim)">Специализация: ${esc(sc.spec)} (${p.skills.spec})</div>
         <div class="elixirs">${p.elixirs.map(e => { const po = POTION[e.split('#')[0]]; const nm = potionName(v, p, e); const up = (p.recipes || []).includes(e.split('#')[0]); return `<span class="el" data-tip="${esc(nm + ': ' + po.text + (up ? ' (улучшенный рецепт)' : ''))}">${icon('elixir', 'c-forest')}${esc(nm)}</span>`; }).join('') || `<span style="color:var(--dim);font-size:12px">${altOn(v) && isMage(p) ? 'Алхимических составов нет' : 'Эликсиров нет'}</span>`}${(p.bombs || []).map(b => { const bd = bombOf(b); return `<span class="el bomb" data-bombcard="${esc(b)}" data-tip="${esc(bd.name + ': ' + bd.text)}">${icon('bomb', 'c-bomb')}${esc(bd.name)}</span>`; }).join('')}</div>
         ${(p.mutagens || []).length ? `<div class="gear muts">${p.mutagens.map(id => `<span class="el" data-mutcard="${esc(id)}" data-tip="${esc(MUTAGEN[id].cond + ' ' + fxText(MUTAGEN[id].fx) + (MUTAGEN[id].alt ? ' или ' + fxText(MUTAGEN[id].alt) : ''))}">${icon('alchemy')}${esc(mutagenName(v, p, id))}</span>`).join('')}</div>` : ''}
-        ${(p.vulns || []).length ? `<div class="gear vulns">${p.vulns.map(x => { const sl = v.slots.find(s2 => s2.terrain === x.terrain && s2.mon); return `<span class="el" data-vterrain="${x.terrain}" data-tip="${esc(sl && BIG[sl.mon] ? MONSTER[sl.mon].name + ': ' + vulnText(sl.mon, x.n) : '')}">${TERRAIN_NAME[x.terrain]} ${VROMAN[x.n - 1]}</span>`; }).join('')}</div>` : ''}
+        ${(p.vulns || []).length ? `<div class="gear vulns">${p.vulns.map(x => { const sl = v.slots.find(s2 => s2.terrain === x.terrain && s2.mon); return `<span class="el" data-vterrain="${x.terrain}" data-tip="${esc(sl && BIG[sl.mon] ? MONSTER[sl.mon].name + ': ' + monsterText(vulnText(sl.mon, x.n), isMage(p)) : '')}">${TERRAIN_NAME[x.terrain]} ${VROMAN[x.n - 1]}</span>`; }).join('')}</div>` : ''}
         ${p.gear.length ? `<div class="gear">${p.gear.map(id => `<span class="el" data-gear="${esc(id)}" data-tip="${esc(EVENTS[id].kind + ': ' + EVENTS[id].text)}">${icon(EVENTS[id].kind === 'Спутник' ? 'meditate' : 'combat')}${esc(EVENTS[id].name)}</span>`).join('')}</div>` : ''}
         ${(p.keeps || []).length ? `<div class="gear keeps">${p.keeps.map(k => `<span class="el" data-keep="${esc(k.card)}" data-pick="${k.id.slice(-1) === 'A' ? 'a' : 'b'}" data-tip="${esc(k.text)}">${icon('card')}${esc(k.name)}</span>`).join('')}</div>` : ''}
         ${p.seat === S.you && p.quests.length ? `<div class="gear quests">${p.quests.map(q => `<span class="el" data-qcard="${esc(q.id)}" data-pick="${questPick(q.id)}" data-tip="Задание — ${esc((q.locs || [q.loc]).map(n => LOC[n].name).join(' / '))}">${icon('explore')}${esc(questLabel(q))} → ${esc((q.locs || [q.loc]).map(n => LOC[n].name).join(' / '))}</span>`).join('')}</div>` : ''}
@@ -535,12 +544,21 @@ export function openMyDeck() {
         + (cards.length ? cards.map(id => actionCard(id, { small: true })).join('') : '<span style="color:var(--dim)">Пусто</span>');
     openViewer(`Карты в колоде (${cards.length})`, html, 'deck-viewer');
 }
-export function openViewer(title, html, viewClass = '') {
+/** The ruin token just taken: a window of its own on top of everything (potion and other windows
+ *  covered the short banner). Stays until closed. */
+export function showRuinWindow(id) {
+    const r = RUIN[id] || {};
+    openViewer('Жетон руин — получен', `<div style="display:flex;flex-direction:column;align-items:center;gap:10px">${ruinToken(id, { cls: 'big' })}<p style="max-width:420px;text-align:center;color:#eee3cf">${esc(r.text || '')}</p></div>`, 'ruin-viewer');
+}
+export function openViewer(title, html, viewClass = '', refresh = null) {
     const el = $('viewer');
-    el.classList.remove('deck-viewer', 'player-viewer', 'legend-viewer', 'monster-viewer');
+    el.classList.remove('deck-viewer', 'player-viewer', 'legend-viewer', 'monster-viewer', 'school-viewer', 'balance-viewer', 'ruin-viewer');
     if (viewClass) el.classList.add(viewClass);
     el.innerHTML = `<div class="box"><h2>${esc(title)} ${btn({ id: 'vClose', label: '', icon: icon('close'), small: true, key: 'Esc' })}</h2><div class="cards">${html}</div></div>`;
     el.classList.remove('hidden');
+    // Content that depends on lobby settings (the balance) re-renders through this when the
+    // settings change while the window is open; `null` clears a stale one from a previous window.
+    el._refresh = refresh;
     $('vClose').onclick = () => el.classList.add('hidden');
     el.onclick = (e) => { if (e.target === el) el.classList.add('hidden'); };
 }
@@ -574,8 +592,9 @@ export function openPlayer(seat) {
     const locationName = LOC[p.loc]?.name || 'выбирает начальную локацию';
     const school = schoolInfoHtml(p.school, { skills: p.skills, level: p.level, balance: S.view.balance || 'classic' });
     const own = seat === S.you;
-    const elixirsHtml = p.elixirs.map(id => elixirCard(id, { owner: p, small: true })).join('');
-    const bombsHtml = (p.bombs || []).map(id => bombCard(id, { small: true })).join('');
+    // Potions and bombs in this window are shown at full card size (the player's own cards are readable).
+    const elixirsHtml = p.elixirs.map(id => elixirCard(id, { owner: p })).join('');
+    const bombsHtml = (p.bombs || []).map(id => bombCard(id)).join('');
     const keepsHtml = (p.keeps || []).map(k => `<div style="display:flex;flex-direction:column;align-items:center;gap:4px">${eventCard(k.card, { small: true, stage: 'outcome', pick: k.id.slice(-1) === 'A' ? 'a' : 'b', mage: isMage(p) })}<span style="color:#d8ccb7;font-size:12px">${esc(k.name)}</span></div>`).join('');
     const allCards = (p.cardIds || [...(p.deckIds || []), ...(p.hand || []), ...(p.discard || [])]).slice().sort((a, b) => ((CARDS[a]?.cost || 0) - (CARDS[b]?.cost || 0)) || String(CARDS[a]?.name || a).localeCompare(String(CARDS[b]?.name || b), 'ru'));
     const allCardsHtml = allCards.map(id => actionCard(id, { small: true })).join('') || '<span style="color:var(--dim)">Пусто</span>';
