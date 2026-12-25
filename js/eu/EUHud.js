@@ -180,7 +180,7 @@ const EUHud = {
                     <div class="lobby-invite" data-lobby-invite hidden><label for="eu-invite-url">Ссылка для приглашения игроков</label><div><input id="eu-invite-url" data-invite-url readonly aria-label="Ссылка для приглашения игроков"><button type="button" data-invite-copy>Скопировать</button></div><small data-invite-note></small></div>
                     <div class="lobby-status" data-lobby-status><i></i><span data-i18n="lobby.waiting">Соединение с сервером…</span></div>
                 </div>
-                <div class="lobby-caption"><span data-i18n="lobby.briefKicker">${esc(L('lobby.briefKicker'))}</span><b>Начало эпохи открытий</b><small data-lobby-caption-small>S2-01 · Большая кампания · 6 держав</small><button type="button" class="lobby-background-btn" data-lobby-background hidden>${esc(L('lobby.background'))}</button><div class="lobby-brief" data-lobby-brief></div></div>
+                <div class="lobby-caption"><span data-i18n="lobby.briefKicker">${esc(L('lobby.briefKicker'))}</span><b>Начало эпохи открытий</b><small data-lobby-caption-small>S2-01 · Большая кампания · 6 держав</small><div class="lobby-brief" data-lobby-brief></div><button type="button" class="lobby-background-btn" data-lobby-background hidden>${esc(L('lobby.background'))}</button></div>
             </section>
             <section id="eu-trade-table" class="trade-table" hidden aria-label="Торговые карты"><div data-trade-table></div></section>
             <section id="eu-mission-pick" class="setup-stage mission-pick" hidden aria-label="${esc(L('missions.pickAria'))}">
@@ -1422,7 +1422,7 @@ const EUHud = {
         // Extra setup Power is placed at the table, with the starting Missions.
         const needSetup = !!(hasRoom && supported && view.provinceChoice?.picked === null);
         this._renderSetup(view, busy);
-        this._els.lobbyStatus.innerHTML = `<i class="${online ? 'online' : ''}"></i><span>${hasRoom ? L('lobby.room', { code: P.esc(EUNet.code) }) + ' · ' + (supported ? P.esc(this._scenarioChoice) + ' · ' + scenario.realms.length + ' ' + L('lobby.seats') : L('lobby.scenarioNotChosen')) : online ? L('lobby.serverReady') : L('lobby.waiting')}</span>`;
+        this._els.lobbyStatus.innerHTML = `<i class="${online ? 'online' : ''}"></i><span>${hasRoom ? L('lobby.room', { code: P.esc(EUNet.code) }) + ' · ' + (supported ? P.esc(this._scenarioChoice) + ' · ' + (scenario ? scenario.realms.length : 0) + ' ' + L('lobby.seats') : L('lobby.scenarioNotChosen')) : online ? L('lobby.serverReady') : L('lobby.waiting')}</span>`;
         this._renderInvite(hasRoom ? EUNet.code : null);
         this._els.lobbyScenario.value = this._scenarioChoice || '';
         this._els.lobbyScenario.disabled = this._scenarioLocked;
@@ -1442,10 +1442,11 @@ const EUHud = {
         this._els.lobbyRealm.disabled = busy || !!(hasRoom && !supported && !host);
         this._els.lobbyName.disabled = busy;
         const taken = new Set(seats.filter(s => !s.you && s.realm).map(s => s.realm));
+        const requiredBots = scenario ? scenario.requiredBots || [] : [];
         for (const option of this._els.lobbyRealm.options) {
             const isDnpr = !!option.dataset.dnpr;
-            option.disabled = isDnpr || taken.has(option.value) || (scenario.requiredBots || []).includes(option.value);
-            option.textContent = this._lobbyRealmName(option.value) + (isDnpr ? L('lobby.dnprTag') : scenario.requiredBots?.includes(option.value) ? L('lobby.botTag') : taken.has(option.value) ? L('lobby.takenTag') : '');
+            option.disabled = isDnpr || taken.has(option.value) || requiredBots.includes(option.value);
+            option.textContent = this._lobbyRealmName(option.value) + (isDnpr ? L('lobby.dnprTag') : requiredBots.includes(option.value) ? L('lobby.botTag') : taken.has(option.value) ? L('lobby.takenTag') : '');
         }
         this.root.querySelectorAll('[data-realm-pick]').forEach(b => {
             const isDnpr = b.classList.contains('dnpr-pick');
@@ -1463,7 +1464,7 @@ const EUHud = {
         }
         this._els.lobbySeats.innerHTML = hasRoom ? seats.map(s => `<div>${s.realm ? P.shield(s.realm) : P.icon('reserve')}<span>${P.esc(s.name || L('lobby.player')) }<small>${s.realm ? P.esc(P.realm(s.realm)) : L('lobby.seatChoose')}</small></span><em>${s.you ? L('lobby.seatYou') : ''}${s.ready ? L('lobby.seatReady') : ''}</em></div>`).join('') : '';
         this.root.querySelector('[data-solo-note]').textContent = hasRoom && !host
-            ? L('lobby.setupReady') : L('lobby.soloCount', { realms: scenario.realms.length });
+            ? L('lobby.setupReady') : L('lobby.soloCount', { realms: scenario ? scenario.realms.length : 0 });
     },
     _lobbyRealmName(id) {
         const sc = EU_DATA.scenarios.scenarios.find(s => s.id === this._scenarioChoice);
@@ -1622,7 +1623,7 @@ const EUHud = {
         const capBold = this.root.querySelector('.lobby-caption b');
         if (capBold && info) capBold.textContent = info.hook;
         const brief = P.scenarioBrief ? P.scenarioBrief(sc.id) : null;
-        if (this._els.lobbyBrief) this._els.lobbyBrief.innerHTML = brief ? `<div class="brief-goal"><span>${P.esc(L('lobby.goal'))}</span><b>${P.rich(brief.goal)}</b></div>${brief.rules.length ? `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><ul>${brief.rules.map(r => `<li>${P.rich(r)}</li>`).join('')}</ul></div>` : `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><p>${P.esc(L('lobby.noSpecialRules'))}</p></div>`}${sc.rules && sc.rules.board === 'hre-italy' ? `<div class="brief-rules"><span>${P.esc(L('lobby.boardHre'))}</span><p><span data-term="hreItalyBoard">${P.esc(L('lobby.boardHreText'))}</span></p></div>` : ''}${(sc.notes || []).length ? `<div class="brief-rules"><span>${P.esc(L('lobby.background'))}</span>${sc.notes.map(n => `<p>${P.rich(n)}</p>`).join('')}</div>` : ''}` : '';
+        if (this._els.lobbyBrief) this._els.lobbyBrief.innerHTML = brief ? `<div class="brief-goal"><span>${P.esc(L('lobby.goal'))}</span><b>${P.rich(brief.goal)}</b></div>${brief.rules.length ? `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><ul>${brief.rules.map(r => `<li>${P.rich(r)}</li>`).join('')}</ul></div>` : `<div class="brief-rules"><span>${P.esc(L('lobby.specialRules'))}</span><p>${P.esc(L('lobby.noSpecialRules'))}</p></div>`}${sc.rules && sc.rules.board === 'hre-italy' ? `<div class="brief-rules"><span>${P.esc(L('lobby.boardHre'))}</span><p><span data-term="hreItalyBoard">${P.esc(L('lobby.boardHreText'))}</span></p></div>` : ''}` : '';
         const setupBox = this.root.querySelector('#eu-scenario-setup-changes');
         if (setupBox) setupBox.innerHTML = `<button type="button" class="setup-changes-btn" data-setup-changes>${P.esc(L('lobby.setupChanges'))}</button>`;
         const variants = (sc.variants || []).filter(v => !v.manual || v.notes?.length);

@@ -379,7 +379,7 @@ const EUGame3D = {
     },
 
     lobbyAction(action, payload = {}) {
-        const scenario = payload.scenario || this.client.scenario || '';
+        const scenario = (payload && payload.scenario) || this.client.scenario || '';
         if (action === 'load-save') { if (!this.client.load?.(payload.text)) this.hud.toast('Нет соединения с комнатой.'); return; }
         const mine = this.view && (this.view.seats || []).find(s => s.you);
         if (action === 'create' || action === 'start' && !this.client.connected) {
@@ -514,9 +514,9 @@ const EUGame3D = {
         const frameKey = pv.scenario + '|' + side;
         if (frameKey !== this._lobbyFrameKey) {
             this._lobbyFrameKey = frameKey;
-            this._frameLobbyScenario(realms, offLimits, holdings);
+            this._frameLobbyScenario(realms, offLimits, holdings, pv.scenario);
             // Once more after layout: panels measured at their final size.
-            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { if (this._lobbyFrameKey === frameKey) this._frameLobbyScenario(realms, offLimits, holdings); });
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { if (this._lobbyFrameKey === frameKey) this._frameLobbyScenario(realms, offLimits, holdings, pv.scenario); });
         }
     },
     /** Province → Realm from the printed setup cards of the Realms at the table
@@ -563,22 +563,30 @@ const EUGame3D = {
         }
         return out;
     },
-    /** Point the lobby camera at the Scenario's theatre: the lands of its Realms
-     *  framed in the part of the screen the lobby panels leave open. */
-    _frameLobbyScenario(realms, offLimits, holdings = null) {
-        try { this._frameLobbyScenarioUnsafe(realms, offLimits, holdings); } catch (e) { console.error('lobby frame', e); }
+    /** Point the lobby camera at the Scenario's theatre, framed in the part of
+     *  the screen the lobby panels leave open. */
+    _frameLobbyScenario(realms, offLimits, holdings = null, scenarioId = '') {
+        try { this._frameLobbyScenarioUnsafe(realms, offLimits, holdings, scenarioId); } catch (e) { console.error('lobby frame', e); }
     },
-    _frameLobbyScenarioUnsafe(realms, offLimits, holdings = null) {
+    _frameLobbyScenarioUnsafe(realms, offLimits, holdings = null, scenarioId = '') {
         if (!this.map || !this.world || typeof this.world.focus !== 'function') return;
         const closed = new Set(offLimits || []);
         const set = new Set(realms || []);
         const ownerOf = p => (holdings && holdings[p.name]) || p.owner;
-        // The lobby shows the Europe that is in play: every open Area of the
-        // European board (closed Areas and the distant boards stay out of the
-        // frame), and the Realms at the table are always inside that.
-        const europe = this.map.provinces.filter(p => p.board === 'europe');
-        let pts = europe.filter(p => !closed.has(p.area));
-        if (!pts.length) pts = europe.filter(p => set.has(ownerOf(p)));
+        // The lobby frames every open Area of the boards the Scenario is played
+        // on: Europe for the ordinary and HRE boards, the eastern boards (Asia,
+        // the Steppe, India) for the Asian third map (rules.board eastern-asia).
+        // Closed Areas and the distant boards stay out of the frame either way —
+        // S4-03's Yarkand, Tibet and Chagatai sit in the east, so pointing the
+        // camera at Europe would show the wrong half of the world.
+        let eastern = false;
+        if (scenarioId && typeof EU_DATA !== 'undefined' && EU_DATA && EU_DATA.scenarios) {
+            const sc = (EU_DATA.scenarios.scenarios || []).find(x => x.id === scenarioId);
+            eastern = !!(sc && sc.rules && sc.rules.board === 'eastern-asia');
+        }
+        const theatre = p => eastern ? (p.board === 'asia' || p.board === 'steppe' || p.board === 'india') : p.board === 'europe';
+        let pts = this.map.provinces.filter(p => theatre(p) && !closed.has(p.area));
+        if (!pts.length) pts = this.map.provinces.filter(p => theatre(p) && set.has(ownerOf(p)));
         if (!pts.length) return;
         const points = pts.map(p => [p.x, p.z]);
         const eye = this._lobbyEye();
