@@ -1164,7 +1164,7 @@ body.in-fight #players, body.in-fight #tools { display: none; }
 #fight .fbar .txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 13px var(--font); color: #fff; text-shadow: 0 1px 2px #000; pointer-events: none; }
 #fight .fbar-gain { min-width: 34px; font: 700 14px var(--font); color: #ffe08a; }
 #fight .fbar-gain.down { color: #ff9a8a; }
-#fight .fdraw { font: 600 13px var(--font); color: #f0d9a0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fight .fdraw { flex-shrink: 0; font: 600 13px var(--font); color: #f0d9a0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #fight .fdraw b { color: #fff; }
 #fight .opp-tro { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
 
