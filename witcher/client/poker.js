@@ -4,11 +4,18 @@
 // face and picking a die never rebuilds (or collapses) it.
 import { S, $, cmd, btn, toast } from './ctx.js';
 import { esc } from './cards.js';
+import { renderPrompt } from './prompt.js';
 import { pokerValue, POKER_NAMES, POKER_EXAMPLES, SOLO_POKER } from '/shared/engine/turn.mjs';
 import { sfx } from './sound.js';
 
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+// The closed result is remembered over a page reload too.
 let closedKey = null, sel = [];
+try { closedKey = sessionStorage.getItem('witcher.pokerClosed'); } catch { /* private mode */ }
+function setClosed(key) {
+    closedKey = key;
+    try { if (key == null) sessionStorage.removeItem('witcher.pokerClosed'); else sessionStorage.setItem('witcher.pokerClosed', key); } catch { /* private mode */ }
+}
 let diceKey = null;
 let lastDice = { a: null, b: null };
 const diceEls = { a: [], b: [] };   // built once per round; only transforms are touched after
@@ -26,7 +33,11 @@ function announce(v, p, pk) {
     return `${p.name} проиграл в покер`;
 }
 
-function pokerStateKey(v, pk) { return `${pk.seat}:${v.round}:${v.log.length > 0 ? v.log.filter(l => l.kind === 'poker').length : 0}`; }
+function pokerStateKey(v, pk) {
+    // The game's own number: rounds and new log lines do not turn a closed result into a new one.
+    if (pk.id != null) return `${pk.seat}:${pk.id}`;
+    return `${pk.seat}:${v.round}:${v.log.length > 0 ? v.log.filter(l => l.kind === 'poker').length : 0}`;
+}
 /** My own finished poker result is still on screen (not closed yet): phase III waits for it. */
 export function myPokerResultOpen(v) {
     const pk = v && v.poker;
@@ -109,6 +120,7 @@ export function renderPoker(events = []) {
     const pk = v && v.poker;
     if (!pk) { el.classList.add('hidden'); el.classList.remove('folded'); min = false; donePrev = annRound = false; diceKey = null; return; }
     const key = pokerStateKey(v, pk);
+    if (!pk.done && closedKey === key) setClosed(null); // the same game played again (undo, another table)
     if (pk.done && closedKey === key) { el.classList.add('hidden'); return; }
     const p = v.players[pk.seat];
     const mine = pk.seat === S.you;
@@ -167,13 +179,13 @@ export function renderPoker(events = []) {
     syncDice('a', pk.a, myPrompt && side === 'a', events);
     if (myPrompt) updateDiceSel(side);
     const go = $('pkGo'); if (go) go.onclick = () => { cmd({ t: 'answer', ids: sel.slice().sort() }, 'переброс'); sel = []; };
-    const cl = $('pkClose'); if (cl) cl.onclick = () => { closedKey = key; el.classList.add('hidden'); import('./prompt.js').then(m => m.renderPrompt()).catch(() => {}); };
+    const cl = $('pkClose'); if (cl) cl.onclick = () => { setClosed(key); el.classList.add('hidden'); renderPrompt(); };
     const mn = $('pkMin'); if (mn) mn.onclick = () => { min = true; renderPoker(); };
     if (pk.done && !mine && !annRound) { annRound = true; toast(announce(v, p, pk)); }
     if (pk.done && !mine) setTimeout(() => {
         const live = S.view, livePoker = live && live.poker;
         if (livePoker && pokerStateKey(live, livePoker) === key && closedKey !== key) {
-            closedKey = key;
+            setClosed(key);
             el.classList.add('hidden');
         }
     }, 5000);

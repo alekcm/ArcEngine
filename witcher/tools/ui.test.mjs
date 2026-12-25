@@ -92,3 +92,22 @@ test('ui: лобби — хозяин выбирает школу бота, се
     assert.match(line, /schoolAllowed\(m\.botSchool\.school\)/, 'сервер: школа открыта в этом составе');
     assert.match(line, /!room\.seats\.some\(o => o\.school === m\.botSchool\.school\)/, 'сервер: школа ещё не занята');
 });
+
+test('ui: после окна победы сразу открывается выбор последствий (истощение), даже пока битва ещё в виде', () => {
+    const fight = read('fight.js');
+    assert.match(fight, /fightResultOpen\(v\) \{ return !!S\.ui\.fightResult && !\(v && v\.fight && !v\.fight\.over\); \}/);
+    assert.match(fight, /if \(res\) \{ renderResult\(el, res\); return; \}/, 'итог показывается и при ещё не убранной битве');
+    assert.match(fight, /function closeResult\(\) \{\s+S\.ui\.fightResult = null;\s+renderFight\(\);\s+renderPrompt\(\);/);
+    assert.match(read('prompt.js'), /if \(fightResultOpen\(v\)\)/);
+});
+
+test('ui: закрытый итог покера не всплывает снова — ключ это номер игры, а не раунд', () => {
+    assert.match(read('poker.js'), /if \(pk\.id != null\) return `\$\{pk\.seat\}:\$\{pk\.id\}`;/);
+    assert.match(readFileSync(new URL('../shared/engine/core.mjs', import.meta.url), 'utf8'), /poker\.id = state\.pokerSeq =/);
+});
+
+test('ui: жетоны и подсветка не уходят под карту там, где дно рельефа ниже неё (Остров Туманов, Эйна)', () => {
+    const board = read('board.js');
+    assert.match(board, /surfaceY\(x, z\) \{ return this\.relief \? Math\.max\(0, this\.relief\.heightAt\(x, z\)\) : 0; \}/);
+    assert.match(board, /node\.position\.y = this\.surfaceY\(/);
+});

@@ -501,7 +501,11 @@ const roll5 = (state) => [d6(state), d6(state), d6(state), d6(state), d6(state)]
 // on the card (win only if strictly better; then the event's win/lose effects).
 // Players take turns in parallel, so several poker games may run at once: each lives in its own
 // turn (`turn.poker`). `state.poker` is the table touched last — the public result line reads it.
-function setPoker(state, poker) { if (state.turn) state.turn.poker = poker; state.poker = poker; }
+function setPoker(state, poker) {
+    poker.id = state.pokerSeq = (state.pokerSeq || 0) + 1; // the client closes the result of this very game once
+    if (state.turn) state.turn.poker = poker;
+    state.poker = poker;
+}
 function pokerOf(state) {
     // After a save the two references are separate copies: the turn's own table is the real one.
     if (state.turn && state.turn.poker) state.poker = state.turn.poker;

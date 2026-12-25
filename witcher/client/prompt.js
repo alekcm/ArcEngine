@@ -10,6 +10,7 @@ import { ROW_MODS, POTION_UP_TEXT, isMage, SCHOOLS } from '/shared/data/rules-da
 import { fartHtml } from './fightbars.js';
 import { openMyDeck } from './hud.js';
 import { myPokerResultOpen } from './poker.js';
+import { fightResultOpen } from './fight.js';
 import { sfx } from './sound.js';
 import { comboTotals } from '/shared/engine/fight.mjs';
 import { eventComboError } from '/shared/engine/explore.mjs';
@@ -53,7 +54,7 @@ export function renderPrompt() {
     // My finished poker result is still on screen: phase III prompts wait until I close it.
     if (pr.kind !== 'dice' && myPokerResultOpen(v)) { el.classList.add('hidden'); return; }
     // The same for the fight's result window: phase III waits until it is closed.
-    if (S.ui.fightResult) { el.classList.add('hidden'); return; }
+    if (fightResultOpen(v)) { el.classList.add('hidden'); return; }
     const key = JSON.stringify([pr.title, pr.ids, pr.options, pr.text, pr.card, pr.stage]);
     if (key !== lastKey) {
         S.ui.sel = []; S.ui.folded = false; lastKey = key; sfx('card');

@@ -14,6 +14,7 @@ import { onceOf } from '/shared/engine/duel.mjs';
 import { COLOR_SHORT } from '/shared/data/rules-data.mjs';
 import { sfx } from './sound.js';
 import { openViewer, undoButton, undoClick, openMonsterCard } from './hud.js';
+import { renderPrompt } from './prompt.js';
 import { schoolInfoHtml } from './character-info.js';
 import { fbar, fartHtml, lifeMaxOf, armMax } from './fightbars.js';
 
@@ -65,17 +66,28 @@ const mutOpts = () => ({ mutOff: S.ui.mutOff || [], mut8: S.ui.mut8 || 'dmg' });
  *  colour) or the index of the card joined by the blood link. */
 const bloodAt = () => (typeof S.ui.blood === 'number' && S.ui.blood < (S.ui.combo || []).length) ? S.ui.blood : null;
 
+/** My result window is on the screen: the fight is decided (its consequences — the exhaustion after a
+ *  trophy — are asked while `view.fight` is still there), and no newer fight has started. */
+export function fightResultOpen(v) { return !!S.ui.fightResult && !(v && v.fight && !v.fight.over); }
+/** «Продолжить»: the choices that waited behind the result window come up at once. */
+function closeResult() {
+    S.ui.fightResult = null;
+    renderFight();
+    renderPrompt();
+}
+
 export function renderFight() {
     const v = S.view, el = $('fight');
     const f = v && v.fight;
+    if (S.ui.fightResult && !fightResultOpen(v)) S.ui.fightResult = null; // a new fight took the table
     const res = S.ui.fightResult;
     if (!f && !res) { el.classList.add('hidden'); document.body.classList.remove('in-fight'); return; }
     el.classList.remove('hidden');
-    document.body.classList.toggle('in-fight', !!f);
+    document.body.classList.toggle('in-fight', !!f && !res);
     el.classList.toggle('mon-attack', !!f && f.turn === 'monster' && f.kind !== 'duel');
     el.classList.toggle('vuln', !!(f && f.vuln));
     el.classList.toggle('my-stage', !!(f && f.stage === 'witcher' && f.seat === S.you && !v.prompt));
-    if (!f && res) { renderResult(el, res); return; }
+    if (res) { renderResult(el, res); return; }
     S.ui.fightSnap = { mon: f.mon, seat: f.seat };
     const duel = f.kind === 'duel';
     // Witcher fight: a participant always renders itself; the panels are laid out by role —
@@ -264,7 +276,7 @@ export function renderFight() {
             else { sel.push(c.dataset.id); if (sel.length > handPrompt.max) sel.shift(); }
             sfx('card');
             renderFight();
-            import('./prompt.js').then(m => m.renderPrompt()).catch(() => {});
+            renderPrompt();
             return;
         }
         addCard(c.dataset.id);
@@ -410,7 +422,8 @@ export function playCombo() {
 }
 export function fightKey(e) {
     const v = S.view;
-    if (!v || !v.fight) { if (S.ui.fightResult && (e.key === 'Enter' || e.key === 'Escape')) { S.ui.fightResult = null; renderFight(); return true; } return false; }
+    if (S.ui.fightResult && fightResultOpen(v)) { if (e.key === 'Enter' || e.key === 'Escape') { closeResult(); return true; } return false; }
+    if (!v || !v.fight) return false;
     if (v.fight.seat !== S.you || v.fight.stage !== 'witcher' || v.prompt) return false;
     const p = me();
     if (e.key === 'Enter') { playCombo(); return true; }
@@ -435,7 +448,7 @@ function renderResult(el, r) {
             : `${d.name} отбивается от ${a.name}: золото по репутации, 4 карты. ${a.name} берёт карту стоимостью 0, в фазу III — на 1 карту меньше.`;
         el.innerHTML = `<div class="result"><b class="${lost ? 'lose' : ''}">Победа: ${esc(w.name)}</b>
             <span>${esc(text)} Корчма в этой локации закрыта для битв ведьмаков.</span>${btn({ id: 'fResOk', label: 'Продолжить', primary: true, key: 'Enter' })}</div>`;
-        $('fResOk').onclick = () => { S.ui.fightResult = null; renderFight(); };
+        $('fResOk').onclick = closeResult;
         return;
     }
     const m = MONSTER[r.mon];
@@ -450,7 +463,7 @@ function renderResult(el, r) {
     el.innerHTML = `<div class="result"><div>${r.result === 'lose' ? face : monsterCard(r.mon, { big: true })}</div>
         <b class="${r.result === 'lose' ? 'lose' : ''}">${r.result === 'win' ? 'Победа' : r.result === 'chase' ? 'Монстр изгнан' : 'Поражение'}</b>
         <span>${esc(text)}</span>${btn({ id: 'fResOk', label: 'Продолжить', primary: true, key: 'Enter' })}</div>`;
-    $('fResOk').onclick = () => { S.ui.fightResult = null; renderFight(); };
+    $('fResOk').onclick = closeResult;
 }
 
 /** Visual feedback for fight events (damage numbers, shakes); `prev` marks where the current

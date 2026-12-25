@@ -275,12 +275,15 @@ export class Board {
     /** A point of the board lifted onto the relief (y is added to its own height above the table). */
     ground(v) {
         const out = v.clone();
-        out.y += this.relief ? this.relief.heightAt(v.x, v.z) : 0;
+        out.y += this.surfaceY(v.x, v.z);
         return out;
     }
+    /** The visible surface: where the sculpted sea bed goes below the printed map, the map itself is on
+     *  top (the badges of the Isle of Mists and Eyna) — nothing on the board may sink under it. */
+    surfaceY(x, z) { return this.relief ? Math.max(0, this.relief.heightAt(x, z)) : 0; }
     /** The relief has been built: everything already on the board goes up onto it. */
     resnap() {
-        const lift = (node, dy = 0) => { if (node) node.position.y = this.relief.heightAt(node.position.x, node.position.z) + dy; };
+        const lift = (node, dy = 0) => { if (node) node.position.y = this.surfaceY(node.position.x, node.position.z) + dy; };
         // Hover rings follow the relief so they remain visible just above the board surface.
         for (const n of Object.keys(this.rings)) lift(this.rings[n], 0.13);
         // Keep picking ellipses flat, but snap their centers to the city foundations after relief

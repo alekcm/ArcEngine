@@ -1180,8 +1180,8 @@ body.in-fight #players, body.in-fight #tools, body.in-fight #monsters { display:
 #fight .crow .empty { position: relative; z-index: 7; background: #100b08e6; border-radius: 6px; padding: 4px 10px; }
 
 /* The two fighters: me in the lower left corner, the opponent on the right. Neither column
-   scrolls: the art takes whatever height the text and the buttons leave. The opponent takes
-   at most half the height of the table. */
+   scrolls: the art takes whatever height the text and the buttons leave. The opponent
+   always reaches the middle of the screen. */
 #fight .fability { flex-shrink: 0; font-size: 13px; line-height: 1.35; color: #f0e4cf; }
 #fight .fability b { display: block; color: var(--gold2); font: 600 14px var(--serif); }
 #fight .fability.off { opacity: .5; text-decoration: line-through; }
@@ -1193,7 +1193,7 @@ body.in-fight #players, body.in-fight #tools, body.in-fight #monsters { display:
   /* The last attack stands beside the combo, not over it. */
   #fight .lastatk { position: static; transform: none; zoom: .8; flex-direction: column; }
   #fight .me { grid-column: 1 !important; grid-row: 1 / 4 !important; align-self: end; max-height: 100%; overflow: hidden; }
-  #fight .mon, #fight .mon.duel { grid-column: 3 !important; grid-row: 1 / 4 !important; align-self: end; justify-self: end; max-height: 50vh; overflow: hidden; }
+  #fight .mon, #fight .mon.duel { grid-column: 3 !important; grid-row: 1 / 4 !important; align-self: end; justify-self: end; height: calc(50vh - 8px); max-height: none; overflow: hidden; }
   #fight .mon.duel { overflow: auto; }
   #fight .me .fart { flex: 0 1 clamp(160px, 34vh, 360px); height: auto; min-height: 64px; }
   #fight .mon .fart, #fight .mon .fart.fart-mon { flex: 1 1 0; height: auto; min-height: 90px; }
