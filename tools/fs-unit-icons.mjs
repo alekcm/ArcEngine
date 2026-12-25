@@ -165,6 +165,47 @@ export function stripBase(model) {
     return { verts, tris: keep };
 }
 
+/**
+ * A model on its display stand (a ship's pole and disc, a flyer's or a
+ * tank's base): the subject floats over a near-empty band of
+ * height, held by a thin pole over a base disc. Vertex counts per height
+ * band show the stand plainly — a busy disc, empty bands, then the hull.
+ * Everything whose centre sits below the top of that empty band goes: the
+ * disc, and the pole triangles that span the gap (their vertices sit at
+ * its two ends, their centres inside it). A ship with no such gap is left
+ * exactly as it is.
+ */
+export function stripShipStand(model) {
+    const verts = model.verts, tris = model.tris;
+    if (verts.length < 100 || tris.length < 100) return model;
+    let minY = Infinity, maxY = -Infinity;
+    for (const v of verts) { if (v[1] < minY) minY = v[1]; if (v[1] > maxY) maxY = v[1]; }
+    const extY = maxY - minY;
+    if (!(extY > 0)) return model;
+    const BINS = 48, counts = new Array(BINS).fill(0);
+    for (const v of verts) {
+        const k = Math.min(BINS - 1, Math.max(0, Math.floor((v[1] - minY) / extY * BINS)));
+        counts[k]++;
+    }
+    const sparse = Math.max(2, verts.length * 0.004);
+    let bestStart = -1, bestLen = 0, runStart = -1;
+    for (let k = 0; k < BINS; k++) {
+        if (counts[k] <= sparse) { if (runStart < 0) runStart = k; }
+        else {
+            if (runStart >= 0 && k <= BINS * 0.85) {
+                const len = k - runStart;
+                if (len > bestLen) { bestLen = len; bestStart = runStart; }
+            }
+            runStart = -1;
+        }
+    }
+    if (bestLen < 3 || bestStart < 0) return model;
+    const cutY = minY + extY * (bestStart + bestLen) / BINS;
+    const keep = tris.filter(t => (verts[t[0]][1] + verts[t[1]][1] + verts[t[2]][1]) / 3 >= cutY - extY * 0.005);
+    if (!keep.length || keep.length < tris.length * 0.55) return model;
+    return { verts, tris: keep };
+}
+
 // --- the portrait -----------------------------------------------------------
 const PORTRAIT = 96;   // the finished icon, a strategy-game unit card face
 const SS = 2;          // rendered at double size and averaged down
@@ -181,25 +222,36 @@ const RIM = [248, 240, 222];
  * shoulders of a standing figure, the whole of a vehicle, monster or ship.
  * @param {{verts: number[][], tris: number[][]}} model
  */
-export function renderPortrait(rawModel, unitType) {
+export function renderPortrait(rawModel, unitType, yawAdd = 0) {
     if (!rawModel || rawModel.verts.length < 3 || !rawModel.tris.length) return null;
-    const model = stripBase(rawModel);
-    let box = modelBox(model.verts);
+    const ship = unitType === 'ship';
+    let model = stripBase(rawModel);
+    model = stripShipStand(model);
+    // Bounds read only the vertices the kept triangles use: vertices of a
+    // stripped base still sit in the file and used to drag the frame off
+    // the figure (the necron warriors huddled in a corner).
+    const used = new Set();
+    for (const t of model.tris) for (const i of t) used.add(i);
+    if (used.size < 3) return null;
+    let box = modelBox(model.verts.filter((v, i) => used.has(i)));
     if (!(box.extX > 0) || !(box.extY > 0) || !(box.extZ > 0)) return null;
     // A standing figure is painted as a portrait, the rest as the whole unit.
-    const humanoid = box.extY >= 0.9 * Math.max(box.extX, box.extZ);
-    const ship = unitType === 'ship';
+    // Judged against the body's own axes, not the longest one: a figure
+    // pointing a long weapon forward (warriors) or spreading wings (a
+    // saint) is still a figure, and the portrait crop is what makes it read.
+    const humanoid = !ship && box.extY >= 0.9 * Math.min(box.extX, box.extZ)
+        && box.extY >= 0.45 * Math.max(box.extX, box.extZ);
     // Turn the model so its broadside faces the viewer, then twist a quarter
     // of the way for the classic three-quarter view.
     const baseYaw = (box.extX >= box.extZ) ? 0 : Math.PI / 2;
-    const yaw = baseYaw + (humanoid ? 0.42 : 0.5);
+    const yaw = baseYaw + (humanoid ? 0.42 : 0.5) + (yawAdd || 0);
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
     const ccx = (box.minX + box.maxX) / 2, ccz = (box.minZ + box.maxZ) / 2;
     const verts = model.verts.map(v => {
         const x = v[0] - ccx, z = v[2] - ccz;
         return [x * cy + z * sy, v[1], -x * sy + z * cy];
     });
-    box = modelBox(verts);
+    box = modelBox(verts.filter((v, i) => used.has(i)));
     const elDeg = humanoid ? 10 : (ship ? 18 : 22);
     const rad = elDeg * Math.PI / 180;
     const cosE = Math.cos(rad), sinE = Math.sin(rad);
@@ -208,7 +260,8 @@ export function renderPortrait(rawModel, unitType) {
     const depthOf = v => (v[2] - box.minZ) * cosE + (v[1] - box.minY) * sinE;
     const pts = verts.map(proj);
     let minU = Infinity, minV = Infinity, maxU = -Infinity, maxV = -Infinity;
-    for (const p of pts) {
+    for (const i of used) {
+        const p = pts[i];
         if (p[0] < minU) minU = p[0]; if (p[0] > maxU) maxU = p[0];
         if (p[1] < minV) minV = p[1]; if (p[1] > maxV) maxV = p[1];
     }
@@ -216,18 +269,27 @@ export function renderPortrait(rawModel, unitType) {
     let wu0, wv0, wu1, wv1;
     const W = maxU - minU, H = maxV - minV;
     if (humanoid) {
-        // The top of the figure down to just below the chest.
-        const vh = H * 0.62;
+        // The top of the figure down to just below the chest; a very tall
+        // figure is framed tighter still, or its head drowns in robe.
+        const vh = H * (H > 1.5 * W ? 0.5 : 0.62);
         const top = maxV + H * 0.02;
-        // The middle of the upper body, not of the whole bounding box.
+        // The middle of the upper body, not of the whole bounding box: the
+        // median point of the band, so a long weapon or a wing tip cannot
+        // drag the centre away from the figure.
         let cu0 = Infinity, cu1 = -Infinity;
-        for (const p of pts) {
+        const band = [];
+        for (const i of used) {
+            const p = pts[i];
             if (p[1] < top - vh || p[1] > top) continue;
+            band.push(p[0]);
             if (p[0] < cu0) cu0 = p[0]; if (p[0] > cu1) cu1 = p[0];
         }
         if (!(cu1 > cu0)) { cu0 = minU; cu1 = maxU; }
-        const cu = (cu0 + cu1) / 2;
-        let vw = Math.max(vh, (cu1 - cu0) * 1.12);
+        band.sort((a2, b2) => a2 - b2);
+        const cu = band.length ? band[band.length >> 1] : (cu0 + cu1) / 2;
+        // A wide upper body (a saint's wings) must not widen the frame to
+        // the whole span: the figure stays the subject and the wings crop.
+        let vw = Math.min(Math.max(vh, (cu1 - cu0) * 1.12), vh * 1.12);
         wv0 = top - vw; wv1 = top;
         wu0 = cu - vw / 2; wu1 = cu + vw / 2;
         if (vw > W * 1.3) { // a narrow model: keep it fully inside the frame
@@ -320,12 +382,34 @@ export function renderPortrait(rawModel, unitType) {
 }
 
 /** The finished portrait of one unit model by its [folder, file] pair. */
-export function unitPortrait(spec, unitType) {
+export function unitPortrait(spec, unitType, yawAdd = 0) {
     const [folder, file] = spec;
     const model = loadModel(path.join(ROOT, folder, file));
     if (!model) return null;
-    return renderPortrait(model, unitType);
+    return renderPortrait(model, unitType, yawAdd);
 }
+
+// Units whose model file is authored facing away from the viewer, or in
+// profile: their portrait yaw is turned so the figure faces the camera
+// (a half turn for the back-facing, a quarter turn for the profile ones).
+// Audited unit by unit against rendered yaw pairs; the style is unchanged.
+export const YAW_ADDS = {
+    // Authored facing away: a half turn brings the front to the viewer.
+    'имперская-гвардия/гвардейцы': Math.PI,
+    'имперская-гвардия/огрины': Math.PI,
+    'космодесант/космодесант': Math.PI,
+    'орки/атакующие-корабли-класса-натиск': Math.PI,
+    'орки/килл-круизеры': Math.PI,
+    'сестры-битвы/танки-экзорцист': Math.PI,
+    // Authored in profile with the weapon forward: a quarter turn faces the
+    // figure (and its gun) at the viewer instead of across the frame.
+    'некроны/воины': -Math.PI / 2,
+    'орки/нобзы': -Math.PI / 2,
+    'тираниды/гаунты': -Math.PI / 2,
+    'тираниды/воины': -Math.PI / 2,
+    'эльдары/боевые-титаны-класса-варлок': -Math.PI / 2,
+    'сестры-битвы/сестры-ренетентии': -Math.PI / 2,
+};
 
 /** The file name of a unit's portrait: a hash of faction/unit, like the card art. */
 export function portraitFile(factionId, unitId) {
@@ -356,7 +440,7 @@ export function generateAll() {
         for (const [unitId, spec] of Object.entries(units)) {
             const unitType = types[factionId + '/' + unitId] || 'ground';
             let portrait = null;
-            try { portrait = unitPortrait(spec, unitType); } catch (e) { portrait = null; }
+            try { portrait = unitPortrait(spec, unitType, YAW_ADDS[factionId + '/' + unitId] || 0); } catch (e) { portrait = null; }
             if (!portrait) { missing.push(factionId + '/' + unitId + ' (' + spec[1] + ')'); continue; }
             out[factionId + '/' + unitId] = { src: spec[1], img: portraitFile(factionId, unitId).split(path.sep).join('/'), portrait };
         }
