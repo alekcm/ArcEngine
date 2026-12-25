@@ -2112,9 +2112,9 @@ const TABLE = [
     // --- Космос игры и сцена планет лобби --------------------------------------
     {
         check: 'space-ground-1', file: 'js/fs/FSView.js',
-        old: "                tex.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;",
-        new: "                tex.wrapU = BABYLON.Texture.CLAMP_ADDRESSMODE;",
-        why: "за краем мира тёмная кромка размазывается полосами по внешнему кольцу",
+        old: "                tex.wrapU = BABYLON.Texture.CLAMP_ADDRESSMODE;",
+        new: "                tex.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;",
+        why: "небо снова повторяется за краем куска: на кольце видны склейки повторов",
     },
     {
         check: 'space-ground-1', file: 'js/fs/FSView.js',

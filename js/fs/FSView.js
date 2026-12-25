@@ -834,8 +834,8 @@ const FSView = {
 
     spaceGround(app) {
         const scene = app.location.view.scene;
-        scene.clearColor = new BABYLON.Color4(0.006, 0.009, 0.018, 1);
-        scene.fogColor = new BABYLON.Color3(0.012, 0.018, 0.034);
+        scene.clearColor = new BABYLON.Color4(0.017, 0.032, 0.075, 1);
+        scene.fogColor = new BABYLON.Color3(0.017, 0.032, 0.075);
         scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
         scene.fogDensity = 0.00008;
         const canvas = document.createElement('canvas');
@@ -913,19 +913,38 @@ const FSView = {
             });
         }
         ctx.globalAlpha = 1;
+        const fade = 430;
+        const edgeFade = (x0, y0, x1, y1) => {
+            const g = ctx.createLinearGradient(x0, y0, x1, y1);
+            g.addColorStop(0, 'rgba(5,9,20,1)');
+            g.addColorStop(1, 'rgba(5,9,20,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+        };
+        edgeFade(0, 0, fade, 0);
+        edgeFade(SIZE, 0, SIZE - fade, 0);
+        edgeFade(0, 0, 0, fade);
+        edgeFade(0, SIZE, 0, SIZE - fade);
         if (app.location.terrain && app.location.terrain.setGroundImage) {
             app.location.terrain.setGroundImage(canvas);
             const terrain = app.location.terrain;
             terrain.material.diffuseColor = new BABYLON.Color3(.88, .93, 1);
             terrain.outerMaterial.diffuseColor = new BABYLON.Color3(.88, .93, 1);
-            // The sky covers the location exactly once (uScale 1) instead of
-            // repeating every GROUND_TILE_SIZE, and wraps past the edge: the
-            // wrap-safe painting continues the same sky over the outer ring.
+            // One single piece of sky under the whole table: ground UVs run
+            // (x/W, y/H) across the location, so scale/offset the texture to
+            // cover the location plus the outer ring exactly once. Nothing
+            // repeats anywhere; past the piece the clamp holds the faded
+            // border, which is the same tone as the void and the fog.
             const tex = terrain.texture;
             if (tex) {
-                tex.uScale = 1; tex.vScale = 1;
-                tex.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
-                tex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+                const spanX = (terrain.worldW || app.location.width || SIZE) + (terrain.outerRing || 2400) * 2;
+                const spanY = (terrain.worldH || app.location.height || SIZE) + (terrain.outerRing || 2400) * 2;
+                tex.uScale = (terrain.worldW || app.location.width || SIZE) / spanX;
+                tex.vScale = (terrain.worldH || app.location.height || SIZE) / spanY;
+                tex.uOffset = (terrain.outerRing || 2400) / spanX;
+                tex.vOffset = (terrain.outerRing || 2400) / spanY;
+                tex.wrapU = BABYLON.Texture.CLAMP_ADDRESSMODE;
+                tex.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
                 if (typeof tex.update === 'function') tex.update(false);
             }
         }

@@ -6705,7 +6705,7 @@ screen('planet-stage-1', 'режим «Все планеты»: сцена вы�
     });
 });
 
-screen('space-ground-1', 'космос игры — одно небо на весь стол: текстура размером с мир, внутри — без повторов, за краем продолжается бесшовно', () => {
+screen('space-ground-1', 'космос игры — один цельный кусок неба на весь стол с внешним кольцом, без повторов и склеек', () => {
     return boardScene(({ B, scene }) => {
         const painter = () => {
             const store = { globalAlpha: 1, globalCompositeOperation: 'source-over' };
@@ -6734,11 +6734,13 @@ screen('space-ground-1', 'космос игры — одно небо на ве�
         const img = terrain.img;
         if (!img) return 'небо не передано земле как её текстура';
         if (img.width !== 2048 || img.height !== 2048) return 'небо не размером с мир: ' + img.width + 'x' + img.height;
-        if (fakeTexture.uScale !== 1 || fakeTexture.vScale !== 1) {
-            return 'небо повторяется по столу: масштаб текстуры ' + fakeTexture.uScale + 'x' + fakeTexture.vScale;
+        const span = 2048 + 2400 * 2;
+        if (Math.abs(fakeTexture.uScale - 2048 / span) > 1e-9 || Math.abs(fakeTexture.vScale - 2048 / span) > 1e-9
+            || Math.abs(fakeTexture.uOffset - 2400 / span) > 1e-9 || Math.abs(fakeTexture.vOffset - 2400 / span) > 1e-9) {
+            return 'небо не одним куском на весь стол с кольцом: масштаб ' + fakeTexture.uScale + ', сдвиг ' + fakeTexture.uOffset;
         }
-        if (fakeTexture.wrapU !== B.Texture.WRAP_ADDRESSMODE || fakeTexture.wrapV !== B.Texture.WRAP_ADDRESSMODE) {
-            return 'небо за краем мира не продолжается: зажатая кромка размазывает тёмные полосы по кольцу';
+        if (fakeTexture.wrapU !== B.Texture.CLAMP_ADDRESSMODE || fakeTexture.wrapV !== B.Texture.CLAMP_ADDRESSMODE) {
+            return 'небо повторяется за краем куска: видны склейки';
         }
         if (!terrain.material.diffuseColor || !terrain.outerMaterial.diffuseColor) return 'земля не получила оттенок неба';
         return true;
