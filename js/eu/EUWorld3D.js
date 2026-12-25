@@ -97,13 +97,6 @@ const EUWorld3D = {
         scene.onPointerObservable.add(info => {
             if (info.type === BABYLON.PointerEventTypes.POINTERMOVE) {
                 if (info.event.buttons) return;
-                // Hover picking raycasts the whole board, merged label batches
-                // included. Throttle it: a few px / tens of ms of hover lag is
-                // invisible; a full pick per mousemove event stutters the camera.
-                const now = Date.now(), px = scene.pointerX, py = scene.pointerY;
-                if (this._hoverPickAt && now - this._hoverPickAt < 45
-                    && Math.hypot(px - (this._hoverPickX || 0), py - (this._hoverPickY || 0)) < 6) return;
-                this._hoverPickAt = now; this._hoverPickX = px; this._hoverPickY = py;
                 const hit = scene.pick(scene.pointerX, scene.pointerY, mesh => !!(mesh.metadata && mesh.metadata.kind));
                 const meta = this._pickMapMetadata(hit);
                 canvas.classList.toggle('pointer', !!(meta && meta.kind));
@@ -1260,31 +1253,6 @@ const EUWorld3D = {
         return null;
     },
 
-    /** How far the camera is between "close" (0) and the schematic
-     *  threshold (1), on a log-radius scale so the ease matches zooming.
-     *  Distant overview cities are built enlarged (up to
-     *  DISTANT_CITY_OVERVIEW_SCALE× their normal radius); as the camera
-     *  closes in they shrink geometrically back to normal city size —
-     *  the size a European city of the same province has at that zoom. */
-    _overviewZoomT() {
-        const r = this.camera ? this.camera.radius : SCHEMATIC_RADIUS;
-        const far = SCHEMATIC_RADIUS, near = 1500;
-        if (r >= far) return 1;
-        if (r <= near) return 0;
-        return Math.log(r / near) / Math.log(far / near);
-    },
-    _applyOverviewCityScale() {
-        const t = this._overviewZoomT();
-        if (this._overviewScaleApplied != null && Math.abs(t - this._overviewScaleApplied) < .002) return;
-        this._overviewScaleApplied = t;
-        for (const rec of Object.values(this._distantOverviewCities || {})) {
-            if (!rec.root || !rec.root.scaling) continue;
-            const f = rec.zoomFactor || 1;
-            const s = f > 1 ? Math.pow(f, t - 1) : 1;
-            rec.root.scaling.set(s, s, s);
-        }
-    },
-
     /** Hide the town miniatures (and their labels) while the camera shows the schema. */
     _applySchematic() {
         for (const [name, mesh] of Object.entries(this._tiles)) if (mesh) {
@@ -1429,13 +1397,7 @@ const EUWorld3D = {
     },
 
     setMap(map) {
-        // Same year is not the same board: a scenario/variant can add or drop
-        // Provinces (the Asian board's Yarkand/Tibet) without changing the
-        // year. Rebuilding is needed whenever the province set differs, or
-        // the cities/labels of the previous board stay on screen.
-        const fingerprint = map.year + '|' + (map.scenarioId || '') + '|' + (map.provinces || []).map(p => p.name).join(',');
-        if (this._map?.year === map.year && this._mapFingerprint === fingerprint) { this._map = map; return; }
-        this._mapFingerprint = fingerprint;
+        if (this._map?.year === map.year) { this._map = map; return; }
         for (const mesh of this.scene.meshes.slice()) mesh.dispose();
         for (const node of this.scene.transformNodes.slice()) node.dispose();
         for (const material of this.scene.materials.slice()) material.dispose();
@@ -1807,13 +1769,11 @@ const EUWorld3D = {
      *  The regular town models come back on zoom-in. */
     _buildDistantOverviewCities() {
         this._distantOverviewCities = {};
-        this._overviewScaleApplied = null;
         const cities = this._map.provinces.filter(p => p.board && p.board !== 'europe');
         for (const p of cities) {
             const nearest = Math.min(...cities.filter(q => q !== p).map(q => Math.hypot(p.x - q.x, p.z - q.z)));
             // Reserve room for the projecting harbour as well as the city disc.
-            const normalR = this._cityRadii[p.name] || 20;
-            const radius = Math.min(normalR * DISTANT_CITY_OVERVIEW_SCALE, nearest * .30);
+            const radius = Math.min((this._cityRadii[p.name] || 20) * DISTANT_CITY_OVERVIEW_SCALE, nearest * .30);
             const root = new BABYLON.TransformNode('overviewCity:' + p.name, this.scene);
             root.position.set(p.x, 39, p.z);
             const rim = BABYLON.MeshBuilder.CreateCylinder('overviewCityRim:' + p.name,
@@ -1858,7 +1818,7 @@ const EUWorld3D = {
                 port.rotation.y = detailPort.rotation.y; port.material = this._portMat(info.island);
                 port.isPickable = true; port.metadata = { kind: 'province', name: p.name };
             }
-            this._distantOverviewCities[p.name] = { root, face, rim, port, buildings, radius, visible: true, zoomFactor: Math.max(1, radius / normalR) };
+            this._distantOverviewCities[p.name] = { root, face, rim, port, buildings, radius, visible: true };
             const row = this._ownerRows.get(p.name);
             this._syncDistantOverviewCity(p.name, row ? EUPresentation.owner(row) : p.owner);
         }
@@ -1940,8 +1900,7 @@ const EUWorld3D = {
         const p = this._map && this._map.provinceByName[label.province];
         if (!p) return null;
         const ov = this._distantOverviewCities && this._distantOverviewCities[p.name];
-        const ovScale = ov && ov.root && ov.root.scaling ? ov.root.scaling.x : 1;
-        const radius = ov && ov.visible ? ov.radius * ovScale : (this._cityRadii[p.name] || 16);
+        const radius = ov && ov.visible ? ov.radius : (this._cityRadii[p.name] || 16);
         const status = label.status || {};
         const entries = [];
         if (status.ally) entries.push({ kind: status.allyKind === 'marriage' ? 'marriage' : 'ally', realm: status.ally });
@@ -2347,10 +2306,9 @@ const EUWorld3D = {
         if (hideShown && this._hoverShownKey) { this._hoverShownKey = null; this._emitHover(null, null); }
     },
     _hoverLeave() { this._cancelHoverDwell(false); },
-    // Hover info appears only after the cursor rests on one target — 0.5s on
-    // distant lands, ~1s elsewhere; the box then stays put (sticky) and hides
-    // as soon as the cursor moves off again. Sweeping the cursor therefore
-    // never rebuilds the info DOM or the ring.
+    // Hover info appears only after the cursor rests ~1s on one target; the box
+    // then stays put (sticky) and hides as soon as the cursor moves off again.
+    // Sweeping the cursor therefore never rebuilds the info DOM or the ring.
     _hover(meta, event) {
         if (!meta) { this._cancelHoverDwell(true); return; }
         const key = this._hoverKeyOf(meta);
@@ -2368,14 +2326,12 @@ const EUWorld3D = {
         this._cancelHoverDwell(false);
         this._hoverPending = { meta, event, key };
         this._hoverAnchor = pos;
-        const prov = this._map && this._map.provinceByName && this._map.provinceByName[meta.name || meta.province];
-        const dwell = meta.distant || (prov && prov.board && prov.board !== 'europe') ? 500 : 1000;
         this._hoverTimer = setTimeout(() => {
             this._hoverTimer = null;
             const pending = this._hoverPending; if (!pending) return;
             this._hoverShownKey = pending.key;
             this._emitHover(pending.meta, pending.event);
-        }, dwell);
+        }, 1000);
     },
     _emitHover(meta, event) {
         meta = this._resolveDistantArea(meta);
@@ -3698,7 +3654,6 @@ const EUWorld3D = {
     },
     renderFrame(now) {
         if (!this.scene) return;
-        this._applyOverviewCityScale();
         const sample = this._performanceSample;
         const start = sample ? performance.now() : 0;
         this.scene.render();

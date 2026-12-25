@@ -353,16 +353,10 @@ const EUMap = {
     },
     build(stateOrYear) {
         if (typeof EU_ATLAS === 'undefined') throw new Error('EUAtlasData.js must load before EUMap.js');
-        const year = EUGeography.year(stateOrYear), snap = EUGeography.snapshot(stateOrYear);
-        const scenarioId = stateOrYear && typeof stateOrYear === 'object' ? String(stateOrYear.opts?.scenario || '') : '';
-        // The side is the scenario's board (the Asian Continent map) or the
-        // printed year's side (1618); the 1444 side is the base atlas itself.
-        // Alternate sides share the immutable physical globe layers.
-        const board = EUGeography.scenarioRules(stateOrYear).board;
-        const sideKey = (board && EU_ATLAS.sides && EU_ATLAS.sides[board] && board)
-            || (year === 1444 ? null : String(year));
-        const side = sideKey ? EU_ATLAS.sides[sideKey] : EU_ATLAS;
-        let atlas = sideKey ? {
+        const year = EUGeography.year(stateOrYear), snap = EUGeography.snapshot(year);
+        const side = year === 1444 ? EU_ATLAS : EU_ATLAS.sides[String(year)];
+        // Alternate board sides (1618) share the immutable physical globe layers.
+        const atlas = year === 1444 ? EU_ATLAS : {
             ...side,
             land: side.land || EU_ATLAS.land,
             coast: side.coast || EU_ATLAS.coast,
@@ -372,18 +366,12 @@ const EUMap = {
             islandBorders: side.islandBorders || EU_ATLAS.islandBorders,
             tradeNodes: side.tradeNodes || EU_ATLAS.tradeNodes,
             seaSlots: side.seaSlots || EU_ATLAS.seaSlots,
-        } : EU_ATLAS;
+        };
         const areas = snap.areas || [];
         const provs = snap.provinces || {};
-        const edges = EUGeography.edgesFor(stateOrYear).filter(e => e && e.from && e.to);
+        const edges = (EUGeography.book().edges || []).filter(e => e && e.from && e.to);
         const realms = {};
         const ownerOf = { ...(EU_DATA['holdings' + year] && EU_DATA['holdings' + year].provinces || {}) };
-        // The Asian board's Yarkand/Tibet carry their setup owner on the
-        // snapshot Province; the printed holdings have no entry for them.
-        // Base Provinces carry no such realm, so this only ever fills the
-        // third start map's own towns.
-        for (const [name, p] of Object.entries(provs))
-            if (!(name in ownerOf) && p && p.realm) ownerOf[name] = p.realm;
         for (const r of EU_DATA.realms.realms || []) {
             realms[r.id] = {
                 id: r.id,
@@ -401,8 +389,7 @@ const EUMap = {
                 religion: a.religion || null, hre: a.hre || 'outside', elector: !!a.elector };
             const list = [];
             for (const name of a.provinces || []) {
-                const p = provs[name];
-                const anchor = atlas.provinces[name];
+                const p = provs[name], anchor = atlas.provinces[name];
                 if (!p || !anchor) throw new Error('Atlas is missing province ' + name);
                 const rec = {
                     name, area: p.area, region: a.region,
@@ -431,12 +418,7 @@ const EUMap = {
                 y: list.reduce((s, p) => s + p.z, 0) / list.length / this.WORLD_Z };
         }
         const areaNeighbors = {};
-        if (stateOrYear && typeof stateOrYear === 'object') {
-            // A scenario State overlays its replacement-board edges (Yarkand,
-            // Tibet, Main Flags) on the book graph; neighbours must see them.
-            for (const [from, list] of Object.entries(EUGeography.adjacency(stateOrYear)))
-                for (const to of list) (areaNeighbors[from] = areaNeighbors[from] || new Set()).add(to);
-        } else for (const e of edges) {
+        for (const e of edges) {
             (areaNeighbors[e.from] = areaNeighbors[e.from] || new Set()).add(e.to);
             (areaNeighbors[e.to] = areaNeighbors[e.to] || new Set()).add(e.from);
         }
@@ -453,7 +435,7 @@ const EUMap = {
             if (!other) return null;
             return this.project(Number(other[1]), Number(other[2]));
         };
-        return { year, scenarioId, atlas, provinces: provinceList, provinceByName, areaByName, areaPositionByName, neighborsOf, seaPositionOf,
+        return { year, atlas, provinces: provinceList, provinceByName, areaByName, areaPositionByName, neighborsOf, seaPositionOf,
             realms, ownerOf, tokens: [], regionAnchors, bounds: { x: this.WORLD_X, z: this.WORLD_Z } };
     },
 };

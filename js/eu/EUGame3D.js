@@ -379,6 +379,8 @@ const EUGame3D = {
     },
 
     lobbyAction(action, payload = {}) {
+        // An empty lobby renders before any scenario is chosen: the payload
+        // may be null and must not crash the first render.
         const scenario = (payload && payload.scenario) || this.client.scenario || '';
         if (action === 'load-save') { if (!this.client.load?.(payload.text)) this.hud.toast('Нет соединения с комнатой.'); return; }
         const mine = this.view && (this.view.seats || []).find(s => s.you);
@@ -460,13 +462,8 @@ const EUGame3D = {
         // The lobby board shows the side of the map the Scenario is played on
         // (1618 for Napoleon Rising: Russia exists there), not always 1444.
         const side = Number(pv.year || 0);
-        // Not just the year/scenario: a board variant (the Asian map's
-        // Yarkand/Tibet) changes the Province set within one scenario.
-        const variantsKey = ((view && view.opts && view.opts.variants) || []).join(',');
-        if (side && this.map && (this.map.year !== side || (this.map.scenarioId || '') !== pv.scenario || (this._mapVariantsKey || '') !== variantsKey) && typeof EUMap !== 'undefined' && EUMap.build) {
-            this._mapVariantsKey = variantsKey;
-            this.map = EUMap.build({ opts: { scenario: pv.scenario, startYear: side,
-                variants: (view && view.opts && view.opts.variants) || [] } });
+        if (side && this.map && this.map.year !== side && typeof EUMap !== 'undefined' && EUMap.build) {
+            this.map = EUMap.build(side);
             if (this.world.setMap) this.world.setMap(this.map);
             if (this.hud.setMapLayer) this.hud.setMapLayer(this.world._layer || 'political', this.map);
             repaint = true;
@@ -503,20 +500,14 @@ const EUGame3D = {
         const minorTag = typeof EUI18n !== 'undefined' && EUI18n.t ? EUI18n.t('roster.minor') : 'Малая держава';
         for (const id of pv.dnprs || []) if (!seats[id]) seats[id] = { name: minorTag, bot: false, minor: true };
         const holdings = this._previewHoldings(pv.scenario, realms, side || (this.map && this.map.year) || 1444, pv.dnprs || [], offLimits);
-        // Synthetic replacement-board Provinces (the Asian board's Yarkand
-        // and Tibet) are owned from the setup by their printed owners — part
-        // of the board the lobby shows, like DNPR lands. Without this their
-        // cities resolve to no owner in the preview and stay hidden.
-        for (const p of this.map.provinces || [])
-            if (p.owner && !holdings[p.name] && !(offLimits || []).includes(p.area)) holdings[p.name] = p.owner;
         this.world.setScenarioPreview({ realms, offLimits, seats, holdings, dnprs: pv.dnprs || [], offLimitsSeas: sc && sc.offLimitsSeas || pv.offLimitsSeas || [] });
         if (repaint) this.world.applyView(board);
         const frameKey = pv.scenario + '|' + side;
         if (frameKey !== this._lobbyFrameKey) {
             this._lobbyFrameKey = frameKey;
-            this._frameLobbyScenario(realms, offLimits, holdings, pv.scenario);
+            this._frameLobbyScenario(realms, offLimits, holdings);
             // Once more after layout: panels measured at their final size.
-            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { if (this._lobbyFrameKey === frameKey) this._frameLobbyScenario(realms, offLimits, holdings, pv.scenario); });
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { if (this._lobbyFrameKey === frameKey) this._frameLobbyScenario(realms, offLimits, holdings); });
         }
     },
     /** Province → Realm from the printed setup cards of the Realms at the table
@@ -563,30 +554,22 @@ const EUGame3D = {
         }
         return out;
     },
-    /** Point the lobby camera at the Scenario's theatre, framed in the part of
-     *  the screen the lobby panels leave open. */
-    _frameLobbyScenario(realms, offLimits, holdings = null, scenarioId = '') {
-        try { this._frameLobbyScenarioUnsafe(realms, offLimits, holdings, scenarioId); } catch (e) { console.error('lobby frame', e); }
+    /** Point the lobby camera at the Scenario's theatre: the lands of its Realms
+     *  framed in the part of the screen the lobby panels leave open. */
+    _frameLobbyScenario(realms, offLimits, holdings = null) {
+        try { this._frameLobbyScenarioUnsafe(realms, offLimits, holdings); } catch (e) { console.error('lobby frame', e); }
     },
-    _frameLobbyScenarioUnsafe(realms, offLimits, holdings = null, scenarioId = '') {
+    _frameLobbyScenarioUnsafe(realms, offLimits, holdings = null) {
         if (!this.map || !this.world || typeof this.world.focus !== 'function') return;
         const closed = new Set(offLimits || []);
         const set = new Set(realms || []);
         const ownerOf = p => (holdings && holdings[p.name]) || p.owner;
-        // The lobby frames every open Area of the boards the Scenario is played
-        // on: Europe for the ordinary and HRE boards, the eastern boards (Asia,
-        // the Steppe, India) for the Asian third map (rules.board eastern-asia).
-        // Closed Areas and the distant boards stay out of the frame either way —
-        // S4-03's Yarkand, Tibet and Chagatai sit in the east, so pointing the
-        // camera at Europe would show the wrong half of the world.
-        let eastern = false;
-        if (scenarioId && typeof EU_DATA !== 'undefined' && EU_DATA && EU_DATA.scenarios) {
-            const sc = (EU_DATA.scenarios.scenarios || []).find(x => x.id === scenarioId);
-            eastern = !!(sc && sc.rules && sc.rules.board === 'eastern-asia');
-        }
-        const theatre = p => eastern ? (p.board === 'asia' || p.board === 'steppe' || p.board === 'india') : p.board === 'europe';
-        let pts = this.map.provinces.filter(p => theatre(p) && !closed.has(p.area));
-        if (!pts.length) pts = this.map.provinces.filter(p => theatre(p) && set.has(ownerOf(p)));
+        // The lobby shows the Europe that is in play: every open Area of the
+        // European board (closed Areas and the distant boards stay out of the
+        // frame), and the Realms at the table are always inside that.
+        const europe = this.map.provinces.filter(p => p.board === 'europe');
+        let pts = europe.filter(p => !closed.has(p.area));
+        if (!pts.length) pts = europe.filter(p => set.has(ownerOf(p)));
         if (!pts.length) return;
         const points = pts.map(p => [p.x, p.z]);
         const eye = this._lobbyEye();
@@ -803,14 +786,8 @@ const EUGame3D = {
             || (this._eventDraft.sent && (!view.eventResolution?.decision || view.eventResolution.decision.token !== this._eventDraft.sentToken)))) this._eventDraft = null;
         if (view.phase !== 'lobby' && this._pendingStart) this._cancelStart();
         const year = Number(view.opts?.startYear || 1444);
-        const scenarioId = view.opts?.scenario || '';
-        const variantsKey = (view.opts?.variants || []).join(',');
-        if (typeof EUMap !== 'undefined' && EUMap.build && (this.map.year !== year || (this.map.scenarioId || '') !== scenarioId || (this._mapVariantsKey || '') !== variantsKey)) {
-            // The State (via the view's opts) carries replacement boards such
-            // as S4-03's Asian Continent Map: their synthetic Provinces exist
-            // only in the scenario snapshot, never in the base atlas.
-            this._mapVariantsKey = variantsKey;
-            this.map = EUMap.build(view);
+        if (this.map.year !== year) {
+            this.map = EUMap.build(year);
             if (this.world.setMap) this.world.setMap(this.map);
             this.selected = null; this.selectedArea = null; this.selectedArmy = null;
             if (this.hud.setMapLayer) this.hud.setMapLayer(this.world._layer || 'political', this.map);

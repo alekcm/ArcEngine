@@ -52,25 +52,13 @@ const EUGeography = {
             .find(s => s.id === id)?.rules || {};
     },
 
-    /** The snapshot a room plays on: its board's own (the Asian Continent
-     *  map is a third start map with Yarkand/Tibet as ordinary Areas), else
-     *  the printed year's side. Never mutates the generated book. */
     snapshot(stateOrYear) {
+        const base = this.book().years[this.year(stateOrYear)];
         const rules = this.scenarioRules(stateOrYear);
-        const board = rules.board && this.book().boards && this.book().boards[rules.board];
-        const base = board || this.book().years[this.year(stateOrYear)];
+        const extra = rules.asianBoardExtra;
         const flags = rules.offMapFlags;
-        if (flags && Object.keys(flags).length) return this.flagSnapshot(base, flags);
-        return base;
-    },
-
-    /** Display roads: the selected board's own set (the Asian Continent map
-     *  drops SAMARKAND–CHAGATAI and prints the Yarkand/Tibet roads), else the
-     *  book's shared edges. */
-    edgesFor(stateOrYear) {
-        const rules = this.scenarioRules(stateOrYear);
-        const board = rules.board && this.book().boards && this.book().boards[rules.board];
-        return (board && board.edges) || this.book().edges || [];
+        if (flags && Object.keys(flags).length) return this.flagSnapshot(this.asianSnapshot(base, extra, stateOrYear), flags);
+        return this.asianSnapshot(base, extra, stateOrYear);
     },
 
     /**
@@ -92,6 +80,26 @@ const EUGeography = {
             snapshot.faiths[flag.area] = null;
         }
         this._flagSnapshots.set(flags, snapshot);
+        return snapshot;
+    },
+
+    asianSnapshot(base, extra, stateOrYear) {
+        if (!extra?.provinces || this.year(stateOrYear) !== this.book().defaultYear) return base;
+        this._replacementSnapshots ||= new WeakMap();
+        if (this._replacementSnapshots.has(extra)) return this._replacementSnapshots.get(extra);
+        const snapshot = { ...base, areas: base.areas.slice(), provinces: { ...base.provinces },
+            province: { ...base.province }, faiths: { ...base.faiths }, capitals: base.capitals.slice() };
+        for (const row of extra.provinces) {
+            const source = 'EU4/Допчик/ddaeff23-f6bc-49e7-b6f5-61f65500ee18.webp';
+            snapshot.areas.push({ name: row.area, region: 'Индия и Аравия', distant: true,
+                provinces: [row.name], religion: null, elector: false, ports: [], hre: 'outside', source });
+            snapshot.province[row.name] = row.area;
+            snapshot.provinces[row.name] = { ...row, gold: false, capital: true, realm: extra.owners[row.name.toLowerCase()],
+                crown: false, hre: false, ports: [], island: false, source };
+            snapshot.faiths[row.area] = null;
+            snapshot.capitals.push({ province: row.name, realm: extra.owners[row.name.toLowerCase()], source });
+        }
+        this._replacementSnapshots.set(extra, snapshot);
         return snapshot;
     },
 
@@ -213,14 +221,11 @@ const EUGeography = {
 
     /** A room owns its mutable copy: never write into the generated book. */
     adjacency(state = null) {
-        const rules = this.scenarioRules(state);
-        const board = rules.board && this.book().boards && this.book().boards[rules.board];
-        const source = (board && board.adjacency) || this.book().adjacency;
-        const graph = Object.fromEntries(Object.entries(source).map(([name, list]) => [name, list.slice()]));
+        const graph = Object.fromEntries(Object.entries(this.book().adjacency).map(([name, list]) => [name, list.slice()]));
         return this.applyScenarioAdjacency(graph, state);
     },
 
-    /** Overlay only the scenario's Main-Flag Areas on a room's existing graph. */
+    /** Overlay only the replacement-board edges on a room's existing graph. */
     applyScenarioAdjacency(graph, state = null) {
         const rules = this.scenarioRules(state);
         // The unnamed Main-Flag Areas border the named Areas the board draws them against.
@@ -232,6 +237,17 @@ const EUGeography = {
                 if (!graph[flag.area].includes(b)) graph[flag.area].push(b);
                 if (!graph[b].includes(flag.area)) graph[b].push(flag.area);
             }
+        }
+        const extra = rules.asianBoardExtra;
+        if (!extra || this.year(state) !== this.book().defaultYear) return graph;
+        for (const [a, b] of extra.removeEdges || []) {
+            if (graph[a]) graph[a] = graph[a].filter(n => n !== b);
+            if (graph[b]) graph[b] = graph[b].filter(n => n !== a);
+        }
+        for (const [a, b] of extra.addEdges || []) {
+            graph[a] ||= []; graph[b] ||= [];
+            if (!graph[a].includes(b)) graph[a].push(b);
+            if (!graph[b].includes(a)) graph[b].push(a);
         }
         return graph;
     },
