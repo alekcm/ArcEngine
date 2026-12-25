@@ -5,7 +5,7 @@
 import { S } from './ctx.js';
 import { CARDS, MONSTER, ATTACK, POTION, LOC } from '/shared/engine/util.mjs';
 import { bombOf } from '/shared/data/bombs-data.mjs';
-import { COLOR_NAME, COLOR_SHORT, TERRAIN_NAME, SKILL_NAME, SCHOOLS, potionName, mutagenName, isMage, altOn } from '/shared/data/rules-data.mjs';
+import { COLOR_NAME, COLOR_SHORT, TERRAIN_NAME, SKILL_NAME, SCHOOLS, potionName, mutagenName, isMage, altOn , mageCond } from '/shared/data/rules-data.mjs';
 import { SKILLTROPHIES, WITCHERTROPHIES } from '/shared/data/gen-data.mjs';
 import { MAGE_TROPHY_TEXT } from '/shared/data/mages-data.mjs';
 import { EVENTS, SORCERER_EVENTS } from '/shared/data/events-data.mjs';
@@ -208,6 +208,8 @@ export function mutagenCard(id, opts = {}) {
     const nm = mutagenName(S.view, ownerOf(opts), id);
     const mageOwner = altOn(S.view) && isMage(ownerOf(opts));
     const eff = mageOwner ? mageFace : (f) => f;
+    // A rune's condition names the mage's spells (fire, water, earth, air, mind), not the witcher's cards.
+    const cond = mageOwner ? mageCond(m.cond) : m.cond;
     const fx = fxText(eff(m.fx)) + (m.alt ? ' или ' + fxText(eff(m.alt)) : '');
     // The effect itself is drawn with the battle-card glyphs (no words); the condition stays text.
     const row = (f) => `<span class="fx-row">${fxGlyphs(eff(f))}</span>`;
@@ -216,9 +218,9 @@ export function mutagenCard(id, opts = {}) {
     // (the printed scan carries its text on parchment, so only its illustration is used).
     const rune = altOn(S.view) && isMage(ownerOf(opts));
     const art = rune ? artCss('MAGE-RUNE-' + { 'Руна Даждьбог': '01', 'Руна Девана': '02', 'Руна Зоря': '03', 'Руна Марена': '04', 'Руна Стрибог': '05' }[nm]) : artCss(id, CARD_COLOR[m.color] || '#555', 'alchemy');
-    return `<div class="card elixir mutagen mut-face ${rune ? 'mage-rune' : ''} ${opts.small ? 'small' : ''} ${opts.big ? 'big' : ''} ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${CARD_COLOR[m.color] || '#6b5a43'}" data-tip="${esc(`${nm}. ${m.cond}: ${fx}. Раз за битву.`)}">
+    return `<div class="card elixir mutagen mut-face ${rune ? 'mage-rune' : ''} ${opts.small ? 'small' : ''} ${opts.big ? 'big' : ''} ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${CARD_COLOR[m.color] || '#6b5a43'}" data-tip="${esc(`${nm}. ${cond}: ${fx}. Раз за битву.`)}">
         <div class="art" style="background-image:${art}"></div>
-        <div class="name">${esc(nm)}</div><div class="txt">${esc(m.cond)}: ${effRow}. Раз за битву.</div></div>`;
+        <div class="name">${esc(nm)}</div><div class="txt">${esc(cond)}: ${effRow}. Раз за битву.</div></div>`;
 }
 
 export function cardBack(kind = 'action', label = '') {
