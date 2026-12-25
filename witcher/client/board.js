@@ -29,6 +29,8 @@ const pxWorld = ([x, y]) => new BABYLON.Vector3(((x - 2050) / 3375 - 0.5) * MAP_
 const MAP_W = 16, MAP_H = 16 * 2777 / 3375;
 /** Height of the sea surface: the relief sea level (base 0.045 less 0.012). */
 const SEA_SURFACE_Y = 0.033;
+/** How far north (+z: the image's top is +z) a legendary monster stands when it shares a location with a regular monster. */
+const NORTH_STEP = 0.9;
 export const dagonSpot = track => {
     const index = Math.min(track, DAGON_TRACK.length - 1);
     const [x, y] = DAGON_TRACK[index];
@@ -514,6 +516,8 @@ export class Board {
     }
 
     async syncMonsters(slots, fight = null) {
+        // Locations that hold a regular monster: a legendary monster that comes there stands north of it.
+        this.monLocs = new Set(slots.filter(s => s.mon && s.token != null).map(s => s.token));
         // A tutorial practice slot is removed after its battle: its figure goes too.
         // this.monsters is a plain object (slot -> entry), so its "length" is the key count,
         // not an array length — Math.max with undefined would be NaN and skip every figure.
@@ -550,7 +554,10 @@ export class Board {
         const cur = this.legend;
         if (!L) { if (cur && cur.root) this.vanish(cur.root); this.legend = null; return; }
         const battling = !!(fight && fight.kind === 'monster' && fight.legend);
-        const at = () => battling ? this.combatSpot(L.loc, 1) : this.ground(figureSpot(L.loc, 4));
+        // A regular monster standing in the same location: the legendary one stands north of it, not on it.
+        const sharing = !battling && !!this.monLocs && this.monLocs.has(L.loc);
+        const at = () => battling ? this.combatSpot(L.loc, 1)
+            : this.ground(figureSpot(L.loc, 4).add(new BABYLON.Vector3(0, 0, sharing ? NORTH_STEP : 0)));
         if (cur && cur.mon === L.mon) {
             if (cur.root) {
                 const target = at();
