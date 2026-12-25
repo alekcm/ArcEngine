@@ -14246,6 +14246,35 @@ rule('dom-5', '«Доминирование (сбор активов из 1 ми
     eq(JSON.stringify(st.players[0].assets), before, 'активы не изменились');
 });
 
+rule('dom-6', '«After a player resolves a Strategize Order, he places the order token on top of his event deck.» — и когда приказ продолжается ограниченным («Департаменто муниторум»)', () => {
+    const card = FS_DATA.orders.find(c => c.name === 'Департаменто муниторум');
+    for (const kind of [null, 'deploy', 'advance', 'dominate']) {
+        const st = wideEmpty();
+        const { sys, worlds } = worldsAtLeast(st, 2);
+        guard(st, 0, sys.id, worlds[0]);
+        guard(st, 0, sys.id, worlds[1]);
+        // Another order is still on the board, so the phase goes on after this one.
+        st.systems.find(s => s.id !== sys.id).tokens.push({ seat: 1, order: 'deploy' });
+        st.order = { seat: 0, order: 'strategize', system: sys.id, phase: 'strategize' };
+        if (kind) {
+            FS_RULES.runEffects(st, 0, FS_EFFECTS.parse(card.text, { kind: 'order', faction: card.faction }), { kind: 'order', ctx: null });
+            const choice = st.pending.question.options.findIndex(o => o.kind === kind);
+            eq(FS_RULES.apply(st, 0, { type: 'effect', answer: { choice } }).ok, true, 'выбран приказ ' + kind);
+        }
+        eq(st.players[0].eventTokens, 0, 'до конца стратегии жетона на колоде нет');
+        eq(FS_RULES.apply(st, 0, { type: 'finishStrategize' }).ok, true, 'стратегия закончена, дальше ' + kind);
+        eq(st.players[0].eventTokens, 1, 'жетон стратегии лежит на колоде событий один раз, дальше ' + kind);
+        // The limited order, when it stops for the player, adds no second token at its end.
+        if (kind === 'dominate') {
+            eq(FS_RULES.apply(st, 0, { type: 'effect', answer: { area: st.pending.question.options[0] } }).ok, true, 'мир назван');
+        }
+        const end = { deploy: 'finishDeploy', advance: 'finishAdvance', dominate: 'finishDominate' }[kind];
+        for (let i = 0; end && i < 4 && st.order; i++) FS_RULES.apply(st, 0, { type: end });
+        eq(st.order, null, 'приказ закончен, был ' + kind);
+        eq(st.players[0].eventTokens, 1, 'второго жетона нет, был ' + kind);
+    }
+});
+
 rule('hidden-rng-1', 'Состояние генератора случайных чисел не уходит игрокам: по нему предсказываются кубики и колоды', () => {
     const st = wideEmpty();
     eq(st.rng !== undefined, true, 'генератор живёт в состоянии сервера');
