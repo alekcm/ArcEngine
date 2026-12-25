@@ -115,6 +115,7 @@ STEPS.exploreStart = (state, step) => {
         return;
     }
     const id = activeDecks[step.deck].shift();
+    if (!id) { log(state, `Колода исследования (${DECK_NAME[step.deck]}) закончилась — исследовать нечего`); return; }
     log(state, `${p.name} исследует ${DECK_NAME[step.deck]} (${LOC[p.loc].name})`, { kind: 'explore' });
     fx(state, { k: 'explore', seat: p.seat, deck: step.deck, id });
     // A few expansion cards have no choice at all (CITY2-47, CITY2-50): read, then resolve.
@@ -133,7 +134,14 @@ STEPS.exploreChoice = (state, step) => {
     const ev = eventFor(step.id, step.mage);
     const opt = ev[step.choice];
     const c = opt.cost || {};
-    if (c.gold) p.gold -= c.gold;
+    // The price is checked again: a bet on a parallel duel may have taken the gold meanwhile.
+    if (optionCostError(p, opt) && !optionCostError(p, ev[step.choice === 'a' ? 'b' : 'a'])) {
+        const { op, seat, id, choice, ...extra } = step;
+        log(state, `${p.name}: на вариант ${choice === 'a' ? 'А' : 'Б'} уже не хватает — выбор повторяется`);
+        askChoose(state, p, id, 'Событие', extra);
+        return;
+    }
+    if (c.gold) p.gold = Math.max(0, p.gold - c.gold);
     log(state, `${p.name} выбирает ${step.choice === 'a' ? 'А' : 'Б'}: «${opt.label}»`, { kind: 'explore' });
     // Costs paid with a chosen elixir / card of the hand (printed in the option line).
     const args = { seat: p.seat, id: step.id, deck: step.deck, explore: step.explore, choice2: step.choice, mage: step.mage, prev: step.prev };
@@ -546,11 +554,12 @@ STEPS.eventRowCard = (state, step) => {
         return;
     }
     if (cand.length === 1 || p.bot) { push(state, { op: 'eventRowDo', seat: p.seat, ids: [cand[0]] }); return; }
-    ask(state, { seat: p.seat, kind: 'cards', from: 'row', ids: cand, min: 1, max: 1, title: step.cost == null ? 'Карта из ряда' : `Карта стоимости ${step.cost}`, text: 'Возьмите карту из ряда в свой сброс (бесплатно).', op: 'eventRowDo', args: { seat: p.seat } });
+    ask(state, { seat: p.seat, kind: 'cards', from: 'row', ids: cand, min: 1, max: 1, title: step.cost == null ? 'Карта из ряда' : `Карта стоимости ${step.cost}`, text: 'Возьмите карту из ряда в свой сброс (бесплатно).', op: 'eventRowDo', args: { seat: p.seat }, rowWatch: { seat: p.seat, step: { op: 'eventRowCard', seat: p.seat, cost: step.cost, leftmost: !!step.leftmost } } });
 };
 STEPS.eventRowDo = (state, step) => {
     const p = state.players[step.seat];
     const id = step.ids[0];
+    if (!rowOf(state, p).includes(id)) return;
     clearRowCard(state, id);
     p.discard.push(id);
     fx(state, { k: 'gain', seat: p.seat, id, to: 'discard' });

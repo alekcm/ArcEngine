@@ -3,6 +3,9 @@
 // queue stops until the prompted seat answers. Because the queue is plain JSON, saves, undo
 // and reconnects work at any moment — even in the middle of a fight.
 
+import { ATTACKS } from '../data/gen-data.mjs';
+import { rowSig } from './util.mjs';
+
 /** @type {Record<string, (state: any, step: any) => void>} */
 export const STEPS = {};
 
@@ -30,6 +33,8 @@ export function run(state) {
  */
 export function ask(state, prompt) {
     state.prompt = { min: 0, max: 0, ...prompt };
+    // Remember the row this choice was offered from (see refreshRowPrompts in turn.mjs).
+    if (prompt.rowWatch) state.prompt.rowSig = rowSig(state, prompt.rowWatch);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -44,14 +49,23 @@ const NO_CTX = [];
 export const ctxs = (state) => state.ctxs || NO_CTX;
 const listFor = (state) => state.ctxs || (state.ctxs = []);
 
+const BASE_ATTACK_IDS = ATTACKS.map(a => a.id);
+/** The whole monster combat deck (every fight shuffles it when its life pool is formed). */
+const wholeAttackDeck = (state) => (Array.isArray(state.atkSet) && state.atkSet.length ? state.atkSet : BASE_ATTACK_IDS).slice();
+// Parallel fights must not share one physical combat deck: the second monster would get only the
+// cards the first one left (a 12-life monster with 4 cards). Each fight keeps its own deck.
 function loadIn(state, c) {
+    // Outside a fight the deck is whole; what the unpacked fight has left of it went along (see box).
+    if (c.fight) state.attackDeck = c.attackDeck || wholeAttackDeck(state);
+    else if (state.fight) state.attackDeck = wholeAttackDeck(state);
     state.turn = c.turn; state.fight = c.fight; state.queue = c.queue; state.prompt = c.prompt;
 }
 function detach(state) {
+    if (state.fight) state.attackDeck = wholeAttackDeck(state);
     state.turn = null; state.fight = null; state.queue = []; state.prompt = null;
 }
 function box(state) {
-    return { seat: state.turn ? state.turn.seat : null, turn: state.turn, fight: state.fight, queue: state.queue, prompt: state.prompt };
+    return { seat: state.turn ? state.turn.seat : null, turn: state.turn, fight: state.fight, queue: state.queue, prompt: state.prompt, ...(state.fight ? { attackDeck: state.attackDeck } : {}) };
 }
 /** Положить текущий ход в парковку; закрытый (endTurn) ход просто выбрасывается. */
 function parkBox(state, list) {
@@ -107,7 +121,7 @@ export function activatePrompt(state, seat) {
 /** Все ходы в работе: развёрнутый и отложенные (только чтение). */
 export function allBoxes(state) {
     const out = ctxs(state).slice();
-    if (state.turn || state.fight || state.prompt) out.unshift({ seat: state.turn ? state.turn.seat : null, turn: state.turn, fight: state.fight, queue: state.queue, prompt: state.prompt });
+    if (state.turn || state.fight || state.prompt) out.unshift(box(state));
     return out;
 }
 
@@ -147,13 +161,45 @@ export function spawn(state, seat, steps = []) {
     listFor(state).push({ seat, turn: null, fight: null, queue: steps.slice(), prompt: null });
 }
 
+/** The seat's own turn that is still being played (phase I, II or III), or null. */
+export function openTurn(state, seat) {
+    const c = allBoxes(state).find(x => x.turn && !x.turn.ended && x.turn.seat === seat);
+    return c ? c.turn : null;
+}
+/**
+ * Is the seat still tied up by somebody's witcher fight — in the fight itself or in what follows it
+ * (the consolation card, the returned elixirs)? Its hand and deck are reshuffled at the very end.
+ */
+export function inDuel(state, seat) {
+    return allBoxes(state).some(c => {
+        if (!c.turn || c.turn.ended) return false;
+        const f = c.fight;
+        if (f && f.kind === 'duel') return f.att === seat || f.def === seat;
+        if (c.queue.some(s => s.op === 'duelStart' && s.target === seat)) return true; // about to begin
+        if (c.turn.duelVs !== seat) return false;
+        return !!(c.prompt && c.prompt.seat === seat) || c.queue.some(s => s.seat === seat);
+    });
+}
+/**
+ * The turn came back to a player who is still finishing the previous one (or is being attacked):
+ * one player cannot play two turns at once, so the new turn waits here until the seat is free.
+ */
+export function holdTurn(state, seat, steps) { state.heldTurn = { seat, steps }; }
+function releaseHeldTurn(state) {
+    const h = state.heldTurn;
+    if (!h || openTurn(state, h.seat) || inDuel(state, h.seat)) return false;
+    delete state.heldTurn;
+    spawn(state, h.seat, h.steps);
+    return true;
+}
+
 /** Прогнать все контексты, у которых есть готовые шаги и нет запроса. */
 export function drive(state) {
     for (let guard = 0; guard < 500; guard++) {
         if (state.stage === 'over') return;
         const list = listFor(state);
         const i = list.findIndex(c => !c.prompt && c.queue.length);
-        if (i < 0) return;
+        if (i < 0) { if (releaseHeldTurn(state)) continue; return; }
         const c = list.splice(i, 1)[0];
         parkBox(state, list);
         loadIn(state, c);
@@ -181,12 +227,14 @@ export function withSeat(state, seat, fn) {
     if (!own || own.active) return fn();
     const c = own.ref;
     if (!c) return fn();
-    const saved = box(state);
+    const saved = box(state), attackDeck = state.attackDeck;
     loadIn(state, c);
     try { return fn(); } finally {
         c.seat = state.turn ? state.turn.seat : c.seat;
         c.turn = state.turn; c.fight = state.fight; c.queue = state.queue; c.prompt = state.prompt;
+        if (state.fight) c.attackDeck = state.attackDeck;
         state.turn = saved.turn; state.fight = saved.fight; state.queue = saved.queue; state.prompt = saved.prompt;
+        state.attackDeck = attackDeck;
     }
 }
 

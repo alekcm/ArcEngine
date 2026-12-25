@@ -1,9 +1,9 @@
 // Player turn: phase I (movement, location actions, poker), phase II choice, phase III
 // (discard, draw, mandatory purchase). База.md pp. 12–19, 35–36.
-import { STEPS, push, ask, spawn, ctxs, allBoxes } from './flow.mjs';
+import { STEPS, push, ask, run, drive, spawn, ctxs, allBoxes, openTurn, holdTurn, inDuel } from './flow.mjs';
 import { vulnPickup } from './vtoken.mjs';
 import {
-    CARDS, LOC, ADJ, MONSTER, POTION, card, log, fx, drawCards, removeFrom, shuffle, randInt, skillVal, maxShield, clampShield, potionOf, pname, rowOf, rowKey, rowDeckOf, clearRowCard, allRowCards,
+    CARDS, LOC, ADJ, MONSTER, POTION, card, log, fx, drawCards, removeFrom, shuffle, randInt, skillVal, maxShield, clampShield, potionOf, pname, rowOf, rowKey, rowSig, rowDeckOf, clearRowCard, allRowCards, handRoom, HAND_FULL,
 } from './util.mjs';
 import {
     SCHOOLS, ROW_MODS, LOC_ACTIONS, SKILL_NAME, LEVEL_DRAW, ELIXIR_LIMIT, PHASE3_HAND, TERRAIN_NAME, EXHAUST, TRACK_GOLD, TROPHIES_TO_WIN, trailOn,
@@ -85,6 +85,9 @@ STEPS.nextPlayer = (state) => {
     if (next === 0) state.round++;
     const steps = [{ op: 'startTurn', seat: next }];
     if (next === 0 && state.legend) steps.push({ op: 'legendMove' });
+    // The next player still plays the previous turn, or is the target of the duel that starts now:
+    // the new turn waits (see holdTurn) — nobody plays two turns at once.
+    if (openTurn(state, next) || inDuel(state, next)) { holdTurn(state, next, steps); return; }
     spawn(state, next, steps);
 };
 
@@ -230,7 +233,14 @@ STEPS.defRewardTake = (state, step) => {
         ok = removeFrom(deck, id);
         if (ok) p.discard.push(id);
     }
-    if (!ok) { log(state, `${p.name}: «${CARDS[id].name}» уже недоступна — награда навыка Защиты не получена`); return; }
+    // Another player took the card meanwhile: offer the reward again instead of losing it.
+    if (!ok) {
+        const level = Math.max(...(p.altDefRewards || []));
+        removeFrom(p.altDefRewards, level);
+        log(state, `${p.name}: «${CARDS[id].name}» уже недоступна — выбор награды повторяется`);
+        push(state, { op: 'defReward', seat: p.seat, level });
+        return;
+    }
     log(state, `${p.name}: навык Защиты — «${CARDS[id].name}» (стоимость ${CARDS[id].cost}) бесплатно в сброс`);
     fx(state, { k: 'gain', seat: p.seat, id });
 };
@@ -348,7 +358,7 @@ STEPS.gainElixir = (state, step) => {
             return;
         }
     }
-    if (hasTrophy(p, 'MON-25')) { push(state, { op: 'elixirLook3', seat: p.seat, ...(step.fight ? { fight: 1 } : {}) }, next); return; }
+    if (hasTrophy(p, 'MON-25')) { push(state, { op: 'elixirLook3', seat: p.seat, ...(step.noLimit ? { noLimit: true } : {}), ...(step.fight ? { fight: 1 } : {}) }, next); return; }
     const e = drawElixir(state);
     if (!e) { push(state, { ...next, n: 0 }); return; }
     p.elixirs.push(e);
@@ -368,17 +378,17 @@ STEPS.elixirLook3 = (state, step) => {
     const look = [];
     for (let i = 0; i < 3; i++) { const e = drawElixir(state); if (e) look.push(e); }
     if (!look.length) return;
-    state.elixirLook = look;
-    ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ids: look, min: 1, max: 1, title: 'Трофей «Кладбищенская баба»', text: 'Выберите 1 эликсир из 3 верхних. Остальные уходят под низ колоды.', op: 'elixirLook3Done', args: { seat: p.seat } });
+    ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ids: look, min: 1, max: 1, title: 'Трофей «Кладбищенская баба»', text: 'Выберите 1 эликсир из 3 верхних. Остальные уходят под низ колоды.', op: 'elixirLook3Done', args: { seat: p.seat, look, ...(step.noLimit ? { noLimit: true } : {}) } });
 };
 STEPS.elixirLook3Done = (state, step) => {
     const p = state.players[step.seat];
     const take = step.ids[0];
     p.elixirs.push(take);
-    state.elixirDeck.push(...state.elixirLook.filter(e => e !== take));
+    // The revealed elixirs travel with the prompt: parallel turns must not overwrite each other's.
+    state.elixirDeck.push(...(step.look || state.elixirLook || []).filter(e => e !== take));
     delete state.elixirLook;
     log(state, `${p.name} берёт ${elixirNoun(state, p)} «${potionName(state, p, take)}»`);
-    push(state, { op: 'elixirLimit', seat: p.seat });
+    if (!step.noLimit) push(state, { op: 'elixirLimit', seat: p.seat });
 };
 STEPS.elixirLimit = (state, step) => {
     const p = state.players[step.seat];
@@ -477,6 +487,22 @@ export function refillRow(state) {
     }
     fx(state, { k: 'row' });
 }
+// Parallel turns share the action row: while one player chooses a card, another may take it. A prompt
+// that depends on the row carries `rowWatch`; once the watched cells change, its step is asked anew —
+// otherwise the player would pay for another card, or two players would get the same one.
+export function refreshRowPrompts(state) {
+    for (let guard = 0; guard < 50 && state.stage !== 'over'; guard++) {
+        const stale = (pr) => !!(pr && pr.rowWatch) && pr.rowSig !== rowSig(state, pr.rowWatch);
+        const c = stale(state.prompt) ? state : ctxs(state).find(x => stale(x.prompt));
+        if (!c) return;
+        const w = c.prompt.rowWatch;
+        c.prompt = null;
+        c.queue.unshift(w.step);
+        log(state, `${state.players[w.seat].name}: ряд изменился, пока шёл выбор, — нужно выбрать заново`);
+        if (c === state) run(state);
+        drive(state);
+    }
+}
 STEPS.takeZeroCard = (state, step) => {
     const p = state.players[step.seat];
     const zero = rowOf(state, p).map((id, i) => ({ id, i })).filter(x => x.id && CARDS[x.id].cost === 0);
@@ -495,7 +521,7 @@ STEPS.takeZeroCard = (state, step) => {
         return;
     }
     if (zero.length === 1 || p.bot) { push(state, { op: 'takeZeroDone', seat: p.seat, ids: [zero[0].id] }); return; }
-    ask(state, { seat: p.seat, kind: 'cards', from: 'row', ids: zero.map(z => z.id), min: 1, max: 1, title: 'Карта стоимости 0', text: 'Возьмите карту стоимости 0 из ряда в свой сброс.', op: 'takeZeroDone', args: { seat: p.seat } });
+    ask(state, { seat: p.seat, kind: 'cards', from: 'row', ids: zero.map(z => z.id), min: 1, max: 1, title: 'Карта стоимости 0', text: 'Возьмите карту стоимости 0 из ряда в свой сброс.', op: 'takeZeroDone', args: { seat: p.seat }, rowWatch: { seat: p.seat, step: { op: 'takeZeroCard', seat: p.seat } } });
 };
 STEPS.takeZeroDone = (state, step) => {
     const p = state.players[step.seat];
@@ -637,16 +663,37 @@ STEPS.locHunt = (state, step) => {
     log(state, `${p.name} берёт задание на выслеживание (${MONSTER[slot.mon].name}): идти в ${LOC[tok].name}`);
     fx(state, { k: 'hunt', seat: p.seat, loc: tok });
 };
+/** Cards of the hand that can be swapped for a card of the row. */
+export const swapCards = (state, p) => p.hand.filter(h => !CARDS[h].burn && rowOf(state, p).some(r => r && !CARDS[r].burn && CARDS[r].cost <= CARDS[h].cost + 1));
+STEPS.locSwapAsk = (state, step) => {
+    const p = state.players[step.seat];
+    const ids = swapCards(state, p);
+    if (!ids.length) {
+        // The row changed under the choice: nothing was spent, the action is available again.
+        removeFrom(state.turn.usedLoc, p.loc);
+        log(state, `${p.name}: в ряду больше нет подходящей карты — обмен не состоялся`);
+        return;
+    }
+    ask(state, { seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids, min: 1, max: 1, title: 'Обмен карты', text: 'Уберите из игры 1 карту из руки; затем возьмите из ряда карту с напечатанной стоимостью не больше чем на 1 выше.', op: 'locSwapPick', args: { seat: p.seat }, rowWatch: { seat: p.seat, step: { op: 'locSwapAsk', seat: p.seat } } });
+};
+STEPS.locPoorAsk = (state, step) => {
+    const p = state.players[step.seat];
+    ask(state, { seat: p.seat, kind: 'cards', from: 'row', ui: 'row', ids: allRowCards(state), min: 0, max: 2, title: LOC[p.loc].name, text: state.mrow ? 'Можно убрать из игры до 2 карт любого из рядов (ряды пополнятся).' : 'Можно убрать из игры до 2 карт ряда (ряд пополнится).', op: 'locPoorRemove', args: {}, rowWatch: { seat: p.seat, step: { op: 'locPoorAsk', seat: p.seat }, both: true } });
+};
 STEPS.locSwapPick = (state, step) => {
     const p = state.players[step.seat];
     const removed = step.ids[0];
     removeFrom(p.hand, removed);
     p.removed.push(removed);
     const lim = CARDS[removed].burn ? -1 : CARDS[removed].cost + 1;
-    const ok = rowOf(state, p).filter(id => id && !CARDS[id].burn && CARDS[id].cost <= lim);
     log(state, `${p.name} убирает из игры «${CARDS[removed].name}»`);
-    if (!ok.length) return;
-    ask(state, { seat: p.seat, kind: 'cards', from: 'row', ids: ok, min: 1, max: 1, title: 'Обмен карты', text: `Возьмите в руку карту из ряда с напечатанной стоимостью не больше ${lim}.`, op: 'locSwapTake', args: { seat: p.seat } });
+    push(state, { op: 'locSwapOffer', seat: p.seat, lim });
+};
+STEPS.locSwapOffer = (state, step) => {
+    const p = state.players[step.seat], lim = step.lim;
+    const ok = rowOf(state, p).filter(id => id && !CARDS[id].burn && CARDS[id].cost <= lim);
+    if (!ok.length) { log(state, `${p.name}: подходящей карты в ряду нет`); return; }
+    ask(state, { seat: p.seat, kind: 'cards', from: 'row', ids: ok, min: 1, max: 1, title: 'Обмен карты', text: `Возьмите в руку карту из ряда с напечатанной стоимостью не больше ${lim}.`, op: 'locSwapTake', args: { seat: p.seat }, rowWatch: { seat: p.seat, step: { op: 'locSwapOffer', seat: p.seat, lim } } });
 };
 STEPS.locSwapTake = (state, step) => {
     const p = state.players[step.seat];
@@ -734,18 +781,20 @@ export function buyOptions(state, p) {
         if (!id) return null;
         const cost = buyCost(state, p, slot);
         if (cost < 0) return { slot, id, cost, burn: true, ok: p.hand.length >= 1 };
-        return { slot, id, cost, ok: p.hand.length >= cost };
+        // A free card does not fit into a full hand (База.md p. 9); a paid one frees its place.
+        const full = cost === 0 && !handRoom(p);
+        return { slot, id, cost, full, ok: !full && p.hand.length >= cost };
     }).filter(Boolean);
 }
 STEPS.p3buyAsk = (state) => {
     const p = state.players[state.turn.seat];
     const opts = buyOptions(state, p);
-    if (!opts.some(o => o.ok)) { log(state, `${p.name} не может оплатить ни одну карту ряда`); push(state, { op: 'endTurn' }); return; }
+    if (!opts.some(o => o.ok)) { log(state, opts.some(o => o.full) ? `${p.name}: в руке уже 7 карт — карта из ряда не берётся` : `${p.name} не может оплатить ни одну карту ряда`); push(state, { op: 'endTurn' }); return; }
     ask(state, {
         seat: p.seat, kind: 'choice', ui: 'row', title: 'Фаза III: новая карта',
         text: 'Обязательно возьмите 1 карту из ряда, сбросив из руки карты по её стоимости.',
-        options: opts.map(o => ({ id: String(o.slot), label: `${CARDS[o.id].name} — ${o.burn ? 'убрать 1 карту' : o.cost}`, cost: o.cost, burn: !!o.burn, disabled: !o.ok, hint: o.ok ? '' : o.burn ? 'Нужна карта в руке, чтобы убрать её из игры' : 'Мало карт в руке' })),
-        op: 'p3buyPick', args: {}, row: rowKey(state, p),
+        options: opts.map(o => ({ id: String(o.slot), label: `${CARDS[o.id].name} — ${o.burn ? 'убрать 1 карту' : o.cost}`, cost: o.cost, burn: !!o.burn, disabled: !o.ok, hint: o.ok ? '' : o.full ? HAND_FULL : o.burn ? 'Нужна карта в руке, чтобы убрать её из игры' : 'Мало карт в руке' })),
+        op: 'p3buyPick', args: {}, row: rowKey(state, p), rowWatch: { seat: p.seat, step: { op: 'p3buyAsk' } },
     });
 };
 STEPS.p3buyPick = (state, step) => {
@@ -756,7 +805,7 @@ STEPS.p3buyPick = (state, step) => {
         ask(state, {
             seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids: p.hand.slice(), min: 1, max: 1, big: true,
             title: 'Оплата: убрать карту из игры', text: `Чтобы взять «${CARDS[rowOf(state, p)[slot]].name}», уберите из игры 1 карту из руки.`,
-            op: 'p3buyPay', args: { slot, burn: true },
+            op: 'p3buyPay', args: { slot, burn: true }, rowWatch: { seat: p.seat, step: { op: 'p3buyAsk' }, slot },
         });
         return;
     }
@@ -765,7 +814,7 @@ STEPS.p3buyPick = (state, step) => {
         seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids: p.hand.slice(), min: cost, max: cost,
         title: `Оплата «${CARDS[rowOf(state, p)[slot]].name}»: сбросьте ${cost}`,
         text: `Выделите в руке ровно ${cost} ${cost === 1 ? 'карту' : cost < 5 ? 'карты' : 'карт'} и нажмите «Готово» — карта «${CARDS[rowOf(state, p)[slot]].name}» перейдёт к вам.`,
-        op: 'p3buyPay', args: { slot },
+        op: 'p3buyPay', args: { slot }, rowWatch: { seat: p.seat, step: { op: 'p3buyAsk' }, slot },
     });
 };
 STEPS.p3buyPay = (state, step) => {

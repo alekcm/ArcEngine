@@ -109,13 +109,21 @@ function modeTag(v) {
     return `<span class="modetag" data-tip="${esc(GAME_MODES[v.mode].name + (on ? '\nПравила стола:\n' + on : '\nБез правил стола'))}">${v.mode === 'mmr' ? 'MMR' : 'Кастомная'}</span>`;
 }
 
-function renderTools() {
+/** The undo button (the tools panel and the fight screen): the same rights and reasons everywhere. */
+export function undoButton(id, label = '') {
     const u = S.undo || {};
     const canUndo = u.depth > 0 && (u.self || S.host);
+    return btn({ id, label, icon: icon('undo'), small: true, key: 'Z', title: PLAN.mode ? 'Отменить шаг заготовки' : `Отменить: ${u.label || ''}`, why: PLAN.mode ? (PLAN.cmds.length ? null : 'В заготовке нет шагов') : canUndo ? null : (u.depth ? 'Отменить чужое или открывшее скрытое действие может только хозяин стола' : 'Нечего отменять') });
+}
+// In rehearsal the undo button steps the draft back (like Z) — a real undo here would
+// restore a snapshot on the shared table for everyone.
+export function undoClick() { if (PLAN.mode) { if (PLAN.cmds.length) stepBack(); } else send({ t: 'undo' }); }
+
+function renderTools() {
     $('tools').innerHTML = [
         btn({ id: 'topDeck', label: '', icon: icon('deck'), small: true, title: 'Моя колода — все карты колоды, вместе с рукой и сбросом' }),
         btn({ id: 'tSide', label: '', icon: icon('chat'), small: true, title: 'Открыть или закрыть журнал и чат' }),
-        btn({ id: 'tUndo', label: '', icon: icon('undo'), small: true, key: 'Z', title: PLAN.mode ? 'Отменить шаг заготовки' : `Отменить: ${u.label || ''}`, why: PLAN.mode ? (PLAN.cmds.length ? null : 'В заготовке нет шагов') : canUndo ? null : (u.depth ? 'Отменить чужое или открывшее скрытое действие может только хозяин стола' : 'Нечего отменять') }),
+        undoButton('tUndo'),
         S.host ? btn({ id: 'tSave', label: '', icon: icon('save'), small: true, title: 'Сохранить партию' }) : '',
         S.host ? btn({ id: 'tLobby', label: 'Лобби', small: true, title: 'Завершить партию и вернуться в лобби (сохраните её перед этим)' }) : '',
         btn({ id: 'tSound', label: '', icon: icon(isMuted() ? 'mute' : 'sound'), small: true, title: 'Звук' }),
@@ -125,9 +133,7 @@ function renderTools() {
     on('tSide', () => { const side = $('side'); side.classList.toggle('hidden'); $('tSide').setAttribute('aria-expanded', String(!side.classList.contains('hidden'))); });
     $('tSide').setAttribute('aria-expanded', String(!$('side').classList.contains('hidden')));
     on('topDeck', () => openMyDeck());
-    // In rehearsal the undo button steps the draft back (like Z) — a real undo here would
-    // restore a snapshot on the shared table for everyone.
-    on('tUndo', () => { if (PLAN.mode) { if (PLAN.cmds.length) stepBack(); } else send({ t: 'undo' }); });
+    on('tUndo', undoClick);
     on('tSave', () => { askText('Название сохранения', '', 'Сохранить').then(n => { if (n !== null) send({ t: 'save', name: n }); }); });
     on('tLobby', () => { askConfirm('Вернуться в лобби?', 'Несохранённая партия будет потеряна (автосохранение — в списке сохранений).', 'В лобби').then(ok => { if (ok) send({ t: 'newGame' }); }); });
     on('tSound', () => { setMuted(!isMuted()); renderTools(); });

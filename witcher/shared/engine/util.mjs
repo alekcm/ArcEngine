@@ -62,6 +62,11 @@ export const homeOf = (p) => (p.home != null ? p.home : SCHOOLS[p.school] ? SCHO
  *  only from the normal one. When every player is a mage the mage cards lie in `state.row`. */
 export const rowKey = (state, p) => (state.mrow && isMage(p) ? 'mrow' : 'row');
 export const rowOf = (state, p) => state[rowKey(state, p)];
+/** What a prompt with `rowWatch` depends on: one slot, both rows or the player's own row. */
+export const rowSig = (state, w) => {
+    const row = rowOf(state, state.players[w.seat]);
+    return w.slot != null ? String(row[w.slot]) : JSON.stringify(w.both ? [state.row, state.mrow || null] : row);
+};
 export const rowDeckOf = (state, p) => state[rowKey(state, p) === 'mrow' ? 'mactionDeck' : 'actionDeck'];
 /** Every card of both rows (anyone may REMOVE cards from either row). */
 export const allRowCards = (state) => [...state.row, ...(state.mrow || [])].filter(Boolean);
@@ -104,6 +109,23 @@ export function drawCards(state, p, n, opts = {}) {
     }
     if (drawn) fx(state, { k: 'draw', seat: p.seat, n: drawn });
     return drawn;
+}
+
+/** Free places in the hand: «в любой момент не более 7 карт» (База.md pp. 9, 24) — no effect goes over it. */
+export const handRoom = (p) => Math.max(0, HAND_LIMIT - p.hand.length);
+export const HAND_FULL = `В руке уже ${HAND_LIMIT} карт`;
+/** An effect gives nothing because the hand is full: the log line; true when there is no room. */
+export function handFull(state, p, src) {
+    if (handRoom(p)) return false;
+    log(state, `${p.name}: в руке уже ${HAND_LIMIT} карт — карта не берётся${src ? ` (${src})` : ''}`);
+    return true;
+}
+/** One card from `pile` to the hand; with a full hand it stays where it lies. */
+export function takeCard(state, p, pile, id, src) {
+    if (!pile.includes(id) || handFull(state, p, src)) return false;
+    removeFrom(pile, id);
+    p.hand.push(id);
+    return true;
 }
 
 export function removeFrom(arr, id) {

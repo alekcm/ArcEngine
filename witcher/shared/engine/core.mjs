@@ -1,11 +1,11 @@
 // Command entry point: apply(state, seat, cmd) validates a player's command against the rules
 // and runs the step machine; options(state, seat) lists what that seat may do right now, with
 // the reason for everything that is not allowed (the UI shows those reasons on disabled buttons).
-import { STEPS, push, run, ask, activate, activatePrompt, drive, focus, spawn, withSeat, actingSeats, fightsOf, ctxs } from './flow.mjs';
+import { STEPS, push, run, ask, activate, activatePrompt, drive, focus, spawn, withSeat, actingSeats, fightsOf, ctxs, openTurn, inDuel } from './flow.mjs';
 import { vtElixirTopError, vtActs, vtActError } from './vtoken.mjs';
 import { CARDS, LOC, ADJ, MONSTER, log, fx, removeFrom, potionOf, d6, homeOf, rowOf, allRowCards } from './util.mjs';
 import { LOC_ACTIONS, LOC_ACTION_TEXT, SKILL_NAME, SCHOOLS, TERRAIN_NAME, skillName, altOn } from '../data/rules-data.mjs';
-import { movePaymentError, canEnter, meditationOptions, SKILL_GEN, skillGen, autoReroll, comparePoker, pokerValue, POKER_NAMES, SOLO_POKER, gearMoveError } from './turn.mjs';
+import { refreshRowPrompts, movePaymentError, canEnter, meditationOptions, SKILL_GEN, skillGen, autoReroll, comparePoker, pokerValue, POKER_NAMES, SOLO_POKER, gearMoveError } from './turn.mjs';
 import { monsterFightError, elixirError, specError, activeEffectError, comboError, lessonComboError, bloodError, wlinkError, bombError } from './fight.mjs';
 import { duelError } from './duel.mjs';
 import { ACTIVE_EFFECTS, hasTrophy, hasWitcherTrophy, hasGear, trainCost, GEAR_MOVES } from './effects.mjs';
@@ -213,6 +213,7 @@ export function apply(state, seat, cmd) {
     run(state);
     // Игроки не ждут друг друга: прогоняем все ходы, у которых нет запроса.
     drive(state);
+    refreshRowPrompts(state);
     // На месте state.turn оставляем тот ход, к которому относилась команда (если он ещё жив),
     // иначе — ход фазы I: его и показывает интерфейс «Ходит …».
     if (!(state.turn && state.turn.seat === owner) && !activate(state, owner)) focus(state);
@@ -369,14 +370,13 @@ function turnCmd(state, p, cmd) {
                 case 'poor': {
                     mark();
                     if (p.gold === 0) { p.gold = 1; log(state, `${p.name}: +1 золото (${LOC[p.loc].name})`); }
-                    ask(state, { seat: p.seat, kind: 'cards', from: 'row', ui: 'row', ids: allRowCards(state), min: 0, max: 2, title: LOC[p.loc].name, text: state.mrow ? 'Можно убрать из игры до 2 карт любого из рядов (ряды пополнятся).' : 'Можно убрать из игры до 2 карт ряда (ряд пополнится).', op: 'locPoorRemove', args: {} });
+                    push(state, { op: 'locPoorAsk', seat: p.seat });
                     state.undoable = true;
                     break;
                 }
                 case 'swap': {
                     mark();
-                    const okCards = p.hand.filter(h => !CARDS[h].burn && rowOf(state, p).some(r => r && !CARDS[r].burn && CARDS[r].cost <= CARDS[h].cost + 1));
-                    ask(state, { seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids: okCards, min: 1, max: 1, title: 'Обмен карты', text: 'Уберите из игры 1 карту из руки; затем возьмите из ряда карту с напечатанной стоимостью не больше чем на 1 выше.', op: 'locSwapPick', args: { seat: p.seat } });
+                    push(state, { op: 'locSwapAsk', seat: p.seat });
                     break;
                 }
             }
@@ -499,12 +499,22 @@ const roll5 = (state) => [d6(state), d6(state), d6(state), d6(state), d6(state)]
 //         dice?, opp?, win?, lose?, card? } — the location action, or an event («Цири и доп.
 // события»): poker without the own stake, with an extra townsfolk reroll, against dice printed
 // on the card (win only if strictly better; then the event's win/lose effects).
+// Players take turns in parallel, so several poker games may run at once: each lives in its own
+// turn (`turn.poker`). `state.poker` is the table touched last — the public result line reads it.
+function setPoker(state, poker) { if (state.turn) state.turn.poker = poker; state.poker = poker; }
+function pokerOf(state) {
+    // After a save the two references are separate copies: the turn's own table is the real one.
+    if (state.turn && state.turn.poker) state.poker = state.turn.poker;
+    return state.poker;
+}
 /** Why `p` can't play poker with the witcher at `target` now (pp. 13–14). */
 export function witcherPokerError(state, p, target) {
     const q = state.players[target], t = state.turn;
     if (!q || q === p || state.solo) return 'Нет такого ведьмака';
     if (!t || t.seat !== p.seat || t.phase !== 1 || t.afterExplore) return 'Только в фазе I своего хода';
     if (q.loc !== p.loc) return `${q.name} не в вашей локации`;
+    if (openTurn(state, target)) return `${q.name} ещё не закончил свой ход`;
+    if (inDuel(state, target)) return `${q.name} дерётся — дождитесь конца боя`;
     if (!t.moved) return 'Сначала переместитесь в локацию (в стартовой — уйдите и вернитесь)';
     if ((t.pokered || []).includes(target)) return `Вы уже играли с ${q.name} в этом ходу`;
     if (p.gold < 1) return 'Нужно хотя бы 1 золото';
@@ -517,10 +527,11 @@ function witcherPokerStart(state, step) {
     if (p.gold < 1 || q.gold < 1) { log(state, 'Покер: у кого-то из игроков нет золота', { kind: 'poker' }); return; }
     p.gold -= 1; q.gold -= 1;
     const magic = (x) => !!(x.keeps || []).find(k => k.kind === 'pokerDice');
-    state.poker = {
+    const poker = {
         seat: p.seat, vs: 'witcher', vsSeat: q.seat, opp: q.name, a: roll5(state), b: roll5(state), pot: 3, stake: 1, bonus: 0, done: false, winner: null,
         rerolledB: [], rerolledA: [], rerolls: magic(p) ? 2 : 1, rerollsB: magic(q) ? 2 : 1, magicUsed: false, magicUsedB: false, phase: 'b', card: null, win: null, lose: null, res: '',
     };
+    setPoker(state, poker);
     log(state, `${p.name} играет в покер с ведьмаком ${q.name}: по 1 золоту и 1 из запаса`, { kind: 'poker' });
     fx(state, { k: 'pokerRoll', who: 'both' });
     push(state, { op: 'pokerAsk' });
@@ -545,7 +556,7 @@ STEPS.pokerStart = (state, step) => {
         pot: town ? stake + 2 : 0, stake, bonus: step.bonus || 0, done: false, winner: null, rerolledB: [], rerolledA: [],
         rerolls: state.solo && step.soloNoReroll ? 0 : magic ? 2 : 1, magicUsed: false, card: step.card || null, win: step.win || null, lose: step.lose || null, res: '',
     };
-    state.poker = poker;
+    setPoker(state, poker);
     log(state, fixed ? `${p.name} бросает кубики против ${poker.opp.toLowerCase()}: ${poker.b.join('–')}`
         : state.solo ? `${p.name} играет в покер${stake ? ` (${stake} золото)` : ' без ставки'}`
         : `${p.name} играет в покер с горожанами: ставка ${stake ? stake + ' золото + ' : ''}2 из запаса`, { kind: 'poker' });
@@ -563,7 +574,7 @@ STEPS.pokerStart = (state, step) => {
     push(state, { op: 'pokerAsk' });
 };
 STEPS.pokerAsk = (state) => {
-    const poker = state.poker;
+    const poker = pokerOf(state);
     if (poker.vs === 'witcher' && poker.phase === 'b') {
         // The opponent of the active player rerolls first (p. 14, step 4).
         const q = state.players[poker.vsSeat];
@@ -589,7 +600,7 @@ STEPS.pokerAsk = (state) => {
     ask(state, { seat: poker.seat, kind: 'dice', ui: 'poker', ids: [0, 1, 2, 3, 4], min: tutorialReroll ? 1 : 0, max: 5, title: 'Покер на костях', text: tutorialReroll ? 'Учебная партия: выберите хотя бы один кубик для обязательного переброса.' : second ? 'Магические кости: можно перебросить ещё раз.' : 'Выберите кубики для переброса (один раз) или оставьте как есть.', op: 'pokerReroll', args: {} });
 };
 STEPS.pokerReroll = (state, step) => {
-    const poker = state.poker;
+    const poker = pokerOf(state);
     const ids = (step.ids || []).filter(i => Number.isInteger(i) && i >= 0 && i < 5);
     if (step.side === 'b') {
         if (!ids.length) { poker.rerollsB = 0; push(state, { op: 'pokerAsk' }); return; }
@@ -611,7 +622,7 @@ STEPS.pokerReroll = (state, step) => {
     push(state, { op: 'pokerAsk' });
 };
 STEPS.pokerEnd = (state) => {
-    const poker = state.poker;
+    const poker = pokerOf(state);
     const p = state.players[poker.seat];
     const va = pokerValue(poker.a)[0];
     const steps = [];

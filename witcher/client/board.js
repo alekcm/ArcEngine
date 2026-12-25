@@ -58,9 +58,9 @@ const CITY_HIT_OVERRIDES = {
     // a smaller oval pulled south of the fortress, clear of the Wolf school's own hit area.
     4: { rx: 0.8, rz: 0.9, shiftZ: -0.38 },
     3: { rx: 0.88, rz: 1.18, shiftZ: 0.14 },
-    // Ard Modron: widen the pick oval a little toward its bottom-right, where the printed action
-    // strip lies beside the buildings.
-    18: { rx: 0.98, rz: 1.5, shiftX: 0.18, shiftZ: -0.2 },
+    // Ard Modron's terrain badge and shield hang off the lower right of its plaque: the east half is
+    // wider and its southern corner is squared off to take them in.
+    18: { rxEast: 1.22, squareSE: 3.5 },
 };
 function cityHitWorld(n) {
     const building = CITY_BUILDINGS.get(CITY_BUILDING_BY_LOC[n]);
@@ -316,7 +316,9 @@ export class Board {
         const positions = [0, 0, 0], indices = [];
         for (let i = 0; i < segments; i++) {
             const a = i * Math.PI * 2 / segments;
-            positions.push(Math.cos(a) * rx, 0, Math.sin(a) * rz);
+            let c = Math.cos(a), s = Math.sin(a);
+            if (hitShape.squareSE && c > 0 && s < 0) { const k = 2 / hitShape.squareSE; c = c ** k; s = -((-s) ** k); }
+            positions.push(c * (c > 0 ? hitShape.rxEast ?? rx : rx), 0, s * rz);
         }
         for (let i = 0; i < segments; i++) indices.push(0, (i + 1) % segments + 1, i + 1);
         const vertexData = new BABYLON.VertexData();
@@ -326,7 +328,7 @@ export class Board {
         const hitCenter = cityHitWorld(n);
         // Start just above the printed board. resnap() later places in-board hit areas at the
         // actual foundation height under their city center; off-board Skellige pins stay here.
-        disc.position.set(hitCenter.x + (hitShape.shiftX || 0), 0.006, hitCenter.z + (hitShape.shiftZ || 0));
+        disc.position.set(hitCenter.x, 0.006, hitCenter.z + (hitShape.shiftZ || 0));
         disc.visibility = 0.0001; disc.isPickable = true; disc.metadata = { loc: n };
         // Invisible picking surfaces must not write depth: at visibility 0.0001 they still render,
         // and their depth (above the flat decals) hid school crests and ability decals under them.
@@ -437,6 +439,23 @@ export class Board {
     }
 
     /** Fight positions flank the city pin so miniatures face one another across the map. */
+    // Every miniature looks at −Z of the board at rotation 0, so at −π/2 it looks east, at π/2 west.
+    /** A short smooth turn to the angle, the shorter way round. */
+    turn(node, angle) {
+        if (node.turnTo != null && Math.abs(node.turnTo - angle) < 0.001) return;
+        node.turnTo = angle;
+        if (node.turnObs) this.scene.onBeforeRenderObservable.remove(node.turnObs);
+        const from = node.rotation.y;
+        const d = Math.atan2(Math.sin(angle - from), Math.cos(angle - from));
+        let t = 0;
+        node.turnObs = this.scene.onBeforeRenderObservable.add(() => {
+            t = Math.min(1, t + this.engine.getDeltaTime() / 350);
+            node.rotation.y = from + d * t;
+            if (t < 1 && !node.isDisposed()) return;
+            this.scene.onBeforeRenderObservable.remove(node.turnObs); node.turnObs = null;
+            this.invalidateShadows();
+        });
+    }
     combatSpot(loc, side) {
         return this.ground(pinWorld(loc).add(new BABYLON.Vector3(side * 0.78, 0, 0.28)));
     }
@@ -506,7 +525,12 @@ export class Board {
             else if (fight && fight.kind === 'monster' && p.seat === fight.seat) side = -1;
             const loc = fight && fight.kind === 'monster' && fight.legend ? fight.loc : p.loc;
             if (side != null && loc != null) target = this.combatSpot(loc, side);
-            w.root.rotation.y = side == null ? 0 : side < 0 ? Math.PI / 2 : -Math.PI / 2;
+            // The two fighters stand on both sides of the pin and look at each other; Dagon fights from his own place.
+            if (side == null) this.turn(w.root, 0);
+            else {
+                const foe = fight.mon === 'DAGON' && this.sk?.mini?.root ? this.sk.mini.root.position : this.combatSpot(loc, -side);
+                this.turn(w.root, Math.atan2(target.x - foe.x, target.z - foe.z));
+            }
             if (w.loc !== p.loc) { this.hop(w.root, target); w.loc = p.loc; }
             else if (BABYLON.Vector3.Distance(w.root.position, target) > 0.01) this.slide(w.root, target);
         }
@@ -555,14 +579,14 @@ export class Board {
                 if (made.model) { made.model.isPickable = true; made.model.metadata = { monSlot: i }; }
                 const battling = fight && fight.kind === 'monster' && !fight.legend && fight.slot === i;
                 made.root.position = battling ? this.combatSpot(loc, 1) : this.monsterSpot(loc, MONSTER[s.mon].level);
-                made.root.rotation.y = battling ? -Math.PI / 2 : m.baseRot;
+                made.root.rotation.y = battling ? Math.PI / 2 : m.baseRot;
                 this.appear(made.root);
             }
             const current = this.monsters[i];
             if (current && !current.loading && current.root) {
                 const battling = fight && fight.kind === 'monster' && !fight.legend && fight.slot === i;
                 const target = battling ? this.combatSpot(loc, 1) : this.monsterSpot(loc, MONSTER[s.mon].level);
-                current.root.rotation.y = battling ? -Math.PI / 2 : current.baseRot;
+                this.turn(current.root, battling ? Math.PI / 2 : current.baseRot);
                 if (BABYLON.Vector3.Distance(current.root.position, target) > 0.02) this.slide(current.root, target);
             }
         }
@@ -579,7 +603,7 @@ export class Board {
         if (cur && cur.mon === L.mon) {
             if (cur.root) {
                 const target = at();
-                cur.root.rotation.y = battling ? -Math.PI / 2 : Math.PI * 1.85;
+                this.turn(cur.root, battling ? Math.PI / 2 : Math.PI * 1.85);
                 if (BABYLON.Vector3.Distance(cur.root.position, target) > 0.02) this.slide(cur.root, target);
             }
             cur.loc = L.loc;
@@ -592,7 +616,7 @@ export class Board {
         Object.assign(m, made, { loading: false, baseRot: Math.PI * 1.85 });
         if (made.model) { made.model.isPickable = true; made.model.metadata = { monLegend: true }; }
         made.root.position = at();
-        made.root.rotation.y = battling ? -Math.PI / 2 : Math.PI * 1.85;
+        made.root.rotation.y = battling ? Math.PI / 2 : Math.PI * 1.85;
         this.appear(made.root);
     }
     appear(node) {
@@ -656,6 +680,8 @@ export class Board {
         // Dagon advances along the four track spaces, then stands on the printed location.
         const fightingDagon = !!(fight && fight.kind === 'monster' && fight.mon === 'DAGON');
         const target = track => this.ground(dagonSpot(track));
+        const hero = fightingDagon ? this.combatSpot(fight.loc, -1) : null;
+        const dagonAngle = (at) => hero ? Math.atan2(at.x - hero.x, at.z - hero.z) : Math.PI * 1.85;
         if (!st.mini) {
             const m = st.mini = { mon: 'DAGON', loading: true, track: sk.track };
             const made = await this.makeModel('DAGON', '#3a6a6a', 1.2, 'skmini');
@@ -663,12 +689,12 @@ export class Board {
             Object.assign(m, made, { loading: false });
             if (made.model) { made.model.isPickable = true; made.model.metadata = { monDagon: true }; }
             made.root.position = target(st.desiredTrack);
-            made.root.rotation.y = fightingDagon ? Math.PI / 2 : Math.PI * 1.85;
+            made.root.rotation.y = dagonAngle(made.root.position);
             made.root.setEnabled(st.active);
             m.track = st.desiredTrack;
             this.appear(made.root);
         } else if (st.mini.root) {
-            st.mini.root.rotation.y = fightingDagon ? Math.PI / 2 : Math.PI * 1.85;
+            this.turn(st.mini.root, dagonAngle(st.mini.root.position));
             const to = target(sk.track);
             if (BABYLON.Vector3.Distance(st.mini.root.position, to) > 0.02) this.slide(st.mini.root, to);
             st.mini.track = sk.track;

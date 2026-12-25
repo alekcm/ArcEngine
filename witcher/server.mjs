@@ -17,7 +17,7 @@ import url from 'node:url';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { createGame, apply, options, actingSeat } from './shared/engine/core.mjs';
+import { createGame, apply, options, actingSeats } from './shared/engine/core.mjs';
 import { viewFor } from './shared/view.mjs';
 import { planStateOf, applyPlanStep, replayPlan } from './shared/plan.mjs';
 import { botCommand } from './shared/bots.mjs';
@@ -245,9 +245,15 @@ function sendPlanState(sock, seat) {
 }
 function notice(text) { for (const c of clients) c.send({ t: 'notice', text }); }
 
+/** Index of the step an undo returns to: the last person's command. Taking back only the bots' steps
+ *  made after it is useless — the bots would repeat them at once. */
+function undoTarget() {
+    for (let i = room.undo.length - 1; i >= 0; i--) if (!room.seats[room.undo[i].seat]?.bot) return i;
+    return room.undo.length - 1;
+}
 function undoInfo(seat) {
-    const last = room.undo[room.undo.length - 1];
-    return { depth: room.undo.length, self: !!(last && last.self && last.seat === seat), label: last ? last.label : '' };
+    const i = undoTarget(), last = room.undo[i];
+    return { depth: room.undo.length, self: !!(last && last.self && last.seat === seat && i === room.undo.length - 1), label: last ? last.label : '' };
 }
 
 /** Can the player take back their own command? Only if it revealed nothing: no RNG used and no deck shrank. */
@@ -268,7 +274,8 @@ function runCommand(seat, cmd, label) {
     const r = apply(st, seat, cmd);
     if (!r.ok) return r;
     tutorialAfterCommand(st, before, seat, cmd);
-    room.undo.push({ json, seat, label, self: !room.seats[seat]?.bot && revealedNothing(before, st) });
+    // A live combo draft only shows the chosen cards to the table: it is not a step to take back.
+    if (cmd.t !== 'draft') room.undo.push({ json, seat, label, self: !room.seats[seat]?.bot && revealedNothing(before, st) });
     if (room.undo.length > UNDO_LIMIT) room.undo.shift();
     if (st.stage === 'over') saveGame('autosave-final');
     return r;
@@ -279,16 +286,18 @@ function scheduleBots() {
     clearTimeout(botTimer);
     const st = room.state;
     if (!st || st.stage === 'over') return;
-    const seat = actingSeat(st);
-    if (seat == null) return;
-    const s = room.seats[seat];
-    if (!s || (!s.bot && !st.players[seat].away)) return;
+    // Turns run in parallel: a human who thinks in one of them must not stop the bots of the others.
+    const seats = actingSeats(st).filter(i => room.seats[i] && (room.seats[i].bot || st.players[i].away));
+    if (!seats.length) return;
     botTimer = setTimeout(() => {
-        const view = viewFor(st, seat);
-        const cmd = botCommand(view, { options: options(st, seat) });
-        if (!cmd) return;
-        const r = runCommand(seat, cmd, `${s.name}: бот`);
-        if (!r.ok) { console.error('bot command rejected', cmd, r.err); return; }
+        const moved = seats.some(seat => {
+            const cmd = botCommand(viewFor(st, seat), { options: options(st, seat) });
+            if (!cmd) return false;
+            const r = runCommand(seat, cmd, `${room.seats[seat].name}: бот`);
+            if (!r.ok) console.error('bot command rejected', cmd, r.err);
+            return r.ok;
+        });
+        if (!moved) return;
         broadcastState();
         scheduleBots();
     }, BOT_DELAY);
@@ -534,11 +543,11 @@ function onMessage(sock, m) {
         }
         case 'undo': {
             const idx = seatOf(sock);
-            const last = room.undo[room.undo.length - 1];
+            const target = undoTarget(), last = room.undo[target];
             if (!last || !room.state) return;
-            const self = last.self && last.seat === idx;
+            const self = last.self && last.seat === idx && target === room.undo.length - 1;
             if (!self && !isHost(sock)) { sock.send({ t: 'error', err: 'Отменить чужое или открывшее скрытое действие может только хозяин стола' }); return; }
-            room.undo.pop();
+            room.undo.length = target;
             room.state = JSON.parse(last.json);
             room.state.events = [{ k: 'undo' }];
             notice(`Отмена: ${last.label}`);
