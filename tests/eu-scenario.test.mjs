@@ -236,17 +236,12 @@ test('Миссии: старт без выбора миссий открывае
     }
     const choice = P.R.missionChoiceOf(state, 0);
     assert.equal(choice.inGame, true); assert.equal(choice.picks, 2); assert.equal(choice.options.length, 3);
-    // Cards are dealt in order and the table waits for every starting Mission.
-    while (state.turn.cardDraw.stage === 'choose') {
-        const f=state.turn.cardDraw;
-        const r=P.R.apply(state,{t:'drawCards',deck:['ADM','DIP','MIL'][3-f.remaining]},{seat:f.order[f.index]});
-        assert.equal(r.ok,true,r.reason);
-    }
-    for (const seat of state.turn.cardDraw.order.slice()) for (const card of state.hands[seat].slice()) {
-        const r=P.R.apply(state,{t:'keepCard',instance:card.instance,keep:false},{seat}); assert.equal(r.ok,true,r.reason);
-    }
-    assert.equal(state.turn.cardDraw.stage,'missions');
-    assert.equal(P.R.apply(state,{t:'nextPhase'},{seat:0}).ok,false);
+    // Until the goals are chosen the starting hand is not dealt at all and no
+    // card can be drawn: the whole opening deal waits for the last choice.
+    assert.equal(state.turn.cardDraw.stage, 'waiting');
+    assert.equal(state.turn.cardDraw.held, true, 'раздача держится до целей');
+    assert.equal((state.hands[0] || []).length, 0, 'стартовых карт нет до целей');
+    assert.equal(P.R.apply(state, { t: 'drawCards', deck: 'ADM' }, { seat: 0 }).ok, false, 'карты нельзя брать до целей');
     assert.equal(P.R.apply(state, { t: 'confirmMissions' }, { seat: 0 }).ok, false, 'nothing chosen yet');
     const ids = choice.options.slice(1).map(m => m.id);
     assert.equal(P.R.apply(state, { t: 'pickMissions', ids: [ids[0]] }, { seat: 0 }).ok, true);
@@ -258,11 +253,22 @@ test('Миссии: старт без выбора миссий открывае
     assert.equal(state.mats[0].missionsPending, undefined);
     assert.equal(P.R.missionChoiceOf(state, 0), null);
     assert.equal(P.R.apply(state, { t: 'pickMissions', ids }, { seat: 0 }).ok, false, 'chosen for good');
-    assert.equal(state.turn.phase,'draw','ждём остальных игроков');
+    assert.equal(state.turn.cardDraw.stage, 'waiting', 'ждём целей остальных игроков');
     for (const seat of [1,2,3,4,5]) {
         const pick=P.R.missionChoiceOf(state,seat), chosen=pick.options.slice(0,pick.picks).map(m=>m.id);
         assert.equal(P.R.apply(state,{t:'pickMissions',ids:chosen},{seat}).ok,true);
         assert.equal(P.R.apply(state,{t:'confirmMissions'},{seat}).ok,true);
+    }
+    // The last starting-goal choice opens the deal; the table still waits for
+    // every starting Mission before the first Action of its own.
+    assert.equal(state.turn.cardDraw.stage, 'choose', 'раздача открылась после целей');
+    while (state.turn.cardDraw.stage === 'choose') {
+        const f=state.turn.cardDraw;
+        const r=P.R.apply(state,{t:'drawCards',deck:['ADM','DIP','MIL'][3-f.remaining]},{seat:f.order[f.index]});
+        assert.equal(r.ok,true,r.reason);
+    }
+    for (const seat of state.turn.cardDraw.order.slice()) for (const card of (state.hands[seat] || []).slice()) {
+        const r=P.R.apply(state,{t:'keepCard',instance:card.instance,keep:false},{seat}); assert.equal(r.ok,true,r.reason);
     }
     assert.equal(state.turn.phase,'action');
     const again = P.R.apply(state, { t: 'pass' }, { seat: 0 });

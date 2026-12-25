@@ -532,3 +532,75 @@ test('stability card cannot charge future power and rejected attempts are not un
         assert.ok(refresh.view.hand.some(c=>c.instance==='stability-card')); assert.equal(refresh.view.undoAvailable,1);
     } finally {a.close();}
 });
+
+test('цели открывают игру: без выбранных стартовых миссий карты не раздают и события не показывают', async () => {
+    const a = client();
+    await a.open();
+    a.send({ t: 'create', name: 'Аня', scenario: 'S2-01' });
+    const joinedA = await a.next('joined');
+    const code = joinedA.code;
+    await a.next('view');
+    const b = client();
+    await b.open();
+    b.send({ t: 'join', code, name: 'Боря' });
+    await b.next('joined');
+    await b.next('view');
+    assert.equal((await a.act({ t: 'pickRealm', realm: 'england' })).ok, true);
+    assert.equal((await b.act({ t: 'pickRealm', realm: 'france' })).ok, true);
+    const realms = ['ottomans', 'castile', 'austria', 'poland'];
+    for (let i = 0; i < realms.length; i++) {
+        const r = await a.act({ t: 'botSeat', seat: 2 + i, realm: realms[i], level: 'easy' });
+        assert.equal(r.ok, true, r.reason);
+    }
+    assert.equal((await a.act({ t: 'setReady', ready: true })).ok, true);
+    assert.equal((await b.act({ t: 'setReady', ready: true })).ok, true);
+    const started = await a.act({ t: 'start' });
+    assert.equal(started.ok, true, started.reason);
+    const playView = await fresh(a, started);
+    assert.equal(playView.phase, 'play');
+    // Пока цели не выбраны: стартовые карты не выданы, брать карты нельзя,
+    // а вышедшие события лежат рубашкой вверх — «какие вышли» не видно.
+    assert.equal(playView.hand.length, 0, 'стартовая раздача держится до выбора целей');
+    assert.ok(playView.draw.flow, 'фаза добора ждёт');
+    assert.equal(playView.draw.flow.stage, 'waiting');
+    assert.equal((await a.act({ t: 'drawCards', deck: 'ADM' })).ok, false, 'карты нельзя брать до целей');
+    assert.ok(playView.events.cards.length > 0, 'расклад событий существует');
+    assert.ok(playView.events.cards.slice(0, 3).every(c => !c.faceUp && c.id === null), 'события не раскрыты');
+    assert.ok(playView.missionChoice && playView.missionChoice.inGame, 'свой выбор целей показан');
+    const picks = playView.missionChoice.options.slice(0, playView.missionChoice.picks).map(m => m.id);
+    assert.equal((await a.act({ t: 'pickMissions', ids: picks })).ok, true);
+    const mine = await a.act({ t: 'confirmMissions' });
+    assert.equal(mine.ok, true, mine.reason);
+    let view = mine.view || await fresh(a, mine);
+    // Второй игрок ещё не выбрал: ничего не открывается.
+    assert.equal(view.hand.length, 0, 'чужой невыбранный выбор держит раздачу');
+    const picksB = (view.missionChoice && view.missionChoice.inGame ? view.missionChoice : (await (async () => {
+        const r = await b.act({ t: 'say', text: 'смотрю цели' });
+        return r.view.missionChoice;
+    })())).options.slice(0, 2).map(m => m.id);
+    assert.equal((await b.act({ t: 'pickMissions', ids: picksB })).ok, true);
+    const last = await b.act({ t: 'confirmMissions' });
+    assert.equal(last.ok, true, last.reason);
+    view = last.view || await fresh(b, last);
+    // Последний выбор целей открывает игру: раздача и раскрытие событий.
+    assert.equal(view.hand.length, 3, 'автоматическая стартовая раздача после целей');
+    assert.ok(view.events.cards.slice(0, 3).every(c => c.faceUp && c.id), 'события раскрыты');
+    assert.equal(view.draw.flow.stage, 'choose');
+    for (const c of [a, b]) {
+        let hand = null;
+        for (const deck of ['ADM', 'DIP', 'MIL']) {
+            const r = await c.act({ t: 'drawCards', deck });
+            assert.equal(r.ok, true, r.reason);
+            hand = r.view.hand;
+            view = r.view;
+        }
+        for (const card of hand) {
+            const r = await c.act({ t: 'keepCard', instance: card.instance, keep: false });
+            assert.equal(r.ok, true, r.reason);
+            view = r.view;
+        }
+    }
+    assert.equal(view.turn.phase, 'action', 'после добора раунд идёт своим чередом');
+    a.close();
+    b.close();
+});
