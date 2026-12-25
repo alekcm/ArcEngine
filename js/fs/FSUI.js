@@ -144,7 +144,10 @@ const FSUI = {
         if (!name) return node;
         const known = typeof FSIcons !== 'undefined' && FSIcons.shape(name);
         if (known) {
-            node.className = 'fs-ico fs-ico-svg' + (cls ? ' ' + cls : '');
+            // A painted unit portrait sits on its own dark badge, like the
+            // unit icons of strategy games; the glyph icons carry their own.
+            const portrait = FSIcons.hasPortrait && FSIcons.hasPortrait(name);
+            node.className = 'fs-ico fs-ico-svg' + (portrait ? ' fs-ico-portrait' : '') + (cls ? ' ' + cls : '');
             node.style.backgroundImage = FSIcons.url(name);
             node.setAttribute('data-icon', name);
             return node;
@@ -923,6 +926,86 @@ const FSUI = {
     // (draw order never leaves the server). It is the same list for every viewer
     // and at every moment: nothing here says which card lies in the pile and
     // which in the hand.
+    // The starting deck of a faction as the rules print it: its five base
+    // combat cards, two copies each. Nothing here reads a game state — in
+    // the lobby no deck has been dealt yet, and this is the recipe, not a
+    // pile of dealt cards.
+    renderStartDeckTab(body, faction) {
+        body.append(this.el('div', 'fs-drawer-eyebrow', 'Стартовая колода'));
+        /** @type {any[]} */
+        const cards = (FS_CATALOG.baseCombatCards(faction.id) || []).slice().sort((a, b) =>
+            ((a.kl || 0) - (b.kl || 0)) || ((a.cost || 0) - (b.cost || 0))
+            || String(a.name).localeCompare(String(b.name), 'ru'));
+        if (!cards.length) {
+            body.append(this.el('div', 'fs-drawer-note', 'В каталоге нет стартовых боевых карт.'));
+            return;
+        }
+        body.append(this.el('div', 'fs-drawer-note',
+            'Пять боевых карт фракции, по две копии каждой — так колода собирается в начале партии. Всего карт: ' + (cards.length * 2)));
+        const list = this.el('div', 'fs-upgrade-list is-static-list');
+        for (const card of cards) {
+            const kl = card.kl != null ? card.kl : 0;
+            const cost = card.cost != null ? card.cost : 0;
+            const row = this.el('div', 'fs-upgrade-row is-static');
+            const ico = this.el('span', 'fs-upgrade-ico');
+            if (!this.appendCubeIcons(ico, card.icons)) ico.append(this.iconEl('ui.die'));
+            row.append(ico);
+            const main = this.el('span', 'fs-upgrade-main');
+            main.append(this.el('span', 'fs-upgrade-name', card.name || ''));
+            const meta = this.el('span', 'fs-upgrade-meta');
+            meta.append(this.iconEl('ui.die', 'fs-upgrade-meta-ico'));
+            meta.append(this.el('span', '', 'КЛ ' + kl));
+            meta.append(this.iconEl('asset.materiel', 'fs-upgrade-meta-ico'));
+            meta.append(this.el('span', '', String(cost)));
+            main.append(meta);
+            row.append(main);
+            const right = this.el('span', 'fs-upgrade-right');
+            right.append(this.el('span', 'fs-deck-count', '×2'));
+            row.append(right);
+            const peek = this.peekOf(card, true);
+            peek.kind = 'Боевая карта';
+            peek.okLabel = 'В стартовой колоде';
+            this.bindPeek(row, peek);
+            list.append(row);
+        }
+        body.append(list);
+    },
+
+    // The complete printed event set of a faction, browsable before the game.
+    // The order of the shuffled deck belongs to a played game; in the lobby
+    // the cards stand side by side as they are printed.
+    renderLobbyEventsTab(body, faction) {
+        const cards = FS_CATALOG.eventCards(faction.id).slice().sort((a, b) =>
+            (a.type === b.type ? 0 : (a.type === 'scheme' ? -1 : 1))
+            || String(a.name).localeCompare(String(b.name), 'ru'));
+        body.append(this.el('div', 'fs-drawer-eyebrow', 'Колода событий фракции'));
+        if (!cards.length) {
+            body.append(this.el('div', 'fs-empty', 'В каталоге нет карт событий.'));
+            return;
+        }
+        body.append(this.el('div', 'fs-drawer-note',
+            'Полный набор из ' + cards.length + ' карт; в партии порядок розыгрыша случаен.'));
+        const list = this.el('div', 'fs-event-list');
+        for (const card of cards) {
+            const detail = FS_CARDS.detail(card.name, faction.id, 'event');
+            const row = this.el('button', 'fs-event-row');
+            row.type = 'button';
+            row.setAttribute('aria-label', [detail && detail.kind, card.name, card.text].filter(Boolean).join('. '));
+            const icon = this.el('span', 'fs-event-ico');
+            icon.append(this.iconEl(this.eventCardIcon(card.type)));
+            row.append(icon);
+            const main = this.el('span', 'fs-event-main');
+            main.append(this.el('span', 'fs-event-name', card.name));
+            main.append(this.el('span', 'fs-event-kind', card.type === 'scheme' ? 'ПЛАН' : 'ТАКТИКА'));
+            row.append(main);
+            this.bindPeek(row, Object.assign({}, detail, {
+                okLabel: 'Карта событий фракции',
+            }));
+            list.append(row);
+        }
+        body.append(list);
+    },
+
     renderDeckTab(body, state, seat, p) {
         body.append(this.el('div', 'fs-drawer-eyebrow', 'Боевая колода'));
         // The server may send the whole combat deck to every seat. If it does
@@ -1166,11 +1249,15 @@ const FSUI = {
         // full faction event set. Event order and another player's hand stay hidden.
         // A room has no dealt deck, hand or supply: its dossier is a public
         // faction sheet, not a game-state sheet with invented counters.
-        const activeTab = lobby ? 'faction' : (['deck', 'events'].includes(this.drawerTab) ? this.drawerTab : 'faction');
+        const activeTab = lobby
+            ? (['startdeck', 'events'].includes(this.drawerTab) ? this.drawerTab : 'faction')
+            : (['deck', 'events'].includes(this.drawerTab) ? this.drawerTab : 'faction');
         const tabs = this.el('div', 'fs-drawer-tabs');
         const me = Seat.of(state).me;
+        // The lobby dossier shows the printed starting deck and the complete
+        // event set of the faction: public catalogue, no game state invented.
         const tabDefs = lobby
-            ? [['faction', 'Фракция']]
+            ? [['faction', 'Фракция'], ['startdeck', 'Стартовая колода'], ['events', 'Колода событий']]
             : [['faction', 'Фракция'], ['deck', 'Боевая колода'], ['events', 'События']];
         for (const [id, label] of tabDefs) {
             const b = this.el('button', 'fs-drawer-tab' + (id === activeTab ? ' is-active' : ''));
@@ -1186,13 +1273,19 @@ const FSUI = {
         drawer.append(tabs);
 
         const body = this.el('div', 'fs-drawer-body');
+        if (activeTab === 'startdeck') {
+            this.renderStartDeckTab(body, faction);
+            drawer.append(body);
+            return drawer;
+        }
         if (activeTab === 'deck') {
             this.renderDeckTab(body, state, seat, p);
             drawer.append(body);
             return drawer;
         }
         if (activeTab === 'events') {
-            this.renderEventsTab(body, state, seat, p);
+            if (lobby) this.renderLobbyEventsTab(body, faction);
+            else this.renderEventsTab(body, state, seat, p);
             drawer.append(body);
             return drawer;
         }
@@ -2042,20 +2135,9 @@ const FSUI = {
             players.append(add);
         }
         body.append(players);
-        // The factions and the short field manual beside them. The «?» is a
-        // real button, so a new player finds the play style of every army
-        // without leaving the lobby or opening the rulebook.
         const factionHead = this.el('div', 'fs-faction-head');
         factionHead.append(this.el('h4', 'fs-faction-head-title', 'Фракции'));
-        const help = this.el('button', 'fs-faction-help-btn');
-        help.type = 'button';
-        help.append(this.el('span', 'fs-faction-help-mark', '?'), this.el('span', '', 'Как играть'));
-        help.title = 'Короткая памятка: чем играет каждая фракция';
-        help.addEventListener('click', () => this.openFactionHelp(info.factions || [], '', help));
-        factionHead.append(help);
         body.append(factionHead);
-        this.lobbyHelpHost = body;
-        this.lobbyHelpPop = null;
         const grid = this.el('div', 'fs-faction-grid');
         (info.factions || []).forEach((f, i) => {
             // A faction taken by somebody else stays open: several players may
@@ -2073,8 +2155,8 @@ const FSUI = {
             crest.classList.add('is-clickable');
             crest.setAttribute('role', 'button');
             crest.setAttribute('tabindex', '0');
-            crest.setAttribute('aria-label', 'Отряды и способность фракции ' + (f.name || f.id));
-            crest.title = 'Отряды и способность фракции ' + (f.name || f.id);
+            crest.setAttribute('aria-label', 'Отряды и способность, стартовая колода и события фракции ' + (f.name || f.id));
+            crest.title = 'Отряды и способность, стартовая колода и события фракции ' + (f.name || f.id);
             const openDossier = ev => {
                 if (ev && ev.stopPropagation) ev.stopPropagation();
                 if (ev && ev.preventDefault) ev.preventDefault();
@@ -2095,21 +2177,17 @@ const FSUI = {
                 : others.length ? 'Выбрана: ' + others.join(', ') + ' · можно тоже' : 'Нажмите, чтобы выбрать';
             const copyName = this.el('span', 'fs-faction-name', f.name || f.id); copyName.append(this.el('span', 'fs-faction-state', state));
             button.append(crest, copyName);
-            // A «?» on the tile itself: the memo opens for this one army, so a
-            // newcomer does not have to read all twelve to find his own.
-            const ask = this.el('span', 'fs-faction-ask', '?');
+            // A magnifier on the tile itself: it opens the same dossier as the
+            // in-game participant pill, without choosing the army underneath.
+            const ask = this.el('span', 'fs-faction-ask');
             ask.setAttribute('role', 'button');
             ask.setAttribute('tabindex', '0');
-            ask.setAttribute('aria-label', 'Как играть за фракцию ' + (f.name || f.id));
-            ask.title = 'Как играть: ' + (f.name || f.id);
-            const openMemo = ev => {
-                if (ev && ev.stopPropagation) ev.stopPropagation();
-                if (ev && ev.preventDefault) ev.preventDefault();
-                this.openFactionHelp(info.factions || [], f.id, ask);
-            };
-            ask.addEventListener('click', openMemo);
+            ask.setAttribute('aria-label', 'Отряды и способность, стартовая колода и события фракции ' + (f.name || f.id));
+            ask.title = 'Отряды и способность, стартовая колода и события фракции ' + (f.name || f.id);
+            ask.append(this.iconEl(typeof FSIcons !== 'undefined' ? 'ui.search' : ''));
+            ask.addEventListener('click', openDossier);
             ask.addEventListener('keydown', ev => {
-                if (ev && (ev.key === 'Enter' || ev.key === ' ')) openMemo(ev);
+                if (ev && (ev.key === 'Enter' || ev.key === ' ')) openDossier(ev);
             });
             button.append(ask);
             button.addEventListener('click', () => info.onFaction && info.onFaction(f.id)); grid.append(button);
@@ -2220,70 +2298,6 @@ const FSUI = {
         'темные-эльдары': 'Рейдеры без наземного отряда второго уровня. Воины и ведьмы бьют на 2–3 при небольшой прочности, а крейсеры и гаснущие солнца дают 3–5; зато кораблей можно держать много. Способность приносит жетон подкрепления за каждый неконтролируемый или вражеский мир в активной системе, где стоит ваш недеморализованный корабль, и перебрасывает корабль, поэтому тёмные эльдары живут набегами и не держат строй.',
         'сестры-битвы': 'Стойкая армия с высокой моралью и сильным флотом. Сестры битвы и ренетентии дают много морали, танки Экзорцист бьют на 4, а гранд-крейсеры — на 6, лучший бой среди кораблей. Способность покупает постройку в дружественный мир активной системы, поэтому сёстры быстро закрепляются на мире и превращают его в бастион.',
         'адептус-механикус': 'Армия техники и производства. Скитарии многочисленны, катафроны и онагры дают прочную технику, а тяжёлые титаны — бой 3 при прочности 5; старт включает титана. Способность передвигает фабрику в этот или соседний мир, поэтому Механикус может ставить производство ближе к фронту и выигрывать экономикой, но зависит от фабрик и тяжёлых машин.',
-    },
-
-    // The «? Как играть» note of the lobby. It is a small popover beside the
-    // trigger, not a separate screen: the faction grid stays visible and the
-    // player can compare armies without losing his place.
-    openFactionHelp(factions, factionId, anchor) {
-        const root = this.modernRoot;
-        if (!root) return;
-        const host = (this.lobbyHelpHost && this.lobbyHelpHost.append) ? this.lobbyHelpHost : root;
-        const old = this.lobbyHelpPop || (host.querySelector ? host.querySelector('.fs-faction-help-pop') : null);
-        if (old) {
-            if (typeof old.remove === 'function') old.remove();
-            if (host.children && host.children.includes(old) && host.removeChild) host.removeChild(old);
-        }
-        const all = factions || [];
-        const focus = factionId ? all.filter(f => f.id === factionId) : all;
-        const single = focus.length === 1 && factionId ? focus[0] : null;
-        const pop = this.el('div', 'fs-faction-help-pop' + (single ? ' is-single' : ''));
-        pop.setAttribute('role', 'dialog');
-        pop.setAttribute('aria-label', single ? 'Как играть за фракцию ' + (single.name || single.id) : 'Как играть за фракции');
-        const head = this.el('div', 'fs-faction-help-head');
-        const titles = this.el('div');
-        titles.append(this.el('h3', '', single ? 'Как играть: ' + (single.name || single.id) : 'Как играть за фракции'));
-        titles.append(this.el('p', '', single
-            ? 'Коротко: чем эта армия отличается характеристиками, стартовыми силами и способностью.'
-            : 'Цены и командные уровни отрядов у фракций общие. Отличаются боевые значения, прочность, мораль, стартовые силы, способности и колоды.'));
-        head.append(titles);
-        const close = this.el('button', 'fs-faction-help-close', '×');
-        close.type = 'button'; close.title = 'Закрыть памятку';
-        close.addEventListener('click', () => { if (typeof pop.remove === 'function') pop.remove(); if (this.lobbyHelpPop === pop) this.lobbyHelpPop = null; });
-        head.append(close);
-        pop.append(head);
-        const list = this.el('div', 'fs-faction-help-list');
-        for (const f of focus) {
-            const row = this.el('div', 'fs-faction-help-row');
-            row.style.setProperty('--faction-color', f.color || this.factionColor(f.id));
-            const crest = this.iconEl(typeof FSIcons !== 'undefined' ? FSIcons.factionSigil(f.id) : '', 'fs-faction-help-crest');
-            const text = this.el('div', 'fs-faction-help-text');
-            text.append(this.el('strong', '', f.name || f.id));
-            text.append(this.el('span', '', this.factionBriefs[f.id] || 'У этой фракции свой набор приказов, отрядов и карт; начните с её способности и первых двух отрядов.'));
-            row.append(crest, text);
-            list.append(row);
-        }
-        pop.append(list);
-        host.append(pop);
-        this.lobbyHelpPop = pop;
-        // Place the note next to its trigger. The lobby body is the positioning
-        // context, so the note scrolls with the faction grid instead of floating
-        // over the whole game screen.
-        if (anchor && anchor.getBoundingClientRect && host.getBoundingClientRect) {
-            const r = anchor.getBoundingClientRect(), h = host.getBoundingClientRect();
-            const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-            const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-            const width = Math.min(single ? 340 : 390, Math.max(240, h.width - 24));
-            pop.style.width = width + 'px';
-            const height = Math.min(pop.offsetHeight || 360, vh - 24);
-            let left = r.left - h.left + host.scrollLeft;
-            left = Math.max(8, Math.min(left, h.width - width - 8));
-            let top = r.bottom - h.top + host.scrollTop + 8;
-            if (r.bottom + height + 16 > vh) top = r.top - h.top + host.scrollTop - height - 8;
-            const visibleBottom = host.scrollTop + h.height - height - 8;
-            top = Math.max(host.scrollTop + 8, Math.min(top, Math.max(host.scrollTop + 8, visibleBottom)));
-            pop.style.left = left + 'px'; pop.style.top = top + 'px';
-        }
     },
 
     // --- the model tuner (lobby mode «models») --------------------------------

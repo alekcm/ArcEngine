@@ -1,0 +1,753 @@
+// ============================================================================
+//  fs-unit-icons.mjs — the unit icons of the game are painted portraits of the
+//  models the game actually shows
+// ----------------------------------------------------------------------------
+//  node tools/fs-unit-icons.mjs            write the portraits and the manifest
+//  node tools/fs-unit-icons.mjs --check    exit 1 if anything is stale
+//  node tools/fs-unit-icons.mjs --sheet F  also render a PNG contact sheet
+//  node tools/fs-unit-icons.mjs --models F also render the raw models sheet
+//  node tools/fs-unit-icons.mjs --debug F фракция/юнит …   model vs portrait
+//
+//  Every unit of every faction has a real tabletop model listed in
+//  FSView.FACTION_UNIT_MODELS (the same table the board loads its miniatures
+//  from). This tool renders each model the way strategy games paint their
+//  unit icons: a lit, shaded portrait of the miniature on a transparent
+//  square — the head and shoulders of a standing figure, the whole vehicle or
+//  ship at a three-quarter turn. The portraits are written to
+//  docs/forbidden-stars/unit-icons/ (hashed file names, like the card art)
+//  and listed in the generated manifest js/fs/FSUnitIconData.js. FSIcons.js
+//  shows the portrait as the unit's icon; a unit whose model cannot be read
+//  keeps its hand-drawn glyph.
+// ============================================================================
+import fs from 'node:fs';
+import path from 'node:path';
+import url from 'node:url';
+import zlib from 'node:zlib';
+import crypto from 'node:crypto';
+import vm from 'node:vm';
+
+export const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
+const OUT = path.join(ROOT, 'js', 'fs', 'FSUnitIconData.js');
+const ICON_DIR = path.join('docs', 'forbidden-stars', 'unit-icons');
+
+// --- the table unit → [folder, file], exactly as the board loads it ---------
+export function factionUnitModels() {
+    const src = fs.readFileSync(path.join(ROOT, 'js', 'fs', 'FSView.js'), 'utf8');
+    const at = src.indexOf('FACTION_UNIT_MODELS: {');
+    if (at < 0) throw new Error('FSView.js: FACTION_UNIT_MODELS not found');
+    const open = src.indexOf('{', at);
+    let depth = 0, end = -1;
+    for (let i = open; i < src.length; i++) {
+        if (src[i] === '{') depth++;
+        else if (src[i] === '}') { depth--; if (!depth) { end = i; break; } }
+    }
+    if (end < 0) throw new Error('FSView.js: FACTION_UNIT_MODELS is not closed');
+    return Function('"use strict"; return (' + src.slice(open, end + 1) + ');')();
+}
+
+// --- a Wavefront OBJ, as the board's loader reads it ------------------------
+// Vertices and triangulated faces; `l`, groups, materials and normals are not
+// part of the shape. A negative index counts back from the current end, the
+// same convention the OBJ format gives.
+export function parseObj(text) {
+    const verts = [], tris = [];
+    for (const raw of text.split(/\r?\n/)) {
+        const line = raw.trim();
+        if (line.startsWith('v ')) {
+            const p = line.slice(2).trim().split(/\s+/).map(Number);
+            if (p.length < 3 || !p.slice(0, 3).every(Number.isFinite)) continue;
+            verts.push([p[0], p[1], p[2]]);
+        } else if (line.startsWith('f ')) {
+            const refs = line.slice(2).trim().split(/\s+/).map(tok => {
+                const i = parseInt(tok.split('/')[0], 10);
+                return i < 0 ? verts.length + i : i - 1;
+            }).filter(i => Number.isInteger(i) && i >= 0 && i < verts.length);
+            for (let k = 1; k + 1 < refs.length; k++) {
+                if (refs[k] !== refs[k + 1] && refs[0] !== refs[k] && refs[0] !== refs[k + 1]) {
+                    tris.push([refs[0], refs[k], refs[k + 1]]);
+                }
+            }
+        }
+    }
+    return { verts, tris };
+}
+
+// --- a Unity AssetBundle (.unity3d), the way the board's loader reads it ----
+// The Хелебор frigate ships as a Unity bundle, not an OBJ. FSModelLoaders.js
+// already parses these for Babylon; the same parser gives the portrait its
+// geometry here. The file is read as one flat model.
+let unityLoaders = null;
+export function parseUnityModel(buffer) {
+    if (!unityLoaders) {
+        const ctx = { console };
+        vm.createContext(ctx);
+        vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'fs', 'FSModelLoaders.js'), 'utf8'), ctx);
+        unityLoaders = vm.runInContext('FSModelLoaders', ctx);
+    }
+    const meshes = unityLoaders.parseUnityBundle(new Uint8Array(buffer));
+    const verts = [], tris = [];
+    for (const m of meshes || []) {
+        if (!m || !m.positions || !m.indices) continue;
+        const base = verts.length;
+        for (let i = 0; i + 2 < m.positions.length; i += 3) {
+            verts.push([m.positions[i], m.positions[i + 1], m.positions[i + 2]]);
+        }
+        for (let i = 0; i + 2 < m.indices.length; i += 3) {
+            tris.push([base + m.indices[i], base + m.indices[i + 1], base + m.indices[i + 2]]);
+        }
+    }
+    return { verts, tris };
+}
+
+// One model file of any kind the board can load → { verts, tris } or null.
+export function loadModel(full) {
+    if (!fs.existsSync(full)) return null;
+    const buf = fs.readFileSync(full);
+    if (/\.unity3d$/i.test(full)) {
+        try { return parseUnityModel(buf); } catch (e) { return null; }
+    }
+    const text = buf.toString('utf8');
+    if (!/^\s*v\s/m.test(text)) return null;
+    return parseObj(text);
+}
+
+// --- the shape helpers ------------------------------------------------------
+/**
+ * The proportions of a model: its box. y is up — the same convention the
+ * board loads every OBJ with.
+ */
+export function modelBox(verts) {
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (const v of verts) {
+        if (v[0] < minX) minX = v[0]; if (v[0] > maxX) maxX = v[0];
+        if (v[1] < minY) minY = v[1]; if (v[1] > maxY) maxY = v[1];
+        if (v[2] < minZ) minZ = v[2]; if (v[2] > maxZ) maxZ = v[2];
+    }
+    return { minX, minY, minZ, maxX, maxY, maxZ, extX: maxX - minX, extY: maxY - minY, extZ: maxZ - minZ };
+}
+
+/**
+ * Many miniatures stand on a base disc that is part of the model file. On
+ * the table the base is an inch of plastic under the figure; in an icon
+ * portrait it swallows the frame. The base is recognised by what it is — a
+ * flat horizontal plate: the up- and down-facing faces of the bottom slab of
+ * the model cover about its whole footprint (a disc's top and bottom alone
+ * come to twice it). The underside of a tank's tracks does not come close,
+ * and tracks stay.
+ */
+export function stripBase(model) {
+    const verts = model.verts, tris = model.tris;
+    if (verts.length < 3) return model;
+    let minY = Infinity, maxY = -Infinity, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const v of verts) {
+        if (v[1] < minY) minY = v[1]; if (v[1] > maxY) maxY = v[1];
+        if (v[0] < minX) minX = v[0]; if (v[0] > maxX) maxX = v[0];
+        if (v[2] < minZ) minZ = v[2]; if (v[2] > maxZ) maxZ = v[2];
+    }
+    const extY = maxY - minY;
+    if (!(extY > 0)) return model;
+    const cut = minY + 0.12 * extY;
+    let flat = 0;
+    for (const t of tris) {
+        const a = verts[t[0]], b = verts[t[1]], c = verts[t[2]];
+        const ux = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        const vx = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        const n = [ux[1] * vx[2] - ux[2] * vx[1], ux[2] * vx[0] - ux[0] * vx[2], ux[0] * vx[1] - ux[1] * vx[0]];
+        const l = Math.hypot(n[0], n[1], n[2]);
+        if (!l || Math.abs(n[1] / l) < 0.92) continue;
+        if (Math.max(a[1], b[1], c[1]) < cut) flat += l / 2;
+    }
+    const footprint = (maxX - minX) * (maxZ - minZ);
+    if (!(footprint > 0) || flat < footprint * 0.5) return model;
+    const keep = tris.filter(t => Math.max(verts[t[0]][1], verts[t[1]][1], verts[t[2]][1]) >= cut);
+    if (!keep.length || keep.length < tris.length * 0.15) return model;
+    return { verts, tris: keep };
+}
+
+// --- the portrait -----------------------------------------------------------
+const PORTRAIT = 96;   // the finished icon, a strategy-game unit card face
+const SS = 2;          // rendered at double size and averaged down
+
+// The paint of every portrait: warm bone-steel, lit from the upper left with
+// a pale rim on the silhouette, so the miniature reads on any dark panel.
+const ALBEDO = [233, 223, 200];
+const RIM = [248, 240, 222];
+
+/**
+ * The portrait of one parsed model: an RGBA buffer of PORTRAIT×PORTRAIT with
+ * transparent background. The model is turned a quarter for a three-quarter
+ * view, lit, and framed like the unit icons of strategy games — the head and
+ * shoulders of a standing figure, the whole of a vehicle, monster or ship.
+ * @param {{verts: number[][], tris: number[][]}} model
+ */
+export function renderPortrait(rawModel, unitType) {
+    if (!rawModel || rawModel.verts.length < 3 || !rawModel.tris.length) return null;
+    const model = stripBase(rawModel);
+    let box = modelBox(model.verts);
+    if (!(box.extX > 0) || !(box.extY > 0) || !(box.extZ > 0)) return null;
+    // A standing figure is painted as a portrait, the rest as the whole unit.
+    const humanoid = box.extY >= 0.9 * Math.max(box.extX, box.extZ);
+    const ship = unitType === 'ship';
+    // Turn the model so its broadside faces the viewer, then twist a quarter
+    // of the way for the classic three-quarter view.
+    const baseYaw = (box.extX >= box.extZ) ? 0 : Math.PI / 2;
+    const yaw = baseYaw + (humanoid ? 0.42 : 0.5);
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const ccx = (box.minX + box.maxX) / 2, ccz = (box.minZ + box.maxZ) / 2;
+    const verts = model.verts.map(v => {
+        const x = v[0] - ccx, z = v[2] - ccz;
+        return [x * cy + z * sy, v[1], -x * sy + z * cy];
+    });
+    box = modelBox(verts);
+    const elDeg = humanoid ? 10 : (ship ? 18 : 22);
+    const rad = elDeg * Math.PI / 180;
+    const cosE = Math.cos(rad), sinE = Math.sin(rad);
+    // View from the front, slightly above: x across, y up and tilted back.
+    const proj = v => [v[0] - box.minX, (v[1] - box.minY) * cosE - (v[2] - box.minZ) * sinE];
+    const depthOf = v => (v[2] - box.minZ) * cosE + (v[1] - box.minY) * sinE;
+    const pts = verts.map(proj);
+    let minU = Infinity, minV = Infinity, maxU = -Infinity, maxV = -Infinity;
+    for (const p of pts) {
+        if (p[0] < minU) minU = p[0]; if (p[0] > maxU) maxU = p[0];
+        if (p[1] < minV) minV = p[1]; if (p[1] > maxV) maxV = p[1];
+    }
+    // The frame: the head and shoulders of a figure, else the whole model.
+    let wu0, wv0, wu1, wv1;
+    const W = maxU - minU, H = maxV - minV;
+    if (humanoid) {
+        // The top of the figure down to just below the chest.
+        const vh = H * 0.62;
+        const top = maxV + H * 0.02;
+        // The middle of the upper body, not of the whole bounding box.
+        let cu0 = Infinity, cu1 = -Infinity;
+        for (const p of pts) {
+            if (p[1] < top - vh || p[1] > top) continue;
+            if (p[0] < cu0) cu0 = p[0]; if (p[0] > cu1) cu1 = p[0];
+        }
+        if (!(cu1 > cu0)) { cu0 = minU; cu1 = maxU; }
+        const cu = (cu0 + cu1) / 2;
+        let vw = Math.max(vh, (cu1 - cu0) * 1.12);
+        wv0 = top - vw; wv1 = top;
+        wu0 = cu - vw / 2; wu1 = cu + vw / 2;
+        if (vw > W * 1.3) { // a narrow model: keep it fully inside the frame
+            vw = Math.max(W * 1.12, vh);
+            wu0 = (minU + maxU) / 2 - vw / 2; wu1 = (minU + maxU) / 2 + vw / 2;
+            wv1 = top; wv0 = top - vw;
+        }
+    } else {
+        const margin = 0.06;
+        const side = Math.max(W, H) * (1 + margin * 2);
+        const cu = (minU + maxU) / 2, cv = (minV + maxV) / 2;
+        wu0 = cu - side / 2; wu1 = cu + side / 2;
+        wv0 = cv - side / 2; wv1 = cv + side / 2;
+    }
+    const span = Math.max(wu1 - wu0, wv1 - wv0);
+    if (!(span > 0)) return null;
+    const S = (PORTRAIT * SS) / span;
+    const ou = (PORTRAIT * SS) / 2 - ((wu0 + wu1) / 2) * S;
+    const ov = (PORTRAIT * SS) / 2 + ((wv0 + wv1) / 2) * S;
+    const toPx = p => [ou + p[0] * S, ov - p[1] * S];
+
+    // The light: upper left of the viewer, and the rim along the silhouette.
+    const light = (() => { const v = [-0.42, 0.72, 0.55]; const l = Math.hypot(...v); return v.map(x => x / l); })();
+    const viewN = [0, sinE, cosE];
+    const faces = [];
+    for (const t of model.tris) {
+        const a = verts[t[0]], b = verts[t[1]], c = verts[t[2]];
+        const ux = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        const vx = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let n = [ux[1] * vx[2] - ux[2] * vx[1], ux[2] * vx[0] - ux[0] * vx[2], ux[0] * vx[1] - ux[1] * vx[0]];
+        const l = Math.hypot(n[0], n[1], n[2]);
+        if (!l) continue;
+        n = [n[0] / l, n[1] / l, n[2] / l];
+        // OBJ windings disagree: turn the normal toward the viewer.
+        if (n[0] * viewN[0] + n[1] * viewN[1] + n[2] * viewN[2] < 0) n = [-n[0], -n[1], -n[2]];
+        const lam = Math.max(0, n[0] * light[0] + n[1] * light[1] + n[2] * light[2]);
+        const facing = Math.min(1, Math.abs(n[0] * viewN[0] + n[1] * viewN[1] + n[2] * viewN[2]));
+        const rim = Math.pow(1 - facing, 2.2) * 0.5;
+        faces.push({ t, depth: (depthOf(a) + depthOf(b) + depthOf(c)) / 3, lam, rim });
+    }
+    faces.sort((f, g) => f.depth - g.depth); // farthest first
+
+    // The supersampled canvas: RGBA, transparent outside the model.
+    const N = PORTRAIT * SS;
+    const big = new Float32Array(N * N * 4); // r, g, b, a(0..1)
+    for (const f of faces) {
+        const shade = 0.30 + 0.70 * f.lam;
+        const r0 = Math.min(255, ALBEDO[0] * shade * (1 - f.rim) + RIM[0] * f.rim);
+        const g0 = Math.min(255, ALBEDO[1] * shade * (1 - f.rim) + RIM[1] * f.rim);
+        const b0 = Math.min(255, ALBEDO[2] * shade * (1 - f.rim) + RIM[2] * f.rim);
+        const pa = toPx(pts[f.t[0]]), pb = toPx(pts[f.t[1]]), pc = toPx(pts[f.t[2]]);
+        const x0 = Math.max(0, Math.floor(Math.min(pa[0], pb[0], pc[0])));
+        const x1 = Math.min(N - 1, Math.ceil(Math.max(pa[0], pb[0], pc[0])));
+        const y0 = Math.max(0, Math.floor(Math.min(pa[1], pb[1], pc[1])));
+        const y1 = Math.min(N - 1, Math.ceil(Math.max(pa[1], pb[1], pc[1])));
+        for (let y = y0; y <= y1; y++) {
+            for (let x = x0; x <= x1; x++) {
+                const px = x + 0.5, py = y + 0.5;
+                const d1 = (pb[0] - pa[0]) * (py - pa[1]) - (pb[1] - pa[1]) * (px - pa[0]);
+                const d2 = (pc[0] - pb[0]) * (py - pb[1]) - (pc[1] - pb[1]) * (px - pb[0]);
+                const d3 = (pa[0] - pc[0]) * (py - pc[1]) - (pa[1] - pc[1]) * (px - pc[0]);
+                const neg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+                const pos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+                if (neg && pos) continue;
+                const o = (y * N + x) * 4;
+                big[o] = r0; big[o + 1] = g0; big[o + 2] = b0; big[o + 3] = 1;
+            }
+        }
+    }
+    // Average down to the finished size: colour of the covered samples, alpha
+    // by their count — clean edges with no dark fringe.
+    const out = Buffer.alloc(PORTRAIT * PORTRAIT * 4);
+    for (let y = 0; y < PORTRAIT; y++) {
+        for (let x = 0; x < PORTRAIT; x++) {
+            let r = 0, g = 0, b = 0, n = 0;
+            for (let dy = 0; dy < SS; dy++) {
+                for (let dx = 0; dx < SS; dx++) {
+                    const o = ((y * SS + dy) * N + (x * SS + dx)) * 4;
+                    if (big[o + 3] > 0) { r += big[o]; g += big[o + 1]; b += big[o + 2]; n++; }
+                }
+            }
+            const o = (y * PORTRAIT + x) * 4;
+            if (n > 0) {
+                out[o] = Math.round(r / n); out[o + 1] = Math.round(g / n); out[o + 2] = Math.round(b / n);
+                out[o + 3] = Math.round(255 * n / (SS * SS));
+            }
+        }
+    }
+    return out;
+}
+
+/** The finished portrait of one unit model by its [folder, file] pair. */
+export function unitPortrait(spec, unitType) {
+    const [folder, file] = spec;
+    const model = loadModel(path.join(ROOT, folder, file));
+    if (!model) return null;
+    return renderPortrait(model, unitType);
+}
+
+/** The file name of a unit's portrait: a hash of faction/unit, like the card art. */
+export function portraitFile(factionId, unitId) {
+    return path.join(ICON_DIR, crypto.createHash('md5').update(factionId + '/' + unitId).digest('hex') + '.png');
+}
+
+// The printed type of every unit ('ground' | 'ship'), read from FSData.js —
+// the same data the board asks when it loads a miniature.
+export function unitTypes() {
+    const ctx = { console };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', 'fs', 'FSData.js'), 'utf8'), ctx);
+    const data = vm.runInContext('FS_DATA', ctx);
+    const types = {};
+    for (const f of (data && data.factions) || []) {
+        for (const u of f.units || []) types[f.id + '/' + u.id] = u.type === 'ship' ? 'ship' : 'ground';
+    }
+    return types;
+}
+
+/** Every unit of every faction: key -> { src, img, portrait buffer }. */
+export function generateAll() {
+    const models = factionUnitModels();
+    const types = unitTypes();
+    const out = {};
+    const missing = [];
+    for (const [factionId, units] of Object.entries(models)) {
+        for (const [unitId, spec] of Object.entries(units)) {
+            const unitType = types[factionId + '/' + unitId] || 'ground';
+            let portrait = null;
+            try { portrait = unitPortrait(spec, unitType); } catch (e) { portrait = null; }
+            if (!portrait) { missing.push(factionId + '/' + unitId + ' (' + spec[1] + ')'); continue; }
+            out[factionId + '/' + unitId] = { src: spec[1], img: portraitFile(factionId, unitId).split(path.sep).join('/'), portrait };
+        }
+    }
+    return { icons: out, missing };
+}
+
+function renderModule(icons) {
+    const lines = [];
+    lines.push('// FSUnitIconData.js — GENERATED by tools/fs-unit-icons.mjs from the');
+    lines.push('// Warhammer/ models the board loads (FSView.FACTION_UNIT_MODELS).');
+    lines.push('// Do not edit by hand: run `node tools/fs-unit-icons.mjs` again.');
+    lines.push('//');
+    lines.push('// Every entry is a painted portrait of the unit\'s own miniature,');
+    lines.push('// rendered the way strategy games draw their unit icons: lit,');
+    lines.push('// shaded, transparent PNG under docs/forbidden-stars/unit-icons/.');
+    lines.push('// src is the model file it was rendered from. A unit without an');
+    lines.push('// entry keeps its hand-drawn glyph in FSIcons.js.');
+    lines.push('/** @satisfies {Record<string, any>} */');
+    lines.push('const FS_UNIT_ICON_DATA = {');
+    for (const key of Object.keys(icons).sort((a, b) => a.localeCompare(b, 'ru'))) {
+        const e = icons[key];
+        lines.push('    ' + JSON.stringify(key) + ': { src: ' + JSON.stringify(e.src) + ', img: ' + JSON.stringify(e.img) + ' },');
+    }
+    lines.push('};');
+    lines.push('');
+    return lines.join('\n');
+}
+
+// --- PNG encoding -----------------------------------------------------------
+export function encodePng(buf, W, H) {
+    const raw = Buffer.alloc((W * 4 + 1) * H);
+    for (let y = 0; y < H; y++) {
+        raw[y * (W * 4 + 1)] = 0;
+        buf.copy(raw, y * (W * 4 + 1) + 1, y * W * 4, (y + 1) * W * 4);
+    }
+    const crcTable = [];
+    for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+        crcTable[n] = c >>> 0;
+    }
+    const crc = b => {
+        let c = 0xffffffff;
+        for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8);
+        return (c ^ 0xffffffff) >>> 0;
+    };
+    const chunk = (type, data) => {
+        const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+        const td = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+        const cc = Buffer.alloc(4); cc.writeUInt32BE(crc(td));
+        return Buffer.concat([len, td, cc]);
+    };
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4);
+    ihdr[8] = 8; ihdr[9] = 6; // 8-bit RGBA
+    return Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        chunk('IHDR', ihdr),
+        chunk('IDAT', zlib.deflateSync(raw)),
+        chunk('IEND', Buffer.alloc(0)),
+    ]);
+}
+
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+// A tiny RGBA painter for the sheets, plus 3×5 digits to number the cells.
+function paintParts(buf, W, H, ox, oy, scale, parts, colorOf) {
+    const setPx = (x, y, r, g, b, a) => {
+        if (x < 0 || y < 0 || x >= W || y >= H) return;
+        const i = (y * W + x) * 4;
+        const na = a + buf[i + 3] * (1 - a);
+        if (na <= 0) return;
+        buf[i] = (r * a + buf[i] * buf[i + 3] * (1 - a)) / na;
+        buf[i + 1] = (g * a + buf[i + 1] * buf[i + 3] * (1 - a)) / na;
+        buf[i + 2] = (b * a + buf[i + 2] * buf[i + 3] * (1 - a)) / na;
+        buf[i + 3] = na;
+    };
+    const disc = (cx, cy, rr, [r, g, b], alpha, ring) => {
+        const X = ox + cx * scale, Y = oy + cy * scale, R = rr * scale;
+        for (let y = Math.floor(Y - R - 1); y <= Math.ceil(Y + R + 1); y++) {
+            for (let x = Math.floor(X - R - 1); x <= Math.ceil(X + R + 1); x++) {
+                const d = Math.hypot(x + 0.5 - X, y + 0.5 - Y);
+                if (ring) {
+                    const t = ring * scale / 2;
+                    if (Math.abs(d - R) <= t + 0.5) setPx(x, y, r, g, b, alpha * Math.min(1, t + 0.5 - Math.abs(d - R)));
+                } else if (d <= R) {
+                    setPx(x, y, r, g, b, alpha * Math.min(1, R - d + 0.5));
+                }
+            }
+        }
+    };
+    for (const part of parts) {
+        if (part.t === 'c') disc(part.x, part.y, part.r, colorOf(part), part.alpha == null ? 1 : part.alpha, part.ring);
+    }
+}
+
+const DIGITS = {
+    0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'],
+    2: ['111', '001', '111', '100', '111'], 3: ['111', '001', '111', '001', '111'],
+    4: ['101', '101', '111', '001', '001'], 5: ['111', '100', '111', '001', '111'],
+    6: ['111', '100', '111', '101', '111'], 7: ['111', '001', '001', '010', '010'],
+    8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '111'],
+};
+
+function drawNumber(buf, W, H, x, y, n, col) {
+    const s = String(n);
+    for (let i = 0; i < s.length; i++) {
+        const g = DIGITS[+s[i]];
+        for (let r = 0; r < 5; r++) {
+            for (let c = 0; c < 3; c++) {
+                if (g[r][c] !== '1') continue;
+                for (let dy = 0; dy < 2; dy++) {
+                    for (let dx = 0; dx < 2; dx++) {
+                        const px = x + (i * 4 + c) * 2 + dx, py = y + r * 2 + dy;
+                        if (px < W && py < H) {
+                            const o = (py * W + px) * 4;
+                            buf[o] = col[0]; buf[o + 1] = col[1]; buf[o + 2] = col[2]; buf[o + 3] = 255;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Blend one finished portrait RGBA buffer onto the sheet at (ox, oy), size px.
+function blit(buf, W, H, portrait, ox, oy, size) {
+    const k = PORTRAIT / size;
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const sx = Math.min(PORTRAIT - 1, Math.floor(x * k)), sy = Math.min(PORTRAIT - 1, Math.floor(y * k));
+            const s = (sy * PORTRAIT + sx) * 4;
+            const a = portrait[s + 3] / 255;
+            if (a <= 0) continue;
+            const px = ox + x, py = oy + y;
+            if (px < 0 || py < 0 || px >= W || py >= H) continue;
+            const o = (py * W + px) * 4;
+            const na = a + (buf[o + 3] / 255) * (1 - a);
+            if (na <= 0) continue;
+            buf[o] = (portrait[s] * a + buf[o] * (buf[o + 3] / 255) * (1 - a)) / na;
+            buf[o + 1] = (portrait[s + 1] * a + buf[o + 1] * (buf[o + 3] / 255) * (1 - a)) / na;
+            buf[o + 2] = (portrait[s + 2] * a + buf[o + 2] * (buf[o + 3] / 255) * (1 - a)) / na;
+            buf[o + 3] = Math.round(na * 255);
+        }
+    }
+}
+
+/**
+ * A contact sheet of every generated portrait on a dark badge, numbered in
+ * the order of FACTION_UNIT_MODELS — enough to judge all of them at once.
+ */
+function renderSheet(icons, file) {
+    const units = Object.keys(icons).sort((a, b) => a.localeCompare(b, 'ru'));
+    const COLS = 6, CELL = 108, PAD = 6;
+    const rows = Math.ceil(units.length / COLS);
+    const W = COLS * CELL, H = rows * (CELL + 10);
+    const buf = Buffer.alloc(W * H * 4);
+    const badge = [{ t: 'c', x: 16, y: 16, r: 15.2, fill: '#0b1117', alpha: .94 },
+        { t: 'c', x: 16, y: 16, r: 14.7, fill: 'none', ring: 1.25, stroke: 'main' }];
+    units.forEach((key, i) => {
+        const ox = (i % COLS) * CELL + PAD, oy = Math.floor(i / COLS) * (CELL + 10) + PAD;
+        const size = CELL - PAD * 2 - 8;
+        paintParts(buf, W, H, ox, oy, size / 32, badge, p => hex(p.fill === 'main' ? '#d8b873' : p.fill));
+        blit(buf, W, H, icons[key].portrait, ox + 2, oy + 2, size - 4);
+        drawNumber(buf, W, H, ox + 2, oy + size - 8, i, [200, 210, 220]);
+    });
+    fs.writeFileSync(file, encodePng(buf, W, H));
+    return units;
+}
+
+/**
+ * The raw models of every unit, shaded — the reference to compare the
+ * portraits against. Same order and numbering as the icon sheet.
+ */
+function renderModels(models, file) {
+    const units = [];
+    for (const [factionId, us] of Object.entries(models)) {
+        for (const unitId of Object.keys(us)) units.push([factionId, unitId, us[unitId]]);
+    }
+    const COLS = 6, CELL = 64, SCALE = 2.2;
+    const rows = Math.ceil(units.length / COLS);
+    const W = Math.round(COLS * CELL * SCALE), H = Math.round(rows * (CELL + 8) * SCALE);
+    const buf = Buffer.alloc(W * H * 4);
+    for (let i = 0; i < units.length; i++) {
+        const [factionId, unitId, spec] = units[i];
+        const cx = (i % COLS) * CELL * SCALE + 2;
+        const cy = Math.floor(i / COLS) * (CELL + 8) * SCALE + 2;
+        const model = loadModel(path.join(ROOT, spec[0], spec[1]));
+        paintParts(buf, W, H, cx, cy, SCALE, [{ t: 'c', x: 16, y: 16, r: 15.2, fill: '#141c26' }], p => hex(p.fill));
+        if (!model) { drawNumber(buf, W, H, cx + 2, cy + 2, i, [220, 120, 120]); continue; }
+        const box = modelBox(model.verts);
+        const elDeg = 20;
+        const rad = elDeg * Math.PI / 180;
+        const useX = box.extX >= box.extZ;
+        const proj = v => {
+            const u = useX ? v[0] - box.minX : v[2] - box.minZ;
+            const d = useX ? v[2] - box.minZ : v[0] - box.minX;
+            const y = v[1] - box.minY;
+            return [u, y * Math.cos(rad) - d * Math.sin(rad)];
+        };
+        const depthOf = v => (useX ? v[2] - box.minZ : v[0] - box.minX) * Math.cos(rad) + (v[1] - box.minY) * Math.sin(rad);
+        let minU = Infinity, minV = Infinity, maxU = -Infinity, maxV = -Infinity;
+        for (const v of model.verts) {
+            const p = proj(v);
+            if (p[0] < minU) minU = p[0]; if (p[0] > maxU) maxU = p[0];
+            if (p[1] < minV) minV = p[1]; if (p[1] > maxV) maxV = p[1];
+        }
+        const w = maxU - minU, h = maxV - minV;
+        const span = Math.max(w, h) || 1;
+        const S = 30 / span;
+        const ou = cx + (32 - w * S) * SCALE / 2 - minU * S * SCALE;
+        const ov = cy + (32 + h * S) * SCALE / 2 + minV * S * SCALE;
+        const light = [-0.42, 0.72, 0.55];
+        const viewN = [0, Math.sin(rad), Math.cos(rad)];
+        const faces = [];
+        for (const t of model.tris) {
+            const a = model.verts[t[0]], b = model.verts[t[1]], c = model.verts[t[2]];
+            const ux = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            const vx = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+            let n = [ux[1] * vx[2] - ux[2] * vx[1], ux[2] * vx[0] - ux[0] * vx[2], ux[0] * vx[1] - ux[1] * vx[0]];
+            const l = Math.hypot(n[0], n[1], n[2]);
+            if (!l) continue;
+            n = [n[0] / l, n[1] / l, n[2] / l];
+            if (n[0] * viewN[0] + n[1] * viewN[1] + n[2] * viewN[2] < 0) n = [-n[0], -n[1], -n[2]];
+            faces.push({ t, depth: (depthOf(a) + depthOf(b) + depthOf(c)) / 3, lam: Math.abs(n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) });
+        }
+        faces.sort((f, g) => f.depth - g.depth);
+        for (const f of faces) {
+            const pts = f.t.map(vi => {
+                const p = proj(model.verts[vi]);
+                return [ou + p[0] * S * SCALE, ov - p[1] * S * SCALE];
+            });
+            const shade = 0.35 + 0.65 * f.lam;
+            fillTriangle(buf, W, H, pts, [207 * shade, 216 * shade, 226 * shade], 1);
+        }
+        drawNumber(buf, W, H, cx + 2, cy + 2, i, [200, 210, 220]);
+    }
+    fs.writeFileSync(file, encodePng(buf, W, H));
+}
+
+function fillTriangle(buf, W, H, pts, [r, g, b], alpha) {
+    const y0 = Math.max(0, Math.floor(Math.min(pts[0][1], pts[1][1], pts[2][1])));
+    const y1 = Math.min(H - 1, Math.ceil(Math.max(pts[0][1], pts[1][1], pts[2][1])));
+    for (let y = y0; y <= y1; y++) {
+        const sy = y + 0.5;
+        const xs = [];
+        for (let i = 0; i < 3; i++) {
+            const p = pts[i], q = pts[(i + 1) % 3];
+            if ((p[1] <= sy && q[1] > sy) || (q[1] <= sy && p[1] > sy)) {
+                xs.push(p[0] + (sy - p[1]) / (q[1] - p[1]) * (q[0] - p[0]));
+            }
+        }
+        xs.sort((m, n) => m - n);
+        for (let i = 0; i + 1 < xs.length; i += 2) {
+            const x0 = Math.max(0, Math.ceil(xs[i] - 0.5)), x1 = Math.min(W - 1, Math.floor(xs[i + 1] - 0.5));
+            for (let x = x0; x <= x1; x++) {
+                const o = (y * W + x) * 4;
+                buf[o] = r; buf[o + 1] = g; buf[o + 2] = b; buf[o + 3] = Math.round(255 * alpha);
+            }
+        }
+    }
+}
+
+// --- one unit, large: the raw model and its portrait side by side ------------
+function renderDebug(pairs, file) {
+    const CELL = 128, GAP = 12;
+    const W = CELL * 2 + GAP + 8;
+    const H = pairs.length * (CELL + GAP) + 8;
+    const buf = Buffer.alloc(W * H * 4);
+    const models = factionUnitModels();
+    pairs.forEach((key, i) => {
+        const [factionId, unitId] = key.split('/');
+        const spec = models[factionId] && models[factionId][unitId];
+        const top = i * (CELL + GAP) + 4;
+        const model = spec ? loadModel(path.join(ROOT, spec[0], spec[1])) : null;
+        // The portrait on its badge, right cell.
+        if (model) {
+            const unitType = /крейсер|корабл|линкор|фрегат/i.test(unitId) ? 'ship' : 'ground';
+            const portrait = renderPortrait(model, unitType);
+            const badge = [{ t: 'c', x: 16, y: 16, r: 15.2, fill: '#0b1117', alpha: .94 },
+                { t: 'c', x: 16, y: 16, r: 14.7, fill: 'none', ring: 1.25, stroke: 'main' }];
+            paintParts(buf, W, H, 4 + CELL + GAP, top, (CELL - 8) / 32, badge, p => hex(p.fill === 'main' ? '#d8b873' : p.fill));
+            if (portrait) blit(buf, W, H, portrait, 4 + CELL + GAP + 4, top + 4, CELL - 16);
+        }
+        // The raw model, shaded, left cell.
+        paintParts(buf, W, H, 4, top, (CELL - 8) / 32, [{ t: 'c', x: 16, y: 16, r: 15.2, fill: '#141c26' }], p => hex(p.fill));
+        if (model) {
+            const box = modelBox(model.verts);
+            const elDeg = 20;
+            const rad = elDeg * Math.PI / 180;
+            const useX = box.extX >= box.extZ;
+            const proj = v => {
+                const u = useX ? v[0] - box.minX : v[2] - box.minZ;
+                const d = useX ? v[2] - box.minZ : v[0] - box.minX;
+                const y = v[1] - box.minY;
+                return [u, y * Math.cos(rad) - d * Math.sin(rad)];
+            };
+            const depthOf = v => (useX ? v[2] - box.minZ : v[0] - box.minX) * Math.cos(rad) + (v[1] - box.minY) * Math.sin(rad);
+            let minU = Infinity, minV = Infinity, maxU = -Infinity, maxV = -Infinity;
+            for (const v of model.verts) {
+                const p = proj(v);
+                if (p[0] < minU) minU = p[0]; if (p[0] > maxU) maxU = p[0];
+                if (p[1] < minV) minV = p[1]; if (p[1] > maxV) maxV = p[1];
+            }
+            const w = maxU - minU, h = maxV - minV;
+            const span = Math.max(w, h) || 1;
+            const S = (CELL - 20) / span;
+            const ou = 4 + (CELL - w * S) / 2 - minU * S;
+            const ov = top + (CELL + h * S) / 2 + minV * S;
+            const light = [-0.42, 0.72, 0.55];
+            const viewN = [0, Math.sin(rad), Math.cos(rad)];
+            const faces = [];
+            for (const t of model.tris) {
+                const a = model.verts[t[0]], b = model.verts[t[1]], c = model.verts[t[2]];
+                const ux = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+                const vx = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+                let n = [ux[1] * vx[2] - ux[2] * vx[1], ux[2] * vx[0] - ux[0] * vx[2], ux[0] * vx[1] - ux[1] * vx[0]];
+                const l = Math.hypot(n[0], n[1], n[2]);
+                if (!l) continue;
+                n = [n[0] / l, n[1] / l, n[2] / l];
+                if (n[0] * viewN[0] + n[1] * viewN[1] + n[2] * viewN[2] < 0) n = [-n[0], -n[1], -n[2]];
+                faces.push({ t, depth: (depthOf(a) + depthOf(b) + depthOf(c)) / 3, lam: Math.abs(n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) });
+            }
+            faces.sort((f, g) => f.depth - g.depth);
+            for (const f of faces) {
+                const pts = f.t.map(vi => {
+                    const p = proj(model.verts[vi]);
+                    return [ou + p[0] * S, ov - p[1] * S];
+                });
+                const shade = 0.35 + 0.65 * f.lam;
+                fillTriangle(buf, W, H, pts, [207 * shade, 216 * shade, 226 * shade], 1);
+            }
+        }
+    });
+    fs.writeFileSync(file, encodePng(buf, W, H));
+}
+
+// --- main -------------------------------------------------------------------
+if (process.argv[1] && import.meta.url === url.pathToFileURL(process.argv[1]).href) {
+    const check = process.argv.includes('--check');
+    const sheetAt = process.argv.indexOf('--sheet');
+    const { icons, missing } = generateAll();
+    const count = Object.keys(icons).length;
+    if (missing.length) {
+        console.log('  без модели остаются рисованными: ' + missing.join(', '));
+    }
+    const text = renderModule(icons);
+    let stale = 0;
+    if (check) {
+        const old = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
+        if (old !== text) stale++;
+        for (const [key, e] of Object.entries(icons)) {
+            const full = path.join(ROOT, e.img);
+            if (!fs.existsSync(full) || !fs.readFileSync(full).equals(encodePng(e.portrait, PORTRAIT, PORTRAIT))) { stale++; }
+        }
+        if (stale) {
+            console.error('иконки отрядов устарели — запустите: node tools/fs-unit-icons.mjs');
+            process.exit(1);
+        }
+        console.log('  портреты отрядов: ' + count + ' актуальны');
+    } else {
+        fs.mkdirSync(path.join(ROOT, ICON_DIR), { recursive: true });
+        // The icons are fully generated: a file that no unit claims anymore goes.
+        const keep = new Set(Object.values(icons).map(e => path.basename(e.img)));
+        const dir = path.join(ROOT, ICON_DIR);
+        if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) {
+            if (f.endsWith('.png') && !keep.has(f)) fs.unlinkSync(path.join(dir, f));
+        }
+        let written = 0;
+        for (const e of Object.values(icons)) {
+            const full = path.join(ROOT, e.img);
+            const png = encodePng(e.portrait, PORTRAIT, PORTRAIT);
+            if (!fs.existsSync(full) || !fs.readFileSync(full).equals(png)) { fs.writeFileSync(full, png); written++; }
+        }
+        fs.writeFileSync(OUT, text);
+        console.log('  портреты отрядов: ' + count + ' готовы (' + written + ' обновлено), манифест в js/fs/FSUnitIconData.js');
+    }
+    if (sheetAt > 0 && process.argv[sheetAt + 1]) {
+        const units = renderSheet(icons, process.argv[sheetAt + 1]);
+        console.log('  лист иконок: ' + process.argv[sheetAt + 1]);
+        units.forEach((u, i) => console.log('    ' + String(i).padStart(2) + ' ' + u));
+    }
+    const modelsAt = process.argv.indexOf('--models');
+    if (modelsAt > 0 && process.argv[modelsAt + 1]) {
+        renderModels(factionUnitModels(), process.argv[modelsAt + 1]);
+        console.log('  лист моделей: ' + process.argv[modelsAt + 1]);
+    }
+    const debugAt = process.argv.indexOf('--debug');
+    if (debugAt > 0 && process.argv[debugAt + 1]) {
+        renderDebug(process.argv.slice(debugAt + 2), process.argv[debugAt + 1]);
+        console.log('  отладка: ' + process.argv[debugAt + 1]);
+    }
+}

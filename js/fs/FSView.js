@@ -3953,6 +3953,8 @@ const FSView = {
             'империя-тау': { ground: ['Warhammer/Тау/', 'httppastebincomrawphpi9HhMFJgb.obj'], ship: ['Warhammer/Тау/', 'httpsmymixtapemoecxnotmobj.obj'] },
         };
         const key = faction + ':' + unitType + ':' + (unitId || '') + ':' + pKey;
+        if (!view.modelCache) view.modelCache = new Map();
+        if (!view.modelLoads) view.modelLoads = new Map();
         if (view.modelCache.has(key)) return view.modelCache.get(key);
         if (view.modelLoads.has(key)) return null;
         if (typeof FSModelLoaders !== 'undefined') FSModelLoaders.register();
@@ -4022,6 +4024,22 @@ const FSView = {
         });
         view.modelLoads.set(key, promise);
         return null;
+    },
+
+    // Kick off the load of every miniature of every playing faction (and of the
+    // three structure models) the moment the board is drawn: a unit placed a
+    // minute later finds its model already in the cache and appears as itself
+    // at once, with no stand-in shape in between.
+    preloadArmyModels(view, state) {
+        if (!state || !Array.isArray(state.players)) return;
+        for (const p of state.players) {
+            const faction = typeof FS_CATALOG !== 'undefined' && FS_CATALOG ? FS_CATALOG.faction(p.faction) : null;
+            if (!faction || !faction.units) continue;
+            for (const def of faction.units) {
+                this.factionModel(view, p.faction, def.type, def.id, p.palette);
+            }
+        }
+        for (const type of Object.keys(this.STRUCTURE_MODELS)) this.structureModel(view, type);
     },
 
     placeFactionModel(holder, model, pos, scale, routed, yaw) {
@@ -4138,58 +4156,15 @@ const FSView = {
         const look = [u.id, u.unit, u.faction, def ? def.type : '', q.color, this.paletteKey(q.palette),
             q.reinforcement ? 1 : 0, view.matte ? 'matte' : ''].join('|');
         const spot = { x: q.x, y: q.y, z: q.z }, area = { system: q.sysId, pos: q.pos };
-        this.piece(view, 'unit:' + u.id, model ? look + '|M' + model.uid : look + '|F|' + place, rec => {
+        // Until the OBJ of this unit has loaded there is NOTHING in its place:
+        // no cone, no stand-in hull. The key carries the model uid, so the
+        // moment the file arrives the piece is rebuilt as the real miniature.
+        this.piece(view, 'unit:' + u.id, model ? look + '|M' + model.uid : look + '|W', rec => {
+            if (!model) return;
             const holder = def && this.addFactionUnit(view, u, q.base, q.off, q.color, def.type, q.onWorld, q.palette);
-            if (holder) {
-                rec.holder = holder; rec.model = model;
-                this.placeHolder(holder, model, spot, q.mScale, q.routed, yaw, area);
-                return;
-            }
-            // Until a faction OBJ loads (or if it fails), use sculpted silhouettes rather than
-            // identical flat counters: ships read as long hulls, ground units as raised pieces.
-            const ship = def && def.type === 'ship';
-            const unitMeta = { fs: 'unit', unit: u.id, system: q.sysId, pos: q.pos };
-            const unitMaterial = view.material(q.reinforcement ? 'unit-reinforcement' : 'unit' + u.seat, q.color, { emissive: !view.matte });
-            if (ship) {
-                // Distinct fallback silhouette: a tapered hull, broad swept wings and a lit cockpit.
-                const craft = new BABYLON.TransformNode('fs-u' + u.id, view.scene);
-                // The hull is 30 long and 8 wide: after tipping it up,
-                // its half-length, not its half-width, rests above the board.
-                craft.position.set(q.base.x + q.off.x, q.base.y + (u.routed ? 15 : 4), q.base.z + q.off.y);
-                craft.metadata = unitMeta;
-                const hull = BABYLON.MeshBuilder.CreateCylinder('fs-ship-hull-' + u.id,
-                    { height: 30, diameterTop: 2.5, diameterBottom: 8, tessellation: 8 }, view.scene);
-                hull.parent = craft; hull.rotation.z = Math.PI / 2; hull.material = unitMaterial;
-                const wing = BABYLON.MeshBuilder.CreateBox('fs-ship-wing-' + u.id,
-                    { width: 13, depth: 23, height: 2 }, view.scene);
-                wing.parent = craft; wing.position.x = -2; wing.material = unitMaterial;
-                const engine = BABYLON.MeshBuilder.CreateBox('fs-ship-engine-' + u.id,
-                    { width: 7, depth: 4, height: 3 }, view.scene);
-                engine.parent = craft; engine.position.set(-10, 0, 0);
-                engine.material = view.material(q.reinforcement ? 'unit-engine-reinforcement' : 'unit-engine-' + u.seat, q.color, { emissive: !view.matte });
-                const cockpit = BABYLON.MeshBuilder.CreateSphere('fs-ship-cockpit-' + u.id,
-                    { diameter: 4, segments: 8 }, view.scene);
-                cockpit.parent = craft; cockpit.position.set(4, 2, 0);
-                cockpit.material = view.material('unit-cockpit', '#a9e7ff', { emissive: true });
-                for (const part of [hull, wing, engine, cockpit]) {
-                    part.isPickable = true; part.metadata = unitMeta;
-                }
-                if (u.routed) craft.rotation.z = Math.PI / 2;
-                else if (yaw) craft.rotation.y = yaw;
-                craft.scaling.scaleInPlace(q.scl);
-                this.addMarker(view, craft, 'actor');
-            } else {
-                const mesh = BABYLON.MeshBuilder.CreateCylinder('fs-u' + u.id,
-                    { diameterTop: 16, diameterBottom: 24, height: 18, tessellation: 8 }, view.scene);
-                // The fallback is 18 high and 24 wide at its base.
-                mesh.position.set(q.base.x + q.off.x, q.base.y + (u.routed ? 12 : 9), q.base.z + q.off.y);
-                mesh.material = unitMaterial;
-                if (u.routed) mesh.rotation.z = Math.PI / 2;
-                else if (yaw) mesh.rotation.y = yaw;
-                mesh.scaling.scaleInPlace(q.scl);
-                mesh.isPickable = true; mesh.metadata = unitMeta;
-                this.addMarker(view, mesh, 'actor');
-            }
+            if (!holder) return;
+            rec.holder = holder; rec.model = model;
+            this.placeHolder(holder, model, spot, q.mScale, q.routed, yaw, area);
         }, model ? { sig: place, apply: rec => this.placeHolder(rec.holder, rec.model, spot, q.mScale, q.routed, yaw, area) } : undefined);
     },
 
@@ -4201,70 +4176,28 @@ const FSView = {
         const sz = disc.z - diag;
         if (s.type === 'factory') sx -= 10;   // the factory stands a touch further left
         const tileH = h(sx, sz) + 6.5;   // the flat printed top of the tile
+        // Until the OBJ of the structure has loaded there is NOTHING in its
+        // place: no procedural boxes standing in for the miniature. The
+        // piece key carries the model uid, so the real model appears as soon
+        // as the file arrives.
+        if (!structModel) return;
         const root = new BABYLON.TransformNode('fs-structure-' + s.id, view.scene);
         // 30% smaller than the landmark size the models normalise to —
         // the fort keeps its own extra notch below the rest.
         const scaleMul = s.type === 'bastion' ? 0.6 : 0.7;
-        if (structModel) {
-            root.scaling.setAll(structModel.scale * scaleMul);
-            root.position.set(sx + structModel.offset.x * scaleMul, tileH + structModel.offset.y * scaleMul, sz + structModel.offset.z * scaleMul);
-        } else {
-            root.scaling.setAll(this.STRUCTURE_SIZE / 28 * scaleMul);
-            root.position.set(sx, tileH, sz);
-        }
+        root.scaling.setAll(structModel.scale * scaleMul);
+        root.position.set(sx + structModel.offset.x * scaleMul, tileH + structModel.offset.y * scaleMul, sz + structModel.offset.z * scaleMul);
         const meta = { fs: 'structure', structure: s.id, system: s.system, pos: s.area };
         root.metadata = meta;
-        const main = view.material('struct-' + s.type, color);
-        const dark = view.material('struct-metal', '#26313c');
-        const trim = view.material('struct-trim-' + ownerSeat, color);
-        const light = view.material('struct-lights', '#8bdcf4');
-        // The real tabletop model of the structure, in the owner's colour;
-        // until it loads (or if it fails) the procedural miniature stands.
-        if (structModel) {
-            const mat = view.material('struct-obj-' + s.type + '-' + ownerSeat, color);
-            for (let i = 0; i < structModel.parts.length; i++) {
-                const clone = structModel.parts[i].clone('fs-struct-part-' + s.id + '-' + i, root, false);
-                if (!clone) continue;
-                clone.material = mat;
-                clone.isPickable = true;
-                clone.metadata = meta;
-                clone.setEnabled(true);
-            }
-            this.addMarker(view, root, 'actor');
-            return;
-        }
-        const part = (name, shape, x, y, z, material) => {
-            const mesh = shape.kind === 'box'
-                ? BABYLON.MeshBuilder.CreateBox(name, shape.opts, view.scene)
-                : BABYLON.MeshBuilder.CreateCylinder(name, shape.opts, view.scene);
-            mesh.parent = root; mesh.position.set(x, y, z); mesh.material = material;
-            mesh.isPickable = true; mesh.metadata = meta;
-            return mesh;
-        };
-        if (s.type === 'factory') {
-            part('fs-factory-pad-' + s.id, { kind: 'box', opts: { width: 28, depth: 25, height: 3 } }, 0, 1.5, 0, dark);
-            part('fs-factory-hall-' + s.id, { kind: 'box', opts: { width: 14, depth: 12, height: 12 } }, -2, 9, 1, main);
-            part('fs-factory-silo-' + s.id, { kind: 'cyl', opts: { diameter: 10, height: 20, tessellation: 12 } }, 7, 11.5, -5, dark);
-            part('fs-factory-cap-' + s.id, { kind: 'cyl', opts: { diameter: 12, height: 2.5, tessellation: 12 } }, 7, 22, -5, trim);
-            part('fs-factory-stack-' + s.id, { kind: 'cyl', opts: { diameterTop: 2.5, diameterBottom: 5, height: 17, tessellation: 10 } }, -9, 10, -6, trim);
-            for (let i = 0; i < 3; i++) part('fs-factory-light-' + s.id + '-' + i, { kind: 'box', opts: { width: 2.5, height: 1.5, depth: .8 } }, -8 + i * 5, 7, 7.1, light);
-        } else if (s.type === 'city') {
-            part('fs-city-pad-' + s.id, { kind: 'box', opts: { width: 30, depth: 28, height: 2.5 } }, 0, 1.25, 0, dark);
-            part('fs-city-tower-' + s.id, { kind: 'box', opts: { width: 11, depth: 10, height: 22 } }, 0, 13.5, 0, main);
-            part('fs-city-wing-a-' + s.id, { kind: 'box', opts: { width: 8, depth: 10, height: 14 } }, -9, 9.5, 3, dark);
-            part('fs-city-wing-b-' + s.id, { kind: 'box', opts: { width: 8, depth: 10, height: 17 } }, 9, 11, -3, main);
-            part('fs-city-spire-' + s.id, { kind: 'cyl', opts: { diameterTop: 1, diameterBottom: 4, height: 8, tessellation: 8 } }, 0, 28.5, 0, trim);
-            for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
-                part('fs-city-window-' + s.id + '-' + row + '-' + col, { kind: 'box', opts: { width: 1.4, height: 2.1, depth: .6 } }, -3.5 + col * 3.5, 7 + row * 5, 5.25, light);
-            }
-        } else {
-            part('fs-bastion-pad-' + s.id, { kind: 'box', opts: { width: 31, depth: 31, height: 3 } }, 0, 1.5, 0, dark);
-            part('fs-bastion-keep-' + s.id, { kind: 'box', opts: { width: 17, depth: 16, height: 19 } }, 0, 12.5, 0, main);
-            for (const [i, x, z, towerH] of [[0,-10,-10,13],[1,10,-10,16],[2,-10,10,16],[3,10,10,13]]) {
-                part('fs-bastion-tower-' + s.id + '-' + i, { kind: 'box', opts: { width: 7, depth: 7, height: towerH } }, x, 1.5 + towerH / 2, z, dark);
-                part('fs-bastion-cap-' + s.id + '-' + i, { kind: 'cyl', opts: { diameter: 5, height: 2, tessellation: 8 } }, x, 2.5 + towerH, z, trim);
-            }
-            part('fs-bastion-beacon-' + s.id, { kind: 'cyl', opts: { diameterTop: 1, diameterBottom: 3, height: 6, tessellation: 8 } }, 0, 25, 0, light);
+        // The real tabletop model of the structure, in the owner's colour.
+        const mat = view.material('struct-obj-' + s.type + '-' + ownerSeat, color);
+        for (let i = 0; i < structModel.parts.length; i++) {
+            const clone = structModel.parts[i].clone('fs-struct-part-' + s.id + '-' + i, root, false);
+            if (!clone) continue;
+            clone.material = mat;
+            clone.isPickable = true;
+            clone.metadata = meta;
+            clone.setEnabled(true);
         }
         this.addMarker(view, root, 'actor');
     },
@@ -4471,6 +4404,7 @@ const FSView = {
         this.beginMarkers(view);
         const h = (x, y) => app.location.terrain.heightAt(x, y);
         // The units.
+        this.preloadArmyModels(view, state);
         const byArea = new Map();
         for (const u of state.units) {
             const key = u.system + ':' + u.area;
@@ -4862,47 +4796,27 @@ const FSView = {
                 view.reinforceAnchors.push({ side: side.id, index: i, routed: isRouted, x: pt.x, y: groundY(pt.x, pt.z), z: pt.z });
                 const place = [spot.x, spot.y, spot.z, isRouted ? 1 : 0, reinScale, reinYaw].join(',');
                 const look = [side.id, i, field.system, field.pos, sidePlayer.faction].join('|');
-                // An OBJ token is kept while it only changes its place; the flat
-                // disc that stands in for it is made again.
-                this.piece(view, 'rein:' + side.id + ':' + i, reinModel ? look + '|M' + reinModel.uid : look + '|F|' + place, rec => {
+                // An OBJ token is kept while it only changes its place. Until the
+                // model of the reinforcement has loaded there is NOTHING in its
+                // place — no stand-in disc; the key carries the model uid, so
+                // the white miniature appears the moment the file arrives.
+                this.piece(view, 'rein:' + side.id + ':' + i, reinModel ? look + '|M' + reinModel.uid : look + '|W', rec => {
+                    if (!reinModel) return;
                     const node = new BABYLON.TransformNode('fs-rein-' + side.id + '-' + i, view.scene);
                     node.position.set(pt.x, groundY(pt.x, pt.z) + 1.4, pt.z);
                     // The id is what the damage command names; the white miniature
                     // on the board is therefore pickable like any other unit.
                     node.metadata = { fs: 'token', system: field.system, pos: field.pos, side: side.id,
                         reinforce: true, index: i, reinforceId: 'reinforce-' + side.id + '-' + i };
-                    if (reinModel) {
-                        rec.holder = node; rec.model = reinModel;
-                        this.placeHolder(node, reinModel, spot, reinScale, isRouted, reinYaw);
-                        for (let p = 0; p < reinModel.parts.length; p++) {
-                            const clone = reinModel.parts[p].clone('fs-rein-part-' + side.id + '-' + i + '-' + p, node, false);
-                            if (!clone) continue;
-                            clone.material = whiteMat;
-                            clone.isPickable = true;
-                            clone.metadata = node.metadata;
-                            clone.setEnabled(true);
-                        }
-                    } else {
-                        const tokenDisc = BABYLON.MeshBuilder.CreateCylinder('fs-rein-body-' + side.id + '-' + i,
-                            { diameter: 10, height: 2.8, tessellation: 24 }, view.scene);
-                        tokenDisc.parent = node;
-                        tokenDisc.material = view.material('rein-' + side.id + '-' + i, '#e8e2d2', { emissive: true });
-                        const face = BABYLON.MeshBuilder.CreateDisc('fs-rein-face-' + side.id + '-' + i,
-                            { radius: 4.4, tessellation: 24 }, view.scene);
-                        face.parent = node;
-                        face.rotation.x = Math.PI / 2;
-                        face.position.y = 1.45;
-                        const fmat = view.material('rein-face-' + side.id + '-' + i, '#f4ecd9');
-                        fmat.diffuseTexture = this.iconTexture(view, 'order.event', '#3a3428');
-                        fmat.opacityTexture = fmat.diffuseTexture;
-                        fmat.useAlphaFromDiffuseTexture = true;
-                        fmat.backFaceCulling = false;
-                        face.material = fmat;
-                        if (isRouted) {
-                            node.rotation.z = Math.PI / 2;
-                            node.position.y = groundY(pt.x, pt.z) + 5; // half the disc's diameter
-                        }
-                        for (const part of [tokenDisc, face]) { part.isPickable = true; part.metadata = node.metadata; }
+                    rec.holder = node; rec.model = reinModel;
+                    this.placeHolder(node, reinModel, spot, reinScale, isRouted, reinYaw);
+                    for (let p = 0; p < reinModel.parts.length; p++) {
+                        const clone = reinModel.parts[p].clone('fs-rein-part-' + side.id + '-' + i + '-' + p, node, false);
+                        if (!clone) continue;
+                        clone.material = whiteMat;
+                        clone.isPickable = true;
+                        clone.metadata = node.metadata;
+                        clone.setEnabled(true);
                     }
                     this.addMarker(view, node, 'prop');
                 }, reinModel ? { sig: place, apply: rec => this.placeHolder(rec.holder, rec.model, spot, reinScale, isRouted, reinYaw) } : undefined);
@@ -5054,7 +4968,8 @@ const FSView = {
                         const mk = (icon, text, title) => {
                             const box = document.createElement('span');
                             const ico = document.createElement('span');
-                            ico.className = 'fs-ico fs-ico-svg';
+                            const portrait = FSIcons.hasPortrait && FSIcons.hasPortrait(icon);
+                            ico.className = 'fs-ico fs-ico-svg' + (portrait ? ' fs-ico-portrait' : '');
                             ico.dataset.icon = icon;
                             ico.style.backgroundImage = FSIcons.url(icon);
                             if (title) { ico.title = title; ico.setAttribute('aria-label', title); }

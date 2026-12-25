@@ -1582,7 +1582,15 @@ class FSGame {
                 this.moveKind = null;
                 this.selected = [];
             }
-            if (this.mode !== 'move') { this.mode = 'move'; this.pending = null; }
+            if (this.mode !== 'move') {
+                this.mode = 'move'; this.pending = null;
+                // The march group holds only own troops: a foreign creature
+                // picked for inspection in the calm never walks with the group.
+                this.selected = (this.selected || []).filter(id => {
+                    const u = s.units.find(x => x.id === id);
+                    return !!u && Teams.of(s).sameTeam(u.seat, me);
+                });
+            }
             // Движение идёт двумя шагами: сначала корабли, затем наземные войска.
             const step = march.step;
             /** @type {'ship' | 'ground'} */
@@ -4357,12 +4365,14 @@ class FSGame {
             return;
         }
         if (this.mode === 'idle') {
-            // Outside a march a miniature is still inspectable. Keep one own (or
-            // teammate's) unit picked: its ring and plaque stay visible in idle,
-            // but no movement targets are offered until an order is actually run.
-            if (meta && meta.fs === 'unit') {
-                const unit = s.units.find(u => u.id === meta.unit);
-                if (unit && Teams.of(s).sameTeam(unit.seat, me)) {
+            // Outside a march a miniature is still inspectable: any creature
+            // can be picked for a look — its ring and plate stay visible in
+            // idle, but no movement targets are offered until an order runs.
+                if (meta && meta.fs === 'unit') {
+                    const unit = s.units.find(u => u.id === meta.unit);
+                    // Outside an order any creature can be picked for a look:
+                    // re-clicking it deselects, so the rings and the plate go.
+                    if (unit) {
                     const picked = this.selected || [];
                     this.selected = picked.length === 1 && picked[0] === unit.id ? [] : [unit.id];
                     this.moveKind = null;
