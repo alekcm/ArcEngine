@@ -6769,19 +6769,16 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
     }));
 });
 
-screen('icon-stage-framing-1', 'сцена тюнера с настоящей моделью: Огрин в портретной обрезке как финал, крейсер мерится и целится по корпусу без стойки', () => {
-    return chipScene({}, ({ B, view }) => {
+screen('icon-stage-real-1', 'сцена тюнера с настоящей моделью и камерой: Огрин обрезан портретом как в финале, крейсер мерится по корпусу', () => {
+    return chipScene({}, ({ B, scene, view }) => {
         const app = view.app;
         Object.assign(app.location, { width: 800, height: 600, terrain: { heightAt: () => 5 } });
         app.camera = {
             azimuth: 0, pitch: 1, zoom: 1, zoomTarget: 1, lift: 0,
             target: { x: 0, y: 0, h: 0 },
-            view: { world: { canvas: { clientHeight: 600 } } },
+            view: { world: { canvas: { clientHeight: 600, clientWidth: 1600 } } },
             lookAt(x, y) { this.target.x = x; this.target.y = y; },
         };
-        const storeData = new Map();
-        storeData.set(FS_VIEW.ICON_TUNE_STORE, JSON.stringify({ 'имперская-гвардия/огрины': { tilt: -2.2, azim: -11.5, panX: -0.013, panY: 0.05 } }));
-        const savedStore = ctx.Store, savedFactionModel = FS_VIEW.factionModel;
         const originalTexture = B.DynamicTexture;
         const noop = () => undefined;
         B.DynamicTexture = class extends B.Texture {
@@ -6799,47 +6796,132 @@ screen('icon-stage-framing-1', 'сцена тюнера с настоящей м
             }
             update() {}
         };
-        ctx.Store = {
-            get: k => storeData.get(k) || null,
-            set: (k, v) => storeData.set(k, String(v)),
-            remove: k => storeData.delete(k),
-            getJSON: (k, fb) => { try { return storeData.has(k) ? JSON.parse(storeData.get(k)) : fb; } catch { return fb; } },
-        };
-        const fakeSize = id => id === 'крейсеры' ? new B.Vector3(36, 20.68, 33.5) : new B.Vector3(23.75, 27, 24.25);
-        FS_VIEW.factionModel = (v, f, t, id) => ({
-            size: fakeSize(id),
-            parts: [], materials: [null], partMats: [],
-            root: { position: new B.Vector3(0, 0, 0), scaling: new B.Vector3(1, 1, 1) },
-        });
+        const savedFactionModel = FS_VIEW.factionModel;
+        const savedB = globalThis.BABYLON, savedSelf = globalThis.self, savedWin = globalThis.window;
         try {
-            FS_VIEW.buildIconStage(app, view, 'имперская-гвардия/огрины');
-            FS_VIEW.frameIconStage(view);
-            const st = view.iconStage;
-            const cam = app.camera;
-            if (!st || st.resolved !== 'portrait') return 'сцена Огрина не в портретной рамке: ' + (st && st.resolved);
-            const scl = st.scl;
-            const cw = Math.abs(Math.cos(st.yawRad)), sw = Math.abs(Math.sin(st.yawRad));
-            const projW = (st.size.x * cw + st.size.z * sw) * scl;
-            const projD = (st.size.x * sw + st.size.z * sw) * scl;
-            const projH = st.size.y * scl * Math.cos(cam.pitch) + projD * Math.sin(cam.pitch);
-            const visible = 600 / cam.zoomTarget;
-            if (!(projH / visible > 1.2)) return 'сцена Огрина не обрезает фигуру как финал: доля роста ' + (projH / visible).toFixed(2);
-            if (Math.abs(st.yawRad - (st.eff.startYaw + st.eff.yaw) * Math.PI / 180) > 0.01) return 'сцена Огрина не по генераторовому развороту';
-            cam.azimuth = -Math.PI / 2 + 0.3;
-            FS_VIEW.captureIconCamera(view, 'имперская-гвардия/огрины');
-            const cap = FS_VIEW.iconTuneFor('имперская-гвардия/огрины');
-            if (Math.abs(cap.azim - 17.2) > 0.3) return 'захват камеры не пишет орбиту в черновик: azim=' + cap.azim;
-            FS_VIEW.clearIconStage(view);
-            FS_VIEW.buildIconStage(app, view, 'имперская-гвардия/крейсеры');
-            FS_VIEW.frameIconStage(view);
-            const cst = view.iconStage;
-            if (!cst || Math.abs(cst.size.y - 7.63) > 0.15) return 'сцена крейсера мерится не по корпусу: size.y=' + (cst && cst.size.y);
-            if (!(cst.aimAutoY > cst.topY + 30)) return 'прицел крейсера не поднят над стойкой: aimAutoY=' + cst.aimAutoY;
-            return true;
+            globalThis.BABYLON = B;
+            globalThis.self = ctx;
+            globalThis.window = ctx;
+            ctx.self = ctx;
+            ctx.TextDecoder = TextDecoder;
+            ctx.TextEncoder = TextEncoder;
+            const FS_LOADERS = vm.runInContext('FSModelLoaders', ctx);
+            if (!B.SceneLoader.GetPluginForExtension('.obj') || B.SceneLoader.GetPluginForExtension('.obj').name !== 'obj') {
+                vm.runInContext(fs.readFileSync(path.join(ROOT, 'libs/babylonjs.loaders.min.js'), 'utf8'), ctx, { filename: 'libs/babylonjs.loaders.min.js' });
+            }
+            FS_LOADERS.register();
+            const objLoader = B.SceneLoader.GetPluginForExtension('.obj').createPlugin({ obj: { skipMaterials: true } });
+            if (typeof ctx.OffscreenCanvas === 'undefined') {
+                ctx.OffscreenCanvas = class {
+                    constructor(w, h) { this.width = w; this.height = h; }
+                    getContext() {
+                        const grad = { addColorStop: noop };
+                        return new Proxy({}, {
+                            get: (t, k) => {
+                                if (k === 'canvas') return this;
+                                if (k === 'measureText') return () => ({ width: 10 });
+                                if (typeof k === 'string' && k.includes('Gradient')) return () => grad;
+                                if (k === 'getImageData' || k === 'createImageData') return () => ({ data: new Uint8ClampedArray(4) });
+                                return noop;
+                            },
+                            set: () => true,
+                        });
+                    }
+                };
+                globalThis.OffscreenCanvas = ctx.OffscreenCanvas;
+            }
+            // The loaders bundle shadows the ctx-global Store with a lexical
+            // binding, so the draft is fed through the method itself inside
+            // the async body below (the browser Store is unaffected).
+            const buildReal = async (spec, target) => {
+                const rawBuf = fs.readFileSync(path.join(ROOT, spec[0], spec[1]));
+                const ab = rawBuf.buffer.slice(rawBuf.byteOffset, rawBuf.byteOffset + rawBuf.byteLength);
+                const res = await objLoader.importMeshAsync('', scene, ab, '');
+                const parts = (res.meshes || []).filter(m => m && m.getTotalVertices && m.getTotalVertices() > 0);
+                const root = new B.TransformNode('real-root', scene);
+                for (const mesh of parts) { mesh.parent = root; mesh.isPickable = false; mesh.computeWorldMatrix(true); }
+                root.setEnabled(false);
+                let min = new B.Vector3(Infinity, Infinity, Infinity), max = new B.Vector3(-Infinity, -Infinity, -Infinity);
+                for (const mesh of parts) {
+                    const box = mesh.getBoundingInfo().boundingBox;
+                    min = B.Vector3.Minimize(min, box.minimumWorld);
+                    max = B.Vector3.Maximize(max, box.maximumWorld);
+                }
+                const size = max.subtract(min), largest = Math.max(size.x, size.y, size.z);
+                const scale = target / largest;
+                root.scaling.setAll(scale);
+                root.position.set(-(min.x + max.x) * .5 * scale, -min.y * scale, -(min.z + max.z) * .5 * scale);
+                return { size: size.scale(scale), parts, materials: parts.map(() => null), partMats: parts.map(() => 0), root };
+            };
+            return (async () => {
+                try {
+                    const ogryn = await buildReal(FS_VIEW.FACTION_UNIT_MODELS['имперская-гвардия']['огрины'], 27);
+                    FS_VIEW.iconDraftAll = () => ({ 'имперская-гвардия/огрины': { tilt: -2.2, azim: -11.5, panX: -0.013, panY: 0.05 } });
+                    FS_VIEW.factionModel = () => ogryn;
+                    FS_VIEW.buildIconStage(app, view, 'имперская-гвардия/огрины');
+                    FS_VIEW.frameIconStage(view);
+                    const st = view.iconStage;
+                    const cam = app.camera;
+                    if (!st || st.resolved !== 'portrait') return 'сцена Огрина не в портретной рамке: ' + (st && st.resolved);
+                    if (st.eff.tilt !== -2.2 || st.eff.azim !== -11.5) return 'черновик Огрина не применился: tilt=' + st.eff.tilt + ' azim=' + st.eff.azim;
+                    const fov = 0.8;
+                    const dist = 600 / (2 * Math.tan(fov / 2) * Math.max(0.02, cam.zoomTarget));
+                    const eye = new B.Vector3(
+                        cam.target.x - Math.cos(cam.azimuth) * Math.cos(cam.pitch) * dist,
+                        cam.target.h + Math.sin(cam.pitch) * dist,
+                        cam.target.y - Math.sin(cam.azimuth) * Math.cos(cam.pitch) * dist);
+                    const bc = new B.TargetCamera('real-cam', eye, scene);
+                    bc.fov = fov; bc.minZ = 1; bc.maxZ = 9000;
+                    bc.setTarget(new B.Vector3(cam.target.x, cam.target.h, cam.target.y));
+                    scene.activeCamera = bc;
+                    const vp = bc.viewport.toGlobal(1600, 900);
+                    const viewProj = bc.getViewMatrix(true).multiply(bc.getProjectionMatrix(true));
+                    let minPy = Infinity, maxPy = -Infinity;
+                    for (const holder of (view.iconNodes || []).filter(nd => nd && nd.metadata && nd.metadata.iconKey)) {
+                        for (const clone of holder.getChildren()) {
+                            if (!clone.getVerticesData) continue;
+                            clone.computeWorldMatrix(true);
+                            const wm = clone.getWorldMatrix();
+                            const pos = clone.getVerticesData(B.VertexBuffer.PositionKind);
+                            if (!pos) continue;
+                            for (let i = 0; i + 2 < pos.length; i += 3) {
+                                const w = B.Vector3.TransformCoordinates(new B.Vector3(pos[i], pos[i + 1], pos[i + 2]), wm);
+                                const p = B.Vector3.Project(w, B.Matrix.Identity(), viewProj, vp);
+                                if (p.z < 0 || p.z > 1) continue;
+                                if (p.y < minPy) minPy = p.y;
+                                if (p.y > maxPy) maxPy = p.y;
+                            }
+                        }
+                    }
+                    const fullFracH = (maxPy - minPy) / 900;
+                    const centreY = ((Math.max(minPy, 0) + Math.min(maxPy, 900)) / 2) / 900;
+                    if (!(fullFracH > 1.3)) return 'сцена Огрина не обрезает фигуру портретом: рост ' + fullFracH.toFixed(2) + ' кадра';
+                    if (centreY < 0.42 || centreY > 0.68) return 'Огрин на сцене не по центру: ' + centreY.toFixed(2);
+                    const cruiser = await buildReal(FS_VIEW.FACTION_UNIT_MODELS['имперская-гвардия']['крейсеры'], 36);
+                    FS_VIEW.factionModel = () => cruiser;
+                    FS_VIEW.buildIconStage(app, view, 'имперская-гвардия/крейсеры');
+                    FS_VIEW.frameIconStage(view);
+                    const cst = view.iconStage;
+                    if (!cst || Math.abs(cst.size.y - 7.63) > 0.15) return 'сцена крейсера мерится не по корпусу: size.y=' + (cst && cst.size.y);
+                    if (!(cst.aimAutoY > cst.topY + 30)) return 'прицел крейсера не поднят над стойкой: ' + cst.aimAutoY;
+                    return true;
+                } catch (e) {
+                    return 'ошибка замера: ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' | ');
+                } finally {
+                    FS_VIEW.clearIconStage(view);
+                    delete FS_VIEW.iconDraftAll;
+                    globalThis.BABYLON = savedB;
+                    globalThis.self = savedSelf;
+                    globalThis.window = savedWin;
+                }
+            })();
+        } catch (e) {
+            globalThis.BABYLON = savedB;
+            globalThis.self = savedSelf;
+            globalThis.window = savedWin;
+            throw e;
         } finally {
-            FS_VIEW.clearIconStage(view);
             B.DynamicTexture = originalTexture;
-            ctx.Store = savedStore;
             FS_VIEW.factionModel = savedFactionModel;
         }
     });

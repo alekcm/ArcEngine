@@ -729,17 +729,21 @@ class FSGame {
         this.captureIconCamera();
     }
 
-    /** A rendered final goes stale the moment the camera moves: when the
-     * flight settles (no pose change for a beat), re-render it from the
+    /** The final portrait goes stale the moment the camera moves (and a
+     * never-rendered final is just the shipped portrait in disguise): when
+     * the flight settles (no pose change for a beat), render it from the
      * pose on screen, so «Финал» and the live frame never disagree. */
     _iconFinalMaybeRefresh() {
-        const key = this._iconFinalKey;
-        if (!key || !this._iconFinalUrl) return;
+        if (!this.iconSel) return;
+        const key = this.iconSelKey();
+        if (!key) return;
         if (this._iconCamSigNow() === this._iconFinalSig) return;
         if (typeof setTimeout !== 'function') return;
         if (this._iconFinalTimer) clearTimeout(this._iconFinalTimer);
         this._iconFinalTimer = setTimeout(() => {
             this._iconFinalTimer = null;
+            const ae = (typeof document !== 'undefined' && document.activeElement) || null;
+            if (ae && ae.type === 'range') { this._iconFinalMaybeRefresh(); return; }
             if (this.testMode === 'icons' && this.iconSel && this.iconSelKey() === key) this.renderFinalIcon();
         }, 700);
     }
