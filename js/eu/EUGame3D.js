@@ -502,12 +502,21 @@ const EUGame3D = {
         const holdings = this._previewHoldings(pv.scenario, realms, side || (this.map && this.map.year) || 1444, pv.dnprs || [], offLimits);
         this.world.setScenarioPreview({ realms, offLimits, seats, holdings, dnprs: pv.dnprs || [], offLimitsSeas: sc && sc.offLimitsSeas || pv.offLimitsSeas || [] });
         if (repaint) this.world.applyView(board);
-        const frameKey = pv.scenario + '|' + side;
+        // A ticked variant can replace the whole board (the HRE & Italy map):
+        // the closed Areas and Seas change, so the lobby re-frames its theatre
+        // too — the frame key follows the preview's effective closure.
+        const frameSeas = sc && sc.offLimitsSeas || pv.offLimitsSeas || [];
+        const frameKey = pv.scenario + '|' + side + '|' + offLimits.length + '|' + frameSeas.length + '|' + realms.join(',');
         if (frameKey !== this._lobbyFrameKey) {
             this._lobbyFrameKey = frameKey;
             this._frameLobbyScenario(realms, offLimits, holdings);
             // Once more after layout: panels measured at their final size.
-            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { if (this._lobbyFrameKey === frameKey) this._frameLobbyScenario(realms, offLimits, holdings); });
+            // Never after the table started: the play entry has its own
+            // theatre frame (a replaced board's open Areas), and a stale
+            // lobby reframe must not fly over it.
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => {
+                if (this._lobbyFrameKey === frameKey && (!this.view || this.view.phase === 'lobby')) this._frameLobbyScenario(realms, offLimits, holdings);
+            });
         }
     },
     /** Province → Realm from the printed setup cards of the Realms at the table
@@ -556,6 +565,17 @@ const EUGame3D = {
     },
     /** Point the lobby camera at the Scenario's theatre: the lands of its Realms
      *  framed in the part of the screen the lobby panels leave open. */
+    /** The open European Areas of a replaced board: the theatre the first play
+     *  view must frame (the HRE & Italy map and its kin). Null when the board
+     *  is the standard Europe — the default home view already fits it. */
+    _playTheatrePoints(view) {
+        const sl = view && view.scenarioLobby;
+        if (!sl || !sl.board || !this.map || !this.world) return null;
+        const off = this.world._offLimits;
+        if (!off || !off.size) return null;
+        const pts = this.map.provinces.filter(p => p.board === 'europe' && !off.has(p.area)).map(p => [p.x, p.z]);
+        return pts.length ? pts : null;
+    },
     _frameLobbyScenario(realms, offLimits, holdings = null) {
         try { this._frameLobbyScenarioUnsafe(realms, offLimits, holdings); } catch (e) { console.error('lobby frame', e); }
     },
@@ -937,7 +957,15 @@ const EUGame3D = {
         this._refreshGuide();
         this._emitBotFeed(view);
         this._syncPlan(view);
-        if (!this._entered) { this._entered = true; if (this.world.resetView) this.world.resetView(); }
+        if (!this._entered) {
+            this._entered = true;
+            // A replaced board (the HRE & Italy map) plays on its own theatre:
+            // the first play view frames the open European Areas, not the
+            // standard Europe home that would centre on closed lands.
+            const theatre = this._playTheatrePoints(view);
+            if (!(theatre && typeof this.world.frameTheatre === 'function' && this.world.frameTheatre(theatre))
+                && this.world.resetView) this.world.resetView();
+        }
         if (this.hud.setConnection) this.hud.setConnection(this.client.connected);
         clearTimeout(this._autoBotTimer); this._autoBotTimer = 0;
         // While the toggle is on but the table is not ready for a bot step

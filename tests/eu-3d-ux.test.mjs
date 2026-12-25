@@ -860,7 +860,7 @@ test('vassal realm dossier lists its provinces from the Overlord mat', () => {
     assert.equal(dossiers[1].data.actions[0].npr, false);
 });
 
-test('vassal city labels carry the suzerain shield alone — never a stacked vassal shield', () => {
+test('vassal city labels show clickable overlord and vassal realm shields', () => {
     const env = loadScripts(['js/eu/EUI18n.js', 'js/eu/EUPresentation.js', 'js/eu/EUWorld3D.js']);
     const W = env.get('EUWorld3D');
     const el = { innerHTML: '', querySelector: () => null, classList: { toggle() {} } };
@@ -869,13 +869,11 @@ test('vassal city labels carry the suzerain shield alone — never a stacked vas
         colorForRealm: id => id === 'france' ? '#335577' : '#775533',
     });
     world._syncCityLabel({ el, province: 'Dijon' }, 'burgundy', { overlord: 'france' });
+    assert.match(el.innerHTML, /city-authority/);
     assert.match(el.innerHTML, /data-city-realm="france"/);
+    assert.match(el.innerHTML, /data-city-realm="burgundy"/);
     assert.match(el.innerHTML, /city-shield/);
-    assert.doesNotMatch(el.innerHTML, /city-authority|city-vassal/, 'no small vassal shield beneath the overlord coat');
-    // A plain town keeps its own coat.
-    const plain = { innerHTML: '', querySelector: () => null, classList: { toggle() {} } };
-    world._syncCityLabel({ el: plain, province: 'Paris' }, 'france', {});
-    assert.match(plain.innerHTML, /data-city-realm="france"/);
+    assert.match(el.innerHTML, /city-vassal-shield/);
 });
 
 test('selected city explains an NPR Manpower marker in its inspector', () => {

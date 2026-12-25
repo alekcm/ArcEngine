@@ -2243,14 +2243,16 @@ const EUWorld3D = {
             if (status.overlord) parts.push(`<i class="cb cb-vassal" style="--bc:${P.esc(this.colorForRealm(status.overlord))}" title="${P.esc(this._t('info.overlord', 'Сюзерен'))}: ${P.esc(P.realm(status.overlord))}">♛</i>`);
             if (status.ally) parts.push(`<i class="cb cb-ally${status.allyMine ? ' mine' : ''}" data-city-realm="${P.esc(status.ally)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(status.ally))}" style="--bc:${P.esc(this.colorForRealm(status.ally))}" title="${P.esc(this._t('info.allies', 'Союзник'))}: ${P.esc(P.realm(status.ally))}">★</i>`);
         }
-        // Vassal towns carry the suzerain's coat alone: one shield over the
-        // city, never the stacked overlord + small vassal pair.
+        // A vassal town carries the suzerain's big coat with the vassal's own
+        // small shield beneath it (shieldPair never repeats a coat).
         const pair = typeof P.shieldPair === 'function' ? P.shieldPair(owner, status) : { big: owner, small: null };
-        const coat = pair.big && typeof P.shield === 'function' ? `<span class="city-coat" data-city-realm="${P.esc(pair.big)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(pair.big))}">${P.shield(pair.big, 'city-shield')}</span>` : '';
+        const authority = pair.big && pair.small
+            ? `<span class="city-authority"><span class="city-coat" data-city-realm="${P.esc(pair.big)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(pair.big))}">${P.shield(pair.big, 'city-shield')}</span><span class="city-vassal" data-city-realm="${P.esc(pair.small)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(pair.small))}">${P.shield(pair.small, 'city-vassal-shield')}</span></span>` : '';
+        const coat = !authority && owner && typeof P.shield === 'function' ? `<span class="city-coat" data-city-realm="${P.esc(owner)}" role="button" tabindex="0" aria-label="${P.esc(P.realm(owner))}">${P.shield(owner, 'city-shield')}</span>` : '';
         // The harbour is a token set into the town disc on the board (see
         // _buildPortToken); the label carries no port icon.
-        el.innerHTML = `${coat}<span class="city-name">${P.esc(name)}</span>${parts.length ? `<span class="city-badges">${parts.join('')}</span>` : ''}`;
-        const hasCoat = !!coat;
+        el.innerHTML = `${authority || coat}<span class="city-name">${P.esc(name)}</span>${parts.length ? `<span class="city-badges">${parts.join('')}</span>` : ''}`;
+        const hasCoat = !!(coat || authority);
         if (label._hasCoat !== hasCoat && el.classList && typeof el.classList.toggle === 'function') {
             el.classList.toggle('has-coat', hasCoat);
             label._hasCoat = hasCoat;
@@ -3383,6 +3385,18 @@ const EUWorld3D = {
         if (!home) { this.focus(980, 3670, 5200, .50); return; }
         this.camera.alpha = home.alpha;
         this.focus(home.target.x, home.target.z, home.radius, home.beta);
+    },
+    // A replaced board (the HRE & Italy map) flies to its own theatre: the
+    // open Areas frame the camera, and that pose becomes the home view so
+    // resetView keeps returning to it for the rest of the session.
+    frameTheatre(points) {
+        if (!points || !points.length || typeof this.fitPoints !== 'function' || !this.camera) return false;
+        const pose = this.fitPoints(points, null, .5);
+        if (!pose) return false;
+        this.camera.target.set(pose.x, 25, pose.z);
+        this._homeView = { alpha: this.camera.alpha, beta: pose.beta, radius: pose.radius, target: this.camera.target.clone() };
+        this.focus(pose.x, pose.z, pose.radius, pose.beta);
+        return true;
     },
     setLayer(layer) {
         if (!Object.hasOwn(EUPresentation.mapLayers, layer)) return false;

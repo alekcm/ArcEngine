@@ -472,6 +472,9 @@ const EUView = {
                     title: sc.title,
                     offLimitsAreas: (sc.offLimitsAreas || []).slice(),
                     offLimitsSeas: (sc.offLimitsSeas || []).slice(),
+                    // A replaced board (the HRE & Italy map) — the 3D client
+                    // frames the first play view on its open theatre.
+                    board: (sc.rules && sc.rules.board) || null,
                     firstPlayer: sc.firstPlayer || null,
                     startYear: sc.startYear || EUGeography.year(state),
                     canChoose: state.phase === 'lobby' && EURules.roleOf(state, seat) === 'host',

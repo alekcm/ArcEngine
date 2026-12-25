@@ -1637,7 +1637,7 @@ const EUHud = {
         const roster = this._variantRoster(sc, picked);
         const requiredBots = this._variantBots(sc, picked);
         const side = typeof EUGeography !== 'undefined' && EUGeography.sideOfYear ? EUGeography.sideOfYear(sc.edition || sc.startYear || 1444) : (Number(sc.startYear) >= 1618 ? 1618 : 1444);
-        this._lobbyPreview = { scenario: sc.id, realms: roster, bots: requiredBots, offLimits: this._variantOffLimits(sc, picked), year: side, startYear: sc.startYear || side, offLimitsSeas: sc.offLimitsSeas || [], dnprs: this._lobbyDnprPaint(sc, picked) };
+        this._lobbyPreview = { scenario: sc.id, realms: roster, bots: requiredBots, offLimits: this._variantOffLimits(sc, picked), year: side, startYear: sc.startYear || side, offLimitsSeas: this._variantOffLimitsSeas(sc, picked), dnprs: this._lobbyDnprPaint(sc, picked) };
         const box = this.root.querySelector('#eu-scenario-variants');
         if (box) {
             box.hidden = !variants.length;
@@ -1889,10 +1889,36 @@ const EUHud = {
             if (v.openAreas === 'all') areas = []; else if (Array.isArray(v.openAreas)) areas = areas.filter(a => !v.openAreas.includes(a));
             if (v.openAllMap) areas = [];
             else if (v.openBoard && Array.isArray(v.openBoard.areas)) areas = areas.filter(a => !v.openBoard.areas.includes(a));
-            if (v.board && Array.isArray(v.board.areas)) areas = v.board.areas.slice();
+            if (v.board) {
+                // The engine closes the variant's printed Areas AND every Area
+                // of its printed regions (EURules.applyVariants): the HRE & Italy
+                // map removes Britain, Iberia, Eastern Europe and the rest by
+                // region, not only the individually listed Areas.
+                const yr = typeof EUGeography.sideOfYear === 'function'
+                    ? EUGeography.sideOfYear(sc.startYear || sc.edition || 1444) : (Number(sc.startYear) >= 1618 ? 1618 : 1444);
+                const snap = typeof EUGeography.snapshot === 'function' ? EUGeography.snapshot(yr) : null;
+                const regionAreas = (v.board.regions || []).flatMap(region => ((snap && snap.areas) || [])
+                    .filter(a => a.region === region).map(a => a.name));
+                areas = [...new Set([...(v.board.areas || []), ...regionAreas])];
+            }
             for (const a of v.closeAreas || []) if (!areas.includes(a)) areas.push(a);
         }
         return areas;
+    },
+    /** The variant-adjusted closed Seas — the exact mirror of the engine's
+     *  merge (EURules.applyVariants): a replaced board brings its own closed
+     *  Seas, open/close variants lift or add them. */
+    _variantOffLimitsSeas(sc, picked) {
+        let seas = (sc.offLimitsSeas || []).slice();
+        for (const id of picked) {
+            const v = (sc.variants || []).find(x => x.id === id); if (!v || v.manual) continue;
+            if (v.openSeas === 'all') seas = []; else if (Array.isArray(v.openSeas)) seas = seas.filter(s => !v.openSeas.includes(s));
+            if (v.openAllMap) seas = [];
+            else if (v.openBoard && Array.isArray(v.openBoard.seas)) seas = seas.filter(s => !v.openBoard.seas.includes(s));
+            if (v.board) seas = (v.board.seas || []).slice();
+            if (v.closeSeas) seas = [...new Set([...seas, ...v.closeSeas])];
+        }
+        return seas;
     },
     /** The lobby's current scenario preview for the map: roster, bots, closed Areas. */
     lobbyPreview() { return this._lobbyPreview || null; },

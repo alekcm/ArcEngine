@@ -149,6 +149,12 @@ const EURules = {
     /** @type {(state:any)=>any} */
     dealEvents: null,
     /**
+     * The opening reveal held back while a seat owed its starting goals: the
+     * first printed face-up Events of the dealt row turn face up (§16.2).
+     * @type {(state:any)=>any}
+     */
+    revealStartingEvents: null,
+    /**
      * The Event deck of an Age: every A-Event, the B-Events, and the Events of
      * the Realms actually seated (§16.1). Returns card ids, shuffled.
      * @type {(state:any, age:number, half?:number)=>string[]}
@@ -1379,8 +1385,9 @@ EURules.add('start', {
         // table (S2-01: Castile C #1, Austria C #2, France C #3, England C #4,
         // Poland C #5). A Scenario that prints none leaves the track empty.
         seatOpeningCuria(state);
-        // §16.2: the first Round opens with its Events already on display.
-        EURules.dealEvents(state);
+        // §16.2: the first Round opens with its Events already on display —
+        // face-down while a seat still owes its starting goals (§17.2).
+        EURules.dealEvents(state, setupGoalsPending(state));
         // Scenario starting Power modifies the Bot difficulty row laid out above.
         for (const mat of Object.values(state.mats)) if (mat.bot) {
             const rule = sc?.rules || {};
@@ -4649,7 +4656,15 @@ function cardInHand(state, seat, instance) {
 function beginCardDraw(state, initial) {
     const order = playOrder(state).filter(seat => state.mats[seat] && !state.mats[seat].bot);
     state.turn.cardDraw = { initial, order, index: 0, remaining: EURulesData.CARDS.DRAW, stage: 'waiting', ready: [], parallel: true, remainingBySeat: {}, bonusBySeat: {} };
+    // The starting hand waits for the starting goals: while a seat still owes
+    // its starting Missions, no starting card is dealt and none can be drawn.
+    if (setupGoalsPending(state)) { state.turn.cardDraw.held = true; return; }
     if (!state.contentEvent) startCardDrawSeat(state);
+}
+/** Any seat that still owes its starting goals (starting Missions chosen at
+ *  the table): the opening hand and the Event reveal wait for the last one. */
+function setupGoalsPending(state) {
+    return Object.values(state.mats || {}).some(m => m && m.missionsPending);
 }
 function drawableDeck(state, deck) {
     const pile = state.decks[deck];
@@ -4660,7 +4675,7 @@ function logAutomaticDraw(state, seat, cards) {
 }
 function startCardDrawSeat(state) {
     const flow = state.turn.cardDraw;
-    if (!flow) return;
+    if (!flow || flow.held) return;
     if (flow.parallel) {
         // Shared piles are still consumed in a deterministic seat/deck order;
         // every human receives their fixed cards before anyone chooses a deck.
@@ -4711,7 +4726,7 @@ function canSettleCardDraw(flow, seat) {
 }
 function progressCardDraw(state) {
     const flow = state.turn.cardDraw;
-    if (!flow || state.contentEvent) return;
+    if (!flow || state.contentEvent || flow.held) return;
     if (flow.stage === 'waiting') { startCardDrawSeat(state); return; }
     if (flow.stage === 'settle') {
         if (flow.order.some(seat => unpaidCards(state, seat))) return;
@@ -6230,6 +6245,16 @@ EURules.add('confirmMissions', {
         mat.missionsAside = pool.filter(id => !chosen.includes(id));
         delete mat.missionsPending;
         if (state.missionPicks) delete state.missionPicks[ctx.seat];
+        // The last starting-goal choice opens the game: the held Event reveal
+        // turns face up and the held starting hand is dealt (§16.2, §17.2).
+        if (!setupGoalsPending(state)) {
+            EURules.revealStartingEvents(state);
+            const flow = state.turn && state.turn.cardDraw;
+            if (flow && flow.held && state.turn.phase === 'draw' && !state.contentEvent) {
+                delete flow.held;
+                startCardDrawSeat(state);
+            }
+        }
         return { ok: true, log: { kind: 'missions', data: { realm: mat.id, count: chosen.length } } };
     },
 });
@@ -15982,7 +16007,7 @@ EURules.eventDeck = function eventDeck(state, age, half) {
  * the Age deck, the first three facing up and the rest face down. Called once
  * when a Round opens; a Round that already has a display keeps it.
  */
-EURules.dealEvents = function dealEvents(state) {
+EURules.dealEvents = function dealEvents(state, holdReveal = false) {
     for (const slot of state.eventDisplay || []) if (state.eventDeck && !eventCharacterInPlay(state, slot.id) && !state.eventDeck.discard.includes(slot.id)) state.eventDeck.discard.push(slot.id);
     const seated = state.seats.filter(s => s.realm).length;
     // OR14: eliminated PRs keep their display slot — six Events stay on show.
@@ -16018,7 +16043,9 @@ EURules.dealEvents = function dealEvents(state) {
         row.push({
             id: pile.draw.shift(),
             // §16.2: "The first 3 Events (from the left) are placed face-up".
-            faceUp: i < EURulesData.EVENT.FACE_UP,
+            // While a seat still owes its starting goals the row is dealt but
+            // stays face-down: what came out is nobody's business yet.
+            faceUp: !holdReveal && i < EURulesData.EVENT.FACE_UP,
             ducats: 0,
             // The card at the far right is the additional Unpicked Event: nobody
             // takes it, so its bottom edge is auto-resolved (§16.2, §21).
@@ -16030,6 +16057,16 @@ EURules.dealEvents = function dealEvents(state) {
     // card of the pile takes the place of each one removed.
     EURules.dropRetiredEvents(state);
     return state.eventDisplay;
+};
+
+/**
+ * The opening reveal the table missed while a seat still owed its starting
+ * goals: the first printed face-up Events of the dealt row turn face up (§16.2).
+ */
+EURules.revealStartingEvents = function revealStartingEvents(state) {
+    const row = state.eventDisplay || [];
+    for (let i = 0; i < row.length && i < EURulesData.EVENT.FACE_UP; i++) row[i].faceUp = true;
+    return row;
 };
 
 /**
