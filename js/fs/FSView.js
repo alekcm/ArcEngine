@@ -915,23 +915,25 @@ const FSView = {
             });
         }
         ctx.globalAlpha = 1;
-        const fade = 430;
-        const edgeFade = (x0, y0, x1, y1) => {
+        const fade = 90;
+        const edgeFade = (x0, y0, x1, y1, rx, ry, rw, rh) => {
             const g = ctx.createLinearGradient(x0, y0, x1, y1);
             g.addColorStop(0, 'rgba(5,9,20,1)');
             g.addColorStop(1, 'rgba(5,9,20,0)');
             ctx.fillStyle = g;
-            ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+            ctx.fillRect(rx, ry, rw, rh);
         };
-        edgeFade(0, 0, fade, 0);
-        edgeFade(SIZE, 0, SIZE - fade, 0);
-        edgeFade(0, 0, 0, fade);
-        edgeFade(0, SIZE, 0, SIZE - fade);
+        edgeFade(0, 0, fade, 0, 0, 0, fade, SIZE);
+        edgeFade(SIZE, 0, SIZE - fade, 0, SIZE - fade, 0, fade, SIZE);
+        edgeFade(0, 0, 0, fade, 0, 0, SIZE, fade);
+        edgeFade(0, SIZE, 0, SIZE - fade, 0, SIZE - fade, SIZE, fade);
         if (app.location.terrain && app.location.terrain.setGroundImage) {
             app.location.terrain.setGroundImage(canvas);
             const terrain = app.location.terrain;
             terrain.material.diffuseColor = new BABYLON.Color3(.88, .93, 1);
-            terrain.outerMaterial.diffuseColor = new BABYLON.Color3(.88, .93, 1);
+            terrain.outerMaterial.diffuseTexture = null;
+            terrain.outerMaterial.diffuseColor = new BABYLON.Color3(0, 0, 0);
+            terrain.outerMaterial.emissiveColor = new BABYLON.Color3(0.017, 0.032, 0.075);
             // The sky piece exactly covers the map at its painted scale
             // (uScale 1 over the location) and the map is cut off there:
             // past the edge the clamp holds the faded border texels, which

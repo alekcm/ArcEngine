@@ -6741,6 +6741,7 @@ screen('space-ground-1', 'космос игры — один кусок неба
             return 'небо повторяется за краем куска: видны склейки';
         }
         if (!terrain.material.diffuseColor || !terrain.outerMaterial.diffuseColor) return 'земля не получила оттенок неба';
+        if (terrain.outerMaterial.diffuseTexture !== null) return 'кольцо за картой всё ещё тянет текстуру неба: за краем карты видны полосы';
         return true;
     });
 });
