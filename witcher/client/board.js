@@ -439,7 +439,8 @@ export class Board {
     }
     /** Spots around a location: witchers on a small arc north of the badge, the monster to the east. */
     spot(loc, idx, count) {
-        const base = pinWorld(loc).add(new BABYLON.Vector3(-0.72, 0, 0.65));
+        // Beside the city, not inside its model: the figure stands clear of the city's buildings.
+        const base = pinWorld(loc).add(new BABYLON.Vector3(-1.25, 0, 0.45));
         if (count <= 1) return this.ground(base);
         const a = (idx - (count - 1) / 2) * 0.55;
         return this.ground(base.add(new BABYLON.Vector3(a, 0, Math.abs(a) * -0.25)));
