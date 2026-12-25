@@ -47,11 +47,11 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .lobby-box h3 { margin: 14px 0 8px; color: var(--gold); font-size: 16px; letter-spacing: 1px; }
 .row { display: flex; flex-direction: column; gap: 5px; margin-bottom: 11px; }
 .row > label { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; }
-.schools { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 9px; }
+.schools { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 9px; }
 .school { border: 2px solid var(--line); border-radius: 9px; padding: 9px 10px 9px 12px; cursor: pointer; background: linear-gradient(#211c17, #15120f); position: relative; overflow: hidden; }
 .school::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--sc); }
 .school-head { display: flex; align-items: center; gap: 8px; min-height: 30px; }
-.school b { display: block; flex: 1; font-family: var(--serif); font-size: 15px; }
+.school b { display: block; flex: 1; min-width: 0; overflow-wrap: break-word; font-family: var(--serif); font-size: 15px; }
 .school-info { flex: none; width: 25px; height: 25px; padding: 0; border-radius: 50%; border: 1px solid var(--line2); background: #d8a84518; color: var(--gold2); font: 700 14px var(--serif); cursor: pointer; }
 .school-info:hover, .school-info:focus-visible { background: var(--gold); color: #1b140b; outline: 2px solid #ffe2a0; }
 .school small.school-locked { display: block; color: #dfb16d; font-size: 11px; margin-top: 4px; }
