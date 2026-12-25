@@ -860,7 +860,7 @@ test('vassal realm dossier lists its provinces from the Overlord mat', () => {
     assert.equal(dossiers[1].data.actions[0].npr, false);
 });
 
-test('vassal city labels show clickable overlord and vassal realm shields', () => {
+test('vassal city labels carry the suzerain shield alone — never a stacked vassal shield', () => {
     const env = loadScripts(['js/eu/EUI18n.js', 'js/eu/EUPresentation.js', 'js/eu/EUWorld3D.js']);
     const W = env.get('EUWorld3D');
     const el = { innerHTML: '', querySelector: () => null, classList: { toggle() {} } };
@@ -869,11 +869,13 @@ test('vassal city labels show clickable overlord and vassal realm shields', () =
         colorForRealm: id => id === 'france' ? '#335577' : '#775533',
     });
     world._syncCityLabel({ el, province: 'Dijon' }, 'burgundy', { overlord: 'france' });
-    assert.match(el.innerHTML, /city-authority/);
     assert.match(el.innerHTML, /data-city-realm="france"/);
-    assert.match(el.innerHTML, /data-city-realm="burgundy"/);
     assert.match(el.innerHTML, /city-shield/);
-    assert.match(el.innerHTML, /city-vassal-shield/);
+    assert.doesNotMatch(el.innerHTML, /city-authority|city-vassal/, 'no small vassal shield beneath the overlord coat');
+    // A plain town keeps its own coat.
+    const plain = { innerHTML: '', querySelector: () => null, classList: { toggle() {} } };
+    world._syncCityLabel({ el: plain, province: 'Paris' }, 'france', {});
+    assert.match(plain.innerHTML, /data-city-realm="france"/);
 });
 
 test('selected city explains an NPR Manpower marker in its inspector', () => {
@@ -1122,4 +1124,36 @@ test('saved event drafts remove preview target highlights until edited', () => {
     c.game._order({t:'prepareEventAnswer',id:'waiting',reward:'resolve',targets:{pick:['1:Wien']}});
     assert.equal(c.game._eventMapTargets,null);
     c.game._order({t:'discardEventDraft'}); assert.ok(c.game._eventMapTargets);
+});
+
+test('the middle powers readout is static and the top rail boxes are uniform', () => {
+    const registry = new Map();
+    const El = class {
+        constructor(tag) { this.tag = tag || 'div'; this.innerHTML = ''; this.listeners = []; this.dataset = {}; this.style = {}; }
+        set innerHTML(v) { this._html = v; }
+        get innerHTML() { return this._html; }
+        setAttribute() {} removeAttribute() {} appendChild() {} remove() {} focus() {} showModal() {} close() {}
+        querySelector(sel) { if (!registry.has(sel)) registry.set(sel, new El()); return registry.get(sel); }
+        querySelectorAll() { return []; }
+        addEventListener(ev, fn) { this.listeners.push([ev, fn]); }
+        closest() { return null; } scrollIntoView() {} classList = { add() {}, remove() {}, toggle() {} };
+    };
+    const document = { body: new El(), activeElement: null, createElement: tag => new El(tag), addEventListener() {} };
+    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUI18n.js', 'js/eu/EUPresentation.js', 'js/eu/EUHud.js'], {
+        document, EUNet: { code: 'TEST', state: 'on' },
+    });
+    const hud = env.get('EUHud');
+    hud.init();
+    const html = hud.root.innerHTML;
+    const powers = html.match(/<(\w+)[^>]*id="eu-powers"[^>]*>/);
+    assert.ok(powers, 'the powers readout exists');
+    assert.equal(powers[1], 'div', 'the powers readout is not a button — nothing to click');
+    assert.doesNotMatch(html, /<button[^>]*id="eu-powers"/);
+    // The three rails share one box recipe: 48px tall, the same border/background.
+    const css = env.get('EU_DATA') ? require('node:fs').readFileSync('assets/eu/eu3d.css', 'utf8') : '';
+    const box = sel => css.match(new RegExp(sel.replace(/[.#]/g, m => '\\' + m) + '[^{}]*\\{[^}]*\\}'))[0];
+    for (const sel of ['#eu-realm', '.stat-btn', '#eu-realm-tools button', '.save-game-button', '.top-right-group .icon-button']) {
+        assert.match(box(sel), /height:\s*48px/, `${sel} is a 48px box like the rest of the rail`);
+    }
+    assert.doesNotMatch(box('.power-pills'), /cursor:\\s*pointer/, 'the powers readout shows no hand cursor');
 });

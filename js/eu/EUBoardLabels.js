@@ -511,26 +511,31 @@ const EUBoardLabels = {
                 addQuad((rec.province ? 'city' : rec.seaLabel ? 'sea' : 'p') + pageNo,
                     page.mat, rec, x, z, width, height, surfaceY + (rec.province ? 2.63 : 0), uv, meta);
             }
-            if (rec.province && rec.owner) {
-                const ovRec = w._distantOverviewCities && w._distantOverviewCities[rec.province];
-                const overview = ovRec && ovRec.visible ? ovRec : null;
-                const visible = w._schematic ? !!overview : (overview ? true : !!(w._tiles[rec.province] && w._tiles[rec.province].isVisible));
-                if (visible) {
-                    const radius = overview ? overview.radius * distantScale(overview) : (w._cityRadii[rec.province] || 16);
-                    const size = radius * (rec.capital ? .7 : rec.major ? .67 : .62);
-                    const roof = (overview ? 46 : 37) + size * 2.1;
-                    // Never the same coat twice (a vassal town with its
-                    // overlord as the row owner).
-                    const pair = typeof EUPresentation.shieldPair === 'function'
-                        ? EUPresentation.shieldPair(rec.owner, rec.status)
-                        : { big: rec.owner, small: null };
+                // A vassal town can carry no displayed owner of its own (a
+                // Realm's closed land sends no owner row): the overlord pair
+                // on its status must still draw, exactly as on owned towns.
+                const statusPair = rec.status && (rec.status.overlord || rec.status.vassalRealm) ? rec.status : null;
+                if (rec.province && (rec.owner || statusPair)) {
+                    const ovRec = w._distantOverviewCities && w._distantOverviewCities[rec.province];
+                    const overview = ovRec && ovRec.visible ? ovRec : null;
+                    const visible = w._schematic ? !!overview : (overview ? true : !!(w._tiles[rec.province] && w._tiles[rec.province].isVisible));
+                    if (visible) {
+                        const radius = overview ? overview.radius * distantScale(overview) : (w._cityRadii[rec.province] || 16);
+                        const size = radius * (rec.capital ? .7 : rec.major ? .67 : .62);
+                        const roof = (overview ? 46 : 37) + size * 2.1;
+                        // Vassal towns show the suzerain's coat alone: the
+                        // overlord shield over the city, no small vassal
+                        // shield beneath it, ever (also for a vassal town
+                        // whose own row owner is hidden by closed land).
+                        const pairOwner = rec.owner || (statusPair && (statusPair.overlord || statusPair.vassalRealm)) || null;
+                        const pair = typeof EUPresentation.shieldPair === 'function'
+                            ? EUPresentation.shieldPair(pairOwner, rec.status)
+                            : { big: pairOwner, small: null };
                     const shieldSize = radius * 1.45;
                     // The main shield is mounted over the city itself, not on a flagpole.
                     const centerY = roof + shieldSize * .12;
                     addCityShield(rec, pair.big, shieldSize, centerY, radius*.16,
                         {kind:'realm',id:pair.big});
-                    if (pair.small) addCityShield(rec, pair.small, shieldSize*.43,
-                        centerY-shieldSize*.40, radius*.30, {kind:'realm',id:pair.small}, shieldSize*.40);
 
                 }
             }
