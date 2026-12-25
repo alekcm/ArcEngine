@@ -211,3 +211,16 @@ test('Религия: действия доступны в интерфейсе,
     assert.ok(icons.shape('religion').parts.length, 'икона религии');
     assert.ok(icons.shape('protestant-counter-reformed-token').parts.length, 'жетон протестантизма');
 });
+
+test('вера с карты расстановки: свои области не считаются инаковерными (S1-01, S1-05)', async () => {
+    const { startScenario } = await import('./eu-content-support.mjs');
+    for (const id of ['S1-01', 'S1-05']) {
+        const P = startScenario(id);
+        for (const mat of Object.values(P.s.mats)) {
+            assert.equal(mat.religion, String(mat.religion).toLowerCase(), `${id} ${mat.id}: вера хранится идентификатором`);
+            for (const row of P.R.dissent(P.s, mat.id).areas) {
+                assert.notEqual(String(row.faith).toLowerCase(), mat.religion, `${id} ${mat.id}: ${row.area} той же веры`);
+            }
+        }
+    }
+});

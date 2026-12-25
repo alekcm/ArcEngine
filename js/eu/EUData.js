@@ -67402,7 +67402,12 @@ const EU_DATA = {
                           {
                             "op": "influence",
                             "amount": -2,
-                            "selector": "ARAGON"
+                            "selector": {
+                              "kind": "areas",
+                              "names": [
+                                "ARAGON"
+                              ]
+                            }
                           }
                         ]
                       }

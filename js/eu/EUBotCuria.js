@@ -19,7 +19,8 @@ const EUBotCuria = {
     /** "Has Catholic State Religion?" — read off the Realm's printed religion. */
     isCatholic(state, mat) {
         const realm = EUBotCuria.realmOf(mat.id);
-        const faith = String((realm && realm.religion1444) || mat.religion || '').toLowerCase();
+        // The mat carries the current State Religion; the printed one is only the start.
+        const faith = String(mat.religion || (realm && realm.religion1444) || '').toLowerCase();
         return EURulesData.CURIA.CATHOLIC.includes(faith);
     },
 
@@ -124,7 +125,8 @@ const EUBotCuria = {
         const foes = wars.map(w => (w.attacker === mat.id ? w.defender : w.attacker));
         const catholic = foes.filter(id => {
             const realm = EUBotCuria.realmOf(id);
-            const faith = String((realm && realm.religion1444) || '').toLowerCase();
+            const seated = Object.values(state.mats || {}).find(m => m && m.id === id);
+            const faith = String((seated && seated.religion) || (realm && realm.religion1444) || '').toLowerCase();
             return EURulesData.CURIA.CATHOLIC.includes(faith);
         });
         // The page prints no tie-breaker here; alphabetical is p. 3's own rule for
@@ -169,6 +171,11 @@ const EUBotCuria = {
         // 1. "Has Catholic State Religion? Yes → 2. No → Perform second Action."
         if (!EUBotCuria.isCatholic(state, mat)) {
             return second(N.START, 'узел 1: держава не католическая — второе действие карты');
+        }
+        // A Scenario without the Papal Curia (S1-00) switches both commands off.
+        const disabled = EURules.scenarioOf(state)?.rules?.disabled || [];
+        if (disabled.includes('cardinal') || disabled.includes('papalAction')) {
+            return second(N.START, 'Папская курия отключена правилами сценария — второе действие карты');
         }
         const curia = EUBotCuria.curia(state);
 

@@ -540,8 +540,8 @@ test('старт 1618 (S1-05): стол из четырёх карт 1618, Age I
     const P = page();
     const state = started(P, 'S1-05', ['austria', 'castile', 'netherlands', 'france']);
     assert.equal(state.turn.age, 3, 'Time Period 1618–1720 — Age III');
-    assert.equal(state.mats[0].religion, 'Counter-Reformed');
-    assert.equal(state.mats[2].religion, 'Protestant');
+    assert.equal(state.mats[0].religion, 'counter-reformed');
+    assert.equal(state.mats[2].religion, 'protestant');
     // The printed cards, not the 1444 ones: Austria's 1618 map towns include
     // Silesia and Krajina, and Spain I carries its Distant Provinces.
     assert.ok(state.mats[1].towns.some(t => t.name === 'Mexico'), 'у Испании дальние города');

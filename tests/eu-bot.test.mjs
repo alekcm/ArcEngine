@@ -1127,15 +1127,15 @@ test('Курия: «второе действие карты» — напеча�
     const P = page();
     const state = curiaParty(P);
     // A Realm whose State Religion is not Catholic: node 1 says so and leaves.
+    // The chart reads the current faith of the mat, not the one printed for 1444.
     const mat = state.mats[2];
-    P.Curia.realmOf(mat.id).religion1444 = 'sunni';
+    mat.religion = 'sunni';
     const plan = P.Curia.plan(state, 2);
     assert.equal(plan.step, 'secondAction');
     assert.equal(plan.node, P.Data.BOT.NODE.PAPAL.START);
     assert.match(plan.why, /второе действие/);
     // The table closes the chart with botEndChart, as the page prints.
     assert.equal(P.Bot.curiaMove(state, 2, plan), null, 'выход схемы не команда курии');
-    P.Curia.realmOf(mat.id).religion1444 = 'catholic';
 });
 
 test('Курия: контролёр курии объявляет крестовый поход в мусульманской области', () => {

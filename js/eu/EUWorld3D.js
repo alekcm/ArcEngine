@@ -1883,7 +1883,11 @@ const EUWorld3D = {
         const closed = this._offLimits.has(p.area);
         const key = closed ? 'closed' : realm || 'neutral';
         rec.face.material = this._mat('cityOwner:' + key, closed ? '#69756a' : this.colorForRealm(realm), true);
-        rec.visible = !(this._lobby && this._preview && (realm === 'inactive' || !realm));
+        // A city in a closed Area carries no medallion: the Scenario takes it
+        // out of play, in the lobby (where its Realm reads inactive) and in the
+        // game alike. The land piece below stays — grey, lifted, as the marker
+        // of closed ground — but the town on it is gone.
+        rec.visible = !closed && !(this._lobby && this._preview && (realm === 'inactive' || !realm));
         rec.root.setEnabled(rec.visible);
     },
 

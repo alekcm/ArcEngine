@@ -24,7 +24,7 @@ import os from 'node:os';
 import path from 'node:path';
 import url from 'node:url';
 import vm from 'node:vm';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { execFile } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
@@ -38,6 +38,10 @@ const HOST = argOf('host', process.env.EU_HOST || '0.0.0.0');
 const NO_OPEN = process.argv.includes('--no-open') || process.env.EU_NO_OPEN === '1';
 const MAX_HISTORY = 80;          // snapshots kept for undo
 const MAX_UNDO = 20;             // how far back a host may roll
+// How long a room outlives its last connection: a blink of the network must not
+// destroy a game that lives only in this process.
+const ROOM_GRACE_MS = Number(process.env.EU_ROOM_GRACE_MS || 30 * 60 * 1000);
+const MAX_MESSAGE = 32 * 1024 * 1024;   // one client message, a save file included
 
 const MIME = {
     '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
@@ -85,7 +89,7 @@ const View = layer.get('EUView');
 // ---------------------------------------------------------------------------
 //  Rooms
 // ---------------------------------------------------------------------------
-/** @typedef {{ id:string, name:string, state:any, history:any[], players:any[], code:string }} Room */
+/** @typedef {{ id:string, name:string, state:any, history:any[], players:any[], code:string, dropTimer?:any }} Room */
 /** @type {Map<string, Room>} */
 const rooms = new Map();
 /** clientId -> { room, seat } */
@@ -131,6 +135,11 @@ function send(socket, obj) {
 
 function broadcast(room) {
     for (const p of room.players) if (p.socket) send(p.socket, { t: 'view', view: viewOf(room, p.seat) });
+}
+
+/** The private key of a seat: only its holder may sit back down on it. */
+function seatToken(room, seat) {
+    return room.code + '.' + seat + '.' + randomBytes(16).toString('hex') + '.' + room.id;
 }
 
 /** Who is this connection? */
@@ -239,13 +248,14 @@ function handle(clientId, socket, intent) {
         // Rebind each connection by join order before sending any private view.
         players.forEach((p, i) => {
             p.seat = savedSeats[i]; links[i].seat = p.seat;
-            send(p.socket, { t: 'joined', code: room.code, seat: p.seat, token: room.code + '.' + p.seat + '.' + room.id });
+            p.token = seatToken(room, p.seat);
+            send(p.socket, { t: 'joined', code: room.code, seat: p.seat, token: p.token });
         });
         broadcast(room);
         send(socket, { t: 'ack', cmd: 'load', accepted: true, seq: room.state.seq, changed: true });
         return;
     }
-    if (t === 'leave') { leave(clientId); return; }
+    if (t === 'leave') { leave(clientId, true); return; }
     if (t === 'ping') { send(socket, { t: 'pong', now: Date.now() }); return; }
 }
 
@@ -266,8 +276,15 @@ function applyIntent(clientId, room, cmd, n) {
         return;
     }
     if (res.changed) {
-        // Automatic procedures are part of the same undoable user command.
-        Rules.autoAdvanceRound(room.state);
+        // Automatic procedures are part of the same undoable user command: when
+        // one of them breaks, the whole command is taken back.
+        try { Rules.autoAdvanceRound(room.state); }
+        catch (e) {
+            console.error('autoAdvanceRound:', e);
+            room.state = before;
+            send(socket(), { t: 'rejected', n, cmd: cmd && cmd.t, message: 'сбой автоматического шага: ' + (e && e.message || e) });
+            return;
+        }
         room.history.push(before);
         if (room.history.length > MAX_HISTORY) room.history.shift();
     }
@@ -289,6 +306,13 @@ function rollback(room, steps, seat, ackN) {
     for (let i = 0; i < howMany; i++) snapshot = room.history.pop();
     if (!snapshot) return;
     const previousSeq = room.state.seq;
+    // Who sits at the table is a fact of the connections, not of the snapshot:
+    // a player who joined since keeps the seat, and nobody turns "offline".
+    for (const now of room.state.seats) {
+        const then = snapshot.seats.find(s => s.seat === now.seat);
+        if (then) then.connected = now.connected;
+        else if (room.players.some(p => p.seat === now.seat)) snapshot.seats.push({ ...now, realm: null, ready: false });
+    }
     room.state = snapshot;
     // Revisions identify broadcasts, not the restored snapshot. Never reuse one.
     room.state.seq = previousSeq;
@@ -301,12 +325,14 @@ function rollback(room, steps, seat, ackN) {
 
 /** Return to my own seat with the private token; false when the token is not ours. */
 function takeBack(clientId, socket, room, token) {
-    const m = /^([A-Z0-9]{4})\.(\d+)\.(r\d+)$/.exec(token);
-    if (!m || m[1] !== room.code || m[3] !== room.id) return false;
-    const seat = Number(m[2]);
-    const player = room.players.find(p => p.seat === seat);
+    const player = room.players.find(p => p.token === token);
     if (!player) return false;
+    const seat = player.seat;
     leave(clientId);
+    // The previous connection of this seat may not have closed yet. It lets go of
+    // the seat now, or its late `close` would disconnect the returned player.
+    for (const [id, link] of clients) if (link.room === room.code && link.seat === seat) clients.delete(id);
+    clearTimeout(room.dropTimer);
     player.connected = true;
     player.socket = socket;
     const s = room.state.seats.find(x => x.seat === seat);
@@ -328,15 +354,17 @@ function join(clientId, socket, room, name) {
         send(socket, { t: 'error', message: 'в партии нет свободных мест' });
         return;
     }
-    const player = { seat, name: String(name || 'Игрок ' + (seat + 1)).slice(0, 40), connected: true, socket };
+    const player = { seat, name: String(name || 'Игрок ' + (seat + 1)).slice(0, 40), connected: true, socket, token: seatToken(room, seat) };
+    clearTimeout(room.dropTimer);
     room.players.push(player);
     room.state.seats.push({ seat, name: player.name, realm: null, ready: false, host: seat === 0, connected: true });
     clients.set(clientId, { room: room.code, seat });
-    send(socket, { t: 'joined', code: room.code, seat, token: room.code + '.' + seat + '.' + room.id });
+    send(socket, { t: 'joined', code: room.code, seat, token: player.token });
     broadcast(room);
 }
 
-function leave(clientId) {
+/** @param {boolean} [onPurpose] the player left the table; false — the connection dropped */
+function leave(clientId, onPurpose = false) {
     const link = clients.get(clientId);
     if (!link) return;
     clients.delete(clientId);
@@ -346,13 +374,17 @@ function leave(clientId) {
     if (player) { player.connected = false; player.socket = null; }
     const seat = room.state.seats.find(s => s.seat === link.seat);
     if (seat) seat.connected = false;
-    // A party with nobody left is dropped: the host owns the table.
-    if (!room.players.some(p => p.connected)) rooms.delete(room.code);
-    else broadcast(room);
+    // A party everybody left is dropped; one whose connections merely broke waits
+    // for its players to come back with their tokens.
+    if (room.players.some(p => p.connected)) { broadcast(room); return; }
+    clearTimeout(room.dropTimer);
+    if (onPurpose) { rooms.delete(room.code); return; }
+    room.dropTimer = setTimeout(() => { if (rooms.get(room.code) === room) rooms.delete(room.code); }, ROOM_GRACE_MS);
+    room.dropTimer.unref();
 }
 
 // ---------------------------------------------------------------------------
-//  A very small WebSocket (RFC 6455): text frames, no extensions
+//  A very small WebSocket (RFC 6455): text messages, no extensions
 // ---------------------------------------------------------------------------
 function frame(text) {
     const payload = Buffer.from(text, 'utf8');
@@ -374,6 +406,7 @@ function decode(buffer) {
     if (len === 126) { if (buffer.length < 4) return null; len = buffer.readUInt16BE(2); off = 4; }
     else if (len === 127) { if (buffer.length < 10) return null; len = Number(buffer.readBigUInt64BE(2)); off = 10; }
     const maskLen = masked ? 4 : 0;
+    if (len > MAX_MESSAGE) return { close: true, size: buffer.length };
     if (buffer.length < off + maskLen + len) return null;
     const mask = masked ? buffer.subarray(off, off + 4) : null;
     const data = Buffer.from(buffer.subarray(off + maskLen, off + maskLen + len));
@@ -381,7 +414,9 @@ function decode(buffer) {
     const size = off + maskLen + len;
     if (opcode === 0x8) return { close: true, size };
     if (opcode === 0x9) return { ping: true, size, data };
-    if (opcode === 0x1) return { text: data.toString('utf8'), size };
+    // A browser cuts a long message (a save file) into several frames: 0x1 opens
+    // it, 0x0 continues it, and FIN marks the last one.
+    if (opcode === 0x1 || opcode === 0x0) return { first: opcode === 0x1, fin: (buffer[0] & 0x80) !== 0, part: data, size };
     return { size };
 }
 
@@ -439,6 +474,9 @@ server.on('upgrade', (req, socket) => {
 
     const id = 'c' + (nextClient++);
     let buffer = Buffer.alloc(0);
+    /** @type {Buffer[]} */
+    let parts = [];
+    let partsSize = 0;
     socket.on('data', chunk => {
         buffer = Buffer.concat([buffer, chunk]);
         for (;;) {
@@ -447,10 +485,21 @@ server.on('upgrade', (req, socket) => {
             buffer = buffer.subarray(msg.size);
             if (msg.close) { socket.end(); return; }
             if (msg.ping) { socket.write(Buffer.concat([Buffer.from([0x8a, msg.data.length]), msg.data])); continue; }
-            if (!msg.text) continue;
+            if (!msg.part) continue;
+            if (msg.first) { parts = []; partsSize = 0; }
+            parts.push(msg.part); partsSize += msg.part.length;
+            if (partsSize > MAX_MESSAGE) { socket.destroy(); return; }
+            if (!msg.fin) continue;
+            const text = Buffer.concat(parts).toString('utf8');
+            parts = []; partsSize = 0;
             let intent;
-            try { intent = JSON.parse(msg.text); } catch { continue; }
-            handle(id, socket, intent);
+            try { intent = JSON.parse(text); } catch { continue; }
+            // One bad message must not take down every other table of the server.
+            try { handle(id, socket, intent); }
+            catch (e) {
+                console.error('handle:', e);
+                send(socket, { t: 'error', message: 'внутренняя ошибка сервера: ' + (e && e.message || e) });
+            }
         }
     });
     socket.on('close', () => leave(id));

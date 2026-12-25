@@ -604,3 +604,63 @@ test('цели открывают игру: без выбранных старт
     a.close();
     b.close();
 });
+
+test('возврат за стол: место пускает только свой ключ и переживает закрытие старого соединения', async () => {
+    const a = client(), b = client(), thief = client();
+    try {
+        await Promise.all([a.open(), b.open(), thief.open()]);
+        a.send({ t: 'create', name: 'Host' }); const room = await a.next('joined');
+        // The room number is public knowledge: a key built from it opens nothing.
+        for (let i = 1; i < 60; i++) thief.send({ t: 'join', code: room.code, token: `${room.code}.0.r${i}` });
+        const other = await thief.next('joined');
+        assert.notEqual(other.seat, room.seat, 'чужое место по угаданному ключу не отдаётся');
+        // The player is back before the old connection has closed.
+        b.send({ t: 'join', code: room.code, token: room.token });
+        assert.equal((await b.next('joined')).seat, room.seat);
+        a.close();
+        await new Promise(r => setTimeout(r, 150));
+        const said = await b.act({ t: 'say', text: 'снова здесь' });
+        assert.ok(said.ok, said.reason);
+        assert.equal(said.view.seats.find(s => s.seat === room.seat).connected, true);
+    } finally { a.close(); b.close(); thief.close(); }
+});
+
+test('обрыв связи у последнего игрока не уничтожает партию, а явный выход — закрывает', async () => {
+    const a = client(), b = client(), c = client();
+    try {
+        await Promise.all([a.open(), b.open(), c.open()]);
+        a.send({ t: 'create', name: 'Solo' }); const room = await a.next('joined');
+        a.close();
+        await new Promise(r => setTimeout(r, 150));
+        b.send({ t: 'join', code: room.code, token: room.token });
+        assert.equal((await b.next('joined')).seat, room.seat);
+        b.send({ t: 'leave' });
+        await new Promise(r => setTimeout(r, 150));
+        const st = await (await fetch(URL_HTTP() + '/eu/status')).json();
+        assert.ok(!JSON.stringify(st.rooms).includes(room.code), 'комната закрыта');
+    } finally { a.close(); b.close(); c.close(); }
+});
+
+test('WebSocket: длинное сообщение, разрезанное браузером на кадры, собирается целиком', async () => {
+    // Chromium splits a message above ~128 KB, and a save of Age II weighs ~200 KB.
+    const socket = net.connect(PORT, '127.0.0.1');
+    try {
+        let out = '';
+        socket.on('data', d => { out += d.toString('latin1'); });
+        const until = async (what) => {
+            for (let i = 0; i < 100 && !out.includes(what); i++) await new Promise(r => setTimeout(r, 20));
+            assert.ok(out.includes(what), 'нет ответа ' + what);
+        };
+        const frame = (opcode, fin, text) => {
+            const data = Buffer.from(text);   // masked with a zero key
+            return Buffer.concat([Buffer.from([(fin ? 0x80 : 0) | opcode, 0x80 | data.length, 0, 0, 0, 0]), data]);
+        };
+        socket.write('GET /eu HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+            + 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n');
+        await until('101');
+        socket.write(frame(0x1, false, '{"t":"pi'));
+        socket.write(frame(0x0, false, 'n'));
+        socket.write(frame(0x0, true, 'g"}'));
+        await until('pong');
+    } finally { socket.destroy(); }
+});

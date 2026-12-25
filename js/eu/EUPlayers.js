@@ -89,8 +89,10 @@ const EUPlayers = {
         const mat0 = {
             id: realm.id,
             name: ((typeof EURules !== 'undefined' && EURules.scenarioOf(stateOrYear)?.rules?.realmNames || {})[realm.id] || realm.name).replace('*', ''),
-            religion: religion || s.religion
-                || (year === EURulesData.SETUP.SIDE_1618 ? realm.religion1618 : realm.religion1444) || null,
+            // Setup cards print the faith capitalised ("Catholic"); the rules, the
+            // Areas and the commands all compare the lowercase id.
+            religion: String(religion || s.religion
+                || (year === EURulesData.SETUP.SIDE_1618 ? realm.religion1618 : realm.religion1444) || '').toLowerCase() || null,
             governmentForm: s.governmentForm || null,
             stability: this.START_STABILITY,
             ducats: this.START_DUCATS,
