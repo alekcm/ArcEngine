@@ -19,6 +19,7 @@ const EURules = {
     /** @type {Record<string, {hint:string,fields:Record<string,string>,roles?:string[],apply:(state:any,cmd:any,ctx:any)=>any}>} */
     INTENTS: {},
     areaLeftHre: null,
+    governmentIdeaBlocked: null,
     authorityCap: null,
     capitalInHre: null,
     checkHreReligion: null,
@@ -5255,7 +5256,7 @@ EURules.convertCheck = function convertCheck(state, realmId, area) {
     for (const realm of (typeof EUNpr !== 'undefined' ? EUNpr.realms(state) : [])) {
         if (realm.id === mat.id) continue;
         if (Object.values(state.mats || {}).some(m => m && m.id === realm.id)) continue;
-        const faith = realm.religion1444 || null;
+        const faith = missionRealmFaith(state, realm.id) || null;
         for (const province of (typeof EUNpr !== 'undefined' ? EUNpr.allProvinces(state, realm.id) : []).filter(inArea)) {
             if (held.has(String(province.name).toLowerCase())) continue;
             if (!faith) return { ok: false, reason: 'в области есть провинции держав без напечатанной веры' };
@@ -5298,6 +5299,15 @@ EURules.add('swapIdea', {
     },
 });
 
+/** §18.3: an Imperial Subject may not Research Government Ideas at 3+ Imperial Authority. */
+EURules.governmentIdeaBlocked = function governmentIdeaBlocked(state, mat, ideaId) {
+    const face = ideaFace(ideaId);
+    if (!face || !face.government || capitalInHre(state, mat) !== true) return false;
+    const emperor = emperorMat(state);
+    return !!emperor && mat.id !== emperor.id
+        && (Number(emperor.imperialAuthority) || 0) >= EURulesData.HRE.SUBJECT_RESEARCH_LIMIT;
+};
+
 EURules.add('research', {
     hint: 'исследовать идею: цена в её власти, жетон на карту, престиж',
     fields: { idea: 'string' },
@@ -5330,13 +5340,9 @@ EURules.add('research', {
         }
         // §18.3 "PRs as Imperial Subjects": "They may not Research Government Ideas
         // if Imperial Authority is three or higher."
-        if (face.government && capitalInHre(state, mat) === true) {
-            const emperor = emperorMat(state);
-            if (emperor && mat.id !== emperor.id
-                && (Number(emperor.imperialAuthority) || 0) >= EURulesData.HRE.SUBJECT_RESEARCH_LIMIT) {
-                return { ok: false, reason: 'подданный HRE: имперская власть достигла порога исследования '
-                    + 'Government Idea не исследуют' };
-            }
+        if (EURules.governmentIdeaBlocked(state, mat, face.id)) {
+            return { ok: false, reason: 'подданный HRE: имперская власть достигла порога, '
+                + 'Government Idea не исследуют' };
         }
         // "You may only ever have 1 Government Form Researched at any given time."
         let dropped = null;
@@ -13861,7 +13867,9 @@ EURules.add('botEvent', {
         // "Resolve option B) on Event" for another Realm's card, "option A)" for its
         // own. A card with one option has one key, and A is that one.
         const mine = !picked.realm || picked.realm === mat.id;
-        const options = picked.options || [];
+        // S1-00 leaves only one option of some Events open: the Bot obeys it too.
+        const allowed = scenarioOf(state)?.rules?.eventOptions?.[slot.id];
+        const options = (picked.options || []).filter(o => !allowed || allowed.includes(String(o.key || o.choice || '').toUpperCase()));
         const want = mine ? (options.find(o => /^A$/i.test(o.choice || '')) || options[0])
             : (options.find(o => /^B$/i.test(o.choice || '')) || options[options.length - 1]);
         const res = EURules.apply(state, { t: 'takeEvent', event: slot.id, option: want ? (want.key || want.choice) : undefined,
@@ -14870,7 +14878,7 @@ EURules.add('botClaim', {
         }
         if (cmd.battleground) {
             const near = (mat.towns || []).concat(mat.vassals || []).some(t => ((state.adjacency || {})[String(t.area || '').toUpperCase()] || []).includes(area));
-            if (!(state.battleground || []).includes(area) || !near || !cmd.realm || !EUBot.realmsOfArea(state, area).includes(cmd.realm) || cmd.realm === mat.id)
+            if (!EUBot.battlegroundAreas(state).includes(area) || !near || !cmd.realm || !EUBot.realmsOfArea(state, area).includes(cmd.realm) || cmd.realm === mat.id)
                 return { ok: false, reason: 'нужна соседняя область борьбы за власть с вражеской державой' };
         }
         // Numbered tokens belong to the same open chart as its Claim.
@@ -15192,6 +15200,14 @@ EURules.add('botPass', {
             return { ok: true, log: { kind: 'bot', data: { action: 'Pass', reward: 0, unpaidLastTurn: true,
                 next: moved.data.seat === undefined ? null : moved.data.seat } } };
         }
+        // §20.2: the seat left alone owes its two Turns before it may Pass. A Bot
+        // with nothing left to pay for spends such a Turn idle instead of stopping.
+        if (extraTurnsFor(state, ctx.seat) > 0) {
+            mat.hasTakenTurn = true;
+            const moved = advanceTurn(state, ctx.seat);
+            return { ok: true, log: { kind: 'bot', data: { action: 'IdleTurn', reward: 0,
+                next: moved.data.seat === undefined ? null : moved.data.seat } } };
+        }
         const res = EURules.apply(state, { t: 'pass' }, { seat: ctx.seat, now: ctx.now });
         if (!res.ok) return res;
         // The delegated player Pass is implementation detail: this command
@@ -15267,6 +15283,28 @@ EURules.add('botSeat', {
  * produces is applied with the bot's own seat, so every rule of the table holds.
  *   {}
  */
+/**
+ * Send one step of a bot. A chart step the table refuses ends the chart and the
+ * Turn with its reason in the journal (the contract `botCard` already keeps):
+ * otherwise the same refusal would come back on every click and stop the game.
+ * @returns {any}
+ */
+function applyBotStep(state, seat, step, now) {
+    const papal = state.mats[seat]?.botChart === 'papal';
+    const res = EURules.apply(state, step.cmd, { seat, now });
+    if (res.ok && papal && state.mats[seat]?.botChart === 'papal'
+        && (step.cmd.t === 'cardinal' || step.cmd.action === 'excommunicate')) {
+        // p. 12: both steps print "→ END TURN". Left open, the chart placed a
+        // Cardinal on every step until the whole track was the Bot's.
+        EURules.apply(state, { t: 'botEndChart' }, { seat, now });
+        return res;
+    }
+    if (res.ok || !state.mats[seat]?.botChart || step.cmd.t === 'botEndChart') return res;
+    const closed = EURules.apply(state, { t: 'botEndChart' }, { seat, now });
+    if (!closed.ok) return res;
+    return { ...closed, refused: res.reason };
+}
+
 EURules.add('botTurn', {
     hint: 'один шаг бота по напечатанной схеме (solo §p. 7-9)',
     fields: {},
@@ -15280,10 +15318,10 @@ EURules.add('botTurn', {
         if (!mat || !mat.bot) return { ok: false, reason: 'сейчас ход не бота' };
         const step = EUBot.move(state, seat);
         if (!step) return { ok: false, reason: 'бот не нашёл законного хода: ' + JSON.stringify(EUBot.plan(state, seat)) };
-        const res = EURules.apply(state, step.cmd, { seat, now: ctx && ctx.now });
+        const res = applyBotStep(state, seat, step, ctx && ctx.now);
         if (!res.ok) return { ok: false, reason: step.action + ': ' + res.reason };
         return { ok: true, log: { kind: 'bot', data: { seat, action: step.action, why: step.why,
-            cmd: step.cmd.t } } };
+            cmd: step.cmd.t, ...(res.refused ? { refused: res.refused } : {}) } } };
     },
 });
 
@@ -15318,7 +15356,7 @@ EURules.add('botTurnAll', {
             if (state.contentEvent) { stopped = 'открыт вопрос, который ждёт ответа'; break; }
             const step = EUBot.move(state, seat);
             if (!step) { stopped = 'у бота не осталось законных ходов'; break; }
-            const res = EURules.apply(state, step.cmd, { seat, now: ctx && ctx.now });
+            const res = applyBotStep(state, seat, step, ctx && ctx.now);
             if (!res.ok) { stopped = step.action + ': ' + res.reason; break; }
             steps++;
         }
@@ -17932,7 +17970,12 @@ function scriptRecipients(state, task, raw) {
 function scriptCanPay(state, task, values) {
     const mat = matOf(state, task.who);
     if (!mat) return true;
-    if (mat.bot) return (mat.botPower || 0) - (mat.botSpent || 0) >= scriptBotPrice(state, task, values);
+    if (mat.bot) {
+        // A free step stays legal for a Bot that overspent its Power (left < 0):
+        // refusing it threw inside mandatory Phase 3 procedures.
+        const price = scriptBotPrice(state, task, values);
+        return price <= 0 || (mat.botPower || 0) - (mat.botSpent || 0) >= price;
+    }
     return Object.entries(values || {}).every(([key, amount]) => (['adm', 'dip', 'mil'].includes(key) ? mat.monarch[key] : mat[key]) >= scriptMetric(state, task, amount));
 }
 function scriptChoiceLegal(state, task, choice) {
@@ -18334,7 +18377,15 @@ function scriptRun(state) {
             scriptQuestion(state, task, 'choice', choices); continue;
         }
         if (s.op === 'gain') { scriptApplyGain(state, task, s.values); continue; }
-        if (s.op === 'pay') { scriptPay(state, task, s.values); continue; }
+        if (s.op === 'pay') {
+            // Solo p. 9 "Pay X to do Y: If able to pay cost, do it": a Bot short of
+            // Power skips the paid part instead of making the Event impossible.
+            if (mat?.bot && !scriptCanPay(state, task, s.values)) {
+                while (p.tasks.length && p.tasks[0].who === task.who && p.tasks[0].scope === task.scope) p.tasks.shift();
+                continue;
+            }
+            scriptPay(state, task, s.values); continue;
+        }
         if (s.op === 'legacy') {
             if (!mat) continue;
             const program = [{ id: 'resolve', steps: s.steps }];
@@ -20195,6 +20246,20 @@ function scriptSpecialEffect(state, task) {
     }
     if (s.op === 'annexAllies') {
         if (!mat) return true;
+        if (s.count) {
+            // 223-1: the price is already paid; up to `count` adjacent NPR Allies
+            // whose Tax Values together fit `maxTax`, picked one at a time.
+            const near = new Set(scriptAreas(state, mat.id).flatMap(a => [a, ...scriptAdjacent(state, [a], true)]));
+            const allies = EUNpr.realms(state).filter(r => EUNpr.isNpr(state, r.id) && (mat.alliances || []).includes(r.id)
+                && EUNpr.provinces(state, r.id).length && EUNpr.baseTax(state, r.id) <= s.maxTax
+                && (!s.adjacent || scriptAreas(state, r.id).some(a => near.has(a))));
+            if (allies.length) q(fx('choice', { optional: true, label: 'Чьи провинции присоединить?', choices: [
+                ...allies.map(r => ({ id: r.id, label: realmTitle(r.id), steps: [
+                    fx('province', { kind: 'town', selector: { kind: 'provinces', core: r.id }, count: 'all' }),
+                    { ...s, count: s.count - 1, maxTax: s.maxTax - EUNpr.baseTax(state, r.id) }] })),
+                { id: 'no', label: 'Больше никого', steps: [] }] }));
+            return true;
+        }
         const choices = EUNpr.realms(state).filter(r => EUNpr.isNpr(state, r.id) && EUNpr.baseTax(state, r.id) <= s.maxTax
             && ((mat.alliances || []).includes(r.id) || mat.vassals.some(v => missionCoreOwner(state, v.name, true) === r.id)));
         q(...choices.map(r => may(pay(s.price), fx('province', { kind: 'town', selector: { kind: 'provinces', core: r.id }, count: 'all' })))); return true;
@@ -21316,7 +21381,9 @@ function scriptPoliticalEffect(state, task) {
     if (s.op === 'replaceCubes') {
         if (!mat) return true;
         const names = scriptSelect(state, task, s.selector).map(a => a.id);
-        const rows = Object.values(state.mats).filter(m => m !== mat).flatMap(m => (m.influence || []).filter(i => names.includes(EUGeography.areaName(i.area, state)) && i.value > 0)
+        // An Area where this Realm already holds the maximum takes no more cubes.
+        const rows = Object.values(state.mats).filter(m => m !== mat).flatMap(m => (m.influence || []).filter(i => names.includes(EUGeography.areaName(i.area, state)) && i.value > 0
+            && influenceIn(mat, EUGeography.areaName(i.area, state)) < EURulesData.DIPLO.INFLUENCE_MAX)
             .map(i => ({ id: JSON.stringify([m.id, EUGeography.areaName(i.area, state)]), label: realmTitle(m.id) + ' · ' + i.area })));
         if (!rows.length || !s.count) return true;
         if (!s.chosen) return askOne(rows);

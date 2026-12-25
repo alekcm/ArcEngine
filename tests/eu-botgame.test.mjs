@@ -42,3 +42,17 @@ for (const [id, seed, limit] of [['S2-04', 7, 200], ['S1-02', 5, 160], ['S3-01',
         assert.equal(out.why, undefined, out.why);
     });
 }
+
+// The freezes found by the full-game sweep over all scenarios. The limit is a
+// little past the step where the table used to refuse the Bot for good:
+// S1-00 a disabled Papal Curia, S3-06 the Baltic focus claim, S3-02/S2-07 a
+// Convert read from the 1444 religion, S4-02 a Pass owed two Turns (§20.2),
+// S4-06 event 102-3 and an Event price the Bot cannot pay, S2-05 event 223-1, S4-03 event 312-1, S1-04 annexing the
+// Papal States, S1-02 a Government Idea barred by the Imperial Authority.
+for (const [id, seed, limit] of [['S1-00', 21, 60], ['S3-06', 11, 80], ['S3-02', 11, 205], ['S2-07', 11, 380], ['S4-02', 11, 135],
+    ['S4-06', 1, 55], ['S4-06', 21, 290], ['S2-05', 1, 125], ['S4-03', 1, 375], ['S1-04', 1, 370], ['S1-02', 1, 660]]) {
+    test(`боты ${id}: партия не застревает (сид ${seed}, ${limit} шагов)`, { timeout: 240000 }, () => {
+        const out = playOne(seed, { scenario: id, limit });
+        assert.equal(out.why, undefined, out.why);
+    });
+}

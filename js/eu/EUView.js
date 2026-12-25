@@ -42,7 +42,7 @@ const EUView = {
         // whether the printed variant is played, and who sits in every seat.
         host: ['setName', 'setScenario', 'pickRealm', 'dropRealm', 'setReady', 'pickMissions', 'confirmMissions', 'pickProvinces', 'pickSetupPower', 'start', 'say', 'undo',
             'electEmperor', 'nprEmperor', 'leaveHre', 'rejoinHre',
-            'setDnprs', 'setVariant', 'setVariants', 'setSeventh', 'seatRoster',
+            'setDnprs', 'setVariant', 'setVariants', 'setOptionalRules', 'setSeventh', 'seatRoster',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'setAutoIncome', 'nextPhase',
             'pass', 'takeEvent', 'answerEvent', 'endTurn', 'activatePowerStruggle',
             'drawCards', 'keepCard', 'playCard', 'useDisplay', 'discardCard',

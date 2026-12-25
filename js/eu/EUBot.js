@@ -495,16 +495,10 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
         if (mat.botRoll?.chart !== 'battleground-skip') {
             const near = new Set(myAreas.flatMap(a => (state.adjacency || {})[a] || []).map(a => String(a).toUpperCase()));
             const existing = new Set(EURules.effectiveClaims(mat).map(a => String(a).toUpperCase()));
-            const bgAreas = [...(state.battleground || [])];
-            if (EURules.scenarioOf(state)?.rules?.balticFocus) {
-                const zones = new Set((EURulesData.SCENARIO.BALTIC_SEAS || []).map(z => String(z).toUpperCase()));
-                for (const a of EUGeography.snapshot(state).areas || []) {
-                    if ((a.ports || []).some(pn => { const port = EUGeography.port(pn, state); return port && (port.seas || []).some(z => zones.has(String(z).toUpperCase())); })) bgAreas.push(a.name);
-                }
-            }
-            const choices = bgAreas.map(a => String(a).toUpperCase())
+            const choices = battlegroundAreas(state)
                 .filter(a => near.has(a) && !existing.has(a) && !EURules.isOffLimits(state, a))
-                .flatMap(area => realmsOfArea(state, area).filter(id => id !== mat.id).map(realm => ({ area, realm })));
+                .flatMap(area => realmsOfArea(state, area)
+                    .filter(id => id !== mat.id && !(mat.alliances || []).includes(id)).map(realm => ({ area, realm })));
             const chosenRealm = preferOpponent(state, choices.map(c => c.realm));
             const chosen = choices.filter(c => c.realm === chosenRealm).sort((a, b) => a.area.localeCompare(b.area))[0];
             if (chosen) return { step: 'claim', page: PAGE.MILITARY, target: chosen.area, realm: chosen.realm,
@@ -903,6 +897,24 @@ function preferOpponent(state, ids) {
         || a.localeCompare(b))[0];
 }
 
+/**
+ * The Areas the Bot Military Action treats as [Battleground]: the tokens on the
+ * map, plus the Baltic port Areas S3-06 "Baltic focus" counts as if they had one.
+ * The chart and the `botClaim` command read this same list.
+ * @returns {string[]}
+ */
+function battlegroundAreas(state) {
+    const out = new Set((state.battleground || []).map(a => String(a).toUpperCase()));
+    if (EURules.scenarioOf(state)?.rules?.balticFocus) {
+        const zones = new Set((EURulesData.SCENARIO.BALTIC_SEAS || []).map(z => String(z).toUpperCase()));
+        for (const a of EUGeography.snapshot(state).areas || []) {
+            if ((a.ports || []).some(pn => { const port = EUGeography.port(pn, state); return port && (port.seas || []).some(z => zones.has(String(z).toUpperCase())); })) out.add(String(a.name).toUpperCase());
+        }
+    }
+    return [...out];
+}
+
+EUBot.battlegroundAreas = battlegroundAreas;
 EUBot.isOpponent = isOpponent;
 EUBot.realmsOfArea = realmsOfArea;
 EUBot.preferOpponent = preferOpponent;

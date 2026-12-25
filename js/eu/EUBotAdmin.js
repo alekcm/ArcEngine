@@ -245,7 +245,8 @@ const EUBotAdmin = {
         if (!deck) return null;
         const book = state.ideas || { display: { adm: [], dip: [], mil: [] }, researched: {} };
         const ids = (book.display && book.display[deck]) || [];
-        return ids.find(id => !(book.researched[id] || []).includes(seat)) || null;
+        return ids.find(id => !(book.researched[id] || []).includes(seat)
+            && !EURules.governmentIdeaBlocked(state, mat, id)) || null;
     },
 
     // -----------------------------------------------------------------------

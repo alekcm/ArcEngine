@@ -435,7 +435,10 @@ const EUBotDiplo = {
     annexStep(state, mat, row, node, turn) {
         const need = row.tax + EUBotDiplo.opponentInfluence(state, mat, row.areas);
         const have = (row.areas || []).reduce((n, a) => n + EURules.effectiveInfluence(state, mat, a), 0);
-        if (have >= need && row.cubes >= Math.max(0, need - Number(row.married))) {
+        // The table never lets a Bot annex the Papal States (`botAnnex`), so the
+        // answer of node 4 is No for it, like for a target short of Influence.
+        const allowed = row.id !== 'papal-states';
+        if (allowed && have >= need && row.cubes >= Math.max(0, need - Number(row.married))) {
             return { step: 'annex', next: null, node, target: row.id, need, have,
                 prestige: EURulesData.BOT.ANNEX_PRESTIGE,
                 why: 'узел ' + node + ' + 4: влияния ' + have + ' ≥ ' + need + ' — аннексия' };

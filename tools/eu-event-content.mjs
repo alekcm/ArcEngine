@@ -20,7 +20,7 @@ const nprs = extra => ({ kind: 'realms', npr: true, ...extra });
 const ports = (...seas) => ({ kind: 'areas', seas });
 const claim = (selector, count = 1) => op('claim', { selector: typeof selector === 'string' ? areas(selector) : selector, count });
 const influence = (amount, selector) => op('influence', { amount, selector: typeof selector === 'string' ? areas(selector) : selector });
-const discardInfluence = (amount, selector = { kind: 'areas' }) => op('influence', { amount: amount === 'all' ? 'all' : -amount, selector });
+const discardInfluence = (amount, selector = { kind: 'areas' }) => op('influence', { amount: amount === 'all' ? 'all' : -amount, selector: typeof selector === 'string' ? areas(selector) : selector });
 const unrest = (count, selector = towns(), extra = {}) => op('unrest', { count, selector, ...extra });
 const removeUnrest = (count, selector = towns({ vassals: true }), extra = {}) => op('unrest', { count, selector, remove: true, ...extra });
 const rebels = (amount, selector, extra = {}) => op('rebels', { amount, selector: typeof selector === 'string' ? areas(selector) : selector, ...extra });
