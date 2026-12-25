@@ -437,10 +437,24 @@ export class Board {
     combatSpot(loc, side) {
         return this.ground(pinWorld(loc).add(new BABYLON.Vector3(side * 0.78, 0, 0.28)));
     }
-    /** Spots around a location: witchers on a small arc north of the badge, the monster to the east. */
+    /** A regular or legendary monster's figure spot. The monster stands beyond the city-name plaque;
+     *  if a witcher of the same location is in the way, the figure moves outward (away from the city)
+     *  until the two miniatures no longer overlap. */
+    monsterSpot(loc, size, offset = null) {
+        let p = figureSpot(loc, size);
+        if (offset) p = p.add(offset);
+        const dir = BANNER_RIGHT.has(+loc) ? 1 : -1;
+        for (let i = 0; i < 12 && this.witcherClash(p, loc); i++) p = p.add(new BABYLON.Vector3(dir * 0.25, 0, 0));
+        return this.ground(p);
+    }
+    witcherClash(p, loc) {
+        return Object.values(this.witchers || {}).some(w => w && !w.loading && w.root && w.loc === loc
+            && Math.hypot(w.root.position.x - p.x, w.root.position.z - p.z) < 0.95);
+    }
+    /** Spots around a location: witchers on a small arc west of the city, the monster beyond its plaque. */
     spot(loc, idx, count) {
         // Beside the city, not inside its model: the figure stands clear of the city's buildings.
-        const base = pinWorld(loc).add(new BABYLON.Vector3(-1.25, 0, 0.45));
+        const base = cityHitWorld(loc).add(new BABYLON.Vector3(-0.65, 0, -0.05));
         if (count <= 1) return this.ground(base);
         const a = (idx - (count - 1) / 2) * 0.55;
         return this.ground(base.add(new BABYLON.Vector3(a, 0, Math.abs(a) * -0.25)));
@@ -537,14 +551,14 @@ export class Board {
                 Object.assign(m, made, { loading: false, baseRot: Math.PI * 1.85 });
                 if (made.model) { made.model.isPickable = true; made.model.metadata = { monSlot: i }; }
                 const battling = fight && fight.kind === 'monster' && !fight.legend && fight.slot === i;
-                made.root.position = battling ? this.combatSpot(loc, 1) : this.ground(figureSpot(loc, MONSTER[s.mon].level));
+                made.root.position = battling ? this.combatSpot(loc, 1) : this.monsterSpot(loc, MONSTER[s.mon].level);
                 made.root.rotation.y = battling ? Math.PI / 2 : m.baseRot;
                 this.appear(made.root);
             }
             const current = this.monsters[i];
             if (current && !current.loading && current.root) {
                 const battling = fight && fight.kind === 'monster' && !fight.legend && fight.slot === i;
-                const target = battling ? this.combatSpot(loc, 1) : this.ground(figureSpot(loc, MONSTER[s.mon].level));
+                const target = battling ? this.combatSpot(loc, 1) : this.monsterSpot(loc, MONSTER[s.mon].level);
                 current.root.rotation.y = battling ? Math.PI / 2 : current.baseRot;
                 if (BABYLON.Vector3.Distance(current.root.position, target) > 0.02) this.slide(current.root, target);
             }
@@ -558,7 +572,7 @@ export class Board {
         // A regular monster standing in the same location: the legendary one stands north of it, not on it.
         const sharing = !battling && !!this.monLocs && this.monLocs.has(L.loc);
         const at = () => battling ? this.combatSpot(L.loc, 1)
-            : this.ground(figureSpot(L.loc, 4).add(new BABYLON.Vector3(0, 0, sharing ? NORTH_STEP : 0)));
+            : this.monsterSpot(L.loc, 4, new BABYLON.Vector3(0, 0, sharing ? NORTH_STEP : 0));
         if (cur && cur.mon === L.mon) {
             if (cur.root) {
                 const target = at();
