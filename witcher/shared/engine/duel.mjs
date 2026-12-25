@@ -5,7 +5,7 @@
 // The witcher fight turn of fight.mjs is reused: `f.seat` is the witcher whose turn it is, the
 // per-witcher fight bookkeeping (once-per-fight flags, elixirs used, turn counter …) of the other
 // one waits in `f.sides[seat]` and is swapped in at the change of turn (`sideSwap`).
-import { STEPS, push, ask, seatBusy, spawn, fightsAll } from './flow.mjs';
+import { STEPS, push, ask, openTurn, inDuel, seatBusy, spawn, fightsAll } from './flow.mjs';
 import { CARDS, LOC, log, fx, shuffle, maxShield, drawCards, removeFrom, randInt } from './util.mjs';
 import { SCHOOLS, TRACK_GOLD, wtrophyCards, altOn } from '../data/rules-data.mjs';
 import { hasWitcherTrophy, hasTrophy, hasGear, hasSkillTrophy } from './effects.mjs';
@@ -46,7 +46,10 @@ export function duelError(state, p, target) {
     if (q.loc !== p.loc) return `${q.name} не в вашей локации`;
     if (SCHOOL_LOCS.has(p.loc)) return 'В локации школы сражаться нельзя';
     const busy = seatBusy(state, target);
-    if (busy) return `${q.name} уже дерётся — дождитесь конца боя`;
+    if (busy || inDuel(state, target)) return `${q.name} уже дерётся — дождитесь конца боя`;
+    // The duel reshuffles the defender's hand and deck: it can't start while the defender still
+    // plays the own turn (a fight, exploration or phase III decisions about that very hand).
+    if (openTurn(state, target)) return `${q.name} ещё не закончил свой ход`;
     if (state.closedTavern === p.loc) return 'Здесь закрытая корчма: ведьмаки не дерутся';
     const t = state.turn;
     if (t && (t.pokered || []).includes(target)) return `Вы играли с ${q.name} в покер в этом ходу`;
@@ -56,6 +59,7 @@ export function duelError(state, p, target) {
 STEPS.duelStart = (state, step) => {
     const a = state.players[step.seat], d = state.players[step.target];
     state.turn.phase = 2;
+    state.turn.duelVs = d.seat;
     state.fight = {
         kind: 'duel', seat: a.seat, att: a.seat, def: d.seat, loc: a.loc, sides: { [d.seat]: freshSide() },
         mon: null, slot: null, level: 0, terrain: null, controller: null, chooser: null, life: [], monDiscard: [], turn: null,
@@ -167,6 +171,13 @@ export function duelKo(state, loser) {
     f.stage = 'busy';
     state.queue = state.queue.filter(s => !s.fight);
     if (state.prompt && state.prompt.args && state.prompt.args.fight) state.prompt = null;
+    // The killing blow: the wipe above drops the step that discards the played cards (the same as
+    // in endFight) — without this the winner's last combination would vanish from the game.
+    if (f.cur && f.cur.combo && !f.cur.comboDone) {
+        const p = state.players[f.seat];
+        for (const id of f.cur.combo) if (!p.hand.includes(id) && !p.deck.includes(id) && !p.discard.includes(id)) p.discard.push(id);
+        f.cur.comboDone = true;
+    }
     log(state, `${state.players[loser].name} теряет сознание`, { kind: 'fight' });
     push(state, { op: 'duelConsequences' });
 }

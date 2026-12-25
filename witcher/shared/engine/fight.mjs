@@ -1427,6 +1427,7 @@ export function mageChain(state, p, ids, chainLen, opts = {}) {
         }
     }
     out.energyEnd = e;
+    out.energyRoom = R.noShield ? 0 : room; // what the special effects rolled later may still add
     return out;
 }
 /** Sum of a combo with all monster/trophy modifiers — also used by the UI preview. */
@@ -1593,9 +1594,12 @@ STEPS.playCombo = (state, step) => {
     for (const id of t.chaosControl || []) {
         const r = d6(state), n = r <= 2 ? 2 : r <= 4 ? 3 : 4;
         fx(state, { k: 'd6', v: r, seat: p.seat });
-        t.energyEnd = Math.min(4, (t.energyEnd ?? p.shield) + n);
-        t.mageSteps.push({ id, what: 'special', text: `бросок ${r}: энергия +${n}` });
-        log(state, `${CARDS[id].name}: бросок ${r} — энергия +${n}`);
+        const was = t.energyEnd ?? p.shield, g = Math.max(0, Math.min(n, 4 - was, t.energyRoom ?? 99));
+        t.energyEnd = was + g;
+        if (t.energyRoom != null) t.energyRoom -= g;
+        const got = `энергия +${g}${g < n ? ` (из ${n})` : ''}`;
+        t.mageSteps.push({ id, what: 'special', text: `бросок ${r}: ${got}` });
+        log(state, `${CARDS[id].name}: бросок ${r} — ${got}`);
     }
     if (t.deception) log(state, 'Обман: второй эффект связи — ещё 3 урона');
     if (t.lastLink) log(state, `Проворство: эффект связи карты «${CARDS[t.lastLink.from].name}»`);

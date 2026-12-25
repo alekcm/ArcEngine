@@ -240,7 +240,7 @@ STEPS.vtCheapAsk = (state, step) => {
     const ids = rowOf(state, p).filter(id => id && CARDS[id].cost === 1 && !CARDS[id].burn);
     if (!ids.length) { log(state, 'Уязвимость: в ряду нет карт со стоимостью 1'); return; }
     if (p.bot || ids.length === 1) { push(state, { op: 'vtCheapDo', seat: p.seat, ids: [strongest(ids)] }); return; }
-    ask(state, { seat: p.seat, kind: 'cards', from: 'row', ids, min: 1, max: 1, title: 'Уязвимость', text: 'Победив монстра: возьмите 1 карту со стоимостью 1 из ряда и положите её в свой сброс.', op: 'vtCheapDo', args: { seat: p.seat } });
+    ask(state, { seat: p.seat, kind: 'cards', from: 'row', ids, min: 1, max: 1, title: 'Уязвимость', text: 'Победив монстра: возьмите 1 карту со стоимостью 1 из ряда и положите её в свой сброс.', op: 'vtCheapDo', args: { seat: p.seat }, rowWatch: { seat: p.seat, step: { op: 'vtCheapAsk', seat: p.seat } } });
 };
 STEPS.vtCheapDo = (state, step) => {
     const p = state.players[step.seat];
@@ -253,7 +253,7 @@ STEPS.vtCheapDo = (state, step) => {
 
 // ---- the operations ----------------------------------------------------------------------------
 const askCards = (state, p, n, o, stage, ids, min, max, text, extra = {}) => ask(state, {
-    seat: p.seat, kind: 'cards', from: extra.from || 'hand', ui: extra.ui, ids, min, max, title: `Уязвимость ${ROMAN[n - 1]}`, text, op: 'vtDo', args: { fight: 1, n, o, stage, ...(extra.args || {}) }, ordered: extra.ordered, vt: stage,
+    seat: p.seat, kind: 'cards', from: extra.from || 'hand', ui: extra.ui, ids, min, max, title: `Уязвимость ${ROMAN[n - 1]}`, text, op: 'vtDo', args: { fight: 1, n, o, stage, ...(extra.args || {}) }, ordered: extra.ordered, vt: stage, ...(extra.watch ? { rowWatch: { seat: p.seat, step: extra.watch } } : {}),
 });
 const askYes = (state, p, n, o, stage, text, yes, extraOpts = []) => ask(state, {
     seat: p.seat, kind: 'choice', title: `Уязвимость ${ROMAN[n - 1]}`, text, options: [{ id: 'yes', label: yes }, ...extraOpts, { id: 'no', label: 'Не использовать' }], op: 'vtDo', args: { fight: 1, n, o, stage },
@@ -547,7 +547,7 @@ STEPS.vtDo = (state, step) => {
             const c = CARDS[ids[0]];
             const row = rowOf(state, p).filter(id => id && !CARDS[id].burn && CARDS[id].cost <= c.cost + 1);
             if (!row.length) { log(state, `В ряду нет карт стоимостью до ${c.cost + 1}`); return; }
-            askCards(state, p, n, o, 'row2', row, 1, 1, `Уязвимость ${ROMAN[n - 1]}: «${c.name}» (стоимость ${c.cost}) уйдёт из игры. Выберите карту ряда стоимостью не больше ${c.cost + 1} — она ляжет в ваш сброс.`, { from: 'row', args: { give: ids[0] } });
+            askCards(state, p, n, o, 'row2', row, 1, 1, `Уязвимость ${ROMAN[n - 1]}: «${c.name}» (стоимость ${c.cost}) уйдёт из игры. Выберите карту ряда стоимостью не больше ${c.cost + 1} — она ляжет в ваш сброс.`, { from: 'row', args: { give: ids[0] }, watch: { op: 'vtDo', fight: 1, n, o, stage: 'row1', ids: [ids[0]] } });
             return;
         }
         case 'row2': {

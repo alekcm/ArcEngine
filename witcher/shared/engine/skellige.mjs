@@ -345,6 +345,14 @@ STEPS.skLocAction = (state, step) => {
 };
 STEPS.skMistDo = (state, step) => {
     const p = state.players[step.seat];
+    // Another player may have changed the row (or a bet taken the gold) while the choice was open.
+    const c = mistChoices(state, p).find(x => x.id === step.choice);
+    if (!c || c.err) {
+        const left = mistChoices(state, p);
+        log(state, `${p.name}: этот вариант уже недоступен`);
+        if (left.some(x => !x.err)) choose(state, p, LOC[p.loc].name, 'Выполните 1 из действий на выбор.', left, 'skMistDo', { seat: p.seat });
+        return;
+    }
     if (step.choice === 'one') { p.gold -= 1; log(state, `${p.name}: −1 золото`); }
     push(state, { op: 'eventRowCard', seat: p.seat, cost: step.choice === 'one' ? 1 : 0 });
 };
@@ -554,20 +562,25 @@ STEPS.skGift04Ask = (state, step) => {
     const p = state.players[step.seat];
     state.turn.g04 = true;
     const ids = p.hand.filter(h => rowOf(state, p).some(r => r && (CARDS[r].cost === CARDS[h].cost || CARDS[r].cost === CARDS[h].cost + 1)));
-    if (p.bot || p.away) return;
-    ask(state, { seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids, min: 0, max: 1, title: 'Дар Дагона', text: 'Можно убрать из игры 1 карту из руки и взять в руку карту из ряда той же напечатанной стоимости или на 1 выше.', op: 'skGift04Pick', args: { seat: p.seat } });
+    if (p.bot || p.away || !ids.length) return;
+    ask(state, { seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids, min: 0, max: 1, title: 'Дар Дагона', text: 'Можно убрать из игры 1 карту из руки и взять в руку карту из ряда той же напечатанной стоимости или на 1 выше.', op: 'skGift04Pick', args: { seat: p.seat }, rowWatch: { seat: p.seat, step: { op: 'skGift04Ask', seat: p.seat } } });
 };
 STEPS.skGift04Pick = (state, step) => {
     const p = state.players[step.seat];
     const h = (step.ids || [])[0];
     if (!h) return;
     const c = CARDS[h].cost;
-    const cand = rowOf(state, p).filter(r => r && (CARDS[r].cost === c || CARDS[r].cost === c + 1));
-    if (!cand.length) return;
+    if (!rowOf(state, p).some(r => r && (CARDS[r].cost === c || CARDS[r].cost === c + 1))) return;
     removeFrom(p.hand, h); p.removed.push(h);
     log(state, `${p.name} убирает из игры «${CARDS[h].name}» (дар Дагона)`);
     fx(state, { k: 'removed', seat: p.seat, id: h });
-    ask(state, { seat: p.seat, kind: 'cards', from: 'row', ids: cand, min: 1, max: 1, title: 'Дар Дагона', text: 'Возьмите в руку карту из ряда.', op: 'skGift04Take', args: { seat: p.seat } });
+    push(state, { op: 'skGift04Offer', seat: p.seat, cost: c });
+};
+STEPS.skGift04Offer = (state, step) => {
+    const p = state.players[step.seat], c = step.cost;
+    const cand = rowOf(state, p).filter(r => r && (CARDS[r].cost === c || CARDS[r].cost === c + 1));
+    if (!cand.length) { log(state, `${p.name}: подходящей карты в ряду нет`); return; }
+    ask(state, { seat: p.seat, kind: 'cards', from: 'row', ids: cand, min: 1, max: 1, title: 'Дар Дагона', text: 'Возьмите в руку карту из ряда.', op: 'skGift04Take', args: { seat: p.seat }, rowWatch: { seat: p.seat, step: { op: 'skGift04Offer', seat: p.seat, cost: c } } });
 };
 STEPS.skGift04Take = (state, step) => {
     const p = state.players[step.seat];

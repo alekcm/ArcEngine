@@ -17,7 +17,7 @@ import url from 'node:url';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { createGame, apply, options, actingSeat } from './shared/engine/core.mjs';
+import { createGame, apply, options, actingSeats } from './shared/engine/core.mjs';
 import { viewFor } from './shared/view.mjs';
 import { planStateOf, applyPlanStep, replayPlan } from './shared/plan.mjs';
 import { botCommand } from './shared/bots.mjs';
@@ -279,16 +279,18 @@ function scheduleBots() {
     clearTimeout(botTimer);
     const st = room.state;
     if (!st || st.stage === 'over') return;
-    const seat = actingSeat(st);
-    if (seat == null) return;
-    const s = room.seats[seat];
-    if (!s || (!s.bot && !st.players[seat].away)) return;
+    // Turns run in parallel: a human who thinks in one of them must not stop the bots of the others.
+    const seats = actingSeats(st).filter(i => room.seats[i] && (room.seats[i].bot || st.players[i].away));
+    if (!seats.length) return;
     botTimer = setTimeout(() => {
-        const view = viewFor(st, seat);
-        const cmd = botCommand(view, { options: options(st, seat) });
-        if (!cmd) return;
-        const r = runCommand(seat, cmd, `${s.name}: бот`);
-        if (!r.ok) { console.error('bot command rejected', cmd, r.err); return; }
+        const moved = seats.some(seat => {
+            const cmd = botCommand(viewFor(st, seat), { options: options(st, seat) });
+            if (!cmd) return false;
+            const r = runCommand(seat, cmd, `${room.seats[seat].name}: бот`);
+            if (!r.ok) console.error('bot command rejected', cmd, r.err);
+            return r.ok;
+        });
+        if (!moved) return;
         broadcastState();
         scheduleBots();
     }, BOT_DELAY);

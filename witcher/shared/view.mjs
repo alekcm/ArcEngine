@@ -1,6 +1,11 @@
 import { isMage } from './data/rules-data.mjs';
-import { ownBox, phase1Context, promptsOf, foreignPrompt, fightsOf, actingSeats } from './engine/flow.mjs';
+import { allBoxes, ownBox, phase1Context, promptsOf, foreignPrompt, fightsOf, actingSeats } from './engine/flow.mjs';
 import { phase3Blockers } from './engine/turn.mjs';
+/** The unfinished poker game the seat plays, or the finished one of its own open turn. */
+function ownPoker(state, seat) {
+    const tables = allBoxes(state).map(c => c.turn && c.turn.poker).filter(Boolean);
+    return tables.find(k => !k.done && (k.seat === seat || k.vsSeat === seat)) || tables.find(k => k.seat === seat) || null;
+}
 // Per-seat view: hidden information never leaves the server. Hands of other players, draw order,
 // the monster's life pool, face-down track-token locations, other seats' prompts and the RNG are
 // replaced by counts or removed; player deck composition is public.
@@ -10,9 +15,13 @@ export function viewFor(state, seat) {
     const own = ownBox(state, seat);
     const first = phase1Context(state);
     const s = JSON.parse(JSON.stringify(state));
-    delete s.rng; delete s.queue; delete s.seed; delete s.pendingMons; delete s.elixirLook;
+    delete s.rng; delete s.queue; delete s.seed; delete s.pendingMons; delete s.elixirLook; delete s.heldTurn;
     delete s.ctxs;
     s.turn = first && first.turn ? JSON.parse(JSON.stringify(first.turn)) : null;
+    if (s.turn) delete s.turn.poker;
+    // Parallel poker games: a participant sees the own table, not the one touched last.
+    const table = ownPoker(state, seat);
+    if (table) s.poker = JSON.parse(JSON.stringify(table));
     // The fight the seat takes part in: its own context first, then any parked fight it is in — a
     // parked prompt of another context (a bet) must not hide the fight the seat is fighting.
     // Only a place without a turn of its own (a parked prompt, e.g. a bet, sits in its own context)
@@ -22,6 +31,7 @@ export function viewFor(state, seat) {
     // Решает всегда сам игрок: запрос другого места (контролёр в битве) ему не показывается.
     const mine = promptsOf(state).find(x => x.seat === seat);
     s.prompt = mine ? JSON.parse(JSON.stringify(mine.prompt)) : null;
+    if (s.prompt) { delete s.prompt.rowWatch; delete s.prompt.rowSig; }
     // Кто ещё ждёт решения или дерётся — это видно всем (без содержимого решений).
     s.fights = fightsOf(state).map(f => ({ seat: f.fight.seat, vs: f.fight.vs, att: f.fight.att, def: f.fight.def, kind: f.fight.kind, stage: f.fight.stage, loc: f.fight.loc, slot: f.fight.slot })).sort((a, b) => a.seat - b.seat);
     s.active = actingSeats(state);

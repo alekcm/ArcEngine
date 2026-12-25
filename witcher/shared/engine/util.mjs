@@ -62,6 +62,11 @@ export const homeOf = (p) => (p.home != null ? p.home : SCHOOLS[p.school] ? SCHO
  *  only from the normal one. When every player is a mage the mage cards lie in `state.row`. */
 export const rowKey = (state, p) => (state.mrow && isMage(p) ? 'mrow' : 'row');
 export const rowOf = (state, p) => state[rowKey(state, p)];
+/** What a prompt with `rowWatch` depends on: one slot, both rows or the player's own row. */
+export const rowSig = (state, w) => {
+    const row = rowOf(state, state.players[w.seat]);
+    return w.slot != null ? String(row[w.slot]) : JSON.stringify(w.both ? [state.row, state.mrow || null] : row);
+};
 export const rowDeckOf = (state, p) => state[rowKey(state, p) === 'mrow' ? 'mactionDeck' : 'actionDeck'];
 /** Every card of both rows (anyone may REMOVE cards from either row). */
 export const allRowCards = (state) => [...state.row, ...(state.mrow || [])].filter(Boolean);
