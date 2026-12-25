@@ -2495,8 +2495,8 @@ const FSUI = {
         const box = this.el('div', 'fs-tuner fs-icon-tuner');
         box.append(this.el('div', 'fs-eyebrow', 'Иконки юнитов — как стоят перед камерой'));
         box.append(this.el('div', 'fs-tune-shared',
-            'На сцене — та же миниатюра и тот же стартовый разворот, что на портрете; угол камеры в игре чуть выше, чем на иконке. ' +
-            'Настройте разворот, рамку и дистанцию, скачайте файл внизу и пришлите его — портреты пересниму по нему.'));
+            'Миниатюра стоит точно как на портрете — те же разворот, наклон, дистанция и обрезка, а ниже живой кадр иконки. ' +
+            'Настройте позу, скачайте файл внизу и пришлите его — портреты пересниму по нему.'));
         const pickers = this.el('div', 'fs-tune-pickers');
         const selF = this.el('select', 'fs-tune-select');
         for (const f of t.factions || []) {
@@ -2518,14 +2518,18 @@ const FSUI = {
         selU.addEventListener('change', () => t.onUnit && t.onUnit(selU.value));
         pickers.append(selF, selU);
         box.append(pickers);
+        const prevRow = this.el('div', 'fs-icon-current');
+        const live = this.el('img', 'fs-icon-preview');
+        live.src = t.img || '';
+        live.alt = '';
+        prevRow.append(live, this.el('span', 'fs-icon-current-label', 'Кадр иконки сейчас'));
         if (t.img) {
-            const row = this.el('div', 'fs-icon-current');
-            const img = this.el('img', 'fs-icon-thumb');
-            img.src = t.img;
-            img.alt = '';
-            row.append(img, this.el('span', 'fs-icon-current-label', 'Текущий портрет'));
-            box.append(row);
+            const cur = this.el('img', 'fs-icon-thumb');
+            cur.src = t.img;
+            cur.alt = '';
+            prevRow.append(cur, this.el('span', 'fs-icon-current-label', 'Было'));
         }
+        box.append(prevRow);
         const slider = (label, icon, min, max, step, value, fmt, apply) => {
             const row = this.el('label', 'fs-tune-row');
             row.append(this.iconEl(icon, 'fs-tune-ico'));

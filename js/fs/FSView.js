@@ -4308,27 +4308,69 @@ const FSView = {
             yawRad = baseYaw + (stage.humanoid ? 0.42 : 0.5) + eff.baseYaw * Math.PI / 180 + eff.yaw * Math.PI / 180;
             if (stage.resolved === 'auto') stage.resolved = stage.humanoid ? 'portrait' : 'full';
         }
+        stage.scl = (def.type === 'ship' ? 1 : this.ON_WORLD) * 2.1;
+        stage.yawRad = yawRad;
         const posY = topY + (def.type === 'ship' ? 20 : 0);
         this.placeIconMiniature(view, key, factionId, def.type, unitId, { x: cx, y: posY, z: cz }, yawRad);
     },
 
-    /** The portrait camera of the icon stage: front elevation nearest the
-     * portrait's, target and zoom by the stance's framing and distance. */
+    /** The portrait camera of the icon stage: the portrait's own elevation
+     * and azimuth, the target and distance solved from the model's extents
+     * so the stance's framing fills the frame the way the generator's
+     * parallel projection crops it (the game camera is perspective, so the
+     * fit is close rather than exact). The tuner runs the camera free, so
+     * the game's pitch floor does not stand in the way. */
     frameIconStage(view) {
         const st = view && view.iconStage;
         const cam = view && view.app && view.app.camera;
         if (!st || !cam) return;
         const resolved = st.resolved && st.resolved !== 'auto' ? st.resolved : 'full';
-        const zoomBase = { portrait: 2.5, half: 1.8, close: 1.45, full: 1.05 }[resolved] || 1.05;
+        const eff = st.eff || {};
         if (typeof cam.lookAt === 'function') cam.lookAt(st.cx, st.cz);
         cam.azimuth = -Math.PI / 2;
-        cam.pitch = 35 * Math.PI / 180;
-        const zf = (st.eff && st.eff.zoom) || 1;
-        cam.zoomTarget = Math.max(0.5, Math.min(3, zoomBase * zf));
+        const elBase = st.humanoid ? 10 : st.type === 'ship' ? 18 : 22;
+        const elDeg = Math.max(-5, Math.min(60, elBase + (eff.tilt || 0)));
+        cam.pitch = elDeg * Math.PI / 180;
+        const scl = st.scl || 1;
+        let zoom = null;
+        let aimFrac = resolved === 'portrait' ? 0.72 : 0.45;
+        if (st.size) {
+            const s = st.size;
+            const yawRad = st.yawRad || 0;
+            const cw = Math.abs(Math.cos(yawRad)), sw = Math.abs(Math.sin(yawRad));
+            const projW = (s.x * cw + s.z * sw) * scl;
+            const projD = (s.x * sw + s.z * cw) * scl;
+            const sizeY = s.y * scl;
+            const el = cam.pitch;
+            const projH = sizeY * Math.cos(el) + projD * Math.sin(el);
+            let span;
+            if (resolved === 'portrait') {
+                const vh = projH * (projH > 1.5 * projW ? 0.5 : 0.62);
+                span = vh * 1.12;
+                aimFrac = Math.min(0.9, Math.max(0.55, 1 - (vh / Math.max(projH, 1e-6)) / 2));
+            } else if (resolved === 'half') {
+                span = Math.max(projW * 0.55, projH * 1.12);
+            } else if (resolved === 'close') {
+                span = Math.max(projW, projH) * 1.03;
+            } else {
+                span = Math.max(projW, projH) * 1.12;
+            }
+            const clientH = (cam.view && cam.view.world && cam.view.world.canvas && cam.view.world.canvas.clientHeight) || 600;
+            zoom = clientH * (eff.zoom || 1) / Math.max(span, 1e-6);
+        }
+        if (zoom === null || !Number.isFinite(zoom)) {
+            const zoomBase = { portrait: 2.5, half: 1.8, close: 1.45, full: 1.05 }[resolved] || 1.05;
+            zoom = zoomBase * (eff.zoom || 1);
+        }
+        cam.zoomTarget = Math.max(0.12, Math.min(6, zoom));
         cam.zoom = cam.zoomTarget;
-        const sizeY = st.size ? st.size.y * (st.type === 'ship' ? 1 : this.ON_WORLD) * 2.1 : 20;
-        const frac = resolved === 'portrait' ? 0.72 : 0.45;
-        cam.lift = Math.max(0, st.topY + sizeY * frac);
+        const sizeY = st.size ? st.size.y * scl : 20;
+        const hover = st.type === 'ship' ? 20 : 0;
+        const aimY = st.topY + hover + sizeY * aimFrac;
+        let groundH = 0;
+        try { groundH = view.app.location.terrain.heightAt(st.cx, st.cz); } catch (e) { groundH = 0; }
+        cam.lift = Math.max(0, aimY - groundH);
+        if (cam.target) cam.target.h = groundH + cam.lift;
         if (typeof cam._apply === 'function') cam._apply();
     },
 

@@ -566,6 +566,52 @@ class FSGame {
         if (!this.view || this.state || this.testMode !== 'icons') return;
         FSView.buildIconStage(this.app, this.view, this.iconSelKey());
         FSView.frameIconStage(this.view);
+        this.captureIconPreview();
+    }
+
+    /** The tuner owns the camera (portrait elevations sit below the game's
+     * pitch floor): free while the mode stands, restored on the way out. */
+    iconCamFree(on) {
+        const cam = this.app && this.app.camera;
+        if (cam && typeof cam.setFree === 'function' && !!cam.free !== !!on) cam.setFree(on);
+    }
+
+    /** The live portrait crop: after the stage's next render, photograph the
+     * canvas centre square into the panel's preview image. A courtesy only —
+     * any failure leaves the previous frame standing. */
+    captureIconPreview() {
+        if (this._iconGrabPending) return;
+        const grab = () => {
+            this._iconGrabPending = false;
+            try {
+                const view = this.view;
+                const canvas = view && view.app && view.app.location && view.app.location.view
+                    && view.app.location.view.world && view.app.location.view.world.canvas;
+                if (!canvas || !canvas.width || !canvas.height) return;
+                const img = (typeof document !== 'undefined' && document.querySelector)
+                    ? document.querySelector('.fs-icon-preview') : null;
+                if (!img) return;
+                const side = Math.min(canvas.width, canvas.height);
+                const sx = Math.floor((canvas.width - side) / 2), sy = Math.floor((canvas.height - side) / 2);
+                const off = document.createElement('canvas');
+                off.width = 256; off.height = 256;
+                const ctx2d = off.getContext && off.getContext('2d');
+                if (!ctx2d || typeof ctx2d.drawImage !== 'function') return;
+                ctx2d.drawImage(canvas, sx, sy, side, side, 0, 0, 256, 256);
+                img.src = off.toDataURL('image/png');
+            } catch (e) { /* the preview is a courtesy, never a failure */ }
+        };
+        try {
+            const scene = this.view && this.view.scene;
+            this._iconGrabPending = true;
+            if (scene && scene.onAfterRenderObservable && typeof scene.onAfterRenderObservable.addOnce === 'function') {
+                scene.onAfterRenderObservable.addOnce(grab);
+            } else if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(() => requestAnimationFrame(grab));
+            } else {
+                this._iconGrabPending = false;
+            }
+        } catch (e) { this._iconGrabPending = false; }
     }
 
     /** The payload of the lobby icon-tuner panel. */
@@ -644,21 +690,25 @@ class FSGame {
             FSView.clearModelStage(this.view);
             FSView.clearPlanetStage(this.view);
             FSView.clearIconStage(this.view);
+            this.iconCamFree(false);
             return;
         }
         if (this.testMode === 'planets') {
             // buildPlanetStage clears the model tuner stage itself.
             FSView.buildPlanetStage(this.app, this.view);
             this.framePlanetStage();
+            this.iconCamFree(false);
             return;
         }
         if (this.testMode === 'icons') {
             FSView.clearPlanetStage(this.view);
+            this.iconCamFree(true);
             this.applyIconStage();
             return;
         }
         FSView.clearPlanetStage(this.view);
         FSView.clearIconStage(this.view);
+        this.iconCamFree(false);
         FSView.buildModelStage(this.app, this.view, this.tuneFaction());
     }
 
@@ -805,6 +855,7 @@ class FSGame {
         FSView.clearModelStage(this.view);
         FSView.clearPlanetStage(this.view);
         FSView.clearIconStage(this.view);
+        this.iconCamFree(false);
         const setupKey = view.setup ? [view.setup.stage, view.setup.turn, view.setup.currentSystem].join(':') : '';
         this.setupSubmitting = false;
         if (this.setupKey !== setupKey) {

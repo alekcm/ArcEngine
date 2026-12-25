@@ -6680,6 +6680,7 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
             const exp = FS_VIEW.iconTuneExport();
             const entry = exp.units['имперская-гвардия/танки-леман-русс'];
             if (!entry || entry.yaw !== 180 || entry.framing !== 'full' || entry.zoom !== 1.4) return 'экспорт не содержит правку: ' + JSON.stringify(exp);
+            if (!root.querySelector('.fs-icon-preview')) return 'в панели нет живого превью иконки';
             if (!root.querySelector('.fs-icon-json')) return 'в панели нет поля JSON';
             game.iconInfo().onReset('имперская-гвардия/танки-леман-русс');
             if (FS_VIEW.iconTuneExport().units['имперская-гвардия/танки-леман-русс']) return 'сброс не убрал правку';
