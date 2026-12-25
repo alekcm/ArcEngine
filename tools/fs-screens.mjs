@@ -6705,7 +6705,7 @@ screen('planet-stage-1', 'режим «Все планеты»: сцена вы�
     });
 });
 
-screen('space-ground-1', 'космос игры — небо повторяется 3x3 по карте и бесшовно продолжается за край', () => {
+screen('space-ground-1', 'космос игры — один кусок неба на всю карту, бесшовно продолжается за край, без повторяющихся мотивов внутри куска', () => {
     return boardScene(({ B, scene }) => {
         const painter = () => {
             const store = { globalAlpha: 1, globalCompositeOperation: 'source-over' };
@@ -6734,8 +6734,8 @@ screen('space-ground-1', 'космос игры — небо повторяет�
         const img = terrain.img;
         if (!img) return 'небо не передано земле как её текстура';
         if (img.width !== 2048 || img.height !== 2048) return 'небо не размером с мир: ' + img.width + 'x' + img.height;
-        if (fakeTexture.uScale !== 3 || fakeTexture.vScale !== 3 || fakeTexture.uOffset !== 0 || fakeTexture.vOffset !== 0) {
-            return 'небо не повторяется 3x3 по карте: масштаб ' + fakeTexture.uScale + ', сдвиг ' + fakeTexture.uOffset;
+        if (fakeTexture.uScale !== 1 || fakeTexture.vScale !== 1 || fakeTexture.uOffset !== 0 || fakeTexture.vOffset !== 0) {
+            return 'небо не одним куском на всю карту: масштаб ' + fakeTexture.uScale + ', сдвиг ' + fakeTexture.uOffset;
         }
         if (fakeTexture.wrapU !== B.Texture.WRAP_ADDRESSMODE || fakeTexture.wrapV !== B.Texture.WRAP_ADDRESSMODE) {
             return 'небо не продолжается за краем тайла: на границах видны склейки';

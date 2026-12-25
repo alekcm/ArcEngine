@@ -877,10 +877,9 @@ const FSView = {
         // visibly when the sky tiles 3x3, so the painting stays a
         // structureless random field at every scale.
         const nebulaColors = ['26,76,127', '71,30,105', '16,108,120', '114,49,52', '38,64,120', '70,52,110'];
-        for (let i = 0; i < 16; i++) {
-            const big = i < 5;
-            nebula(rand() * SIZE, rand() * SIZE, big ? 620 + rand() * 280 : 300 + rand() * 380,
-                nebulaColors[i % nebulaColors.length], big ? .06 + rand() * .04 : .09 + rand() * .08);
+        for (let i = 0; i < 7; i++) {
+            nebula(rand() * SIZE, rand() * SIZE, 640 + rand() * 310,
+                nebulaColors[i % nebulaColors.length], .05 + rand() * .05);
         }
         // The star dust of the whole sky at once. Density matches the old
         // small tile (about one star per 460 square texels) so the sky does
@@ -909,14 +908,15 @@ const FSView = {
             terrain.material.diffuseColor = new BABYLON.Color3(.88, .93, 1);
             terrain.outerMaterial.diffuseColor = new BABYLON.Color3(.88, .93, 1);
             terrain.outerMaterial.emissiveColor = new BABYLON.Color3(0, 0, 0);
-            // The sky repeats 3x3 over the map at a size where the repeat
-            // period is wider than a screenful of board. The painting is
+            // One piece of sky covers the whole map (period = the map), and
+            // wraps past the edge onto the outer ring. The painting is
             // wrap-safe (every feature is also drawn shifted by one canvas
-            // size), so tile borders continue the same stars and nebulae
-            // instead of cutting them — no splice lines anywhere.
+            // size), so borders continue the same stars and glows instead
+            // of cutting them — no splice lines anywhere, and no motif
+            // repeats inside the piece more than the piece itself does.
             const tex = terrain.texture;
             if (tex) {
-                tex.uScale = 3; tex.vScale = 3;
+                tex.uScale = 1; tex.vScale = 1;
                 tex.uOffset = 0; tex.vOffset = 0;
                 tex.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
                 tex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
