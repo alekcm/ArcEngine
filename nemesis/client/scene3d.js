@@ -4785,6 +4785,8 @@ export class Scene3D {
         // System borrows the Redux Containment rig.
         if (tile === 'decon') return 'shower';
         if (tile === 'doorLock') return 'containment';
+        if (tile === 'slimeRoom') return 'contaminated';
+        if (tile === 'originalServer') return 'server';
         return tile;
     }
 
