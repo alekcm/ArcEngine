@@ -1,11 +1,11 @@
 // Relief of the board (client/relief-height.mjs): the height field read from the painting.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { heightField, sample, inpaint, isForest, riverMask, limitSlope, rockDetail, classify, ridgeField, seaMask, SEA_LEVEL, waterWeight } from '../client/relief-height.mjs';
+import { heightField, sample, inpaint, isForest, riverMask, limitSlope, rockDetail, classify, ridgeField, seaMask, SEA_LEVEL, waterWeight, PLAIN, boardFloor, dug } from '../client/relief-height.mjs';
 import { PLATES, MEDALLIONS, levelPlates, onPlate } from '../client/plates.mjs';
 import { axisSamples } from '../client/relief-grid.mjs';
 
-const W = 240, H = 160, BASE = 0.045;
+const W = 240, H = 160, BASE = PLAIN;
 
 test('integrated-GPU relief LOD retains exact shared-edge sample positions', () => {
     const a = axisSamples(1950, 952, 6).map(x => 1950 + x).filter(x => x >= 1950 && x <= 2901);
@@ -32,7 +32,7 @@ test('рельеф: горы поднимаются, равнина — чуть
     const at = (x, y) => sample(f, W, H, x, y);
     assert.ok(at(50, 30) > BASE + 0.08, `massif ${at(50, 30)}`);
     assert.ok(Math.abs(at(200, 80) - BASE) < 0.035, `the plain is near the base: ${at(200, 80)}`);
-    assert.ok(at(153, 80) < at(200, 80) - 0.015, `the river is a bed, not a ridge: ${at(153, 80)} vs ${at(200, 80)}`);
+    assert.ok(at(153, 80) < at(200, 80) - 0.005, `the river is a bed, not a ridge: ${at(153, 80)} vs ${at(200, 80)}`);
     assert.ok(Math.abs(at(55, 75) - BASE) < 0.008, `the plate is level: ${at(55, 75)}`);
     assert.ok(at(0, 30) < 0.003 && at(50, 0) < 0.003, 'the region border meets the flat board');
     assert.ok(f.every(v => v >= 0 && v <= 0.36));
@@ -49,7 +49,7 @@ test('рельеф: ровные зоны у локаций, терраса по
     const f = heightField(painting(), W, H, { edge: 30, flat: [{ x: 60, y: 30, rx: 12, ry: 12 }], plateau: [{ x: 90, y: 120, r: 10, h: 0.2 }], carve: [{ x: 200, y: 120, len: 20, width: 6, angle: Math.PI / 2 }] });
     assert.ok(Math.abs(sample(f, W, H, 60, 30) - BASE) < 0.005, 'flat zone at the base');
     assert.ok(Math.abs(sample(f, W, H, 90, 120) - 0.2) < 0.012, 'the terrace has its height');
-    assert.ok(sample(f, W, H, 200, 120) < sample(f, W, H, 215, 120) - 0.015, 'a bed is carved under the bridge');
+    assert.ok(sample(f, W, H, 200, 120) < sample(f, W, H, 215, 120) - 0.005, 'a bed is carved under the bridge');
     const g = new Float32Array(100); g[55] = 1;
     limitSlope(g, 10, 10, 0.1);
     assert.ok(Math.abs(g[55] - 0.1) < 1e-6, 'a lone spike is cut down to a neighbour plus one step of slope');
@@ -78,7 +78,7 @@ test('рельеф: терраса замка ровная по всему ос�
         const v = sample(f, W, H, pl.x + Math.cos(a) * (pl.r + 6), pl.y + Math.sin(a) * (pl.r + 6));
         assert.ok(v > 0.13 - 6 * 0.0066, `spur at angle ${a.toFixed(1)}: ${v}`);
     }
-    assert.ok(Math.abs(sample(f, W, H, 172, 120) - 0.045) < 0.004, 'the banner stays level');
+    assert.ok(Math.abs(sample(f, W, H, 172, 120) - PLAIN) < 0.004, 'the banner stays level');
 });
 
 test('рельеф: текстура скалы бесшовная, средняя яркость 128, с контрастом', () => {
@@ -129,7 +129,7 @@ test('рельеф: две соседние области с полем на з
     for (let y = 40; y < H - 40; y++) worst = Math.max(worst, Math.abs(L[y * lw + S] - R[y * rw + S - rx0]));
     assert.ok(worst < 0.02, `seam mismatch ${worst}`);
     // and no falloff toward the shared side: the massif edge of the left half stays up near x = 110
-    assert.ok(sample(L, lw, H, S, 30) > 0.03, `no drop at the shared side: ${sample(L, lw, H, S, 30)}`);
+    assert.ok(sample(L, lw, H, S, 30) > 0.008, `no drop at the shared side: ${sample(L, lw, H, S, 30)}`);
 });
 
 
@@ -277,9 +277,30 @@ test('the painted water stays dead level on the board and the hand sculpt keeps 
         for (const p of relief.parts) assert.equal(relief.vertexHeight(p, lx, ly), SEA_LEVEL, 'no sculpt on the water');
     }
     for (const [x, y] of [[0, 0], [2, 5], [5, 11], [6, 5], [11, 11]]) assert.equal(relief.heightPx(x, y), SEA_LEVEL, 'water queries see the board level');
-    // the same stroke on dry land still shapes the ground
+    // the same stroke on dry land still shapes the ground, but never under the printed board
     const dry = { ...part(0), sea: new Uint8Array(6 * 12) };
-    assert.ok(Math.abs(relief.vertexHeight(dry, 0, 0) - (SEA_LEVEL - 0.5)) < 1e-6, 'on land the sculpt digs as before');
+    assert.equal(relief.vertexHeight(dry, 0, 0), SEA_LEVEL, 'a dug-down patch stops on the board');
+    const up = Object.assign(Object.create(Relief.prototype), relief, { sculptEdits: new Map([[0, 0.5]]) });
+    assert.ok(Math.abs(up.vertexHeight(dry, 0, 0) - 0.5) < 1e-6, 'on land the sculpt still raises the ground');
+});
+
+test('a hand stroke cannot eat the whole ground under it, so no dig leaves a flat patch on the board', () => {
+    // raising is free
+    assert.ok(Math.abs(dug(0.05, 0.2) - 0.25) < 1e-9);
+    // a dig that fits in the hill is applied as it was painted
+    assert.ok(Math.abs(dug(0.3, -0.05) - 0.25) < 1e-9);
+    // a dig deeper than the ground stops at half of it — the shape stays, the level does not spread
+    assert.ok(Math.abs(dug(0.3, -0.9) - 0.15) < 1e-9);
+    assert.ok(Math.abs(dug(0.3, -0.3) - 0.15) < 1e-9);
+    // the scraped "sink the sea to the board" strokes of the shipped layer: a plain dug to nothing
+    // now dips to half a plain instead of landing flat on the board with a rim round it
+    const sunk = dug(PLAIN, -0.4);
+    assert.ok(sunk > 0.004 && sunk < PLAIN, `a sunk plain keeps a shape: ${sunk}`);
+    // and it is continuous where the cap starts, so the cap leaves no crease of its own
+    const a = dug(0.3, -0.1499), c = dug(0.3, -0.1501);
+    assert.ok(Math.abs(a - c) < 1e-3, `no step at the cap: ${a} vs ${c}`);
+    // dug ground is still above the board and boardFloor has nothing left to flatten
+    assert.ok(boardFloor(dug(0.002, -1)) < 0.001, 'a hair of a hill still eases onto the board');
 });
 
 test('manual height layer survives an export and import, and nothing is stored in the browser', async () => {
@@ -312,7 +333,7 @@ test('authored regional relief overrides reach the height field in crop-local co
     assert.deepEqual(southEast.calm[0], { x: 659, y: 321, rx: 200, ry: 55, angle: 0.65, k: 0.85 });
 
     const skellige = regionHeightOverrides(REGIONS.find(r => r.id === 'skellige'), 150, 1520);
-    assert.equal(skellige.landLift, 0.045);
+    assert.equal(skellige.landLift, 0.02);
     assert.deepEqual(skellige.boost[1], { x: 550, y: 1370, rx: 85, ry: 110, angle: 0, k: 0.85 });
     assert.ok(skellige.boost.every(z => z.x < 720 && z.y < 1460), 'Skellige boost zones are local to the island crop');
 });

@@ -3,8 +3,11 @@
 // height field or the hand sculpt says, and no castle plinth may spread over them.
 // Image pixels of continent.jpg (4096 × 3370).
 
-/** Plain land, and the flat board itself (plates that lie mostly on water). */
-const LAND = 0.045, SEA = 0;
+import { PLAIN } from './relief-height.mjs';
+
+/** Plain land (the plain's height above the board, see PLAIN), and the flat board itself
+ *  (plates that lie mostly on water). */
+const LAND = PLAIN, SEA = 0;
 /** Width of the slope from a level plate back to the surrounding terrain. */
 const FADE = 30;
 
