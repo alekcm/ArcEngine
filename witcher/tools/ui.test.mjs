@@ -114,3 +114,10 @@ test('ui: жетоны и подсветка не уходят под карту
     assert.match(board, /surfaceY\(x, z\) \{ return this\.relief \? Math\.max\(0, this\.relief\.heightAt\(x, z\)\) : 0; \}/);
     assert.match(board, /node\.position\.y = this\.surfaceY\(/);
 });
+
+test('ui: кнопки обучающей миссии в лобби нет — игра выходит в релиз постепенно', () => {
+    const lobby = read('lobby.js');
+    assert.match(lobby, /const TUTORIAL_IN_LOBBY = false;/, 'переключатель выключен');
+    assert.match(lobby, /\$\{isHost && solo && TUTORIAL_IN_LOBBY \? btn\(\{ id: 'lTutorial'/, 'кнопка показывается только при включённом переключателе');
+    assert.match(lobby, /id: 'lStart', label: 'Начать партию'/, 'запуск обычной партии на месте');
+});

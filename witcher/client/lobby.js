@@ -13,6 +13,11 @@ import { Preview } from './board.js';
 import { schoolInfoHtml } from './character-info.js';
 
 let preview = null;
+/**
+ * Обучающая миссия готова, но до вывода игры в релиз её кнопки в лобби нет: игра выходит
+ * постепенно, и первым делом игроку показывается обычная партия. Включить обратно — поставить true.
+ */
+const TUTORIAL_IN_LOBBY = false;
 const SCHOOL_NEEDS = { ciri: '«Цири и доп. события»', 'trail:manticore': '«По следу монстра» → Школа Мантикоры', mages: '«Чародеи»' };
 const EXPANSIONS = [
     ['legendary', 'Легендарная охота', 'вместо гонки за трофеями — общий враг: легендарный монстр бродит по Континенту и оставляет руины; кто победит его, тот и выиграл (8 монстров, включая Кейрана)'],
@@ -85,7 +90,7 @@ export function renderLobby() {
             }).join('')}
             <div style="margin-top:4px">«По следу монстра», «Цири и доп. события», «Чародеи» и «Скеллиге» всегда включены.</div></div>
             ${isHost && L.saves && L.saves.length ? `<h3>Сохранённые партии</h3><div class="saves">${L.saves.slice(0, 16).map(n => btn({ label: esc(n), small: true, data: `data-load="${esc(n)}"`, icon: icon('save') })).join('')}</div>` : ''}
-            <div class="lobby-actions">${isHost ? btn({ id: 'lStart', label: 'Начать партию', primary: true, key: 'Enter' }) : '<span style="color:var(--dim)">Ждём, пока хозяин начнёт партию…</span>'}${isHost && solo ? btn({ id: 'lTutorial', label: 'Обучающая миссия', icon: icon('book'), small: true }) : ''}</div>
+            <div class="lobby-actions">${isHost ? btn({ id: 'lStart', label: 'Начать партию', primary: true, key: 'Enter' }) : '<span style="color:var(--dim)">Ждём, пока хозяин начнёт партию…</span>'}${isHost && solo && TUTORIAL_IN_LOBBY ? btn({ id: 'lTutorial', label: 'Обучающая миссия', icon: icon('book'), small: true }) : ''}</div>
             <div class="lan">Друзья в той же сети подключаются по адресу: ${(L.addresses || []).map(a => `<code>http://${a}:${L.port}/</code>`).join(' ') || '<code>' + location.host + '</code>'}</div>
         </div></div></div>`;
     el.querySelector('.lobby-box').scrollTop = scrollTop;
