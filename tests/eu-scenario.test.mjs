@@ -45,6 +45,20 @@ test('сценарии: data/scenarios.json несёт S2-01 с 6 держава
     ]);
 });
 
+test('S2-05: затенена вся полоса Руси до Волги и три северных моря (схема с. 10–11)', () => {
+    const P = page();
+    const s = P.All.scenarios.scenarios.find(s => s.id === 'S2-05');
+    assert.ok(s, 'S2-05 должен быть прочитан');
+    // The scheme shades the whole Russian band, not only the Ruthenian strip.
+    for (const area of ['KARELIA', 'POMORYE', 'NOVGOROD', 'VOLOGDA', 'MOSCOW & RYAZAN', 'CENTRAL RUSSIA', 'PERM', 'KAZAN', 'SARATOV'])
+        assert.ok(s.offLimitsAreas.includes(area), area);
+    // Measured from the scheme: exactly these three seas are shaded — NORTH SEA,
+    // DOGGERBANK and SKAGERRAK stay open (on this page they are lighter than on S2-03).
+    assert.deepEqual(JSON.parse(JSON.stringify(s.offLimitsSeas || [])), ['NORWEGIAN SEA', 'BALTIC SEA', 'GULF OF BOTHNIA']);
+    // The Caucasus–Crimea edge strip stays outside the closure list (S2-03/S2-04 convention).
+    for (const area of ['CRIMEA', 'CAUCASUS', 'TRANSCAUCASIA', 'IRAQ']) assert.ok(!s.offLimitsAreas.includes(area), area);
+});
+
 test('edition сценария: читается из основного раздела Boards, а не из варианта', () => {
     const P = page();
     const scenarios = P.All.scenarios.scenarios;

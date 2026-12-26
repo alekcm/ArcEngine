@@ -36,7 +36,7 @@ Use the 1444 setup side of all the map boards. The shaded areas in the image on 
 
 **Восточная граница на схеме 1444:** `EU4/Карты/S2-05.PNG` (1690 × 1024); PDF, физическая страница 6, печатные 10–11.
 
-- **Вне игры:** FINLAND, OSTROBOTHNIA, ESTONIA & LIVONIA, LITHUANIA, WHITE RUTHENIA, **RED RUTHENIA**, WESTERN UKRAINE, EASTERN UKRAINE; вставка Northern & Central Asia.
+- **Вне игры:** FINLAND, OSTROBOTHNIA, ESTONIA & LIVONIA, LITHUANIA, WHITE RUTHENIA, **RED RUTHENIA**, WESTERN UKRAINE, EASTERN UKRAINE; северная полоса Руси до Волги — KARELIA, POMORYE, NOVGOROD, VOLOGDA, **MOSCOW & RYAZAN**, CENTRAL RUSSIA, PERM, KAZAN, SARATOV; вставка Northern & Central Asia. Моря: **NORWEGIAN SEA, BALTIC SEA, GULF OF BOTHNIA** (замер по тени схемы; NORTH SEA, DOGGERBANK и SKAGERRAK остаются открытыми — на этой схеме они светлее, чем у S2-03). Кавказско-крымская полоса (CRIMEA, CIRCASSIA, CAUCASUS, TRANSCAUCASIA, KURDISTAN, IRAQ) под тенью края карты у вставки, но по конвенции S2-03/S2-04 остаётся вне списка закрытий.
 - **В игре:** PRUSSIA, MAZOVIA & MALOPOLSKA; также **ROYAL HUNGARY, HUNGARIAN PLAIN и TRANSYLVANIA**, в отличие от базового S2-03.
 
 RED RUTHENIA находится под тенью, а не в открытой польской полосе.

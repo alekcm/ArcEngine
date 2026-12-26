@@ -136443,9 +136443,22 @@ const EU_DATA = {
             "TYUMEN",
             "URAL",
             "VOLGA",
-            "WEST SIBERIA"
+            "WEST SIBERIA",
+            "KARELIA",
+            "NOVGOROD",
+            "POMORYE",
+            "VOLOGDA",
+            "PERM",
+            "MOSCOW & RYAZAN",
+            "CENTRAL RUSSIA",
+            "KAZAN",
+            "SARATOV"
           ],
-          "offLimitsSeas": [],
+          "offLimitsSeas": [
+            "NORWEGIAN SEA",
+            "BALTIC SEA",
+            "GULF OF BOTHNIA"
+          ],
           "rules": {
             "normalEndTriggers": false,
             "realmNames": {
