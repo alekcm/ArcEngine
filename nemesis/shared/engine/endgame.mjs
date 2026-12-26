@@ -116,14 +116,82 @@ function finalParasiteText(state, p) {
 function askFinalNotice(state, p, then, title = 'Финальная проверка выживания') {
     ask(state, { kind: 'finalNotice', player: p.id, title, text: finalParasiteText(state, p) + '\nИгроки за столом: дождитесь, пока ' + p.name + ' начнёт проверку.' }, then);
 }
-function beginPublicDraw(state, p, count, then, title, resolveOp = 'game.finalDrawResolved', resolveData = {}) {
+function contamCardsOf(p) { return [...p.hand, ...p.deck, ...p.discard].filter(isContam); }
+
+// The public contamination scan that opens the printed endgame (Original p. 11 step A; Redux
+// 23.3 phase 1; Carnomorphs §10 step 1): every contamination card in hand+deck+discard is turned
+// over one by one in front of the whole table. `mode` says what an infected card grants:
+// a Larva (base game), a spore (chytrids) or a Mutation card (carnomorphs). Players who already
+// carry the parasite/mutation skip the scan entirely — their caller checks that before staging.
+function beginPublicScan(state, p, mode, then, title = 'Проверка заражения') {
+    const pile = shuffle(state, contamCardsOf(p));
+    state.finalScan = { player: p.id, mode, pile, revealed: [], then };
+    ask(state, { kind: 'finalScan', player: p.id, title, count: pile.length,
+        text: 'Карты заражения переворачиваются по одной перед всем столом.' },
+        { op: 'game.finalScanOne', player: p.id });
+}
+OPS['game.finalScanOne'] = (state, step) => {
+    const sc = state.finalScan, p = sc && state.players[sc.player];
+    if (!sc || !p) { next(state, step.then); return; }
+    const card = sc.pile.shift();
+    if (card !== undefined) sc.revealed.push(card);
+    if (sc.pile.length) {
+        ask(state, { kind: 'finalScan', player: p.id, title: 'Проверка заражения · ' + sc.revealed.length + ' из ' + (sc.revealed.length + sc.pile.length),
+            count: sc.revealed.length + sc.pile.length, text: 'Следующую карту заражения переворачивает ' + p.name + '.' },
+            { op: 'game.finalScanOne', player: p.id });
+        return;
+    }
+    sc.found = sc.revealed.filter(c => isInfected(state, c)).length;
+    ask(state, { kind: 'finalScanResult', player: p.id, title: 'Проверка заражения завершена',
+        text: 'Заражённых карт: ' + sc.found + ' из ' + sc.revealed.length + '.', count: sc.revealed.length, found: sc.found },
+        { op: 'game.finalScanDone', player: p.id, then: sc.then });
+};
+OPS['game.finalScanDone'] = (state, step) => {
+    const sc = state.finalScan, p = sc && state.players[sc.player];
+    delete state.finalScan;
+    if (!sc || !p) { next(state, step.then); return; }
+    const total = sc.revealed.length, found = sc.found || 0;
+    if (sc.mode === 'carnomorph') {
+        if (!found) {
+            log(state, pname(p) + ': проверка заражения мутации — заражённых карт нет (' + total + '), карты мутации не будет.', 'good');
+            next(state, step.then); return;
+        }
+        log(state, '☣ ' + pname(p) + ': проверка заражения мутации — заражённых карт ' + found + ' из ' + total + '. Выдаётся карта мутации.', 'bad');
+        carnomorphGrantMutation(state, p, step.then);
+        return;
+    }
+    if (!found) {
+        log(state, pname(p) + ': проверка заражения — заражённых карт нет (' + total + ' карт).', 'good');
+    } else if (state.enemySet === 'chytrids') {
+        p.chySpore = true;
+        log(state, '☣ ' + pname(p) + ': проверка заражения — заражённых карт ' + found + ' из ' + total + ': поставлена спора хитрида.', 'bad');
+    } else {
+        p.larva = true;
+        log(state, '☣ ' + pname(p) + ': проверка заражения — заражённых карт ' + found + ' из ' + total + ': поставлена личинка.', 'bad');
+    }
+    next(state, step.then);
+};
+
+// Silent (non-table) scan with the same outcome: is any contamination card infected?
+function scanFindsInfected(state, p) {
+    const cards = contamCardsOf(p);
+    return { total: cards.length, found: cards.filter(c => isInfected(state, c)).length };
+}
+
+function beginPublicDraw(state, p, count, then, title, resolveOp = 'game.finalDrawResolved', resolveData = {}, sealMode = null) {
     const all = shuffle(state, [...p.hand.splice(0), ...p.deck.splice(0), ...p.discard.splice(0)]);
     const selected = all.splice(0, count);
     // Keep precisely the shuffled selection, but make every normal card precede contamination.
     // This is intentionally an open-table theatrical convenience, not an extra information leak.
     selected.sort((a, b) => Number(isContam(a)) - Number(isContam(b)));
     p.deck = all;
-    state.finalDraw = { player: p.id, count: selected.length, drawPile: selected, revealed: [], resolveOp, resolveData };
+    // `sealMode` marks when the outcome can no longer change: 'firstContam' (base/chytrids/
+    // voidseeders — one contamination card among the drawn set is lethal) or 'markers'
+    // (carnomorphs — lethal once earlier mutation points plus drawn contamination reach 4).
+    // From that card on, the rest of the pile is turned over automatically instead of asking
+    // the player to keep drawing into a settled death.
+    state.finalDraw = { player: p.id, count: selected.length, drawPile: selected, revealed: [], resolveOp, resolveData,
+        sealMode, sealMarkers: sealMode === 'markers' ? (p.mutationMarkers || 0) : 0, autoRevealed: false };
     if (!selected.length) { delete state.finalDraw; next(state, then); return; }
         ask(state, { kind: 'finalDraw', player: p.id, title, text: 'Вытяните и покажите карты по одной. Все остальные наблюдают.', count: selected.length },
         { op: 'game.finalDrawOne', player: p.id, then, resolveOp });
@@ -135,13 +203,25 @@ OPS['game.finalDrawOne'] = (state, step) => {
     if (card !== undefined) {
         p.hand.push(card); d.revealed.push(card);
     }
+    // Once the outcome is sealed (a lethal contamination card is face up), turn the rest of the
+    // pile over at once: nothing the remaining cards show can change the result.
+    const contamSeen = d.revealed.filter(isContam).length;
+    const sealed = d.sealMode === 'firstContam' ? contamSeen > 0
+        : d.sealMode === 'markers' ? (d.sealMarkers || 0) + contamSeen >= 4 : false;
+    if (sealed && d.drawPile.length) {
+        while (d.drawPile.length) {
+            const rest = d.drawPile.shift();
+            p.hand.push(rest); d.revealed.push(rest);
+        }
+        d.autoRevealed = true;
+    }
     if (d.drawPile.length) {
         ask(state, { kind: 'finalDraw', player: p.id, title: 'Финальная проверка · ' + d.revealed.length + ' из ' + d.count,
             text: 'Следующую карту тянет ' + p.name + '.', count: d.count }, { op: 'game.finalDrawOne', player: p.id, then: step.then, resolveOp: d.resolveOp });
         return;
     }
     d.complete = true;
-    ask(state, { kind: 'finalReveal', player: p.id, title: 'Все карты открыты',
+    ask(state, { kind: 'finalReveal', player: p.id, title: 'Все карты открыты', autoRevealed: !!d.autoRevealed,
         text: 'Теперь проверьте результат. Все карты остаются открыты перед итоговым разрешением.', count: d.count },
         { op: 'game.finalDrawFinish', player: p.id, then: step.then, resolveOp: d.resolveOp });
 };
@@ -157,24 +237,52 @@ OPS['game.finalDrawResolved'] = (state, step) => {
     // Eclosion may queue an attack; keep it ahead of the next survivor's check.
     state.queue.push(step.then);
 };
+const baseHasParasite = (state, p) => !!p.larva || (state.enemySet === 'chytrids' && !!p.chySpore);
+// Printed two-phase ending (Redux 23.3; Original p. 11 step 3): phase 'scan' walks every survivor
+// without a larva/spore through the public contamination scan — an infected card places the
+// larva/spore — and only then does phase 'draw' announce the eclosion draw to everyone who now
+// carries one. Players who already had a larva skip the scan straight to the draw.
 OPS['game.finalBase'] = (state, step) => {
+    const phase = step.phase || 'scan';
     const p = state.players[step.index];
-    if (!p) { next(state, { op: 'game.end', finalized: true, destination: step.destination, reasons: step.reasons }); return; }
-    const after = { op: 'game.finalBase', index: step.index + 1, destination: step.destination, reasons: step.reasons };
+    if (!p) {
+        if (phase === 'scan') { next(state, { op: 'game.finalBase', phase: 'draw', index: 0, destination: step.destination, reasons: step.reasons }); return; }
+        next(state, { op: 'game.end', finalized: true, destination: step.destination, reasons: step.reasons }); return;
+    }
+    const after = { op: 'game.finalBase', phase, index: step.index + 1, destination: step.destination, reasons: step.reasons };
     if (p.status === 'dead') { next(state, after); return; }
-    const contaminants = [...p.hand, ...p.deck, ...p.discard].filter(isContam);
-    const infected = p.larva || (state.enemySet === 'chytrids' && p.chySpore) || contaminants.some(c => isInfected(state, c));
-    askFinalNotice(state, p, { op: 'game.finalBaseResolve', player: p.id, infected, after });
+    if (phase === 'scan') {
+        if (baseHasParasite(state, p)) {
+            log(state, pname(p) + ': ' + (state.enemySet === 'chytrids' ? 'спора уже есть' : 'личинка уже есть') + ' — шаг сканирования пропущен.', 'minor');
+            next(state, after); return;
+        }
+        const contaminants = contamCardsOf(p);
+        if (!contaminants.length) {
+            log(state, pname(p) + ': карт заражения нет — проверка чиста.', 'good');
+            next(state, after); return;
+        }
+        if (state.ui && state.ui.finalDraw) { beginPublicScan(state, p, 'base', after); return; }
+        const { total, found } = scanFindsInfected(state, p);
+        if (found) {
+            if (state.enemySet === 'chytrids') p.chySpore = true; else p.larva = true;
+            log(state, '☣ ' + pname(p) + ': проверка заражения — заражённых карт ' + found + ' из ' + total + ': поставлена ' + (state.enemySet === 'chytrids' ? 'спора хитрида' : 'личинка') + '.', 'bad');
+        } else {
+            log(state, pname(p) + ': проверка заражения — заражённых карт нет (' + total + ' карт).', 'good');
+        }
+        next(state, after); return;
+    }
+    // Phase 'draw': the eclosion announcement now only reaches carriers of larva/spore.
+    askFinalNotice(state, p, { op: 'game.finalBaseResolve', player: p.id, after });
 };
 OPS['game.finalBaseResolve'] = (state, step) => {
     const p = state.players[step.player];
-    if (!step.infected) {
+    if (!baseHasParasite(state, p)) {
         log(state, pname(p) + ': финальная проверка пройдена — заражения нет.', 'good');
         next(state, step.after); return;
     }
     if (!isOriginal(state)) gainContamination(state, p, 1);
     const n = state.enemySet === 'chytrids' && (state.chyWeaknesses || []).includes('parasitism') ? 3 : 4;
-    beginPublicDraw(state, p, n, { op: 'game.finalBaseResolveAfterDraw', player: p.id, after: step.after }, 'Финальная процедура вылупления');
+    beginPublicDraw(state, p, n, { op: 'game.finalBaseResolveAfterDraw', player: p.id, after: step.after }, 'Финальная процедура вылупления', 'game.finalDrawResolved', {}, 'firstContam');
 };
 OPS['game.finalBaseResolveAfterDraw'] = (state, step) => {
     const p = state.players[step.player];
@@ -200,7 +308,7 @@ OPS['game.voidFinal'] = (state, step) => {
     if (p.madness === 5) {
         const count = (state.voidWeaknesses || []).includes('mentalResilience') ? 3 : 4;
         if (state.ui && state.ui.finalDraw) {
-            beginPublicDraw(state, p, count, after, 'Финальная проверка безумия', 'game.voidDrawResolved');
+            beginPublicDraw(state, p, count, after, 'Финальная проверка безумия', 'game.voidDrawResolved', {}, 'firstContam');
             return;
         }
         p.deck = shuffle(state, [...p.hand.splice(0), ...p.deck.splice(0), ...p.discard.splice(0)]);
@@ -223,33 +331,50 @@ OPS['game.voidDrawResolved'] = (state, step) => {
     next(state, step.then);
 };
 
-// Expansion final check: when a survivor lacks a mutation card, scan all their infection
-// cards first. The ordinary two-card selection is secret even in a saved end-game prompt.
-OPS['game.carnomorphFinal'] = (state, step) => {
-    const p = state.players[step.index];
-    if (!p) { next(state, { op: 'game.end' }); return; }
-    const after = { op: 'game.carnomorphFinal', index: step.index + 1 };
-    if (p.status === 'dead') { next(state, after); return; }
-    if (state.ui && state.ui.finalDraw && !step.announced) {
-        askFinalNotice(state, p, { op: 'game.carnomorphFinal', index: step.index, announced: true }, 'Финальная проверка · Карноморфы');
-        return;
+// Expansion final check, printed §10 in two global phases: step 1 walks every survivor without a
+// Mutation card through the public contamination scan (an infected card grants a Mutation card
+// instead of a Larva); step 2 then draws for everyone who holds a Mutation card by then.
+// The ordinary two-card selection is secret even in a saved end-game prompt.
+function carnomorphGrantMutation(state, p, after) {
+    const offered = state.mutationDeck.splice(0, 2);
+    if (!offered.length) { log(state, 'Финальная проверка: колода мутаций пуста.', 'minor'); next(state, after); return; }
+    if (offered.length === 1) {
+        p.mutationCard = offered[0]; p.mutationRedux = isReduxCarnomorphs(state);
+        p.mutationRevealed = p.mutationRedux;   // Redux: «Reveal the chosen card immediately»
+        next(state, after); return;
     }
-    if (!p.mutationCard) {
-        const cards = [...p.hand, ...p.deck, ...p.discard].filter(isContam);
-        if (!cards.some(c => isInfected(state, c))) {
-            log(state, pname(p) + ': финальная проверка мутации — заражённых карт нет.', 'good');
+    ask(state, { kind: 'choice', secret: true, player: p.id, title: 'Финальная проверка: выберите карту мутации', options: mutationOptions(offered, state) },
+        { op: 'game.carnomorphPick', player: p.id, offered, then: after });
+}
+OPS['game.carnomorphFinal'] = (state, step) => {
+    const phase = step.phase || 'scan';
+    const p = state.players[step.index];
+    if (!p) {
+        if (phase === 'scan') { next(state, { op: 'game.carnomorphFinal', phase: 'draw', index: 0 }); return; }
+        next(state, { op: 'game.end' }); return;
+    }
+    const after = { op: 'game.carnomorphFinal', phase, index: step.index + 1 };
+    if (p.status === 'dead') { next(state, after); return; }
+    if (phase === 'scan') {
+        if (p.mutationCard) { next(state, after); return; }
+        const cards = contamCardsOf(p);
+        if (!cards.length) {
+            log(state, pname(p) + ': карт заражения нет — карты мутации при сканировании не будет.', 'good');
             next(state, after); return;
         }
-        const offered = state.mutationDeck.splice(0, 2);
-        if (!offered.length) { log(state, 'Финальная проверка: колода мутаций пуста.', 'minor'); next(state, after); return; }
-        if (offered.length === 1) {
-            p.mutationCard = offered[0]; p.mutationRedux = isReduxCarnomorphs(state);
-            p.mutationRevealed = p.mutationRedux;   // Redux: «Reveal the chosen card immediately»
-            next(state, { op: 'game.carnomorphDraw', player: p.id, then: after }); return;
+        if (state.ui && state.ui.finalDraw) { beginPublicScan(state, p, 'carnomorph', after, 'Проверка заражения · Карноморфы'); return; }
+        const { found } = scanFindsInfected(state, p);
+        if (!found) {
+            log(state, pname(p) + ': проверка заражения мутации — заражённых карт нет (' + cards.length + '), карты мутации не будет.', 'good');
+            next(state, after); return;
         }
-        ask(state, { kind: 'choice', secret: true, player: p.id, title: 'Финальная проверка: выберите карту мутации',
-            options: mutationOptions(offered, state) },
-            { op: 'game.carnomorphPick', player: p.id, offered, then: after });
+        log(state, '☣ ' + pname(p) + ': проверка заражения мутации — заражённых карт ' + found + ' из ' + cards.length + '. Выдаётся карта мутации.', 'bad');
+        carnomorphGrantMutation(state, p, after);
+        return;
+    }
+    if (!p.mutationCard) { next(state, after); return; }
+    if (state.ui && state.ui.finalDraw && !step.announced) {
+        askFinalNotice(state, p, { op: 'game.carnomorphFinal', phase: 'draw', index: step.index, announced: true }, 'Финальная проверка · Карноморфы');
         return;
     }
     next(state, { op: 'game.carnomorphDraw', player: p.id, then: after });
@@ -260,7 +385,7 @@ OPS['game.carnomorphPick'] = (state, step) => {
     p.mutationRevealed = p.mutationRedux;
     state.mutationDeck.push(...step.offered.filter(id => id !== step.answer));
     shuffle(state, state.mutationDeck);
-    next(state, { op: 'game.carnomorphDraw', player: p.id, then: step.then });
+    next(state, step.then);
 };
 OPS['game.carnomorphDraw'] = (state, step) => {
     const p = state.players[step.player];
@@ -276,7 +401,7 @@ OPS['game.carnomorphDraw'] = (state, step) => {
     // reshuffle mid-draw or invoke an Android's in-game drawing abilities). Table mode lets the
     // player expose this selected four-card set one card at a time before resolving markers.
     if (state.ui && state.ui.finalDraw && !step.drawStaged) {
-        beginPublicDraw(state, p, 4, step.then, 'Финальная проверка мутации', 'game.carnomorphDraw', { contaminationGiven: true, drawStaged: true });
+        beginPublicDraw(state, p, 4, step.then, 'Финальная проверка мутации', 'game.carnomorphDraw', { contaminationGiven: true, drawStaged: true }, 'markers');
         return;
     }
     if (!step.drawStaged) {

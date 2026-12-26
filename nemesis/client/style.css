@@ -742,6 +742,31 @@ body:has(#prompt.finalmode:not(.hidden))::after { content: ''; position: fixed; 
     border-style: dashed; border-color: #46586c; background: repeating-linear-gradient(45deg, #141e2c 0 8px, #101725 8px 16px); }
 .final-card.facedown .final-card-q { font-size: 40px; font-weight: 800; color: #5f748c; text-shadow: 0 3px 8px #000; }
 .final-card.facedown small { color: #637b92; font-size: 10px; letter-spacing: .8px; text-transform: uppercase; }
+/* Public contamination scan: turned cards carry an INFECTED / clean stamp; the card under the
+   player's hand sits big and face down above the grid until the hold turns it. */
+.final-scan-now { position: relative; display: flex; align-items: center; gap: 14px; text-align: left;
+    padding: 12px 16px; margin-bottom: 12px; border: 1px dashed #8a6d35; border-radius: 12px; background: #171208cc; }
+.final-scan-now .final-scan-q.big { font-size: 40px; line-height: 1; color: #e5c98b; text-shadow: 0 3px 10px #000; animation: final-pulse 1.6s ease-in-out infinite; }
+.final-scan-now b { display: block; color: #f5e7c3; font-size: 15px; }
+.final-scan-now small { color: var(--dim); }
+.final-scan-grid { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 9px; margin: 12px 0 4px; }
+.final-scan-card { position: relative; min-height: 96px; padding: 28px 8px 10px; border-radius: 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    border: 1px solid #3f7752; background: linear-gradient(160deg, #17301f, #0c1710); box-shadow: 0 5px 14px #0008;
+    animation: final-card-in .3s ease-out; }
+.final-scan-card.bad { border-color: #c0564f; background: linear-gradient(160deg, #4c2226, #1c1114); box-shadow: 0 5px 16px #000a, inset 0 0 18px #e0525233; }
+.final-scan-card.facedown { border-style: dashed; border-color: #46586c; background: repeating-linear-gradient(45deg, #141e2c 0 8px, #101725 8px 16px); }
+.final-scan-ico { font-size: 24px; }
+.final-scan-card.bad .final-scan-ico { color: #ff8a7a; animation: final-pulse 1.4s ease-in-out infinite; }
+.final-scan-card.ok .final-scan-ico { color: #7fe3a0; }
+.final-scan-card b { font-size: 12px; letter-spacing: 1px; }
+.final-scan-card.bad b { color: #ffb3ab; }
+.final-scan-card.ok b { color: #a9ecc0; }
+.final-scan-q { font-size: 30px; font-weight: 800; color: #5f748c; text-shadow: 0 3px 8px #000; }
+.final-hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.final-hold-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: #ffffff38; pointer-events: none; }
+.final-hold.holding .final-hold-fill { width: 100%; transition: width .5s linear; }
+.final-hold-label { position: relative; }
 .final-alarm-banner { position: relative; margin-top: 12px; padding: 10px 14px; border-radius: 9px; font-size: 13px; font-weight: 600;
     color: #ffc4bb; border: 1px solid #a84848; background: linear-gradient(145deg, #3d1a1ecc, #1c0e12cc); }
 .final-calm-banner { position: relative; margin-top: 12px; padding: 10px 14px; border-radius: 9px; font-size: 13px; font-weight: 600;

@@ -158,4 +158,16 @@ test('HUD-07: the final check is a stage — dimmed board, shrink-to-fit panel, 
     assert.match(app, /const art = !c\.contam && c\.id \? cardArt\(c\.id\) : null;/, 'the tile art comes from the same cardArt as the hand');
     assert.match(app, /final-card-art/, 'the illustration band is rendered on the tile');
     assert.match(css, /\.final-card-art \{/, 'and styled flush with the tile top');
+    // The printed scan phase: cards turn one by one behind a half-second hold, result is public.
+    assert.match(app, /pr\.kind === 'finalScan'/, 'the scan kinds join the final stage');
+    assert.match(app, /finalScanTile\(/, 'turned scan cards render as infected/clean stamps');
+    assert.match(app, /id="finalHold"/, 'the scan flip is a hold button, not a click');
+    assert.match(app, /addEventListener\('pointerdown', holdStart\)/, 'the hold starts on press');
+    assert.match(app, /addEventListener\('pointerup', holdStop\)/, 'letting go early cancels the flip');
+    assert.match(app, /\}, 500\);/, 'the hold lasts half a second');
+    assert.match(app, /act\('flip'\)/, 'only a completed hold sends the flip');
+    assert.match(css, /\.final-hold\.holding \.final-hold-fill \{[^}]*transition: width \.5s linear/, 'the fill tracks the hold');
+    // A sealed draw outcome is announced as sealed, with the auto-turned pile called out.
+    assert.match(app, /deathSealed/, 'the reveal stage computes whether death is already sealed');
+    assert.match(app, /pr\.autoRevealed/, 'and says when the server turned the rest of the pile');
 });

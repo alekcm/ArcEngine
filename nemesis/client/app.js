@@ -1187,6 +1187,14 @@ function finalVerdictHtml(pr) {
         (par.extra ? '<small>' + esc(par.extra) + '</small>' : '') + '</div>' + meter + '</div>';
 }
 
+/** One turned contamination card from the public scan: a stamp, infected or clean. */
+function finalScanTile(c, i) {
+    return '<article class="final-scan-card ' + (c.infected ? 'bad' : 'ok') + '">' +
+        '<span class="final-card-num">' + (i + 1) + '</span>' +
+        '<span class="final-scan-ico">' + (c.infected ? '☣' : '✔') + '</span>' +
+        '<b>' + (c.infected ? 'INFECTED' : 'чисто') + '</b></article>';
+}
+
 /** Everyone still in the finale, in seat order, with the player being checked lit up. */
 function finalQueueHtml(pr, v) {
     const alive = (v.players || []).filter(x => x.status !== 'dead');
@@ -1255,7 +1263,8 @@ function renderPrompt() {
     // The event card and the token request are windows of the table centre — they appear where the
     // card/die landed, not in the bottom-left corner, and they never start folded.
     const eventMode = isAck && !!pr.event;
-    const finalMode = pr.kind === 'finalNotice' || pr.kind === 'finalDraw' || pr.kind === 'finalReveal';
+    const finalMode = pr.kind === 'finalNotice' || pr.kind === 'finalDraw' || pr.kind === 'finalReveal' ||
+        pr.kind === 'finalScan' || pr.kind === 'finalScanResult';
     const bagMode = pr.kind === 'bag';   // bag draws are a visible centre-stage moment for the whole table
     el.classList.toggle('bagmode', bagMode);
     el.classList.toggle('eventmode', eventMode);
@@ -1263,7 +1272,9 @@ function renderPrompt() {
     el.classList.toggle('final-notice', pr.kind === 'finalNotice');
     el.classList.toggle('final-reveal', pr.kind === 'finalReveal');
     // All four cards face up with contamination among them: the stage goes red before the resolve.
-    el.classList.toggle('final-alarm', pr.kind === 'finalReveal' && (pr.revealed || []).some(c => c.contam));
+    // A scan that just found infected cards colours the stage the same way.
+    el.classList.toggle('final-alarm', (pr.kind === 'finalReveal' && (pr.revealed || []).some(c => c.contam)) ||
+        (pr.kind === 'finalScanResult' && (pr.found || 0) > 0));
     tg.classList.toggle('hidden', bagMode || eventMode || finalMode || (!mine && !pr.waiting));
     tg.textContent = app.promptCollapsed ? '☰ ' + (pr.kind === 'turn' ? 'Действия' : 'Открыть окно') : '✕ Свернуть';
     tg.classList.toggle('attention', mine && app.promptCollapsed);
@@ -1421,6 +1432,59 @@ function renderPrompt() {
             if (app.host && flipped) html += '<div class="prompt-buttons"><button class="btn small" data-opt="all" title="Если кто-то отошёл">Готово за всех</button></div>';
             break;
         }
+        case 'finalScan': {
+            // The public contamination scan (printed step A): cards are turned one by one, each
+            // held for half a second — the whole table watches every result land.
+            const scanned = pr.revealed || [];
+            const total = pr.count || scanned.length;
+            const foundSoFar = scanned.filter(c => c.infected).length;
+            const tiles = scanned.map((c, i) => finalScanTile(c, i)).join('');
+            const facedown = n => Array.from({ length: n }, (_, k) =>
+                '<article class="final-scan-card facedown"><span class="final-card-num">' + (scanned.length + k + 1) +
+                '</span><span class="final-scan-q">?</span></article>').join('');
+            html = '<div class="final-stage">' +
+                '<div class="final-watermark" aria-hidden="true">☣</div>' +
+                '<div class="final-eyebrow">☣ Финал игры · шаг 1 — сканирование</div>' +
+                '<h3 class="final-title">' + esc(pr.title) + '</h3>' +
+                finalPlayerHtml(pr, v, who) +
+                '<div class="final-scan-now"><span class="final-scan-q big">?</span>' +
+                '<div><b>Карта заражения ' + (scanned.length + 1) + ' из ' + total + '</b>' +
+                '<small>перевернута лицом вниз — удерживайте кнопку, чтобы открыть её перед столом</small></div></div>' +
+                '<div class="final-scan-grid">' + tiles + facedown(Math.max(0, total - scanned.length - 1)) + '</div>' +
+                '<p class="final-hint">Проверено: <b>' + scanned.length + ' из ' + total + '</b>' +
+                (foundSoFar ? ' · заражено найдено: <b class="final-contam-n">' + foundSoFar + ' ☣</b>' : ' · заражённых пока нет') +
+                ' · ' + (pr.mine ? 'стол видит каждый результат.' : esc(who) + ' переворачивает карты одну за другой…') + '</p>';
+            if (pr.mine) html += '<div class="prompt-buttons"><button type="button" class="btn primary big final-hold" id="finalHold" title="Удерживайте 0,5 секунды, не отпуская"><span class="final-hold-fill"></span><span class="final-hold-label">🔒 Зажмите на 0,5 с — перевернуть карту</span></button></div>';
+            else html += '<div class="final-waiting">⏳ ' + esc(who) + ' сканирует карты заражения<span class="waiting-dots"></span></div>';
+            html += '</div>';
+            break;
+        }
+        case 'finalScanResult': {
+            const scanned = pr.revealed || [];
+            const total = pr.count || scanned.length;
+            const found = pr.found || 0;
+            const carno = v.enemySet === 'carnomorphs';
+            const outcome = found
+                ? '☣ Заражённых карт: ' + found + ' из ' + total + ' — ' +
+                    (carno ? 'выдаётся карта мутации.' : v.enemySet === 'chytrids' ? 'поставлена спора хитрида.' : 'поставлена личинка.')
+                : '✔ Заражённых карт нет — личинки нет, проверка вылупления не грозит.';
+            html = '<div class="final-stage">' +
+                '<div class="final-watermark" aria-hidden="true">☣</div>' +
+                '<div class="final-eyebrow">☣ Финал игры · шаг 1 — сканирование</div>' +
+                '<h3 class="final-title">' + esc(pr.title) + '</h3>' +
+                finalPlayerHtml(pr, v, who) +
+                '<div class="final-scan-grid">' + scanned.map((c, i) => finalScanTile(c, i)).join('') + '</div>' +
+                (found
+                    ? '<div class="final-alarm-banner">' + esc(outcome) + '</div>'
+                    : '<div class="final-calm-banner">' + esc(outcome) + '</div>') +
+                '<p class="final-hint">' + (carno
+                    ? 'Дальше — проверка мутации для всех с картой мутации.'
+                    : 'Дальше все, у кого есть личинка или спора, тянут карты при проверке вылупления.') + '</p>';
+            if (pr.mine) html += '<div class="prompt-buttons"><button class="btn primary big" data-opt="continue">Продолжить</button></div>';
+            else html += '<div class="final-waiting">⏳ Ждём следующего<span class="waiting-dots"></span></div>';
+            html += '</div>';
+            break;
+        }
         case 'finalNotice': {
             html = '<div class="final-stage">' +
                 '<div class="final-watermark" aria-hidden="true">☣</div>' +
@@ -1469,15 +1533,26 @@ function renderPrompt() {
                 '<span class="final-progress-text">Открыто <b>' + cards.length + ' из ' + total + '</b>' +
                 (contamCount ? ' · заражение среди открытых: <b class="final-contam-n">' + contamCount + ' ☣</b>' : '') + '</span></div>' +
                 '<div class="final-cards" style="grid-template-columns:repeat(' + Math.max(1, total) + ',1fr)">' + tiles.join('') + '</div>';
+            const plF = v.players[pr.player] || {};
+            // Death already sealed by the face-up cards (any contamination in the base game,
+            // 4 mutation points for carnomorphs): the remaining pile was turned over by the server.
+            const deathSealed = contamCount > 0 && (v.enemySet !== 'carnomorphs' ||
+                (plF.mutationMarkers || 0) + contamCount >= 4);
             if (isReveal) {
-                html += contamCount
-                    ? '<div class="final-alarm-banner">☣ Среди открытых карт — заражение (' + contamCount + '). Результат будет разрешён сейчас.</div>'
-                    : '<div class="final-calm-banner">✔ Среди открытых карт заражения нет.</div>';
+                html += deathSealed
+                    ? '<div class="final-alarm-banner">☣ Заражение среди вытянутых карт — персонаж погибает.' +
+                        (pr.autoRevealed ? ' Остальные карты открыты автоматически: исход уже был решён.' : '') + '</div>'
+                    : contamCount
+                        ? '<div class="final-alarm-banner">☣ Среди открытых карт — заражение (' + contamCount + ').</div>'
+                        : '<div class="final-calm-banner">✔ Среди открытых карт заражения нет.</div>';
             }
             html += '<p class="final-hint">' + esc(par.label) + ': ' + esc(par.value) + ' · ' +
                 (isReveal
                     ? 'Все карты открыты — проверьте результат.'
-                    : pr.mine ? 'Тяните карты по одной и показывайте столу.' : esc(who) + ' тянет карты по одной…') + '</p>';
+                    : pr.mine ? 'Тяните карты по одной и показывайте столу.' : esc(who) + ' тянет карты по одной…') +
+                (v.enemySet === 'carnomorphs'
+                    ? ' Фишки мутации: ' + (plF.mutationMarkers || 0) + ' + ' + contamCount + ' открытого заражения (смерть при 4).'
+                    : '') + '</p>';
             if (pr.mine) html += '<div class="prompt-buttons"><button class="btn primary big" data-opt="' +
                 (isReveal ? 'resolve' : 'draw') + '">' +
                 (isReveal ? 'Проверить результат' : '🂠 Вытянуть следующую карту') + '</button></div>';
@@ -1520,6 +1595,29 @@ function renderPrompt() {
         net.send({ t: 'flip' });
     };
     const ok = $('cardsOk'); if (ok) ok.onclick = () => act([...app.selectedCards]);
+    // The scan card turns only after a deliberate half-second hold: a quick click does nothing,
+    // letting go early resets the fill. Pointer and Space/Enter keys are both held the same way.
+    const fh = $('finalHold');
+    if (fh) {
+        let holdTimer = null, holdDone = false;
+        const holdStart = e => {
+            if (holdDone || holdTimer) return;
+            e.preventDefault();
+            fh.classList.add('holding');
+            holdTimer = setTimeout(() => { holdDone = true; holdTimer = null; fh.classList.remove('holding'); act('flip'); }, 500);
+        };
+        const holdStop = () => {
+            if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; fh.classList.remove('holding'); }
+        };
+        fh.addEventListener('pointerdown', holdStart);
+        fh.addEventListener('pointerup', holdStop);
+        fh.addEventListener('pointerleave', holdStop);
+        fh.addEventListener('pointercancel', holdStop);
+        fh.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) holdStart(e); });
+        fh.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') holdStop(); });
+        fh.addEventListener('click', e => e.preventDefault());
+        fh.addEventListener('contextmenu', e => e.preventDefault());
+    }
 }
 
 /** A single soft yellow glow around the screen edges — the "the die said something happened" beat

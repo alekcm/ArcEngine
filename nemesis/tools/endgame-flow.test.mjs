@@ -39,12 +39,16 @@ test('table final check waits for the player and reveals selected contamination 
     assert.equal(viewFor(s, 1).prompt.revealed.length, 0, 'observers see the public draw panel, but no unpulled cards');
 
     const shown = [];
+    let draws = 0;
     while (s.prompt?.kind === 'finalDraw') {
+        draws++;
         assert.equal(answer(s, p.id, s.prompt.id, 'draw'), true);
         const seen = viewFor(s, 1).prompt;
         shown.push(...seen.revealed.slice(shown.length).map(c => c.contam));
     }
+    assert.equal(draws, 3, 'the third card is contamination: the fourth is turned over automatically, the outcome is already sealed');
     assert.equal(s.prompt.kind, 'finalReveal', 'the full set remains on the table before the result is resolved');
+    assert.equal(s.prompt.autoRevealed, true, 'the reveal prompt knows the pile was auto-turned');
     assert.deepEqual(shown, [false, false, true, true], 'all ordinary cards are exposed before contamination');
     assert.equal(p.status, 'active', 'death is not resolved before the player confirms the revealed set');
     assert.equal(answer(s, p.id, s.prompt.id, 'resolve'), true);
@@ -76,7 +80,8 @@ test('interactive finale reaches completion for each expansion creature set', ()
         while (!s.result && guard++ < 40) {
             const pr = s.prompt;
             assert.ok(pr, cfg.enemySet + ' must keep the finale interactive');
-            const choice = pr.kind === 'finalNotice' ? 'continue' : pr.kind === 'finalDraw' ? 'draw'
+            const choice = pr.kind === 'finalNotice' || pr.kind === 'finalScanResult' ? 'continue'
+                : pr.kind === 'finalScan' ? 'flip' : pr.kind === 'finalDraw' ? 'draw'
                 : pr.kind === 'finalReveal' ? 'resolve' : pr.kind === 'choice' ? pr.options[0].id : 'ok';
             assert.equal(answer(s, pr.player, pr.id, choice), true, cfg.enemySet + ' accepts its finale action');
         }
@@ -93,4 +98,95 @@ test('surprise outcome and exploration token announcements are recorded as publi
     assert.equal(surpriseAttack(s, it, p, 3), true);
     assert.equal(s.surpriseNotice.attack, true);
     assert.equal(s.surpriseNotice.text, 'ВНЕЗАПНАЯ АТАКА');
+});
+
+function answerFinalPrompt(s) {
+    const pr = s.prompt;
+    if (!pr) return false;
+    const choice = pr.kind === 'finalNotice' || pr.kind === 'finalScanResult' ? 'continue'
+        : pr.kind === 'finalScan' ? 'flip'
+        : pr.kind === 'finalDraw' ? 'draw'
+        : pr.kind === 'finalReveal' ? 'resolve'
+        : pr.kind === 'choice' ? pr.options[0].id : 'ok';
+    return answer(s, pr.player, pr.id, choice);
+}
+function driveFinale(s, guardMax = 80) {
+    const kinds = [];
+    let guard = 0;
+    while (!s.result && guard++ < guardMax) {
+        assert.ok(s.prompt, 'the finale keeps prompting until the result');
+        const kind = s.prompt.kind;
+        kinds.push(kind);
+        assert.equal(answerFinalPrompt(s), true, kind + ' accepts its answer');
+    }
+    assert.ok(s.result, 'the finale reaches a result');
+    return kinds;
+}
+function cleanDeckOf(player) {
+    const normals = [...player.hand, ...player.deck, ...player.discard].filter(c => !c.startsWith('contam#'));
+    player.hand = []; player.discard = []; player.deck = normals;
+}
+
+test('public contamination scan comes before the draw and places the larva', () => {
+    const s = createGame({ rules: 'original', enemySet: 'redux', seed: 'public-scan', ui: { finalDraw: true },
+        players: [{ name: 'Анна', charId: 'soldier' }, { name: 'Борис', charId: 'scout' }] });
+    s.queue = []; s.prompt = null; s.resume = null; s.result = null; s.shipDestroyed = true;
+    const p = s.players[0];
+    const normals = [...p.hand, ...p.deck].filter(c => !c.startsWith('contam#')).slice(0, 2);
+    p.hand = []; p.discard = []; p.deck = [...normals, 'contam#scan-a', 'contam#scan-b'];
+    s.secret.contamInfected['contam#scan-a'] = true;
+    s.secret.contamInfected['contam#scan-b'] = false;
+    p.larva = false;
+    cleanDeckOf(s.players[1]);
+    for (const player of s.players) { player.objectives = [player.objectives[0]]; player.objective = player.objectives[0]; }
+    s.queue.push({ op: 'game.end' }); run(s);
+
+    // Phase 1 for the whole table first: Anna has no larva, so her contamination cards are
+    // scanned publicly, one flip at a time — before any eclosion draw is offered.
+    assert.equal(s.prompt.kind, 'finalScan');
+    assert.equal(s.prompt.player, 0);
+    assert.equal(s.prompt.count, 2);
+    assert.equal(viewFor(s, 1).prompt.revealed.length, 0, 'face-down cards stay hidden from observers');
+    assert.equal(viewFor(s, 1).prompt.revealed.some(c => 'infected' in c && c.infected), false);
+
+    const flipped = [];
+    while (s.prompt?.kind === 'finalScan') {
+        assert.equal(answer(s, 0, s.prompt.id, 'flip'), true);
+        const seen = viewFor(s, 1).prompt;
+        flipped.push(...seen.revealed.slice(flipped.length).map(c => c.infected));
+    }
+    assert.deepEqual(flipped.slice().sort(), [false, true], 'both scan results are public: one infected, one clean');
+    assert.equal(s.prompt.kind, 'finalScanResult');
+    assert.equal(s.prompt.found, 1);
+    assert.equal(p.larva, false, 'the larva is placed when the scan result is accepted, not mid-scan');
+
+    assert.equal(answer(s, 0, s.prompt.id, 'continue'), true);
+    assert.equal(p.larva, true, 'the infected card found in the scan has now placed a larva');
+    assert.equal(s.prompt.kind, 'finalNotice', 'only now does the eclosion draw phase begin');
+    assert.match(s.prompt.text, /Личинка: есть/);
+
+    const kinds = driveFinale(s);
+    assert.ok(kinds.includes('finalReveal'));
+    assert.equal(p.status, 'dead', 'two normal + two contamination drawn: eclosion kills at the resolve');
+    assert.ok(s.log.some(l => /проверка заражения — заражённых карт 1 из 2: поставлена личинка/.test(l.text)));
+});
+
+test('carnomorph scan without a mutation card grants the mutation, then the draw phase runs', () => {
+    const s = createGame({ rules: 'redux', enemySet: 'carnomorphs', seed: 'carno-scan', ui: { finalDraw: true },
+        players: [{ name: 'Анна', charId: 'soldier' }] });
+    s.queue = []; s.prompt = null; s.resume = null; s.result = null; s.shipDestroyed = true;
+    const p = s.players[0];
+    p.mutationCard = null; p.mutationMarkers = 1;
+    const normals = [...p.hand, ...p.deck].filter(c => !c.startsWith('contam#')).slice(0, 2);
+    p.hand = []; p.discard = []; p.deck = [...normals, 'contam#carno-a'];
+    s.secret.contamInfected['contam#carno-a'] = true;
+    p.objectives = [p.objectives[0]]; p.objective = p.objectives[0];
+    s.queue.push({ op: 'game.end' }); run(s);
+
+    assert.equal(s.prompt.kind, 'finalScan', 'the mutation infection check scans publicly first');
+    const kinds = driveFinale(s);
+    assert.ok(p.mutationCard, 'the infected scan card granted a mutation card');
+    assert.ok(kinds.includes('choice'), 'the two-card mutation choice still happens after the scan');
+    assert.ok(kinds.indexOf('finalScanResult') < kinds.indexOf('choice'), 'scan result precedes the mutation choice');
+    assert.ok(kinds.indexOf('choice') < kinds.indexOf('finalDraw'), 'the marker draw runs only after the choice');
 });
