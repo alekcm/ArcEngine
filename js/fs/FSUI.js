@@ -166,6 +166,15 @@ const FSUI = {
             node.className = 'fs-ico fs-ico-svg' + (portrait ? ' fs-ico-portrait' : '') + (cls ? ' ' + cls : '');
             node.style.backgroundImage = FSIcons.url(name);
             if (portrait) {
+                // A portrait is never cover-cropped by its tile: the class
+                // cascade left background-size to whichever rule won in this
+                // context (cover in the pick tiles, contain in the drawer),
+                // and cover shaved the model's lower half off in tiles whose
+                // box was not square. Contain, centred, always shows the
+                // whole miniature inside its frame.
+                node.style.backgroundSize = 'contain';
+                node.style.backgroundPosition = '50% 50%';
+                node.style.backgroundRepeat = 'no-repeat';
                 // The portrait's baked tier frame rules the element: the
                 // class rounds every portrait into a disc (tier 0's frame),
                 // so a square/hexagon/cross/trap/pent portrait must un-round

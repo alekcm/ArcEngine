@@ -6737,12 +6737,13 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
             const FSUI_SCREEN = vm.runInContext('FSUI', ctx);
             const ogrIco = FSUI_SCREEN.iconEl(vm.runInContext('FSIcons.unitIcon("имперская-гвардия", "огрины")', ctx));
             if (ogrIco.style.borderRadius !== '0') return 'иконка Огрина в панели круглая вместо квадратной рамки: ' + ogrIco.style.borderRadius;
+            if (ogrIco.style.backgroundSize !== 'contain') return 'портрет в плитке может обрезаться cover-каскадом: backgroundSize=' + ogrIco.style.backgroundSize;
             const cruIco = FSUI_SCREEN.iconEl(vm.runInContext('FSIcons.unitIcon("имперская-гвардия", "крейсеры")', ctx));
             if (cruIco.style.borderRadius !== '0' || !String(cruIco.style.clipPath || '').includes('98% 23%')) return 'иконка крейсера в панели не трапеция: ' + cruIco.style.clipPath;
             const ktanIco = FSUI_SCREEN.iconEl(vm.runInContext('FSIcons.unitIcon("некроны", "ктан")', ctx));
             if (ktanIco.style.borderRadius !== '0' || !String(ktanIco.style.clipPath || '').includes('77% 23%')) return 'клип креста срезает кромку запечённой рамки (рукава маски 23–77%): ' + ktanIco.style.clipPath;
             const facIco = FSUI_SCREEN.iconEl(FSUI_SCREEN.unitIcon ? vm.runInContext('FSIcons.structureIcon("factory")', ctx) : 'struct.factory');
-            if (facIco.style.borderRadius !== '0' || !String(facIco.style.clipPath || '').includes('99% 27%')) return 'иконка фабрики в панели не широкий прямоугольник: ' + facIco.style.clipPath;
+            if (facIco.style.borderRadius !== '0' || !String(facIco.style.clipPath || '').includes('50% 2%')) return 'иконка фабрики в панели не треугольник (все строения — в треугольной рамке): ' + facIco.style.clipPath;
             const citIco = FSUI_SCREEN.iconEl(vm.runInContext('FSIcons.structureIcon("city")', ctx));
             if (citIco.style.borderRadius !== '0' || !String(citIco.style.clipPath || '').includes('50% 2%')) return 'иконка города в панели не треугольник: ' + citIco.style.clipPath;
             const grdIco = FSUI_SCREEN.iconEl(vm.runInContext('FSIcons.unitIcon("имперская-гвардия", "гвардейцы")', ctx));
