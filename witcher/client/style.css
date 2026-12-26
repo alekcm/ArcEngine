@@ -1162,6 +1162,21 @@ body.in-fight #players, body.in-fight #tools, body.in-fight #monsters { display:
 #fight .fart, #fight .fart.fart-mon { position: relative; flex-shrink: 0; width: min(100%, var(--fart-w, 100%)); margin-inline: auto; height: var(--fart-h, clamp(160px, 28vh, 300px)); border: 2px solid #6b5a43; border-radius: 10px; background-size: cover; background-position: center top; overflow: hidden; }
 #fight .fart .fart-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 10px 6px; background: linear-gradient(transparent, #000d); color: #f3e7c9; font: 600 17px var(--serif); text-shadow: 0 1px 2px #000; }
 #fight .fart .fart-name small { font-size: 12px; color: var(--gold); }
+/* Чужой бой не закрывает экран: сверху висит маленькая плашка с тем, кто дерётся, сколько у
+   монстра здоровья и чей ход. Клик по ней открывает сам бой (в нём есть «К столу»). */
+#fightpeek { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 45; display: flex; align-items: center; gap: 9px;
+    padding: 4px 8px 4px 10px; border-radius: 10px; max-width: min(720px, 92vw); cursor: pointer;
+    background: linear-gradient(#241e17f5, #17130ff5); border-color: var(--line2); box-shadow: 0 8px 24px #000a; }
+#fightpeek:hover { border-color: var(--gold2); }
+#fightpeek .pk-badge { flex: 0 0 auto; font: 700 11.5px var(--font); letter-spacing: .3px; text-transform: uppercase; color: #100b08; background: var(--gold2); border-radius: 20px; padding: 2px 8px; }
+#fightpeek .pk-art { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 7px; border: 1px solid #6b5a43; background-size: cover; background-position: center top; }
+#fightpeek .pk-who { font: 600 14px var(--serif); color: var(--gold2); white-space: nowrap; }
+#fightpeek .pk-hp { font-size: 12.5px; color: var(--txt); white-space: nowrap; }
+#fightpeek .pk-turn { font-size: 12.5px; color: var(--dim); white-space: nowrap; }
+#fightpeek .pk-more { font-size: 12px; color: var(--gold); white-space: nowrap; }
+#fightpeek .pk-open { flex: 0 0 auto; }
+/* A fight that is not mine opens only on demand: the way back to the table stays on the screen. */
+#fight .fback { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 60; }
 #fight .fbars { display: flex; flex-direction: column; gap: 6px; }
 #fight .fbar-row { display: flex; align-items: center; gap: 6px; width: 100%; }
 #fight .fbars { align-self: stretch; width: 100%; }

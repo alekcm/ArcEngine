@@ -2,7 +2,7 @@ import { specialLocationMarkers } from './markers.mjs';
 // Client entry: connection and reconnect, message routing, event feedback (sound, banners,
 // camera), hotkeys. Rendering lives in lobby.js, hud.js, prompt.js, fight.js, poker.js; the 3D
 // table in board.js.
-import { S, $, send, cmd, toast, banner, me, askVisible, askDismiss } from './ctx.js';
+import { S, $, send, cmd, toast, banner, me, askVisible, askDismiss, fightOnScreen } from './ctx.js';
 import { Store } from './store.js';
 import { Board } from './board.js';
 import { loadArtIndex, esc } from './cards.js';
@@ -64,7 +64,7 @@ function ensureBoard() {
             } catch { /* the card is already open; the camera is best-effort */ }
         },
         onClick: (loc) => {
-            if (!S.view || S.view.fight) return;
+            if (!S.view || fightOnScreen()) return;
             const prompt = S.view.prompt;
             if (prompt && prompt.seat === S.you && prompt.kind === 'choice' && prompt.ui === 'map') {
                 const option = (prompt.options || []).find(o => Number(o.loc) === Number(loc));
@@ -145,7 +145,7 @@ function onMessage(m) {
     }
 }
 function hideGameLayers() {
-    for (const id of ['fight', 'poker', 'modal', 'pay', 'gameover', 'tutorial']) $(id).classList.add('hidden');
+    for (const id of ['fight', 'fightpeek', 'poker', 'modal', 'pay', 'gameover', 'tutorial']) $(id).classList.add('hidden');
 }
 
 function onState(m) {
@@ -183,7 +183,7 @@ function onState(m) {
     b.syncMarkers(markers);
     b.syncLegend(v.legend, v.fight);
     b.syncSkellige(v.sk, v.fight);
-    const myMoves = S.options && S.options.acting && !v.fight && !v.prompt ? S.options.moves.map(x => x.to) : [];
+    const myMoves = S.options && S.options.acting && !fightOnScreen(v) && !v.prompt ? S.options.moves.map(x => x.to) : [];
     b.setMoveTargets(myMoves, v.turn ? v.players[v.turn.seat].loc : null);
     const mapPrompt = v.prompt?.seat === S.you && v.prompt.kind === 'choice' && v.prompt.ui === 'map';
     if (mapPrompt) {
@@ -298,7 +298,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === ' ') { e.preventDefault(); const p = S.view.turn ? S.view.players[S.view.turn.seat] : me(); if (p && board) board.focus(p.loc, 7.5); return; }
     // Nothing is waiting for a confirmation: Enter opens the chat.
     if (e.key === 'Enter') { const ci = $('chatInput'); if (ci) { $('side').classList.remove('hidden'); document.querySelector('#side [data-tab=chat]').click(); ci.focus(); e.preventDefault(); } return; }
-    if (!S.options || !S.options.acting || S.view.fight || S.view.prompt) return;
+    if (!S.options || !S.options.acting || fightOnScreen() || S.view.prompt) return;
     // Physical keys (any layout). W/A/S/D are reserved for panning the camera (board.js).
     const c = e.code;
     if (c === 'KeyT') doLocAction();

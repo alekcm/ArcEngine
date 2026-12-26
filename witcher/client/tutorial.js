@@ -1,6 +1,6 @@
 // Lesson card of the tutorial mission. The text comes from shared/tutorial-lessons.mjs; the card
 // lives outside the HUD so that it stays readable during battles, poker and phase III.
-import { S, $, send } from './ctx.js';
+import { S, $, send, fightOnScreen } from './ctx.js';
 import { Store } from './store.js';
 import { esc } from './cards.js';
 import { tutorialLesson } from '/shared/tutorial-lessons.mjs';
@@ -12,7 +12,7 @@ export function renderTutorial() {
     document.body.classList.toggle('tutorial-on', !!lesson);
     if (!lesson) { root.classList.add('hidden'); return; }
     root.classList.remove('hidden');
-    root.classList.toggle('in-fight', !!S.view.fight);
+    root.classList.toggle('in-fight', fightOnScreen());
     root.classList.toggle('in-poker', S.view.prompt?.ui === 'poker');
     const folded = Store.get('tutorial-folded', false);
     const key = `${lesson.step}:${lesson.title}:${S.view.prompt?.stage || ''}`;

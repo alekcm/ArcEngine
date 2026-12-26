@@ -21,6 +21,14 @@ export function cmd(c, label) {
 }
 export const me = () => (S.view && S.you >= 0 ? S.view.players[S.you] : null);
 export const myTurn = () => !!(S.options && S.options.acting);
+/**
+ * Чей-то бой занимает экран: мой собственный — всегда, чужой — только если я сам его открыл
+ * (кнопка «Смотреть бой»). Пока это false, стол живёт своей жизнью: рука, ходы, подсказки.
+ */
+export const fightOnScreen = (v = S.view) => {
+    const f = v && v.fight;
+    return !!f && (f.seat === S.you || f.att === S.you || f.def === S.you || !!S.ui.watchFight);
+};
 
 export function toast(text, kind = 'err') {
     const box = $('toast');

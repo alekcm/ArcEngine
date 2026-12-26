@@ -1,6 +1,6 @@
 // Table HUD: participants, phase bar, monsters, card row, actions with reasons, hand, own
 // tableau, log/chat, move payment and the map tooltip.
-import { S, $, cmd, send, me, btn, toast, askText, askConfirm } from './ctx.js';
+import { S, $, cmd, send, me, btn, toast, askText, askConfirm, fightOnScreen } from './ctx.js';
 import { PLAN, stepBack } from './plan.js';
 import { bombOf } from '/shared/data/bombs-data.mjs';
 import { icon, traceToken, TERRAIN_COLOR, SKILL_ICON } from './icons.js';
@@ -262,13 +262,13 @@ function renderActions(v) {
     const p = me();
     const box = $('actions');
     const hint = $('hint');
-    if (!p || !o || v.fight || v.prompt || v.stage === 'over') {
+    if (!p || !o || fightOnScreen(v) || v.prompt || v.stage === 'over') {
         box.classList.add('hidden');
         const act = v.turn ? v.players[v.turn.seat] : null;
         hint.textContent = v.stage === 'over' ? ''
             : v.prompt && v.prompt.seat !== S.you ? `${v.players[v.prompt.seat].name} сейчас выбирает: ${v.prompt.title || 'решение'}`
             : v.waiting && v.waiting.length ? `Фаза III начнётся, когда доиграют: ${v.waiting.join(', ')}`
-            : act && act.seat !== S.you && !v.fight ? `Ходит ${act.name}` : '';
+            : act && act.seat !== S.you && !fightOnScreen(v) ? `Ходит ${act.name}` : '';
         return;
     }
     box.classList.remove('hidden');
@@ -375,7 +375,7 @@ function inspectHandCard(id) {
 function renderHand(v) {
     const p = me();
     const el = $('hand');
-    if (!p || !p.hand || v.fight) { el.innerHTML = ''; return; }
+    if (!p || !p.hand || fightOnScreen(v)) { el.innerHTML = ''; return; }
     // Fit the row between the side panels: the wider the hand, the smaller the printed cards.
     const bw = $('bottom').clientWidth || 900;
     const hcw = Math.max(76, Math.min(128, Math.floor((bw - 24) / Math.max(1, p.hand.length)) + 6));
@@ -532,7 +532,7 @@ export function mapTip(loc, x, y) {
     const can = S.options && S.options.moves.some(m => m.to === loc);
     const p = me();
     let why = '';
-    if (!can && p && S.options && S.options.acting && !v.fight) {
+    if (!can && p && S.options && S.options.acting && !fightOnScreen(v)) {
         why = v.turn && v.turn.phase !== 1 ? '' : p.loc === loc ? 'Вы здесь' : 'Нет прямой дороги отсюда';
     }
     el.innerHTML = `<b>${loc}. ${esc(L.name)}</b> <span class="c-${L.terrain}">${icon(L.terrain)}</span> ${esc(TERRAIN_NAME[L.terrain])}${L.island ? ' · остров' : L.port ? ` · ${icon('port')} порт` : ''}

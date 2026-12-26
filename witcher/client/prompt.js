@@ -1,6 +1,6 @@
 // Prompt window: card picks and choices asked by the engine. Only the owner sees the content;
 // everyone else sees who is deciding.
-import { S, $, cmd, btn } from './ctx.js';
+import { S, $, cmd, btn, fightOnScreen } from './ctx.js';
 import { icon } from './icons.js';
 import { actionCard, elixirCard, bombCard, attackCard, monsterCard, eventCard, mutagenCard, specialCard, esc } from './cards.js';
 import { SPECIAL } from '/shared/data/vuln-data.mjs';
@@ -47,7 +47,7 @@ export function renderPrompt() {
         // Someone else decides: a small passive notice (the HUD hint also says it).
         el.className = 'passive';
         el.innerHTML = `<div class="box" style="min-width:0;position:fixed;top:120px;left:50%;transform:translateX(-50%);padding:10px 16px"><div class="wait"><div class="spinner"></div>${esc(v.players[pr.seat].name)}: ${esc(pr.title || 'принимает решение')}</div></div>`;
-        if (v.fight) el.classList.add('hidden');
+        if (fightOnScreen(v)) el.classList.add('hidden');
         lastKey = '';
         return;
     }

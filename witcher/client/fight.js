@@ -18,7 +18,7 @@ import { renderPrompt } from './prompt.js';
 import { schoolInfoHtml } from './character-info.js';
 import { fbar, fartHtml, lifeMaxOf, armMax } from './fightbars.js';
 
-export function fightStarted() { S.ui.combo = []; S.ui.mpay = []; S.ui.blood = null; S.ui.wlink = null; S.ui.mutOff = []; S.ui.mut8 = 'dmg'; S.ui.turnMark = null; }
+export function fightStarted() { S.ui.combo = []; S.ui.mpay = []; S.ui.blood = null; S.ui.wlink = null; S.ui.mutOff = []; S.ui.mut8 = 'dmg'; S.ui.turnMark = null; S.ui.watchFight = false; }
 /** «Чародеи»: indices of the combo cards whose additional effect is paid with energy. */
 const payOf = () => (S.ui.mpay || []).filter(i => i < (S.ui.combo || []).length && CARDS[S.ui.combo[i]] && CARDS[S.ui.combo[i]].extra);
 /** The index of the free «Пурга» card in the chosen combo (null — none): the printed effect
@@ -76,13 +76,75 @@ function closeResult() {
     renderPrompt();
 }
 
+/** Мой ли это бой: я в нём дерусь (в дуэли — любой из двоих), а не смотрю со стороны. */
+export function fightMine(f) { return !!f && (f.seat === S.you || f.att === S.you || f.def === S.you); }
+
+/** Строка плашки о чужом бое: кто дерётся, сколько жизней у монстра, чей ход. */
+function peekRow(v, f) {
+    const duel = f.kind === 'duel';
+    const slot = f.slot != null ? (v.slots || [])[f.slot] : null;
+    const monId = f.mon || (slot && slot.mon);
+    const mon = !duel && monId ? MONSTER[monId] : null;
+    const name = (seat) => (v.players[seat] ? v.players[seat].name : '?');
+    const fighter = f.seat != null ? name(f.seat) : '';
+    const who = duel ? `${name(f.att)} против ${name(f.def)}` : mon ? `${mon.name}${fighter ? ' — ' + fighter : ''}` : 'Монстр';
+    const turn = f.stage === 'witcher' ? `Ходит ${fighter || 'ведьмак'}` : f.stage === 'monster' ? 'Ходит монстр' : 'Ход готовится';
+    const hp = mon && f.lifeCount != null ? `Здоровье ${f.lifeCount} из ${Math.max(f.monLifeMax || mon.life, f.lifeCount)}` : '';
+    return { who, turn, hp, art: mon ? artCss(monId, '#5a2a2a', 'skull') : '' };
+}
+
+/**
+ * Чужой бой не закрывает стол: о нём говорит маленькая плашка сверху — кто дерётся, сколько у
+ * монстра жизней и чей ход. Если сервер отдал мне состояние этого боя, плашку можно нажать и
+ * посмотреть бой целиком (в нём есть «К столу»); сводку чужого боя без состояния не открыть.
+ */
+function renderFightPeek(v, full) {
+    const el = $('fightpeek');
+    if (!el) return;
+    const others = v ? (v.fights || []).filter(x => !(x.seat === S.you || x.att === S.you || x.def === S.you)) : [];
+    if (!v || (!full && !others.length)) {
+        el.classList.add('hidden'); el.innerHTML = '';
+        el.onclick = null; el.removeAttribute('data-tip'); el.style.cursor = '';
+        return;
+    }
+    const one = full || others[0];
+    const row = peekRow(v, one);
+    const more = !full && others.length > 1 ? `<span class="pk-more">ещё ${others.length - 1}</span>` : '';
+    const open = full ? `<span class="pk-open">${btn({ label: 'Смотреть бой', small: true, data: 'data-watch="1"' })}</span>` : '';
+    el.innerHTML = `<span class="pk-badge">Идёт бой</span>${row.art ? `<span class="pk-art" style="background-image:${row.art}"></span>` : ''}<span class="pk-who">${esc(row.who)}</span>${row.hp ? `<span class="pk-hp">${row.hp}</span>` : ''}<span class="pk-turn">${esc(row.turn)}</span>${more}${open}`;
+    el.classList.remove('hidden');
+    if (!full) { el.onclick = null; el.style.cursor = 'default'; return; }
+    el.style.cursor = 'pointer';
+    el.setAttribute('data-tip', 'Открыть бой другого игрока — стол при этом остаётся');
+    const go = () => { S.ui.watchFight = true; renderFight(); };
+    el.onclick = go;
+    const b = el.querySelector('[data-watch]');
+    if (b) b.onclick = (e) => { e.stopPropagation(); go(); };
+}
+
 export function renderFight() {
     const v = S.view, el = $('fight');
     const f = v && v.fight;
     if (S.ui.fightResult && !fightResultOpen(v)) S.ui.fightResult = null; // a new fight took the table
     const res = S.ui.fightResult;
-    if (!f && !res) { el.classList.add('hidden'); document.body.classList.remove('in-fight'); return; }
+    // A fight of another player is their business: it must not take the whole screen away from my own
+    // turn. The table stays as it is, the fight waits behind a small bar at the top.
+    const foreign = !!f && !fightMine(f);
+    if (!foreign) S.ui.watchFight = false;
+    if (!f && !res) {
+        el.classList.add('hidden'); document.body.classList.remove('in-fight');
+        renderFightPeek(v, null);
+        S.ui.watchFight = false;
+        return;
+    }
+    if (foreign && !S.ui.watchFight) {
+        el.classList.add('hidden'); document.body.classList.remove('in-fight');
+        el.innerHTML = '';
+        renderFightPeek(v, f);
+        return;
+    }
     el.classList.remove('hidden');
+    renderFightPeek(null, null);
     document.body.classList.toggle('in-fight', !!f && !res);
     el.classList.toggle('mon-attack', !!f && f.turn === 'monster' && f.kind !== 'duel');
     el.classList.toggle('vuln', !!(f && f.vuln));
@@ -221,6 +283,7 @@ export function renderFight() {
     const hitMon = mine && tot && !duel ? tot.dmg : 0;
     const hitOpp = mine && tot && duel && opp ? (isMage(opp) ? tot.dmg : Math.max(0, tot.dmg - (opp.shield || 0))) : 0;
     el.innerHTML = `
+    ${foreign ? '<button type="button" class="fback" id="fBack" data-tip="Вернуться к столу — бой не ваш, он продолжится без вас">← К столу</button>' : ''}
     ${duel ? oppPanel(v, f, opp, monCol, hitOpp) : `<div class="mon" style="grid-column:${monCol};grid-row:2">
         <div id="fMonCard" class="fart fart-mon" role="button" tabindex="0" aria-label="Открыть подробную карту монстра" style="background-image:${artCss(f.mon, '#5a2a2a', 'skull')}"><span class="fart-name">${esc(m.name)}</span></div>
         ${fbar({ kind: 'hp', cur: f.lifeCount, max: Math.max(f.monLifeMax || m.life, f.lifeCount), dmg: hitMon, label: 'Здоровье' })}
@@ -243,6 +306,8 @@ export function renderFight() {
 
     fitFighter(el.querySelector('.me'));
     const undo = $('fUndo'); if (undo) undo.onclick = undoClick;
+    const back = $('fBack');
+    if (back) back.onclick = () => { S.ui.watchFight = false; renderFight(); };
     for (const b of el.querySelectorAll('[data-fschool]')) b.onclick = (e) => {
         e.stopPropagation();
         openViewer(`${ps.name} — ${SCHOOLS[ps.school].school}`, schoolInfoHtml(ps.school, { skills: ps.skills, level: ps.level, balance: v.balance || 'classic' }));
