@@ -52,12 +52,12 @@ export const ORIGINAL_CHARACTERS = {
     } },
     pilot: { cards: {
         piloting: { name: 'Пилотирование', cost: 1, noCombat: true, effect: 'origPiloting', text: 'Если вы на исправном мостике или в комнате с компьютером — выполните действие этой комнаты бесплатно. ИЛИ В комнате с компьютером: проверьте координаты.' },
-        oldFriend: { name: 'Старый друг', cost: 1, noCombat: true, effect: 'origOldFriend', text: 'Если вы в исправной комнате и в ней нет чужого — выполните действие этой комнаты бесплатно.' },
+        oldFriend: { name: 'Старый друг', cost: 1, noCombat: true, effect: 'origOldFriend', art: 'piloting', text: 'Если вы в исправной комнате и в ней нет чужого — выполните действие этой комнаты бесплатно.' },
         knowledgeOfShip: { name: 'Знание корабля', cost: 1, noCombat: true, effect: 'origKnowledgeOfShip', text: 'Откройте или закройте 1 дверь в любом коридоре, ведущем в вашу комнату. ИЛИ Посмотрите оборот 1 неисследованной комнаты (жетон исследования не смотрите).' },
         repairs, computerSkills, search, search2, rest, demolition, belay,
     } },
     scientist: { cards: {
-        accessDenied: { name: 'Отказ в доступе', cost: 1, noCombat: true, effect: 'origAccessDenied', text: 'В комнате с компьютером: выполните действие этой комнаты бесплатно. ИЛИ В комнате с компьютером: поместите маркер неисправности в 1 комнату с компьютером.' },
+        accessDenied: { name: 'Отказ в доступе', cost: 1, noCombat: true, effect: 'origAccessDenied', art: 'computerSkills', text: 'В комнате с компьютером: выполните действие этой комнаты бесплатно. ИЛИ В комнате с компьютером: поместите маркер неисправности в 1 комнату с компьютером.' },
         threatAssessment: { name: 'Оценка угрозы', cost: 1, noCombat: true, effect: 'riskAssessment', art: 'riskAssessment', text: 'В комнате с компьютером: посмотрите верхнюю карту колоды событий. Оставьте её сверху или положите под низ колоды.' },
         intranet: { name: 'Интранет', cost: 2, noCombat: true, effect: 'intranet', text: 'В комнате с компьютером: выполните действие любой исправной комнаты с компьютером бесплатно.' },
         repairs, computerSkills, search, search2, rest, demolition, belay,

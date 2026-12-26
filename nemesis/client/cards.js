@@ -111,8 +111,10 @@ const ART_ITEMS = ['synthFood', 'stimulants', 'caffeine', 'autodoc', 'medkit', '
     // starter items with their own illustrations (§47)
     'armGun', 'heavyArmor', 'karcher', 'pilotEvacKey', 'plasmaTorch', 'portableDevice', 'researchEquipment',
     'sentrySmg', 'sixShooterCartridge', 'surgeryKit'];
-/** Starting items without their own illustration borrow the art of the card they replace. */
-const ART_ITEM_ALIAS = {};
+/** Items without their own illustration borrow the art of the same-subject card: starting items
+ *  borrow the card they replace; the blue-deck Craftable Items (original rules) borrow the
+ *  painted flamethrower / taser and the burning-bottle and injector-gun illustrations. */
+const ART_ITEM_ALIAS = { craftFlamethrower: 'flamethrower', craftTaser: 'taser', craftMolotov: 'reagent', craftAntidote: 'needleGun' };
 export function itemArt(key) {
     const k = ART_ITEM_ALIAS[key] || key;
     return ART_ITEMS.includes(k) ? 'art/items/' + k + '.jpg' : null;
