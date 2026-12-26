@@ -8054,7 +8054,7 @@ screen('unit-icons-catalog-2', 'иконки отрядов — портреты
         if (!spec) return key + ': модель не найдена в FACTION_UNIT_MODELS';
         const stored = FS_ICONS_SCREENS.shape(FS_ICONS_SCREENS.unitIcon(f, u)).model;
         const P = UNIT_ICON_GEN.portraitParams(key, types[key] || 'ground');
-        let portrait = UNIT_ICON_GEN.unitPortrait(spec, types[key] || 'ground', P.yaw, P.framing, P.tier, P.zoom, P.tilt);
+        let portrait = UNIT_ICON_GEN.unitPortrait(spec, types[key] || 'ground', P.yaw, P.framing, P.tier, P.zoom, P.tilt, P.panY, P.panX);
         if (portrait) portrait = UNIT_ICON_GEN.applyFrameMask(portrait, UNIT_ICON_GEN.shapeFor(types[key] || 'ground', P.tier));
         if (!portrait || !stored) return key + ': модель или её портрет не читается';
         const fresh = UNIT_ICON_GEN.encodePng(portrait, 96, 96);
