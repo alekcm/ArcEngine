@@ -328,7 +328,9 @@ test('EUGame3D autobot starts only when canStep, stops on reject/disconnect, and
     c.game.applyView(botView);
     c.handlers.viewAct('autobot');
     assert.equal(c.game._autoBot, true);
-    assert.deepEqual(c.sent.at(-1), { t: 'botTurn' });
+    // The whole bot turn runs as one command: per-Tick chains made each round
+    // wait for dozens of paced views.
+    assert.deepEqual(c.sent.at(-1), { t: 'botTurnAll' });
 
     c.client.cbs.onReject({ message: 'err' });
     assert.equal(c.game._autoBot, false);

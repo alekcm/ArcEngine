@@ -158,7 +158,7 @@ const EUGame3D = {
                 else if (this.view?.bots?.canStep) {
                     this._autoBot = true;
                     if (this.hud.setAutoBot) this.hud.setAutoBot(true);
-                    this.client.send({ t: 'botTurn' });
+                    this.client.send({ t: 'botTurnAll' });
                 }
             } else if (action === 'province') {
                 const p = this.map.provinceByName[payload];
@@ -973,8 +973,11 @@ const EUGame3D = {
         // pause: the flag survives and the next ready view resumes the chain.
         if (this._autoBot && canBot && !active && !view.eventResolution && !ownBattle && !view.trade?.pending?.length) {
             this._autoBotTimer = setTimeout(() => {
-                if (this._autoBot && this.client.connected) this.client.send({ t: 'botTurn' });
-            }, 750);
+                // The whole bot turn in one command: a per-Tick chain (botTurn × N
+                // views, 750 ms each) turned every round into a minute of waiting —
+                // the engine runs the same turn server-side in about a second.
+                if (this._autoBot && this.client.connected) this.client.send({ t: 'botTurnAll' });
+            }, 300);
         }
     },
 
