@@ -14,7 +14,8 @@ function crewCard(owner, key) {
 import { ORIGINAL_ROOM_TEXT, ROOM_TILES } from '/shared/ship.mjs';
 
 export function describeCard(cardId, enemySet = 'redux') {
-    if (cardId.startsWith('contam#')) return { name: 'Заражение', text: 'Нельзя разыграть или сбросить для оплаты. Проверяется в Хирургии, Автодоке или картой «Отдых».', contam: true };
+    // Printed card text (scan 493A…_Contamination.jpg): “Can't be discarded for Actions. You may discard this card when you Pass.”
+    if (cardId.startsWith('contam#')) return { name: 'Заражение', text: 'Нельзя сбросить для оплаты действий. Эту карту можно сбросить при пасе.', contam: true };
     const base = cardId.split('#')[0];
     const [owner, key] = base.split('.');
     if (owner === 'field') return Object.assign({ field: true }, FIELD_DATA[key]);
@@ -161,11 +162,10 @@ export function panicArt(id) { return /^voidPanic(?:[1-9]|1[0-9]|20)$/.test(id) 
 export function butcherArt() { return 'art/carnomorph/redux/butcher.jpg'; }
 /** Shared illustrations: every Queen card uses one art, Computer cards one (Lock-down its red variant), objectives one per kind. */
 export function queenArt() { return 'art/misc/queen.jpg'; }
-export function contamArt() { return 'art/misc/contamination.jpg'; }
 export function computerArt(id) { return id === 'lockdown' ? 'art/misc/lockdown.jpg' : 'art/misc/computer.jpg'; }
 export function objectiveArt(kind) { return kind === 'corporate' ? 'art/misc/objectiveCorporate.jpg' : 'art/misc/objectivePersonal.jpg'; }
 export function cardArt(cardId) {
-    if (cardId.startsWith('contam#')) return contamArt();
+    // Contamination cards have no illustration strip — they never did; their face is name and text only.
     const [owner, key] = cardId.split('#')[0].split('.');
     if (owner === 'field') return ART_FIELD.includes(key) ? 'art/field/' + key + '.jpg' : null;
     const list = ART_DECKS[owner]; if (!list) return null;

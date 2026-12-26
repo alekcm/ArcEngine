@@ -115,11 +115,14 @@ function promptView(state, viewer) {
     // Table-wide "Ready" prompt: each player answers for themselves; everyone sees who is ready.
     if (pr.kind === 'finalNotice' || pr.kind === 'finalDraw' || pr.kind === 'finalReveal' ||
         pr.kind === 'finalScan' || pr.kind === 'finalScanResult') {
-        // The public contamination scan: every seat sees each turned card's result, nobody sees
-        // the cards still face down (their infected flags stay in the server state until flipped).
-        const scanned = state.finalScan && state.finalScan.player === pr.player
-            ? state.finalScan.revealed.map(id => ({ id, infected: !!state.secret.contamInfected[id] }))
+        // The public contamination scan: every seat sees each turned card's result. The full
+        // pile's results ride along too (scanAll) — the scan is public step by step, and sending
+        // them ahead lets the holder's client show the verdict the instant the hold completes,
+        // with no round-trip lag; unturned cards still render face down.
+        const scanAll = state.finalScan && state.finalScan.player === pr.player
+            ? [...state.finalScan.revealed, ...state.finalScan.pile].map(id => ({ id, infected: !!state.secret.contamInfected[id] }))
             : [];
+        const scanned = scanAll.slice(0, state.finalScan && state.finalScan.player === pr.player ? state.finalScan.revealed.length : 0);
         return Object.assign({}, pr, {
             mine: pr.player === viewer,
             waiting: pr.player !== viewer,
@@ -127,6 +130,7 @@ function promptView(state, viewer) {
             // client can stage as a big verdict panel. Same facts the prompt text already shows
             // every seat — nothing new is revealed, it is only lifted out of the sentence.
             parasite: finalParasiteInfo(state, state.players.find(p => p.id === pr.player)),
+            scanAll: (pr.kind === 'finalScan' || pr.kind === 'finalScanResult') ? scanAll : undefined,
             revealed: pr.kind === 'finalScan' || pr.kind === 'finalScanResult' ? scanned
                 : state.finalDraw ? state.finalDraw.revealed.map(id => ({ id, contam: id.startsWith('contam#'), ...describeCard(id, state.rules) })) : [],
         });

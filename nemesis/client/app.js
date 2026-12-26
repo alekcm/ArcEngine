@@ -1211,12 +1211,14 @@ function finalVerdictHtml(pr) {
         (par.extra ? '<small>' + esc(par.extra) + '</small>' : '') + '</div>' + meter + '</div>';
 }
 
-/** One turned contamination card from the public scan: the shared card renderer, printed art,
- * name and rules text exactly as in hand — the frame colour carries the scan result. */
-function finalScanTile(c, i, enemySet) {
-    return '<article class="final-scan-card ' + (c.infected ? 'bad' : 'ok') + '">' +
+/** One turned contamination card from the public scan: the shared card renderer (name and
+ * rules text exactly as in hand) under a translucent red ✗ / green ✓ verdict wash. An
+ * 'instant' tile is the one just turned by a completed hold — it appears with no animation. */
+function finalScanTile(c, i, enemySet, instant) {
+    return '<article class="final-scan-card' + (instant ? ' instant' : '') + (c.infected ? ' bad' : ' ok') + '">' +
         '<span class="final-card-num">' + (i + 1) + '</span>' +
-        cardHtml(c.id || ('contam#scan' + i), null, false, enemySet) + '</article>';
+        cardHtml(c.id || ('contam#scan' + i), null, false, enemySet) +
+        '<span class="final-scan-mark" aria-hidden="true">' + (c.infected ? '✗' : '✓') + '</span></article>';
 }
 
 /** Everyone still in the finale, in seat order, with the player being checked lit up. */
@@ -1458,9 +1460,16 @@ function renderPrompt() {
         }
         case 'finalScan': {
             // The public contamination scan (printed step A): every card is on the table in one
-            // grid, rendered as a hand card — turned ones framed by result, the current one raised
-            // and held to turn it over (its infected flag stays server-side until flipped).
-            const scanned = pr.revealed || [];
+            // grid, rendered as a hand card — turned ones under their ✓/✗ wash, the current one
+            // raised and held to turn it over. The pile's results arrived with the prompt
+            // (pr.scanAll), so a completed hold shows its verdict instantly; app.scanAhead is
+            // that just-turned card until the server's own revealed list catches up.
+            const serverScanned = pr.revealed || [];
+            const scanned = [...serverScanned];
+            if (app.scanAhead && app.scanAhead.pid === pr.id && Array.isArray(pr.scanAll)) {
+                while (scanned.length < Math.min(app.scanAhead.count, pr.scanAll.length))
+                    scanned.push(pr.scanAll[scanned.length]);
+            }
             const total = pr.count || scanned.length;
             const foundSoFar = scanned.filter(c => c.infected).length;
             const currentNum = scanned.length + 1;
@@ -1479,7 +1488,7 @@ function renderPrompt() {
                 '<div class="final-eyebrow">☣ Финал игры</div>' +
                 '<h3 class="final-title">Проверка заражения</h3>' +
                 finalPlayerHtml(pr, v, who) +
-                '<div class="final-scan-grid">' + scanned.map((c, i) => finalScanTile(c, i, v.enemySet)).join('') + current + facedown + '</div>' +
+                '<div class="final-scan-grid">' + scanned.map((c, i) => finalScanTile(c, i, v.enemySet, i >= serverScanned.length)).join('') + current + facedown + '</div>' +
                 '<p class="final-hint">Проверено <b>' + scanned.length + ' из ' + total + '</b>' +
                 (foundSoFar ? ' · заражено: <b class="final-contam-n">' + foundSoFar + ' ☣</b>' : '') +
                 (pr.mine ? ' · удерживайте карту, чтобы перевернуть' : ' · ' + esc(who) + ' переворачивает…') + '</p>' +
@@ -1635,7 +1644,14 @@ function renderPrompt() {
             if (holdDone || holdTimer) return;
             e.preventDefault();
             fh.classList.add('holding');
-            holdTimer = setTimeout(() => { holdDone = true; holdTimer = null; fh.classList.remove('holding'); act('flip'); }, 300);
+            holdTimer = setTimeout(() => {
+                holdDone = true; holdTimer = null; fh.classList.remove('holding');
+                // The results were sent with the prompt — verdict now, no round-trip wait.
+                const prNow = (app.view && app.view.prompt) || {};
+                app.scanAhead = { pid: prNow.id, count: (prNow.revealed || []).length + 1 };
+                renderPrompt();
+                act('flip');
+            }, 300);
         };
         const holdStop = () => {
             if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; fh.classList.remove('holding'); }

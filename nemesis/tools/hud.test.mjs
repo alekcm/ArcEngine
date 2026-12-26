@@ -162,16 +162,22 @@ test('HUD-07: the final check is a stage — dimmed board, shrink-to-fit panel, 
     assert.match(css, /\.final-card-art \{/, 'and styled flush with the tile top');
     // The printed scan phase: cards turn one by one behind a half-second hold, result is public.
     assert.match(app, /pr\.kind === 'finalScan'/, 'the scan kinds join the final stage');
-    assert.match(app, /finalScanTile\(/, 'turned scan cards render as infected/clean stamps');
+    assert.match(app, /finalScanTile\(/, 'turned scan cards render under a ✓/✗ verdict wash');
     assert.match(app, /id="finalCardHold"/, 'the scan flip is held on the card itself, not a button');
     assert.doesNotMatch(app, /id="finalHold"/, 'no separate hold button');
-    assert.match(app, /cardHtml\(c\.id/, 'turned scan cards render through the shared card renderer — printed art, name and rules text');
+    assert.match(app, /cardHtml\(c\.id/, 'turned scan cards render through the shared card renderer — the card\'s own name and rules text');
     assert.doesNotMatch(app, /final-scan-stamp/, 'no invented INFECTED/clean stamps on contamination cards');
-    assert.match(cardsSrc, /startsWith\('contam#'\).*contamArt/, 'contamination cards get their printed art through cardArt like every other deck');
+    assert.doesNotMatch(cardsSrc, /contamArt|contamination\.jpg/, 'contamination cards carry no illustration — they never had one');
+    assert.match(cardsSrc, /Нельзя сбросить для оплаты действий\. Эту карту можно сбросить при пасе\./, 'the contamination text is the printed card text (scan 493A…_Contamination.jpg), translated word for word');
+    assert.doesNotMatch(cardsSrc, /Проверяется в Хирургии/, 'no invented rules prose on the contamination card');
+    assert.match(app, /pr\.scanAll/, 'the whole scan pile\'s results arrive with the prompt');
+    assert.match(app, /app\.scanAhead/, 'a completed hold shows its verdict locally at once');
+    assert.match(css, /\.final-scan-card\.bad \.final-scan-mark \{ background: rgba\(163, 51, 51, \.45\)/, 'infected cards wear the translucent red wash');
+    assert.match(css, /\.final-scan-card\.ok \.final-scan-mark \{ background: rgba\(63, 119, 82, \.40\)/, 'clean cards wear the translucent green wash');
     assert.match(app, /addEventListener\('pointerdown', holdStart\)/, 'the hold starts on press');
     assert.match(app, /addEventListener\('pointerup', holdStop\)/, 'letting go early cancels the flip');
     assert.match(app, /\}, 300\);/, 'the hold lasts 0.3 seconds');
-    assert.match(app, /act\('flip'\)/, 'only a completed hold sends the flip');
+    assert.match(app, /renderPrompt\(\);\s*act\('flip'\)/, 'the verdict renders locally first, then the flip goes to the server');
     assert.match(css, /\.final-scan-card\.holding \.final-scan-holdfill \{[^}]*transition: height \.3s linear/, 'the fill tracks the hold up the card');
     assert.match(css, /\.final-scan-card \{[^}]*aspect-ratio: 5 \/ 7/, 'scan cards are portrait cards, all of them in one grid');
     // A sealed draw outcome is announced as sealed, with the auto-turned pile called out.

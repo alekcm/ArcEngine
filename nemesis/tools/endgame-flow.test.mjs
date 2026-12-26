@@ -217,3 +217,23 @@ test('the reveal prompt knows whether another finale player follows', () => {
     assert.equal(s2.prompt.kind, 'finalReveal');
     assert.equal(s2.prompt.lastInFinale, true, 'the only player: the resolve button leads to the game results');
 });
+
+test('scan results for the whole pile ride along with the scan prompt', () => {
+    const s = createGame({ rules: 'original', enemySet: 'redux', seed: 'scan-ahead', ui: { finalDraw: true },
+        players: [{ name: 'Анна', charId: 'soldier' }] });
+    s.queue = []; s.prompt = null; s.resume = null; s.result = null; s.shipDestroyed = true;
+    const p = s.players[0];
+    const normals = [...p.hand, ...p.deck].filter(c => !c.startsWith('contam#')).slice(0, 1);
+    p.hand = []; p.discard = []; p.deck = ['contam#ahead-a', 'contam#ahead-b', ...normals];
+    s.secret.contamInfected['contam#ahead-a'] = true;
+    p.objectives = [p.objectives[0]]; p.objective = p.objectives[0];
+    s.queue.push({ op: 'game.end' }); run(s);
+    assert.equal(s.prompt.kind, 'finalScan');
+    const v0 = viewFor(s, 0).prompt;
+    assert.equal(v0.revealed.length, 0, 'nothing is turned yet');
+    assert.deepEqual(v0.scanAll.map(c => c.infected), [false, true], 'both verdicts were sent ahead — pile top first (deck top is the pile end)');
+    assert.equal(answer(s, 0, s.prompt.id, 'flip'), true);
+    const v1 = viewFor(s, 0).prompt;
+    assert.deepEqual(v1.revealed.map(c => c.infected), [false], 'after one flip only the first card is revealed');
+    assert.equal(v1.scanAll.length, 2, 'the full pile still rides along');
+});
