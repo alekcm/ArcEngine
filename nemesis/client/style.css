@@ -753,32 +753,23 @@ body:has(#prompt.finalmode:not(.hidden))::after { content: ''; position: fixed; 
 .final-card.facedown .final-card-q { font-size: 40px; font-weight: 800; color: #5f748c; text-shadow: 0 3px 8px #000; }
 .final-card.facedown small { color: #637b92; font-size: 10px; letter-spacing: .8px; text-transform: uppercase; }
 /* Public contamination scan: every card lies in one grid rendered as a hand card (name and
-   rules text) — a turned card wears a translucent ✓/✗ wash, the current card is raised and
-   held (0.3 s) to turn it over, showing its verdict the instant the hold completes. */
+   rules text) — a turned card wears a translucent ✓/✗ wash; any face-down card may be held
+   (0.3 s, rAF-paced fill) to turn it, verdict showing in the frame the hold completes. */
 .final-scan-grid { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin: 14px 0 6px; }
 .final-scan-card { position: relative; aspect-ratio: 5 / 7; border-radius: 10px; overflow: hidden;
     border: 1px solid #000a; box-shadow: 0 6px 16px #000a; display: flex; flex-direction: column;
-    background: #150c17; animation: final-card-in .3s ease-out; }
+    background: #150c17; }
 .final-scan-card > .card { flex: 1; min-height: 0; width: 100%; min-width: 0; border: 0; border-radius: 0; }
 .final-scan-card.facedown > .card { opacity: .45; filter: grayscale(.45); }
-.final-scan-card.instant { animation: none; }
 .final-scan-mark { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center;
     font-size: clamp(40px, 38%, 64px); font-weight: 800; line-height: 1; pointer-events: none; text-shadow: 0 2px 12px #000c; }
 .final-scan-card.bad .final-scan-mark { background: rgba(163, 51, 51, .45); color: #ffd9d4; }
 .final-scan-card.ok .final-scan-mark { background: rgba(63, 119, 82, .40); color: #d9ffe4; }
 .final-scan-card .final-card-num { z-index: 3; background: #0b111bec; }
-.final-scan-card.current { transform: translateY(-6px) scale(1.045); z-index: 2;
-    border-color: #c79b50; box-shadow: 0 14px 30px #000c, 0 0 0 2px #e2ad4a99, 0 0 26px #e2ad4a44; }
-.final-scan-card.current.actionable { cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
-.final-scan-card.current.actionable:focus-visible { box-shadow: 0 14px 30px #000c, 0 0 0 3px #ffd27f, 0 0 30px #e2ad4a66; }
-.final-scan-card.current.actionable:hover { transform: translateY(-8px) scale(1.06); }
-.final-scan-card.holding { transform: translateY(-3px) scale(.97); }
+.final-scan-card.actionable { cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
+.final-scan-card.actionable:focus-visible { box-shadow: 0 0 0 3px #ffd27f; }
 .final-scan-holdfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; pointer-events: none;
     background: linear-gradient(#ffd27f40, #e0a04059); }
-.final-scan-card.holding .final-scan-holdfill { height: 100%; transition: height .3s linear; }
-.final-scan-cta { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 2;
-    padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: .6px;
-    color: #ffe1a8; background: #0b0f16d9; border: 1px solid #a97e2f; pointer-events: none; white-space: nowrap; }
 .final-alarm-banner { position: relative; margin-top: 12px; padding: 10px 14px; border-radius: 9px; font-size: 13px; font-weight: 600;
     color: #ffc4bb; border: 1px solid #a84848; background: linear-gradient(145deg, #3d1a1ecc, #1c0e12cc); }
 .final-calm-banner { position: relative; margin-top: 12px; padding: 10px 14px; border-radius: 9px; font-size: 13px; font-weight: 600;

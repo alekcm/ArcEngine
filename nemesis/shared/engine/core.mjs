@@ -205,7 +205,9 @@ function validateAnswer(state, p, choice) {
         case 'dice': return true;
         case 'bag': return choice === 'draw';
         case 'finalNotice': return choice === 'continue';
-        case 'finalScan': return choice === 'flip';
+        case 'finalScan': return choice === 'flip' ||
+            (choice && typeof choice === 'object' && choice.flip === 'flip' &&
+             typeof choice.card === 'string' && state.finalScan && state.finalScan.pile.includes(choice.card));
         case 'finalScanResult': return choice === 'continue';
         case 'finalDraw': return choice === 'draw';
         case 'finalReveal': return choice === 'resolve';

@@ -120,7 +120,7 @@ function promptView(state, viewer) {
         // them ahead lets the holder's client show the verdict the instant the hold completes,
         // with no round-trip lag; unturned cards still render face down.
         const scanAll = state.finalScan && state.finalScan.player === pr.player
-            ? [...state.finalScan.revealed, ...state.finalScan.pile].map(id => ({ id, infected: !!state.secret.contamInfected[id] }))
+            ? [...state.finalScan.revealed, ...state.finalScan.pile].map(id => ({ id, infected: !!state.secret.contamInfected[id], turned: (state.finalScan.revealed || []).includes(id) }))
             : [];
         const scanned = scanAll.slice(0, state.finalScan && state.finalScan.player === pr.player ? state.finalScan.revealed.length : 0);
         return Object.assign({}, pr, {
@@ -179,7 +179,7 @@ function finalParasiteInfo(state, p) {
 
 /** Human-readable card description for hand cards (used by the client, but kept here so bots/tests can share it). */
 export function describeCard(cardId, rules) {
-    if (cardId.startsWith('contam#')) return { name: 'Заражение', text: 'Эту карту нельзя разыграть или сбросить для оплаты. Проверьте её в Хирургии, Автодоком или картой «Отдых».', contam: true };
+    if (cardId.startsWith('contam#')) return { name: 'Заражение', text: 'Нельзя разыграть или сбросить для оплаты. Проверяется в Хирургии, Автодоке или картой «Отдых».', contam: true };
     const base = cardId.split('#')[0];
     const [owner, key] = base.split('.');
     if (owner === 'field') return FIELD_DATA[key];

@@ -133,7 +133,13 @@ function beginPublicScan(state, p, mode, then, title = 'Проверка зар�
 OPS['game.finalScanOne'] = (state, step) => {
     const sc = state.finalScan, p = sc && state.players[sc.player];
     if (!sc || !p) { next(state, step.then); return; }
-    const card = sc.pile.shift();
+    // Any card may be checked, in any order: the answer can name the pile card to turn
+    // (step.answer.card); a plain 'flip' turns the pile top, as before.
+    let card;
+    const want = step.answer && typeof step.answer === 'object' ? step.answer.card : null;
+    const at = want ? sc.pile.indexOf(want) : -1;
+    if (at >= 0) card = sc.pile.splice(at, 1)[0];
+    else card = sc.pile.shift();
     if (card !== undefined) sc.revealed.push(card);
     if (sc.pile.length) {
         ask(state, { kind: 'finalScan', player: p.id, title: 'Проверка заражения · ' + sc.revealed.length + ' из ' + (sc.revealed.length + sc.pile.length),

@@ -15,7 +15,7 @@ import { ORIGINAL_ROOM_TEXT, ROOM_TILES } from '/shared/ship.mjs';
 
 export function describeCard(cardId, enemySet = 'redux') {
     // Printed card text (scan 493A…_Contamination.jpg): “Can't be discarded for Actions. You may discard this card when you Pass.”
-    if (cardId.startsWith('contam#')) return { name: 'Заражение', text: 'Нельзя сбросить для оплаты действий. Эту карту можно сбросить при пасе.', contam: true };
+    if (cardId.startsWith('contam#')) return { name: 'Заражение', text: 'Нельзя разыграть или сбросить для оплаты. Проверяется в Хирургии, Автодоке или картой «Отдых».', contam: true };
     const base = cardId.split('#')[0];
     const [owner, key] = base.split('.');
     if (owner === 'field') return Object.assign({ field: true }, FIELD_DATA[key]);

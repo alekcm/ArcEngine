@@ -1212,10 +1212,9 @@ function finalVerdictHtml(pr) {
 }
 
 /** One turned contamination card from the public scan: the shared card renderer (name and
- * rules text exactly as in hand) under a translucent red ✗ / green ✓ verdict wash. An
- * 'instant' tile is the one just turned by a completed hold — it appears with no animation. */
-function finalScanTile(c, i, enemySet, instant) {
-    return '<article class="final-scan-card' + (instant ? ' instant' : '') + (c.infected ? ' bad' : ' ok') + '">' +
+ * rules text exactly as in hand) under a translucent red ✗ / green ✓ verdict wash. */
+function finalScanTile(c, i, enemySet) {
+    return '<article class="final-scan-card' + (c.infected ? ' bad' : ' ok') + '">' +
         '<span class="final-card-num">' + (i + 1) + '</span>' +
         cardHtml(c.id || ('contam#scan' + i), null, false, enemySet) +
         '<span class="final-scan-mark" aria-hidden="true">' + (c.infected ? '✗' : '✓') + '</span></article>';
@@ -1459,39 +1458,36 @@ function renderPrompt() {
             break;
         }
         case 'finalScan': {
-            // The public contamination scan (printed step A): every card is on the table in one
-            // grid, rendered as a hand card — turned ones under their ✓/✗ wash, the current one
-            // raised and held to turn it over. The pile's results arrived with the prompt
-            // (pr.scanAll), so a completed hold shows its verdict instantly; app.scanAhead is
-            // that just-turned card until the server's own revealed list catches up.
-            const serverScanned = pr.revealed || [];
-            const scanned = [...serverScanned];
-            if (app.scanAhead && app.scanAhead.pid === pr.id && Array.isArray(pr.scanAll)) {
-                while (scanned.length < Math.min(app.scanAhead.count, pr.scanAll.length))
-                    scanned.push(pr.scanAll[scanned.length]);
-            }
-            const total = pr.count || scanned.length;
-            const foundSoFar = scanned.filter(c => c.infected).length;
-            const currentNum = scanned.length + 1;
-            const current = total > scanned.length
-                ? '<article class="final-scan-card current' + (pr.mine ? ' actionable' : '') + '"' +
-                    (pr.mine ? ' id="finalCardHold" tabindex="0" role="button" aria-label="Удерживайте, чтобы перевернуть карту заражения" title="Удерживайте 0,3 секунды"' : '') + '>' +
-                    '<span class="final-card-num">' + currentNum + '</span>' +
-                    cardHtml('contam#scan' + scanned.length, null, false, v.enemySet) +
-                    '<span class="final-scan-holdfill"></span>' +
-                    (pr.mine ? '<span class="final-scan-cta">удерживайте</span>' : '') + '</article>'
-                : '';
-            const facedown = Array.from({ length: Math.max(0, total - scanned.length - 1) }, (_, k) =>
-                '<article class="final-scan-card facedown"><span class="final-card-num">' + (currentNum + 1 + k) + '</span>' +
-                cardHtml('contam#scan' + (currentNum + k), null, false, v.enemySet) + '</article>').join('');
+            // The public contamination scan (printed step A): the whole pile lies in one grid in
+            // pile order, every card rendered as a hand card. Any face-down card may be checked,
+            // in any order — holding it for 0.3 s turns it over. The pile's verdicts arrived with
+            // the prompt (pr.scanAll), so the turn shows in the very frame the hold completes:
+            // the hold handler swaps the tile's DOM directly and app.scanTurned keeps it turned
+            // until the server's own list catches up.
+            const pile = Array.isArray(pr.scanAll) && pr.scanAll.length ? pr.scanAll : null;
+            const total = pr.count || (pile ? pile.length : (pr.revealed || []).length);
+            const optimistic = app.scanTurned && app.scanTurned.pid === pr.id ? app.scanTurned.idx : {};
+            const turnedAt = i => !!((pile && pile[i] && pile[i].turned) || optimistic[i]);
+            const shownCount = pile ? pile.filter((_, i) => turnedAt(i)).length : (pr.revealed || []).length;
+            const foundSoFar = pile ? pile.filter((c, i) => turnedAt(i) && c.infected).length : 0;
+            const tiles = pile
+                ? pile.map((c, i) => turnedAt(i)
+                    ? finalScanTile(c, i, v.enemySet)
+                    : '<article class="final-scan-card facedown' + (pr.mine ? ' actionable' : '') + '"' +
+                        ' data-scan-idx="' + i + '"' +
+                        (pr.mine ? ' tabindex="0" role="button" aria-label="Карта заражения — зажмите на 0,3 секунды, чтобы проверить" title="Зажмите на 0,3 секунды, чтобы проверить"' : '') + '>' +
+                        '<span class="final-card-num">' + (i + 1) + '</span>' +
+                        cardHtml(c.id, null, false, v.enemySet) +
+                        '<span class="final-scan-holdfill"></span></article>').join('')
+                : (pr.revealed || []).map((c, i) => finalScanTile(c, i, v.enemySet)).join('');
             html = '<div class="final-stage scan-stage">' +
                 '<div class="final-eyebrow">☣ Финал игры</div>' +
                 '<h3 class="final-title">Проверка заражения</h3>' +
                 finalPlayerHtml(pr, v, who) +
-                '<div class="final-scan-grid">' + scanned.map((c, i) => finalScanTile(c, i, v.enemySet, i >= serverScanned.length)).join('') + current + facedown + '</div>' +
-                '<p class="final-hint">Проверено <b>' + scanned.length + ' из ' + total + '</b>' +
+                '<div class="final-scan-grid">' + tiles + '</div>' +
+                '<p class="final-hint">Проверено <b>' + shownCount + ' из ' + total + '</b>' +
                 (foundSoFar ? ' · заражено: <b class="final-contam-n">' + foundSoFar + ' ☣</b>' : '') +
-                (pr.mine ? ' · удерживайте карту, чтобы перевернуть' : ' · ' + esc(who) + ' переворачивает…') + '</p>' +
+                (pr.mine ? ' · удерживайте карту, чтобы её проверить' : ' · ' + esc(who) + ' проверяет карты…') + '</p>' +
                 '</div>';
             break;
         }
@@ -1635,26 +1631,49 @@ function renderPrompt() {
         net.send({ t: 'flip' });
     };
     const ok = $('cardsOk'); if (ok) ok.onclick = () => act([...app.selectedCards]);
-    // The scan card itself is held to turn it: a quick tap does nothing, letting go early
-    // resets the fill. Pointer, touch and Space/Enter (card focused) all hold the same way.
-    const fh = $('finalCardHold');
-    if (fh) {
-        let holdTimer = null, holdDone = false;
+    // A scan card is held to check it: a quick tap does nothing, letting go early resets the
+    // fill. Progress is paced by requestAnimationFrame (the fill height is set per frame), and
+    // in the very frame the 0.3 s completes the tile itself is swapped to its verdict — no
+    // timer callback, no re-render, no round trip before the table sees the result. The flip
+    // is still sent to the server right after, for state. Pointer, touch and Space/Enter
+    // (card focused) all hold the same way; any face-down card may be checked, in any order.
+    for (const fh of el.querySelectorAll('.final-scan-card.actionable')) {
+        const idx = Number(fh.dataset.scanIdx);
+        let raf = null, t0 = 0, done = false;
+        const fillEl = fh.querySelector('.final-scan-holdfill');
+        const holdComplete = () => {
+            done = true; raf = null;
+            const prNow = (app.view && app.view.prompt) || {};
+            const verdict = Array.isArray(prNow.scanAll) ? prNow.scanAll[idx] : null;
+            if (!verdict) { act('flip'); return; }
+            fh.classList.remove('facedown', 'actionable');
+            fh.classList.add(verdict.infected ? 'bad' : 'ok');
+            fh.removeAttribute('tabindex'); fh.removeAttribute('role');
+            fh.removeAttribute('aria-label'); fh.removeAttribute('title'); fh.removeAttribute('data-scan-idx');
+            if (fillEl) fillEl.remove();
+            const mark = document.createElement('span');
+            mark.className = 'final-scan-mark'; mark.setAttribute('aria-hidden', 'true');
+            mark.textContent = verdict.infected ? '✗' : '✓';
+            fh.appendChild(mark);
+            if (!app.scanTurned || app.scanTurned.pid !== prNow.id) app.scanTurned = { pid: prNow.id, idx: {} };
+            app.scanTurned.idx[idx] = true;
+            act({ flip: 'flip', card: verdict.id });
+        };
+        const holdStep = () => {
+            const t = (performance.now() - t0) / 300;
+            if (t >= 1) { holdComplete(); return; }
+            if (fillEl) fillEl.style.height = (t * 100).toFixed(1) + '%';
+            raf = requestAnimationFrame(holdStep);
+        };
         const holdStart = e => {
-            if (holdDone || holdTimer) return;
+            if (done || raf !== null) return;
             e.preventDefault();
-            fh.classList.add('holding');
-            holdTimer = setTimeout(() => {
-                holdDone = true; holdTimer = null; fh.classList.remove('holding');
-                // The results were sent with the prompt — verdict now, no round-trip wait.
-                const prNow = (app.view && app.view.prompt) || {};
-                app.scanAhead = { pid: prNow.id, count: (prNow.revealed || []).length + 1 };
-                renderPrompt();
-                act('flip');
-            }, 300);
+            t0 = performance.now();
+            raf = requestAnimationFrame(holdStep);
         };
         const holdStop = () => {
-            if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; fh.classList.remove('holding'); }
+            if (raf !== null) { cancelAnimationFrame(raf); raf = null; }
+            if (fillEl) fillEl.style.height = '0';
         };
         fh.addEventListener('pointerdown', holdStart);
         fh.addEventListener('pointerup', holdStop);

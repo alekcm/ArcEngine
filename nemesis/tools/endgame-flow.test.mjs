@@ -237,3 +237,26 @@ test('scan results for the whole pile ride along with the scan prompt', () => {
     assert.deepEqual(v1.revealed.map(c => c.infected), [false], 'after one flip only the first card is revealed');
     assert.equal(v1.scanAll.length, 2, 'the full pile still rides along');
 });
+
+test('scan cards may be checked in any order by naming the card', () => {
+    const s = createGame({ rules: 'original', enemySet: 'redux', seed: 'scan-any-order', ui: { finalDraw: true },
+        players: [{ name: 'Анна', charId: 'soldier' }] });
+    s.queue = []; s.prompt = null; s.resume = null; s.result = null; s.shipDestroyed = true;
+    const p = s.players[0];
+    p.hand = []; p.discard = []; p.deck = ['contam#order-a', 'contam#order-b', 'contam#order-c'];
+    s.secret.contamInfected['contam#order-b'] = true;
+    p.objectives = [p.objectives[0]]; p.objective = p.objectives[0];
+    s.queue.push({ op: 'game.end' }); run(s);
+    assert.equal(s.prompt.kind, 'finalScan');
+    const v0 = viewFor(s, 0).prompt;
+    const target = v0.scanAll.find(c => c.infected);
+    assert.equal(target.id, 'contam#order-b', 'the infected card is somewhere in the pile');
+    assert.equal(answer(s, 0, s.prompt.id, { flip: 'flip', card: target.id }), true, 'a named-card flip is accepted');
+    const v1 = viewFor(s, 0).prompt;
+    assert.deepEqual(v1.revealed.map(c => c.id), ['contam#order-b'], 'the named card turned first');
+    const turnedAt = v1.scanAll.findIndex(c => c.turned);
+    assert.equal(v1.scanAll[turnedAt].id, 'contam#order-b', 'the turned flag marks the flipped position');
+    assert.equal(v1.scanAll[turnedAt].infected, true);
+    assert.equal(answer(s, 0, s.prompt.id, { flip: 'flip', card: 'contam#nope' }), false, 'an unknown card id is refused');
+    assert.equal(answer(s, 0, s.prompt.id, 'flip'), true, 'a plain flip still turns the next pile card');
+});
