@@ -126,7 +126,7 @@ test('ROLE-23: Hunter and Laika are both supported by the workshop stand', async
     const { Preview3D } = await import('../client/scene3d.js');
     const engine = new B.NullEngine(), s = new B.Scene(engine);
     const disc = B.MeshBuilder.CreateCylinder('disc', { diameter: 1.6, height: 0.1, tessellation: 8 }, s); disc.position.y = -0.05;
-    const preview = { scene: s, disc, char: null, charId: null, partsKey: null };
+    const preview = { scene: s, disc, char: null, charId: null, partsKey: null, paintPick: false, refreshHighlight() {} };
     try {
         for (const dog of ['classic', 'packs', 'guard']) {
             Preview3D.prototype.show.call(preview, 'bounty', {}, { dog }); disc.computeWorldMatrix(true);

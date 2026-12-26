@@ -138,13 +138,22 @@
                 <div class="lab-tabs" aria-label="Разделы мастерской">
                     <button id="labPartsTab" type="button" aria-pressed="true" aria-controls="labOptions">Детали</button>
                     <button id="labColorsTab" type="button" aria-pressed="false" aria-controls="labColorPanel">Цвета</button>
+                    <button id="labSavesTab" type="button" aria-pressed="false" aria-controls="labSavesPanel">Сохранения</button>
                 </div>
                 <div class="lab-options">
                     <div id="labOptions"></div>
                     <div id="labColorPanel" class="lab-color-panel hidden">
-                        <p>Выберите готовый оттенок или откройте свою палитру.</p>
+                        <p>Нажмите на часть модели или выберите её ниже: рукава, туловище, ноги. Можно залить её цветом, градиентом, полосами и другими узорами.</p>
+                        <div id="labPaintPart" class="lab-paint-part"></div>
+                        <h4 class="lab-zone-title">Цвет всей зоны</h4>
                         <div id="labColorHost"></div>
                         <button id="labColorReset" class="lab-color-reset" type="button">↺ &nbsp; Сбросить цвета</button>
+                    </div>
+                    <div id="labSavesPanel" class="lab-saves hidden">
+                        <p>Сохраняйте образы сколько угодно и загружайте их в любой момент. Образы хранятся в этом браузере.</p>
+                        <div class="lab-save-new"><input id="labSaveName" type="text" maxlength="40" placeholder="Название образа" aria-label="Название образа"><button id="labSaveBtn" class="btn" type="button">💾 Сохранить</button></div>
+                        <div id="labSaveList" class="lab-save-list"></div>
+                        <p class="lab-autosave-note">Автосохранение: каждое изменение запоминается автоматически и вернётся после перезагрузки или вылета.</p>
                     </div>
                 </div>
                 <div class="lab-actions"><button id="labReset" class="lab-reset" type="button">↺ &nbsp; Исходные детали</button><button id="labDone" class="lab-done" type="button">Готово <span aria-hidden="true">→</span></button></div>

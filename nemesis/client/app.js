@@ -10,6 +10,7 @@ import { TUNE } from './tuning.js';
 import { galleryPods } from './gallery.js';
 import { characterColors } from './characters.js';
 import { characterPartSlots, characterParts } from '../shared/appearance.mjs';
+import { PAINT_REGIONS, PAINT_PATTERNS, detailKey } from '../shared/paint.mjs';
 import { DiceUI } from './dice.js';
 import { TableFX } from './fx.js';
 import { itemDeckBadge, knowledgeTrack, larvaBadge, slimeBadge } from './status-display.mjs';
@@ -303,6 +304,8 @@ function renderLobby() {
     drawIcons($('lobby'));
     const mySeat = L.seats.find(s => s.id === app.me);
     if (mySeat) {
+        // The first lobby of this page load: put back the look the player was building before a crash.
+        if (!app.paintRestored) { app.paintRestored = true; restoreAutosave(L, mySeat); }
         if (document.activeElement !== $('nameInput')) $('nameInput').value = mySeat.name;
         app.charId = mySeat.charId; app.colors = mySeat.colors || {}; app.ready = mySeat.ready;
         if (app.charId !== previousCharId) app.pendingParts = null;
@@ -363,7 +366,7 @@ function renderLobby() {
         }
         if (!preview) preview = new Preview3D($('previewCanvas'));
         preview.show(app.charId, app.colors, app.parts);
-        if (app.labWorkshop) updateLabSelection();
+        if (app.labWorkshop) { updateLabSelection(); renderLabPaint(); }
     }
     // seats
     $('seatList').innerHTML = L.seats.map(s => {
@@ -490,6 +493,7 @@ function sendColor(zone, color) {
     app.colors = Object.assign({}, app.colors, { [zone]: color });
     updateSwatches(zone, color);
     if (preview) preview.show(app.charId, app.colors, app.parts);
+    rememberPaint();
     net.send({ t: 'lobby', colors: app.colors });
 }
 
@@ -499,14 +503,17 @@ function sendColor(zone, color) {
 // ---------------------------------------------------------------------------------------------
 let labCameraPose = null;
 function setLabPage(page) {
-    const details = page !== 'colors';
+    const details = page === 'parts', colors = page === 'colors', saves = page === 'saves';
     $('labPartsTab').setAttribute('aria-pressed', String(details));
-    $('labColorsTab').setAttribute('aria-pressed', String(!details));
+    $('labColorsTab').setAttribute('aria-pressed', String(colors));
+    $('labSavesTab').setAttribute('aria-pressed', String(saves));
     $('labOptions').classList.toggle('hidden', !details);
-    $('labColorPanel').classList.toggle('hidden', details);
+    $('labColorPanel').classList.toggle('hidden', !colors);
+    $('labSavesPanel').classList.toggle('hidden', !saves);
     $('labReset').classList.toggle('hidden', !details);
     // A long list of parts may have been scrolled to its end before switching pages.
     $('labOptions').parentElement.scrollTop = 0;
+    if (saves) renderLabSaves();
 }
 function updateLabSelection() {
     for (const button of $('labOptions').querySelectorAll('[data-part][data-value]')) {
@@ -520,6 +527,7 @@ function setLabParts(parts) {
     app.pendingParts = JSON.stringify(app.parts);
     updateLabSelection();
     if (preview) preview.show(app.charId, app.colors, app.parts);
+    rememberPaint();
     net.send({ t: 'lobby', parts: app.parts });
 }
 function openLabWorkshop() {
@@ -545,6 +553,12 @@ function openLabWorkshop() {
     });
     preview.show(app.charId, app.colors, app.parts);
     updateLabSelection();
+    // Painting by picking: clicks on the figure choose a body part while the workshop is open.
+    app.paintPart = null;
+    preview.onPartPick = part => { setLabPage('colors'); selectPaintPart(part); };
+    preview.setSelectedPart(null);
+    preview.setPaintPick(true);
+    renderLabPaint();
     preview.engine.resize();
     requestAnimationFrame(() => { if (app.labWorkshop && preview) preview.engine.resize(); });
     $('labClose').focus();
@@ -552,6 +566,8 @@ function openLabWorkshop() {
 function closeLabWorkshop(restoreFocus = true) {
     if (!app.labWorkshop) return;
     app.labWorkshop = false;
+    if (preview) { preview.setPaintPick(false); preview.setSelectedPart(null); preview.onPartPick = null; }
+    app.paintPart = null;
     $('charPreview').appendChild($('previewCanvas'));
     $('paintLobbyHost').appendChild($('paintZones'));
     $('labWorkshop').classList.add('hidden');
@@ -581,11 +597,191 @@ $('labDone').onclick = () => closeLabWorkshop();
 $('labPartsTab').onclick = () => setLabPage('parts');
 $('labColorsTab').onclick = () => setLabPage('colors');
 $('labReset').onclick = () => setLabParts({});
+
+// ---------------------------------------------------------------------------------------------
+// Painting one body part. A part is a zone (armour, coat, ...) cut by a body region (sleeves, torso,
+// legs...); the picked part gets its own colour, pattern and second colour in app.colors. Whole zones
+// are still painted from the palette below, and a part without its own entry follows its zone.
+// ---------------------------------------------------------------------------------------------
+const PAINT_SAVES_KEY = 'nemesis.paint.saves';
+const PAINT_AUTO_KEY = 'nemesis.paint.autosave';
+
+/** Which part of the figure is selected, or null after the figure changed under it. */
+function currentPaintPart() {
+    const parts = preview ? preview.partList() : [];
+    const sel = app.paintPart;
+    if (sel && !parts.some(p => p.zone === sel.zone && p.region === sel.region)) app.paintPart = null;
+    return app.paintPart;
+}
+function selectPaintPart(part) {
+    app.paintPart = { zone: part.zone, region: part.region };
+    if (preview) preview.setSelectedPart(app.paintPart);
+    renderLabPaint();
+}
+function renderLabPaint() {
+    const host = $('labPaintPart'); if (!host) return;
+    const ch = app.lobby && app.lobby.characters && app.lobby.characters[app.charId];
+    if (!app.labWorkshop || !ch || !preview) { host.innerHTML = ''; return; }
+    const parts = preview.partList();
+    const zoneOf = id => ch.zones.find(z => z.id === id);
+    const regionLabel = id => (PAINT_REGIONS.find(r => r.id === id) || { label: id }).label;
+    const sel = currentPaintPart();
+    const chips = parts.map(p => {
+        const on = !!sel && sel.zone === p.zone && sel.region === p.region;
+        return '<button type="button" class="lab-part-chip" data-zone="' + esc(p.zone) + '" data-region="' + esc(p.region) + '" aria-pressed="' + on + '">' +
+            '<b>' + esc(zoneOf(p.zone)?.label || p.zone) + '</b> ' + esc(regionLabel(p.region)) + '</button>';
+    }).join('');
+    let editor = '<p class="lab-part-hint">Нажмите на часть модели или выберите её в списке.</p>';
+    if (sel) {
+        const zone = zoneOf(sel.zone);
+        const cur = app.colors[detailKey(sel.zone, sel.region)] || characterColors(app.charId, app.colors)[sel.zone] || (zone && zone.presets[0]) || '#888888';
+        const pattern = app.colors[detailKey(sel.zone, sel.region, 'p')] || 'solid';
+        const second = app.colors[detailKey(sel.zone, sel.region, '2')] || '#1b1f25';
+        const presets = zone ? zone.presets : [];
+        const row = (field, value) => '<div class="lab-part-swatches">' + presets.map(c =>
+            '<button type="button" class="swatch' + (c.toLowerCase() === value.toLowerCase() ? ' sel' : '') + '" data-paint-field="' + field + '" data-paint-color="' + c + '" style="background:' + c + '" aria-label="' + esc(c) + '"></button>').join('') +
+            '<input type="color" data-paint-field="' + field + '" value="' + value + '" aria-label="Свой цвет"></div>';
+        editor = '<div class="lab-part-editor"><h5>' + esc(zone ? zone.label : sel.zone) + ' · ' + esc(regionLabel(sel.region)) + '</h5>' +
+            '<div class="lab-part-row"><span>Цвет</span>' + row('', cur) + '</div>' +
+            '<div class="lab-part-row"><span>Узор</span><div class="lab-pattern-grid">' + PAINT_PATTERNS.map(pt =>
+                '<button type="button" class="lab-pattern" data-pattern="' + pt.id + '" aria-pressed="' + (pattern === pt.id) + '">' + esc(pt.label) + '</button>').join('') + '</div></div>' +
+            (pattern !== 'solid' ? '<div class="lab-part-row"><span>Второй цвет</span>' + row('2', second) + '</div>' : '') +
+            '<div class="lab-part-actions"><button type="button" data-paint-act="reset-part">Сбросить эту часть</button>' +
+            '<button type="button" data-paint-act="reset-zone">Сбросить всю зону</button></div></div>';
+    }
+    host.innerHTML = '<h4 class="lab-zone-title">Точечная покраска</h4><div class="lab-part-chips">' + chips + '</div>' + editor;
+}
+/** Send a whole new colours object: the server keeps only what the character can show. */
+function sendPaint(colors) {
+    if (!ws || ws.readyState !== 1) { notice('Нет связи с сервером — изменения не сохранены.', 'error'); return; }
+    app.colors = colors;
+    if (preview) preview.show(app.charId, app.colors, app.parts);
+    rememberPaint();
+    net.send({ t: 'lobby', colors: app.colors });
+    renderLabPaint();
+}
+function setPaintValue(part, field, value) {
+    sendPaint(Object.assign({}, app.colors, { [detailKey(part.zone, part.region, field)]: value }));
+}
+function resetPaint(part, zoneOnly) {
+    const next = {};
+    for (const [key, value] of Object.entries(app.colors)) {
+        const inZone = key.startsWith(part.zone + '/');
+        const inPart = key.startsWith(detailKey(part.zone, part.region));
+        if (zoneOnly ? !inZone : !inPart) next[key] = value;
+    }
+    sendPaint(next);
+}
+$('labPaintPart').onclick = e => {
+    const t = e.target;
+    const chip = t.closest('.lab-part-chip');
+    if (chip) { selectPaintPart({ zone: chip.dataset.zone, region: chip.dataset.region }); return; }
+    const part = currentPaintPart();
+    if (!part) return;
+    const pattern = t.closest('[data-pattern]');
+    if (pattern) { setPaintValue(part, 'p', pattern.dataset.pattern); return; }
+    const swatch = t.closest('[data-paint-field][data-paint-color]');
+    if (swatch) { setPaintValue(part, swatch.dataset.paintField, swatch.dataset.paintColor); return; }
+    const act = t.closest('[data-paint-act]');
+    if (act) resetPaint(part, act.dataset.paintAct === 'reset-zone');
+};
+$('labPaintPart').onchange = e => {
+    const input = e.target.closest('input[type=color][data-paint-field]'); const part = currentPaintPart();
+    if (input && part) setPaintValue(part, input.dataset.paintField, input.value);
+};
+$('labPaintPart').oninput = e => {
+    // A native colour picker fires many inputs while the user is still choosing: preview them locally only.
+    const input = e.target.closest('input[type=color][data-paint-field]'); const part = currentPaintPart();
+    if (!input || !part) return;
+    app.colors = Object.assign({}, app.colors, { [detailKey(part.zone, part.region, input.dataset.paintField)]: input.value });
+    if (preview) preview.show(app.charId, app.colors, app.parts);
+};
+
+// --- saves: unlimited named looks in this browser, plus one autosave of the current look -------
+function readSaves() {
+    try {
+        const list = JSON.parse(localStorage.getItem(PAINT_SAVES_KEY) || '[]');
+        return Array.isArray(list) ? list.filter(x => x && typeof x.id === 'string' && typeof x.charId === 'string') : [];
+    } catch { return []; }
+}
+function writeSaves(list) {
+    try { localStorage.setItem(PAINT_SAVES_KEY, JSON.stringify(list)); return true; }
+    catch { notice('В хранилище браузера не осталось места — удалите ненужные образы.', 'error'); return false; }
+}
+/** Remember the current look for the next page load. Called after every local change. */
+function rememberPaint() {
+    try { localStorage.setItem(PAINT_AUTO_KEY, JSON.stringify({ charId: app.charId, colors: app.colors, parts: app.parts, savedAt: Date.now() })); }
+    catch { /* storage full or disabled: the look still works, it just is not remembered */ }
+}
+/** On the first lobby of a page load: bring back the look that was not saved by hand before the crash. */
+function restoreAutosave(L, seat) {
+    let auto = null;
+    try { auto = JSON.parse(localStorage.getItem(PAINT_AUTO_KEY) || 'null'); } catch { auto = null; }
+    if (!auto || typeof auto.charId !== 'string' || !L.characters[auto.charId]) return;
+    if (L.seats.some(s => s.charId === auto.charId && s.id !== seat.id)) {
+        notice('Автосохранение не восстановлено: персонаж «' + L.characters[auto.charId].name + '» уже занят.', 'error');
+        return;
+    }
+    const same = auto.charId === seat.charId && JSON.stringify(auto.colors || {}) === JSON.stringify(seat.colors || {});
+    if (same || !ws || ws.readyState !== 1) return;
+    net.send({ t: 'lobby', charId: auto.charId, colors: auto.colors || {}, parts: auto.parts || {} });
+    notice('Восстановлена автосохранённая покраска.');
+}
+function saveDate(t) {
+    return new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+function renderLabSaves() {
+    const list = readSaves();
+    $('labSaveList').innerHTML = list.length ? list.map(sv => {
+        const name = app.lobby && app.lobby.characters && app.lobby.characters[sv.charId] ? app.lobby.characters[sv.charId].name : sv.charId;
+        return '<div class="lab-save"><div><b>' + esc(sv.name || 'Образ') + '</b><small>' + esc(name) + ' · ' + esc(saveDate(sv.savedAt || 0)) + '</small></div>' +
+            '<div class="lab-save-actions"><button type="button" class="btn small" data-load="' + esc(sv.id) + '">Загрузить</button>' +
+            '<button type="button" class="btn small danger" data-delete="' + esc(sv.id) + '" aria-label="Удалить образ «' + esc(sv.name || '') + '»">✕</button></div></div>';
+    }).join('') : '<p class="hint">Сохранённых образов пока нет.</p>';
+}
+function saveLook() {
+    const name = ($('labSaveName').value || '').trim().slice(0, 40);
+    const ch = app.lobby && app.lobby.characters && app.lobby.characters[app.charId];
+    const list = readSaves();
+    list.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name: name || ((ch ? ch.name : 'Образ') + ' · ' + saveDate(Date.now())),
+        savedAt: Date.now(), charId: app.charId, colors: app.colors, parts: app.parts });
+    if (!writeSaves(list)) return;
+    $('labSaveName').value = '';
+    renderLabSaves();
+    notice('Образ сохранён.');
+}
+function loadLook(id) {
+    const sv = readSaves().find(x => x.id === id);
+    if (!sv) return;
+    if (!ws || ws.readyState !== 1) { notice('Нет связи с сервером — образ не загружен.', 'error'); return; }
+    const L = app.lobby;
+    if (L && L.seats.some(s => s.charId === sv.charId && s.id !== app.me)) {
+        notice('Этот персонаж сейчас занят другим игроком — образ не загружен.', 'error');
+        return;
+    }
+    net.send({ t: 'lobby', charId: sv.charId, colors: sv.colors || {}, parts: sv.parts || {} });
+    notice('Образ «' + (sv.name || 'Образ') + '» загружен.');
+}
+function deleteLook(id) {
+    if (!writeSaves(readSaves().filter(x => x.id !== id))) return;
+    renderLabSaves();
+}
+$('labSavesTab').onclick = () => setLabPage('saves');
+$('labSaveBtn').onclick = saveLook;
+$('labSaveName').onkeydown = e => { if (e.key === 'Enter') saveLook(); };
+$('labSaveList').onclick = e => {
+    const load = e.target.closest('[data-load]'), del = e.target.closest('[data-delete]');
+    if (load) loadLook(load.dataset.load);
+    if (del) deleteLook(del.dataset.delete);
+};
+
 $('labColorReset').onclick = () => {
     if (!ws || ws.readyState !== 1) { notice('Нет связи с сервером — изменения не сохранены.', 'error'); return; }
     app.colors = {};
     if (preview) preview.show(app.charId, {}, app.parts);
+    rememberPaint();
     net.send({ t: 'lobby', colors: {} });
+    renderLabPaint();
 };
 
 // ---------------------------------------------------------------------------------------------

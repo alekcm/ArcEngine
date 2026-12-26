@@ -11,6 +11,7 @@
 import { buildCharacter, buildIntruder, buildBody, flatMat } from './characters.js';
 import { loadOriginalModel, originalModelMesh } from './intruder-models.js';
 import { characterParts } from '../shared/appearance.mjs';
+import { detailKey } from '../shared/paint.mjs';
 import { TUNE, doorSpec } from './tuning.js';
 import * as Snd from './sound.js';
 
@@ -5809,9 +5810,63 @@ export class Preview3D {
         disc.position.y = -0.05; disc.material = flatMat(this.scene, '#243040');
         this.disc = disc;
         this.char = null; this.charId = null; this.partsKey = null;
+        // Painting by picking: while the workshop's paint mode is on, a click (no drag) on a body part
+        // reports that part; hovering outlines it. The camera keeps working for drag and zoom.
+        this.paintPick = false; this.onPartPick = null; this.hoverPart = null; this.selectedPart = null;
+        let down = null;
+        this.scene.onPointerObservable.add(info => {
+            const ev = info.event, T = B().PointerEventTypes;
+            if (info.type === T.POINTERDOWN) down = { x: ev.clientX, y: ev.clientY };
+            else if (info.type === T.POINTERUP) {
+                const moved = !down || Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 5;
+                down = null;
+                if (!moved && this.paintPick && this.onPartPick) { const part = this.pickPart(); if (part) this.onPartPick(part); }
+            } else if (info.type === T.POINTERMOVE && this.paintPick) this.setHover(this.pickPart());
+        });
         this.engine.runRenderLoop(() => this.scene.render());
         new ResizeObserver(() => this.engine.resize()).observe(canvas);
     }
+    /** Paint mode: body parts become pickable (and only then). Leaving it clears the outlines. */
+    setPaintPick(on) {
+        this.paintPick = !!on;
+        for (const m of this.char ? this.char.root.getChildMeshes() : []) if (m.metadata?.paint) m.isPickable = this.paintPick;
+        if (!on) this.hoverPart = null;
+        this.refreshHighlight();
+    }
+    /** The body part under the pointer, as { zone, region }, or null. */
+    pickPart() {
+        const info = this.scene.pick(this.scene.pointerX, this.scene.pointerY, m => m.isPickable && !!m.metadata?.paint);
+        return info && info.hit && info.pickedMesh.metadata?.paint ? { ...info.pickedMesh.metadata.paint } : null;
+    }
+    setHover(part) {
+        const same = (a, b) => a === b || (a && b && a.zone === b.zone && a.region === b.region);
+        if (same(part, this.hoverPart)) return;
+        this.hoverPart = part;
+        this.refreshHighlight();
+    }
+    setSelectedPart(part) { this.selectedPart = part || null; this.refreshHighlight(); }
+    /** Every mesh of one body part of the figure on screen. */
+    partMeshes(part) {
+        if (!part || !this.char) return [];
+        return this.char.root.getChildMeshes().filter(m => m.metadata?.paint && m.metadata.paint.zone === part.zone && m.metadata.paint.region === part.region);
+    }
+    refreshHighlight() {
+        const B_ = B();
+        if (!this.hlSelect) {
+            this.hlSelect = new B_.HighlightLayer('hlSelect', this.scene);
+            this.hlHover = new B_.HighlightLayer('hlHover', this.scene);
+        }
+        this.hlSelect.removeAllMeshes(); this.hlHover.removeAllMeshes();
+        if (!this.paintPick) return;
+        const gold = B_.Color3.FromHexString('#ffd23b'), blue = B_.Color3.FromHexString('#7fd6ff');
+        for (const m of this.partMeshes(this.selectedPart)) this.hlSelect.addMesh(m, gold);
+        // the hovered part is only shown when it is not the selected one, so the gold outline stays visible
+        if (!(this.hoverPart && this.selectedPart && this.hoverPart.zone === this.selectedPart.zone && this.hoverPart.region === this.selectedPart.region)) {
+            for (const m of this.partMeshes(this.hoverPart)) this.hlHover.addMesh(m, blue);
+        }
+    }
+    /** The parts a figure of this character has, in the order the workshop lists them. */
+    partList() { return this.char ? this.char.paintParts : []; }
     show(charId, colors = {}, selectedParts) {
         // Companion roles share the stand with a complete second figure. Recenter and widen it
         // so the Director's bodyguard and the Hunter's Laika have room for all their feet.
@@ -5823,6 +5878,8 @@ export class Preview3D {
             if (this.char) this.char.root.dispose();
             this.char = buildCharacter(this.scene, charId, colors, parts);
             this.charId = charId; this.partsKey = key;
+            for (const m of this.char.root.getChildMeshes()) if (m.metadata?.paint) m.isPickable = this.paintPick;
+            this.refreshHighlight();
         } else this.char.setColors(colors);
     }
 }

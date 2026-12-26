@@ -1231,7 +1231,7 @@ test('ROLE-14: both Director and bodyguard stand fully on their preview plinth',
     const disc = B.MeshBuilder.CreateCylinder('disc', { diameter: 1.6, height: 0.1, tessellation: 8 }, s);
     disc.position.y = -0.05;
     // Exercise the actual preview's update without requiring a WebGL canvas.
-    const preview = { scene: s, disc, char: null, charId: null, partsKey: null };
+    const preview = { scene: s, disc, char: null, charId: null, partsKey: null, paintPick: false, refreshHighlight() {} };
     try {
         for (const robot of ['classic', 'sensor', 'armored']) {
             Preview3D.prototype.show.call(preview, 'ceo', {}, { robot });

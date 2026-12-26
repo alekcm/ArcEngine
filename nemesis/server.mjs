@@ -22,6 +22,7 @@ import { answer, claimDestination, run } from './shared/engine/core.mjs';
 import { viewFor } from './shared/view.mjs';
 import { CHARACTERS } from './shared/data/cards.mjs';
 import { characterPartSlots, characterParts } from './shared/appearance.mjs';
+import { sanitizePaint } from './shared/paint.mjs';
 
 const HERE = path.dirname(url.fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
@@ -664,7 +665,8 @@ function freeChar() { return Object.keys(CHARACTERS).find(k => !game.seats.some(
 function sanitizeColors(charId, colors) {
     const out = {};
     for (const z of CHARACTERS[charId].zones) { const v = colors[z.id]; if (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) out[z.id] = v.toLowerCase(); }
-    return out;
+    // detailed parts (one body region of one zone, with pattern and second colour) ride along
+    return Object.assign(out, sanitizePaint(colors, CHARACTERS[charId].zones.map(z => z.id)));
 }
 function lanAddresses() {
     const out = [];
