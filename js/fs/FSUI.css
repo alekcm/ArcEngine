@@ -624,8 +624,8 @@ button.fs-room-pill:hover{border-color:#d8b87366;color:#efe6c8;background:#d8b87
 .fs-unit-list{display:grid;gap:6px}
 .fs-unit-row{display:grid;grid-template-columns:32px 1fr auto;gap:9px;align-items:center;padding:8px 9px;border:1px solid #ffffff12;border-radius:10px;background:#ffffff08}
 .fs-unit-row:hover{border-color:#ffffff1f}
-.fs-unit-ico{width:32px;height:32px;display:flex;align-items:center;justify-content:center;flex:none;border-radius:8px;background:#ffffff0a;color:#b9c4bd}
-.fs-unit-ico .fs-ico-svg{width:21px;height:21px;display:block;flex:none;margin:0;background-position:50% 50%;background-size:contain;background-repeat:no-repeat}
+.fs-unit-ico{width:40px;height:40px;display:flex;align-items:center;justify-content:center;flex:none;border-radius:8px;background:#ffffff0a;color:#b9c4bd}
+.fs-unit-ico .fs-ico-svg{width:40px;height:40px;display:block;flex:none;margin:0;background-position:50% 50%;background-size:contain;background-repeat:no-repeat}
 .fs-unit-main{min-width:0}
 .fs-unit-name{display:flex;align-items:baseline;gap:6px;font-size:11px;font-weight:650;color:#eee8d6}
 .fs-unit-meta{font-size:8px;font-weight:400;color:var(--muted);white-space:nowrap}
