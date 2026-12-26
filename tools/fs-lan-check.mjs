@@ -219,6 +219,31 @@ try {
     await freshDefault.close();
     await freshByCode.close();
 
+    // The WebSocket itself: a ping frame is answered by a pong frame, a message cut in
+    // pieces is read whole, and a hello of a wrong shape neither breaks the room nor gives a faction.
+    {
+        const frames = await connect();
+        const raw = [];
+        frames.socket.on('data', data => raw.push(data));
+        const piece = (first, text) => {
+            const body = Buffer.from(text);
+            return Buffer.concat([Buffer.from([first, 0x80 | body.length, 0, 0, 0, 0]), body]);
+        };
+        frames.socket.write(piece(0x89, 'hi'));
+        for (let i = 0; i < 100 && !raw.length; i++) await delay(20);
+        assert.equal(Buffer.concat(raw).toString('hex'), '8a026869', 'на ping пришёл кадр pong с теми же данными');
+        frames.socket.write(piece(0x01, '{"t":"pi'));
+        frames.socket.write(piece(0x80, 'ng"}'));
+        await frames.take(t('pong'), 'сообщение из двух кусков');
+        const odd = 'ODD' + crypto.randomBytes(4).toString('hex').toUpperCase();
+        frames.send({ t: 'hello', room: odd, name: { x: 1 }, faction: 'нет такой' });
+        await frames.take(t('joined'), 'вход с неверными полями');
+        const lobby = await frames.take(t('room'), 'лобби после неверных полей');
+        assert.equal(typeof lobby.players[0].name, 'string', 'имя осталось строкой');
+        assert.ok(lobby.players[0].faction !== 'нет такой', 'неизвестная фракция не принята');
+        await frames.close();
+    }
+
     // A solo test has a visible opponent but only the host is a real player.
     // Its public bot id must never authenticate a socket or reveal either seat.
     for (const mode of ['map', 'battle']) {

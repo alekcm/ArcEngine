@@ -450,6 +450,9 @@ class CoreRules {
     view(state, seat) {
         const copy = JSON.parse(JSON.stringify(state));
         FS_WARP_STORMS.normalize(copy);
+        // The state of the generator foretells every dice and every shuffle to come:
+        // it never leaves the server.
+        delete copy.rng;
         // Only a player's own top order may be inspected. Other facedown
         // orders, even his own below the top, have no face in the LAN view.
         // The two players of a coalition team lay their orders together: they see the faces of

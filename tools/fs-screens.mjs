@@ -827,6 +827,29 @@ screen('lan-retry-ui', 'сеть повторяет свой секрет пос
     return true;
 });
 
+screen('net-palette-1', 'цвет армии отправляется при каждом выборе, а не только первый раз, и повторяется при переподключении', () => {
+    const sockets = [];
+    class Socket {
+        static OPEN = 1;
+        constructor() { this.readyState = Socket.OPEN; this.sent = []; sockets.push(this); }
+        send(text) { this.sent.push(JSON.parse(text)); }
+        close() {}
+    }
+    const sandbox = vm.createContext({
+        location: { protocol: 'http:', host: 'localhost:8080' }, WebSocket: Socket, setTimeout: () => 0, Date,
+    });
+    const network = vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/fs/FSNet.js'), 'utf8') + '\nFSNet', sandbox);
+    const net = network.connect({ room: 'ALPHA', name: 'Игрок' });
+    const socket = sockets[0];
+    net.palette(null);
+    net.palette({ primary: '#112233' });
+    const colours = socket.sent.map(m => m.palette && m.palette.primary);
+    if (colours.join() !== ',#112233') return 'отправлены цвета: ' + JSON.stringify(socket.sent);
+    socket.onopen();
+    const hello = socket.sent.at(-1);
+    return hello.palette && hello.palette.primary === '#112233' ? true : 'при подключении цвет потерян: ' + JSON.stringify(hello);
+});
+
 screen('net-state-coalesce', 'сеть отдаёт игре только последнее состояние и не чаще раза в 50 мс; другие сообщения не обгоняют его', () => {
     // Два бота друг против друга шлют состояние после каждого хода, а рисовать его
     // дороже, чем читать: очередь не должна расти, показывается всегда свежее.
@@ -8264,7 +8287,7 @@ screen('question-rings-waiting-1', 'ожидающий игрок не види�
     return true;
 });
 
-screen('unit-chips-outside-combat-1', 'плашки существ работают вне боя: профиль и иконка отряда видны, выбор обновляется без изменения здоровья', () => {
+screen('unit-chips-outside-combat-1', 'плашки существ работают вне боя: профиль отряда виден, выбор обновляется без изменения здоровья', () => {
     // A selected plate stays readable without Alt: only the unselected layer
     // is hidden by default.
     const selRule = cssRules('js/fs/FSUI.css').find(([sel]) => sel === '.fs-unit-chip.is-selected');
@@ -8284,8 +8307,9 @@ screen('unit-chips-outside-combat-1', 'плашки существ работа�
             const item = view.unitChips.find(c => c.unitId === unit.id);
             if (!item) return 'у отряда ' + unit.id + ' нет плашки вне боя';
             const def = FS_RULES.unitOf(st, unit);
-            if (item.hp !== def.health || item.icon !== FS_ICONS_SCREENS.unitIcon(unit.faction, unit.unit, def)) {
-                return 'плашка вне боя показывает неверный профиль или иконку';
+            // The chip shows the dice instead of the portrait (combat-chip-1).
+            if (item.hp !== def.health || item.dice !== def.combat || item.morale !== def.morale) {
+                return 'плашка вне боя показывает неверный профиль: ' + JSON.stringify([item.dice, item.hp, item.morale]);
             }
         }
         scene.render(); // update the real camera matrices before projecting chips

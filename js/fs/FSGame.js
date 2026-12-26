@@ -587,16 +587,16 @@ class FSGame {
             // The portrait distance at stage scale solves to zooms far past
             // the game's wheel clamp; while the tuner stands, the clamp
             // goes with it (and is restored on the way out).
-            if (cam.c && cam._iconZoomMaxPrev === undefined) {
-                cam._iconZoomMaxPrev = cam.c.zoomMax;
+            if (cam.c && this._iconZoomMaxPrev === undefined) {
+                this._iconZoomMaxPrev = cam.c.zoomMax;
                 cam.c.zoomMax = Math.max(cam.c.zoomMax || 0, 24);
             }
         } else {
             this.captureIconCamera();
             if (typeof cam.setFree === 'function' && cam.free) cam.setFree(false);
-            if (cam.c && cam._iconZoomMaxPrev !== undefined) {
-                cam.c.zoomMax = cam._iconZoomMaxPrev;
-                delete cam._iconZoomMaxPrev;
+            if (cam.c && this._iconZoomMaxPrev !== undefined) {
+                cam.c.zoomMax = this._iconZoomMaxPrev;
+                delete this._iconZoomMaxPrev;
             }
         }
     }
@@ -684,8 +684,8 @@ class FSGame {
             const canvas = view && view.app && view.app.location && view.app.location.view
                 && view.app.location.view.world && view.app.location.view.world.canvas;
             if (canvas && canvas.width && canvas.height) {
-                const img = (typeof document !== 'undefined' && document.querySelector)
-                    ? document.querySelector('.fs-icon-preview') : null;
+                const img = /** @type {HTMLImageElement | null} */ ((typeof document !== 'undefined' && document.querySelector)
+                    ? document.querySelector('.fs-icon-preview') : null);
                 if (img) {
                     const side = Math.min(canvas.width, canvas.height);
                     const sx = Math.floor((canvas.width - side) / 2), sy = Math.floor((canvas.height - side) / 2);
@@ -726,7 +726,7 @@ class FSGame {
     _iconCamSigNow() {
         const cam = this.app && this.app.camera;
         if (!cam) return '';
-        const t = cam.target || {};
+        const t = /** @type {any} */ (cam.target || {});
         return [cam.azimuth, cam.pitch, cam.zoomTarget || cam.zoom, t.x, t.y, t.h]
             .map(v => Math.round((Number(v) || 0) * 1000) / 1000).join('|');
     }

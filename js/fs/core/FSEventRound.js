@@ -40,15 +40,15 @@ class EventRound {
         return this.left > 0;
     }
 
-    /** The event step of the round begins: one card for every player. */
+    /** The event step of the round begins: one card for every player still in the game. */
     begin(count) {
         this.state.eventsLeft = count === undefined ? this.count : count;
         return this;
     }
 
-    /** How many players sit at the table. */
+    /** How many players are still in the game: an eliminated one resolves no phase. */
     get count() {
-        return (this.state.players || []).length;
+        return (this.state.players || []).filter(p => !p.eliminated).length;
     }
 
     /** A card was played: one event fewer. */

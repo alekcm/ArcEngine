@@ -298,7 +298,7 @@ class Room {
     add(name, faction, id, palette) {
         let player = id ? this.players.find(p => !p.bot && p.id === id) : null;
         if (player) {
-            player.name = name;
+            if (name) player.name = name;
             if (faction) player.faction = faction;
             if (palette) player.palette = palette;
             return player;
@@ -682,7 +682,7 @@ class WS {
 
     onFrame(frame) {
         if (frame.opcode === 0x8) { this.close(); return; }         // close
-        if (frame.opcode === 0x9) { this.send(0xA, frame.payload); return; }   // ping -> pong
+        if (frame.opcode === 0x9) { if (this.open) this.sendFrame(0xA, frame.payload); return; }   // ping -> pong
         if (frame.opcode === 0xA) return;                            // pong
         if (frame.opcode === 0x0) {                                  // a fragment
             this.fragments.push(frame.payload);
@@ -693,6 +693,8 @@ class WS {
             }
             return;
         }
+        // The first piece of a fragmented message: the rest follows in opcode 0 frames.
+        if (!frame.fin) { this.fragments = [frame.payload]; return; }
         this.onMessage(frame.payload.toString('utf8'));
     }
 
@@ -866,7 +868,11 @@ function handle(ws, msg) {
                     + '. Откройте другую комнату: ?room=КОД.' });
             return;
         }
-        const player = room.add(msg.name, msg.faction, requestedId, cleanPalette(msg.palette));
+        // The name and the faction come from the network: a name is a short line, a
+        // faction is one the game knows, and neither changes the party that runs.
+        const name = typeof msg.name === 'string' ? msg.name.trim().slice(0, 24) : '';
+        const faction = !room.started && FS_DATA.factions.some(f => f.id === msg.faction) ? msg.faction : '';
+        const player = room.add(name, faction, requestedId, cleanPalette(msg.palette));
         player.ws = ws;
         ws.room = room;
         ws.player = player;
@@ -1127,7 +1133,10 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(403); return res.end('Forbidden');
     }
     const filePath = path.join(ROOT, pathname);
-    if (!filePath.startsWith(ROOT + path.sep) && filePath !== ROOT) {
+    // On Windows an encoded backslash is a separator too: the dot-segments are looked
+    // for once more in the path the file system will really open.
+    if (!filePath.startsWith(ROOT + path.sep)
+        || path.relative(ROOT, filePath).split(path.sep).some(seg => seg.startsWith('.'))) {
         res.writeHead(403); return res.end('Forbidden');
     }
     let st;
@@ -1162,7 +1171,8 @@ const server = http.createServer(async (req, res) => {
         'Content-Length': st.size,
     });
     if (req.method === 'HEAD') return res.end();
-    fs.createReadStream(filePath).pipe(res);
+    // A file that cannot be read ends this answer, not the server.
+    fs.createReadStream(filePath).on('error', () => res.destroy()).pipe(res);
 });
 
 // The WebSocket upgrade.

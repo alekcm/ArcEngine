@@ -163,12 +163,25 @@ class StrategizeRules {
             if (purchases) purchases.reset();
             if (kind === 'advance') OrderMove.of(order).setAreaLimit(1);
             if (kind === 'deploy') DeployScope.of(order).setAreaLimit(1);
+            // The strategize order itself is resolved here, and the card says nothing of its token:
+            // it goes on the event deck by the common rule, before the second order begins.
+            this.strategizeToDeck(state, seat);
             const res = this.engine.resolveOrder(state, seat, kind, context.system);
             if (res && res.ok === false) return res;
             this.engine.log(state, seat, state.players[seat].name + ' разыгрывает ограниченный приказ: '
                 + this.engine.orderName(kind) + '.');
             return { ok: true, nested: true };
         }
+        this.strategizeToDeck(state, seat);
+        this.engine.finishOrder(state, seat);
+        return { ok: true };
+    }
+
+    /**
+     * «After a player resolves a Strategize Order, he places the order token on top of his event deck.»
+     * @param {any} state @param {number} seat
+     */
+    strategizeToDeck(state, seat) {
         const p2 = state.players[seat];
         // The token lies on the event deck of the first player of the team — his own deck
         // everywhere but in the coalition.
@@ -184,8 +197,6 @@ class StrategizeRules {
             deck.eventTokens += free;
             if (free) this.engine.log(state, seat, p2.name + ' кладёт ещё ' + free + ' жетон(ов) приказов на колоду событий.');
         }
-        this.engine.finishOrder(state, seat);
-        return { ok: true };
     }
 
 }

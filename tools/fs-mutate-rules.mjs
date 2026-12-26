@@ -2080,8 +2080,8 @@ const TABLE = [
     },
     {
         check: "coal-15 ", file: "js/fs/core/FSTeams.js",
-        old: "        for (const s of circle) if (members.includes(s)) return s;",
-        new: "        for (const s of circle.slice().reverse()) if (members.includes(s)) return s;",
+        old: "        for (const s of circle) if (able.includes(s)) return s;",
+        new: "        for (const s of circle.slice().reverse()) if (able.includes(s)) return s;",
         why: "первый игрок команды — последний по кругу, а не первый от жетона",
     },
     {

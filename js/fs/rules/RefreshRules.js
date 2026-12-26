@@ -186,7 +186,10 @@ class RefreshRules {
         // same restore the cards use, so the round it fell in is cleared too.
         for (const u of state.units) this.engine.restoreUnit(state, u);
         // 4. the event cards and the warp storms
-        GamePhase.of(state).turn = GamePhase.of(state).firstPlayer;
+        // The first player may be out of the game: the events begin with the next one.
+        const table = GamePhase.of(state);
+        const opener = table.circle().find(seat => !state.players[seat].eliminated);
+        table.turn = opener === undefined ? table.firstPlayer : opener;
         EventRound.of(state).begin();
         StormPhase.of(state).clearReaction();
         OrderScheme.of(state).reset();

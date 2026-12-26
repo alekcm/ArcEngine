@@ -491,8 +491,12 @@ class Teams {
         const members = this.members(seat);
         if (members.length < 2) return seat;
         const circle = GamePhase.of(this.state).circle();
-        for (const s of circle) if (members.includes(s)) return s;
-        return members[0];
+        // An eliminated teammate decides nothing and holds no event deck.
+        const players = this.state.players || [];
+        const alive = members.filter(s => players[s] && !players[s].eliminated);
+        const able = alive.length ? alive : members;
+        for (const s of circle) if (able.includes(s)) return s;
+        return able[0];
     }
 
     /**
