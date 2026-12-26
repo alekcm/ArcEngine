@@ -1157,9 +1157,9 @@ body.in-fight #players, body.in-fight #tools, body.in-fight #monsters { display:
 /* Battle table: each witcher is a column of art and bars (health nearest the art, armour/energy
    beside it); the monster and the opponent have the art at the top right. */
 #fight .me, #fight .mon { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
-/* Both portraits are one and the same height (--fart-h): my witcher is not smaller than the
-   opponent and the monster is not taller than me. */
-#fight .fart, #fight .fart.fart-mon { position: relative; flex-shrink: 0; width: 100%; height: var(--fart-h, clamp(160px, 28vh, 300px)); border: 2px solid #6b5a43; border-radius: 10px; background-size: cover; background-position: center top; overflow: hidden; }
+/* Both portraits are the same box: one width (--fart-w) and one height (--fart-h), so my witcher
+   and the opponent/monster are mirror images of each other, each centred in its own column. */
+#fight .fart, #fight .fart.fart-mon { position: relative; flex-shrink: 0; width: min(100%, var(--fart-w, 100%)); margin-inline: auto; height: var(--fart-h, clamp(160px, 28vh, 300px)); border: 2px solid #6b5a43; border-radius: 10px; background-size: cover; background-position: center top; overflow: hidden; }
 #fight .fart .fart-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 10px 6px; background: linear-gradient(transparent, #000d); color: #f3e7c9; font: 600 17px var(--serif); text-shadow: 0 1px 2px #000; }
 #fight .fart .fart-name small { font-size: 12px; color: var(--gold); }
 #fight .fbars { display: flex; flex-direction: column; gap: 6px; }
@@ -1208,7 +1208,9 @@ body.in-fight #players, body.in-fight #tools, body.in-fight #monsters { display:
 #fight .fability.off { opacity: .5; text-decoration: line-through; }
 #fight .fchar-head .btn { margin-left: auto; font: 600 12px var(--font); }
 @media (min-width: 901px) {
-  #fight, #fight.vuln { --fart-h: clamp(150px, 26vh, 300px); grid-template-columns: clamp(250px, 20vw, 330px) minmax(0, 1fr) clamp(270px, 24vw, 460px); gap: 8px; padding: 8px; }
+  /* The portrait box is taken from my own column (its width minus the panel padding): the monster's
+     art is exactly as wide as mine, not wider just because its column is. */
+  #fight, #fight.vuln { --fart-h: clamp(150px, 26vh, 300px); --col-me: clamp(250px, 20vw, 330px); --fart-w: calc(var(--col-me) - 16px); grid-template-columns: var(--col-me) minmax(0, 1fr) clamp(270px, 24vw, 460px); gap: 8px; padding: 8px; }
   #fight .center { grid-column: 2; width: 100%; max-height: 46vh; }
   #fight .fhand { grid-column: 2; }
   /* The last attack stands beside the combo, not over it. */
@@ -1218,8 +1220,8 @@ body.in-fight #players, body.in-fight #tools, body.in-fight #monsters { display:
      middle of the screen (the mirror of my own column, which starts at the bottom). What does not
      fit is scrolled — a long monster ability must not be cut in the middle of a phrase. */
   #fight .mon, #fight .mon.duel { grid-column: 3 !important; grid-row: 1 / 4 !important; align-self: start; justify-self: end; height: calc(50vh - 8px); max-height: none; overflow: auto; }
-  /* One height for both portraits: the same piece of art on each side of the table. */
-  #fight .me .fart, #fight .mon .fart, #fight .mon .fart.fart-mon { flex: 0 0 var(--fart-h); height: var(--fart-h); min-height: 0; }
+  /* One size for both portraits: the same piece of art on each side of the table. */
+  #fight .me .fart, #fight .mon .fart, #fight .mon .fart.fart-mon { flex: 0 0 var(--fart-h); width: min(100%, var(--fart-w)); height: var(--fart-h); min-height: 0; align-self: center; }
   #fight .me > :not(.fart), #fight .mon > :not(.fart) { flex-shrink: 0; }
   #fight .fbtns.two { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
   #fight .fbtns.two .btn { padding: 4px 6px; font-size: 11.5px; line-height: 1.2; }
