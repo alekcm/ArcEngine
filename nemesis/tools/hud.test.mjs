@@ -172,6 +172,7 @@ test('HUD-07: the final check is a stage — dimmed board, shrink-to-fit panel, 
     assert.doesNotMatch(cardsSrc, /contamArt|contamination\.jpg/, 'contamination cards carry no illustration — they never had one');
     assert.match(cardsSrc, /Нельзя разыграть или сбросить для оплаты\. Проверяется в Хирургии, Автодоке или картой «Отдых»\./, 'the contamination text is the one the game itself had — not a later variant');
     assert.match(app, /pr\.scanAll/, 'the whole scan pile\'s results arrive with the prompt');
+    assert.match(app, /data-synthetic/, 'without a server pile the grid falls back to synthetic face-down tiles — never an empty, hard-locked grid');
     assert.match(app, /app\.scanTurned/, 'a completed hold keeps its verdict locally until the server list catches up');
     assert.match(app, /удерживайте карту, чтобы её проверить/, 'the hint asks to check the card, not to turn it over');
     assert.match(css, /\.final-scan-card\.bad \.final-scan-mark \{ background: rgba\(163, 51, 51, \.45\)/, 'infected cards wear the translucent red wash');

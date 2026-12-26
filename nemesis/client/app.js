@@ -1465,21 +1465,28 @@ function renderPrompt() {
             // the hold handler swaps the tile's DOM directly and app.scanTurned keeps it turned
             // until the server's own list catches up.
             const pile = Array.isArray(pr.scanAll) && pr.scanAll.length ? pr.scanAll : null;
-            const total = pr.count || (pile ? pile.length : (pr.revealed || []).length);
+            const revealedList = pr.revealed || [];
+            const total = pr.count || (pile ? pile.length : revealedList.length);
             const optimistic = app.scanTurned && app.scanTurned.pid === pr.id ? app.scanTurned.idx : {};
-            const turnedAt = i => !!((pile && pile[i] && pile[i].turned) || optimistic[i]);
-            const shownCount = pile ? pile.filter((_, i) => turnedAt(i)).length : (pr.revealed || []).length;
-            const foundSoFar = pile ? pile.filter((c, i) => turnedAt(i) && c.infected).length : 0;
-            const tiles = pile
-                ? pile.map((c, i) => turnedAt(i)
-                    ? finalScanTile(c, i, v.enemySet)
-                    : '<article class="final-scan-card facedown' + (pr.mine ? ' actionable' : '') + '"' +
-                        ' data-scan-idx="' + i + '"' +
-                        (pr.mine ? ' tabindex="0" role="button" aria-label="Карта заражения — зажмите на 0,3 секунды, чтобы проверить" title="Зажмите на 0,3 секунды, чтобы проверить"' : '') + '>' +
-                        '<span class="final-card-num">' + (i + 1) + '</span>' +
-                        cardHtml(c.id, null, false, v.enemySet) +
-                        '<span class="final-scan-holdfill"></span></article>').join('')
-                : (pr.revealed || []).map((c, i) => finalScanTile(c, i, v.enemySet)).join('');
+            // Normalised grid entries: normally the server's pile (pr.scanAll). If a prompt ever
+            // arrives without one (a server build older than scanAll), fall back to the revealed
+            // cards plus synthetic face-down tiles up to the stated count — the grid must never
+            // render empty while unturned cards remain, or the scan hard-locks with nothing to hold.
+            const entries = pile
+                ? pile.map((c, i) => ({ id: c.id, infected: c.infected, turned: !!(c.turned || optimistic[i]) }))
+                : Array.from({ length: total }, (_, i) => i < revealedList.length
+                    ? { id: revealedList[i].id, infected: revealedList[i].infected, turned: true }
+                    : { id: 'contam#scan' + i, synthetic: true, turned: false });
+            const shownCount = entries.filter(c => c.turned).length;
+            const foundSoFar = entries.filter(c => c.turned && c.infected).length;
+            const tiles = entries.map((c, i) => c.turned
+                ? finalScanTile(c, i, v.enemySet)
+                : '<article class="final-scan-card facedown' + (pr.mine ? ' actionable' : '') + '"' +
+                    ' data-scan-idx="' + i + '"' + (c.synthetic ? ' data-synthetic="1"' : '') +
+                    (pr.mine ? ' tabindex="0" role="button" aria-label="Карта заражения — зажмите на 0,3 секунды, чтобы проверить" title="Зажмите на 0,3 секунды, чтобы проверить"' : '') + '>' +
+                    '<span class="final-card-num">' + (i + 1) + '</span>' +
+                    cardHtml(c.id, null, false, v.enemySet) +
+                    '<span class="final-scan-holdfill"></span></article>').join('');
             html = '<div class="final-stage scan-stage">' +
                 '<div class="final-eyebrow">☣ Финал игры</div>' +
                 '<h3 class="final-title">Проверка заражения</h3>' +
@@ -1644,7 +1651,9 @@ function renderPrompt() {
         const holdComplete = () => {
             done = true; raf = null;
             const prNow = (app.view && app.view.prompt) || {};
-            const verdict = Array.isArray(prNow.scanAll) ? prNow.scanAll[idx] : null;
+            // A synthetic fallback tile (no server pile behind it) has no verdict to paint:
+            // just send the plain flip and let the server's next view show the card.
+            const verdict = fh.dataset.synthetic ? null : (Array.isArray(prNow.scanAll) ? prNow.scanAll[idx] : null);
             if (!verdict) { act('flip'); return; }
             fh.classList.remove('facedown', 'actionable');
             fh.classList.add(verdict.infected ? 'bad' : 'ok');
