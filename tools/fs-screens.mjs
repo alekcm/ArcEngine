@@ -1755,6 +1755,33 @@ screen('panel-5', 'счёт отрядов остался на самих вой
     return true;
 });
 
+screen('gameover-announce-1', 'завершение партии — оповещение о победителе по центру экрана, а не в углу, и закрытое больше не показывается', () => {
+    const f = setupFixture();
+    const state = f.view;
+    FSUI.update(state, f.panel());
+    if (nodesWithClass(FSUI.modernRoot, 'fs-gameover-overlay').length) return 'оповещение о победе показано до конца партии';
+    const winner = state.players[1] || state.players[0];
+    state.over = true;
+    state.winner = winner.seat;
+    FSUI.update(state, f.panel());
+    const overlays = nodesWithClass(FSUI.modernRoot, 'fs-gameover-overlay');
+    if (overlays.length !== 1) return 'по окончании партии нет центрального оповещения: ' + overlays.length;
+    const titles = nodesWithClass(overlays[0], 'fs-gameover-title');
+    if (!titles.length || titles[0].textContent !== 'Побеждает: ' + winner.name) {
+        return 'оповещение не называет победителя: ' + (titles[0] && titles[0].textContent);
+    }
+    if (overlays[0].getAttribute('role') !== 'alert') return 'оповещение не помечено как alert для всех игроков';
+    const close = nodesWithClass(overlays[0], 'fs-gameover-close')[0];
+    if (!close) return 'у оповещения нет кнопки закрытия';
+    close.click();
+    FSUI.update(state, f.panel());
+    if (nodesWithClass(FSUI.modernRoot, 'fs-gameover-overlay').length) return 'закрытое оповещение вернулось при следующей отрисовке';
+    const css = fs.readFileSync(path.join(ROOT, 'js/fs/FSUI.css'), 'utf8');
+    const rule = css.match(/\.fs-gameover-overlay\{([^}]*)\}/);
+    if (!rule || !/place-items:center/.test(rule[1]) || !/inset:0/.test(rule[1])) return 'оповещение не растянуто на экран с центрированием';
+    return true;
+});
+
 // ============================================================================
 head('Сборка карты: две стороны тайла, значки и начальные силы');
 

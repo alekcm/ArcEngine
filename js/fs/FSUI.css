@@ -760,6 +760,12 @@ button.fs-room-pill:hover{border-color:#d8b87366;color:#efe6c8;background:#d8b87
 /* The refresh confirmation: the event card, centred, big — with «Разыграть
    событие» / «Отмена» underneath it. */
 .fs-event-overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:rgba(4,8,12,.72);backdrop-filter:blur(4px);pointer-events:auto}
+.fs-gameover-overlay{position:absolute;inset:0;z-index:60;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 45%,rgba(216,184,115,.14),transparent 55%),rgba(4,8,12,.62);backdrop-filter:blur(3px);pointer-events:auto}
+.fs-gameover-card{width:min(640px,calc(100vw - 32px));padding:34px 40px 28px;text-align:center;border:1px solid rgba(216,184,115,.55);border-radius:18px;background:linear-gradient(155deg,rgba(22,30,37,.97),rgba(9,14,19,.95));box-shadow:0 30px 90px #000c;pointer-events:auto;animation:fs-gameover-in .35s ease-out}
+.fs-gameover-title{margin:10px 0 22px;font:600 clamp(26px,5vw,44px)/1.18 Georgia,"Times New Roman",serif;color:#f2e7cb;overflow-wrap:anywhere}
+.fs-gameover-close{padding:11px 34px;border:1px solid #e3c78088;border-radius:10px;background:linear-gradient(120deg,#d8b8732e,#d8b87312);color:#f6e6be;font-size:13px;font-weight:650;cursor:pointer;transition:.16s}
+.fs-gameover-close:hover{background:linear-gradient(120deg,#d8b87345,#d8b87320);transform:translateY(-1px)}
+@keyframes fs-gameover-in{from{opacity:0;transform:scale(.96) translateY(8px)}to{opacity:1;transform:none}}
 .fs-event-modal{display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 20px 18px;border:1px solid rgba(221,197,140,.35);border-radius:18px;background:linear-gradient(165deg,rgba(26,22,32,.97),rgba(11,13,18,.96));box-shadow:0 34px 90px #000c;max-width:min(420px,100%);max-height:92vh;overflow:auto}
 .fs-event-modal .fs-card-preview{position:static;right:auto;bottom:auto;width:250px}
 .fs-event-modal-actions{display:flex;gap:12px;justify-content:center;width:100%}

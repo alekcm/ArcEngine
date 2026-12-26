@@ -524,6 +524,43 @@ const FSUI = {
     /** @type {(() => void) | null} */
     onUndo: null,
 
+    // The end of the party, announced in the middle of the screen to every
+    // player at once — not buried in a corner panel or the chronicle. The
+    // state arrives synchronised at every client, so rendering the overlay
+    // from it shows the same announcement everywhere as soon as the game is
+    // over. Closing it is local to this viewer, and remembered for this
+    // ending only: a re-render never resurrects it, but the next finished
+    // party (or a reopened one, after an undo) announces itself afresh.
+    renderGameOver(state) {
+        if (!state) return null;
+        const outcome = GameOutcome.of(state);
+        if (!outcome.over) {
+            this.gameOverDismissedKey = null;
+            return null;
+        }
+        const nameOf = seat => (state.players[seat] ? state.players[seat].name : '—');
+        const key = (outcome.tied ? outcome.shared : outcome.victors()).join(',')
+            + '|' + (outcome.team || '') + '|' + state.players.length;
+        if (this.gameOverDismissedKey === key) return null;
+        let headline = outcome.headline(nameOf);
+        if (!outcome.tied && outcome.team === null && outcome.winner === null) headline = 'Победителя нет';
+        const overlay = this.el('div', 'fs-gameover-overlay');
+        overlay.setAttribute('role', 'alert');
+        overlay.setAttribute('aria-live', 'polite');
+        const card = this.el('div', 'fs-gameover-card');
+        card.append(this.el('div', 'fs-eyebrow', 'Партия завершена'));
+        card.append(this.el('div', 'fs-gameover-title', headline));
+        const close = this.el('button', 'fs-gameover-close', 'Понятно');
+        close.type = 'button';
+        close.addEventListener('click', () => {
+            this.gameOverDismissedKey = key;
+            if (overlay.remove) overlay.remove();
+        });
+        card.append(close);
+        overlay.append(card);
+        return overlay;
+    },
+
     renderModern(state, ctx) {
         const root = this.modernRoot;
         if (!root) return;
@@ -900,6 +937,9 @@ const FSUI = {
         if (leftActions) root.append(leftActions);
         const preview = this.renderCardPreview(ctx.previewCard);
         if (preview) root.append(preview);
+        // The finished party is announced centre-screen, to everyone at once.
+        const gameOver = this.renderGameOver(state);
+        if (gameOver) root.append(gameOver);
         this.renderPlaque();
     },
 
