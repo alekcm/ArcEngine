@@ -456,10 +456,10 @@ const FSUI = {
             for (const tok of sys.tokens || []) {
                 const owner = (state.players || []).find(player => player.seat === tok.seat) || {};
                 const mine = tok.seat === me;
-                // A face-down order belongs to its owner (and, in the coalition,
-                // his teammate — the team's orders are common), but another
-                // player must never learn its type from this panel.
-                const known = !!tok.order && (!!tok.faceUp || Teams.of(state).partners(me).includes(tok.seat));
+                // A face-down order belongs to its owner and his teammate (in a
+                // team game the ally sees its kind too), but another player
+                // must never learn its type from this panel.
+                const known = !!tok.order && (!!tok.faceUp || Teams.of(state).sameTeam(me, tok.seat));
                 rows.push({
                     tile: sys.tile || sys.id,
                     seat: tok.seat,

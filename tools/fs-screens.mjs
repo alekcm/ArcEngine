@@ -6290,6 +6290,20 @@ screen('coal-pile-plaque-1', 'окно стопки в коалиции: тол�
         const prow = plain.info.view.stack;
         if (prow[0].who !== 'команда α · И0') return 'в «2×2» верхняя строка без команды и игрока: ' + prow[0].who;
         if (prow[2].who !== 'команда β · И1' || prow[2].kind !== null) return 'в «2×2» чужая строка: ' + JSON.stringify(prow[2]);
+        if (prow[1].kind !== FS_RULES.orderName('deploy')) return 'в «2×2» вид жетона союзника скрыт: ' + JSON.stringify(prow[1]);
+        // In 2×2 the ally sees the kind but gets no reveal buttons on a partner pile.
+        const mateBlind = (() => {
+            const st = FS_RULES.newReadyGame({ seed: 'team-pile-mate', players, teams: [0, 1, 0, 1] });
+            const sys3 = st.systems[0];
+            sys3.tokens = [{ seat: 2, order: 'deploy', faceUp: false }];
+            st.phase = 'operations'; st.turn = 0; st.order = null;
+            return { state: FS_RULES.view(st, 0), sys: sys3 };
+        })();
+        const blindGame = Object.create(FS_GAME.prototype);
+        Object.assign(blindGame, { app, view, state: mateBlind.state, mode: 'order', pending: { system: mateBlind.sys.id }, status: '', refresh: nothing, net: { cmd: c => sent.push(c) } });
+        const blindInfo = blindGame.plaqueInfo(mateBlind.state);
+        if (!blindInfo.view.stack || blindInfo.view.stack[0].kind !== FS_RULES.orderName('deploy')) return 'в «2×2» вид верхнего жетона союзника в окне стопки скрыт: ' + JSON.stringify(blindInfo.view.stack);
+        if (blindInfo.view.actions.length) return 'в «2×2» союзнику показаны кнопки вскрытия чужого жетона: ' + blindInfo.view.actions.map(a => a.label).join('|');
         // The partner opens the owner's token on his own turn (coalition only).
         const mateState = (() => {
             const st = FS_RULES.newReadyGame({ seed: 'coal-pile-mate', players, teams: [0, 1, 0, 1], coalition: { map: 1 } });

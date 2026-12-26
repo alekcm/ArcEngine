@@ -456,13 +456,14 @@ class CoreRules {
         // The state of the generator foretells every dice and every shuffle to come:
         // it never leaves the server.
         delete copy.rng;
-        // A facedown order has no face for anyone but the player who laid it —
-        // and, in the coalition, his teammate: the team's orders are common,
-        // so every partner token keeps its kind at any height of the pile.
-        const partners = Teams.of(state).partners(seat);
+        // A facedown order has no face for anyone but the player who laid it
+        // and his teammate: in a team game the ally sees what kinds his
+        // teammate laid, at any height of the pile. Seeing is not opening —
+        // only the owner (or, in the coalition, either teammate) reveals one.
+        const teamSeats = Teams.of(state).members(seat);
         for (const sys of copy.systems || []) {
             for (const token of sys.tokens || []) {
-                if (!token.faceUp && !partners.includes(token.seat)) delete token.order;
+                if (!token.faceUp && !teamSeats.includes(token.seat)) delete token.order;
             }
         }
         // Older saved logs included the hidden type when placing an order.
@@ -474,7 +475,7 @@ class CoreRules {
         for (const p of copy.players) {
             // Totals by kind are useful for one's own hand, but would disclose
             // the other player's facedown orders.
-            if (!partners.includes(p.seat)) delete p.placedOf;
+            if (!teamSeats.includes(p.seat)) delete p.placedOf;
             // Event cards and unrevealed Blitz requisitions are hands, not
             // public state. Keep only their counts for observers; the owner
             // still receives the exact cards needed to make a choice.
