@@ -292,9 +292,13 @@ test('PR-16 the Workshop follows the printed fabrication machine and vent bulkhe
 });
 
 test('PR-17 the original base-game rooms have their own furniture, not Redux stand-ins', () => {
+    // The original Shower is the Redux Decon layout: three spray arches over the lane and glass
+    // shower cabins (two tiled side walls each) in place of the decon booths.
     const shower = buildPropsOnly('shower');
-    assert.equal(shower.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameterTop - SC * 0.58) < 1e-9).length, 6, 'шесть круглых головок S-скамьи печатной Душевой');
-    assert.equal(shower.filter(x => x.kind === 'box' && Math.abs(x.opts.width - SC * 2.9) < 1e-9 && Math.abs(x.opts.height - 0.3) < 1e-9).length, 2, 'два ряда S-скамьи со сдвигом');
+    assert.equal(shower.filter(x => x.kind === 'box' && Math.abs(x.opts.width - 2.44) < 1e-9 && Math.abs(x.opts.height - 0.26) < 1e-9).length, 3, 'три душевые арки над проходом');
+    const cabinSides = shower.filter(x => x.kind === 'box' && Math.abs(x.opts.width - 0.06) < 1e-9 && Math.abs(x.opts.height - 2.1) < 1e-9);
+    assert.ok(cabinSides.length >= 2 && cabinSides.length % 2 === 0, 'душевые кабинки у стен');
+    assert.equal(shower.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameterTop - SC * 0.58) < 1e-9).length, 0, 'S-скамьи печатной Душевой больше нет');
 
     const cabins = buildPropsOnly('cabins');
     const bunks = cabins.filter(x => x.kind === 'box' && Math.abs(x.opts.width - 3.2) < 1e-9 && Math.abs(x.opts.height - 2.5) < 1e-9);

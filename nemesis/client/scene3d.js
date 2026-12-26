@@ -3739,63 +3739,92 @@ export class Scene3D {
                 break;
             }
             case 'shower': {
-                groupFix(() => {
-                    // Original base-game Shower, after the printed tile: an open grey-tiled room. The
-                    // centrepiece is the S-bench — two staggered rows of three round shower heads with
-                    // T-valves — with machine cabinets and boiler tanks along the walls, drains and
-                    // puddles on the deck. The printed tile has no Computer, so no console here.
-                    const water = M('#9fd7ff', 0.7), headMat = M('#c7d3de', 0.35), darkSteel = M('#39424e');
-                    fix(() => {
-                        wall([Math.PI, -2.4, 2.4, 0.7], 3.4, (p, fr) => {
-                            for (const u of [-1.25, 0, 1.25]) {
-                                const pt = fr.at(u, 0);
-                                cabinet({ x: pt[0], z: pt[1], ry: p.ry, a: p.a }, 1.05, 1.85, 0.5, M('#46505c'), M('#52607a'), water);
-                            }
-                            for (const sd of [-1, 1]) {
-                                cy(0.16, 0.16, 1.9, fr.at(sd * 1.72, 0.3)[0], 0.95, fr.at(sd * 1.72, 0.3)[1], metal, 8);
-                                cy(0.2, 0.2, 0.12, fr.at(sd * 1.72, 0.3)[0], 1.95, fr.at(sd * 1.72, 0.3)[1], hazard, 8);
-                            }
-                        });
-                        wall([1.5, -1.5, 2.8, -2.8], 1.7, (p, fr) => {
-                            for (const sd of [-1, 1]) {
-                                const pt = fr.at(sd * 0.45, 0.25);
-                                cy(0.52, 0.52, 1.7, pt[0], 0.85, pt[1], M('#46505c'), 10);
-                                ball(0.54, pt[0], 1.72, pt[1], metal, 1, 0.5, 1);
-                                cy(0.1, 0.1, 0.5, pt[0], 1.95, pt[1], hazard, 6);
-                            }
-                            bx(1.7, 0.12, 0.12, fr.at(0, 0.3)[0], 2.15, fr.at(0, 0.3)[1], metal, p.ry);
-                        });
-                    });
-                    // the S-bench: two staggered rows of round heads on shared spines, T-valves up
-                    const headRow = (cx, cz, ry) => {
-                        bx(2.9, 0.3, 0.95, cx, 0.55, cz, darkSteel, ry);
-                        bx(2.95, 0.08, 1.0, cx, 0.74, cz, metal, ry);
-                        for (const u of [-1.0, 0, 1.0]) {
-                            const hx = LX(cx, cz, ry, u, 0), hz = LZ(cx, cz, ry, u, 0);
-                            cy(0.66, 0.7, 0.07, hx, 0.82, hz, darkSteel, 14);
-                            cy(0.58, 0.58, 0.06, hx, 0.88, hz, headMat, 14);
-                            cy(0.16, 0.16, 0.1, hx, 0.94, hz, metal, 10);
-                            const vx = LX(cx, cz, ry, u, 0.42), vz = LZ(cx, cz, ry, u, 0.42);
-                            cy(0.045, 0.045, 0.34, vx, 1.02, vz, metal, 6);
-                            bx(0.26, 0.045, 0.045, vx, 1.19, vz, M('#c0392b'), ry);
-                            cy(0.5, 0.44, 0.08, hx, 0.2, hz, darkSteel, 10);
+                // Original base-game Shower, after the printed tile: the Redux Decon Room layout (lit
+                // walk lane, three spray arches over it, drains and puddles), with its booths replaced
+                // by glass shower cabins along the walls. The printed tile has no Computer.
+                const cabinWall = M('#dfe9f2', 0.4), glassM = M('#9fd7ff', 0.6, { alpha: 0.3 });
+                // one shower cabin: tiled back and sides, a glass front with posts, a roof and a head
+                const showerCabin = (p, w = 1.1, h = 2.1) => {
+                    const fr = frameOf(p);
+                    const put = (u, v, y, sx, sy, sz, mat) => bx(sx, sy, sz, fr.at(u, v)[0], y, fr.at(u, v)[1], mat, p.ry);
+                    put(0, 0.04, h / 2 + 0.1, w, h, 0.06, cabinWall);                  // back wall, on the wall spot
+                    for (const sd of [-1, 1]) put(sd * w / 2, 0.47, h / 2 + 0.1, 0.06, h, 0.9, cabinWall);   // side walls
+                    put(0, 0.47, h + 0.14, w + 0.06, 0.08, 0.96, metal);               // roof
+                    put(0, 0.47, 0.16, w, 0.04, 0.9, M('#3a4048'));                    // tray and drain
+                    put(0, 0.92, h / 2 + 0.1, w, h, 0.02, glassM);                     // glass front, inward
+                    for (const sd of [-1, 1]) put(sd * w / 2, 0.92, h / 2 + 0.1, 0.06, h, 0.06, metal);   // front posts
+                    put(0, 0.3, h - 0.25, 0.22, 0.07, 0.14, dark);                     // shower head
+                    put(0, 0.12, h - 0.5, 0.06, 0.3, 0.06, M('#9fd7ff', 0.7));         // hose
+                };
+                // Decontamination bay after the board art: two ranks of lit booths along the walls, a
+                // grilled walk lane down the middle with a lit seam, drains under every booth — and, over
+                // that lane, three decontamination arches with spray heads, a ceiling duct feeding them
+                // and a puddle on the grating where each one washes the deck. The arches span the lane
+                // across the room, so a figure walking the bay passes under every one of them.
+                const chrome = M('#aab6c2'), pipeM = M('#8c96a0'), sprayM = M('#9fd7ff', 0.85), seamM = M('#dff0ff', 0.45);
+                fix(() => {
+                    bx(1.8, 0.03, 7.4, 0, 0.172, 0, M('#5a6068'));                                        // central walk lane
+                    for (let i = -3; i <= 3; i++) bx(1.8, 0.02, 0.14, 0, 0.182, i * 1.05, M('#3f454c'));   // lane seams
+                    for (const sx of [-0.86, 0.86]) bx(0.14, 0.02, 7.0, sx, 0.178, 0, seamM);             // lit strips at the lane edges
+                    for (let i = -3; i <= 3; i++) bx(1.6, 0.016, 0.08, 0, 0.19, i * 1.05, M('#4a525c'));   // grating slats
+                    // --- the three decontamination arches over the lane -----------------------------
+                    // A riser on each side of the lane, a cross beam over it at head height, a spray bar
+                    // slung under the beam with its nozzles, and a lit band that marks the wash zone.
+                    const ARCH = [-2.55, 0, 2.55];
+                    for (const z of ARCH) {
+                        for (const sd of [-1, 1]) {
+                            bx(0.2, 2.5, 0.2, sd * 1.02, 1.25, z, M('#464b52'));                          // riser
+                            bx(0.3, 0.08, 0.3, sd * 1.02, 0.04, z, dark);                                 // foot plate
+                            for (let k = 0; k < 5; k++) bx(0.24, 0.06, 0.24, sd * 1.02, 0.3 + k * 0.46, z, chrome);   // collar rings
+                            cy(0.3, 0.3, 0.1, sd * 1.02, 1.62, z, M('#b5372c'), 10);                      // red shut-off wheel
+                            bx(0.24, 0.16, 0.1, sd * 1.02, 1.95, z, M('#39424e'));                        // valve body
                         }
-                    };
-                    headRow(-0.45, -0.62, 0.42);
-                    headRow(0.45, 0.62, 0.42);
-                    // a bench with folded towels and a laundry basket clear of the bench rows
-                    bx(1.4, 0.1, 0.55, -2.0, 0.5, 1.35, metal, 0.5);
-                    for (const s of [-1, 1]) bx(0.1, 0.5, 0.45, -2.0 + Math.cos(0.5) * s * 0.5, 0.25, 1.35 - Math.sin(0.5) * s * 0.5, darkSteel, 0.5);
-                    for (let k = 0; k < 3; k++) bx(0.4, 0.1, 0.32, -2.35 + k * 0.38, 0.6, 1.48 - k * 0.18, white, 0.5);
-                    cy(0.62, 0.52, 0.5, 2.05, 0.25, -1.3, M('#4a5a6e'), 8);
-                    for (let k = 0; k < 4; k++) ball(0.34, 2.05 + (k - 1.5) * 0.12, 0.52, -1.3 + (k % 2) * 0.1, white, 1, 0.6, 1);
-                    // the wet floor: tile grout lines and pale puddles between the drains
-                    for (let k = 0; k < 5; k++) {
-                        bx(2.6, 0.015, 0.03, -0.1, 0.016, -1.2 + k * 0.55, M('#5d6b7a', 0.5));
-                        bx(0.03, 0.015, 2.4, -1.4 + k * 0.62, 0.016, 0.1, M('#5d6b7a', 0.5));
+                        bx(2.44, 0.26, 0.2, 0, 2.5, z, M('#464b52'));                                      // cross beam
+                        bx(2.6, 0.08, 0.26, 0, 2.66, z, chrome);                                           // beam cap
+                        bx(1.9, 0.06, 0.06, 0, 2.36, z, sprayM);                                           // lit band under the beam
+                        bx(1.9, 0.12, 0.14, 0, 2.2, z, pipeM);                                             // spray bar
+                        for (let k = -2; k <= 2; k++) {
+                            cy(0.1, 0.16, 0.14, k * 0.44, 2.09, z, pipeM, 6);                               // nozzle body
+                            cy(0.16, 0.06, 0.06, k * 0.44, 2.0, z, sprayM, 6);                              // nozzle tip, lit
+                        }
+                        // mist: a flat, very transparent disc hanging under the bar and a puddle on the lane
+                        const mist = B().MeshBuilder.CreateCylinder('mist', { diameter: 2.0, height: 0.3, tessellation: 12 }, S);
+                        mist.position.set(0, 1.7, z); mist.material = M('#bfe6ff', 0.3, { alpha: 0.14 }); mist.isPickable = false; statics.push(mist);
+                        const pud = B().MeshBuilder.CreateCylinder('pud', { diameter: 2.1, height: 0.01, tessellation: 12 }, S);
+                        pud.position.set(0, 0.2, z - 0.55); pud.scaling.z = 0.55; pud.material = M('#9fd7ff', 0.25, { alpha: 0.5 }); statics.push(pud);
                     }
-                    for (const [x, z, d] of [[-1.5, -0.9, 0.9], [1.3, 0.9, 0.7], [0.2, -1.7, 0.6]]) {
-                        cy(d, d, 0.02, x, 0.02, z, M('#9fd7ff', 0.25), 10);
+                    // ceiling duct down the lane, feeding every arch, hung on short brackets
+                    bx(0.34, 0.16, 6.4, 0, 2.9, 0, pipeM);
+                    for (const z of ARCH) bx(0.26, 0.34, 0.26, 0, 2.74, z, M('#39424e'));
+                    for (const z of [-3.1, -1.3, 1.3, 3.1]) bx(0.1, 0.5, 0.1, 0, 2.68, z, chrome);
+                    // --- the booths along both walls ------------------------------------------------
+                    for (const side of [-1, 1]) {
+                        const base = pickAngle([side * Math.PI / 2, side * (Math.PI / 2 - 0.45), side * (Math.PI / 2 + 0.45)], 0.45);
+                        for (let k = 0; k < 4; k++) {
+                            const a = base + (k - 1.5) * 0.24;
+                            if (nearExit(a, 0.36)) continue;
+                            showerCabin(wallSpot(a, 5.78));
+                        }
+                    }
+                    // control post BESIDE the lane, not on it: the walk under the arches has to stay free
+                    const cp = -3.35, cz = -3.35, cr = Math.PI / 4;
+                    bx(1.2, 0.9, 0.5, cp, 0.45, cz, panel, cr);
+                    bx(1.26, 0.06, 0.56, cp, 0.93, cz, metal, cr);
+                    bx(0.26, 0.12, 0.16, LX(cp, cz, cr, 0, -0.12), 1.02, LZ(cp, cz, cr, 0, -0.12), dark, cr);
+                    bx(0.94, 0.58, 0.06, LX(cp, cz, cr, 0, -0.1), 1.34, LZ(cp, cz, cr, 0, -0.1), metal, cr, -0.3);
+                    bx(0.84, 0.48, 0.03, LX(cp, cz, cr, 0, -0.06), 1.34, LZ(cp, cz, cr, 0, -0.06), M('#4fcf7a', 0.55), cr, -0.3);
+                    bx(1.1, 0.05, 0.36, LX(cp, cz, cr, 0, 0.12), 0.98, LZ(cp, cz, cr, 0, 0.12), dark, cr);
+                    // supply lockers on reserved wall spots: as raw coordinates they could be snapped
+                    // into a rank of lit booths and stand in front of the screens. The booth ranks take
+                    // their stretch of ring first, so a locker here can only land on a clear one.
+                    for (const pref of [0.62, -0.62]) {
+                        const lk = wallSpot(pickAngle([pref], 0.3, 1.0), 5.78, 1.0);
+                        if (lk) locker(lk.x, lk.z, lk.ry);              // p.ry already faces the room
+                    }
+                    // floor drains under the booths
+                    for (const [x, z] of [[-4.6, -1.2], [-4.6, 1.2], [4.6, -1.2], [4.6, 1.2]]) {
+                        bx(0.5, 0.02, 0.34, x, 0.18, z, M('#3a4048'));
+                        for (let k = 0; k < 3; k++) bx(0.44, 0.02, 0.04, x, 0.19, z - 0.09 + k * 0.09, dark);
                     }
                 });
                 break;
@@ -5072,16 +5101,18 @@ export class Scene3D {
         return rs.tile || (r.kind === 'cockpit' ? 'cockpit' : r.kind === 'hibernatorium' ? 'hibernatorium' : r.kind === 'engine' ? 'engine' : null);
     }
 
-    /** Original rules share the Redux tile pool, but two of those tiles print different rooms.
-     *  The server room is the only shared action where the original art is already playable, so its
-     *  model is swapped in; the alarm and workshop rooms are gallery-only until their actions land. */
+    /** Original rules share the Redux tile pool, but some of those tiles print different rooms.
+     *  Where a Redux model already fits the printed room (Server, Slime-covered, Decon, Door Lock),
+     *  that model is used; the alarm and workshop rooms are gallery-only until their actions land. */
     visualTile(view, tile) {
         if (!view || view.rules !== 'original') return tile;
-        if (tile === 'server') return 'originalServer';
-        // Original base game deals the 2018 pool: Radio Room and the Slime-covered Room reuse the
-        // Redux keys `comms` / `contaminated` in the engine, so swap in their printed models.
+        // Original base game deals the 2018 pool: the Radio Room reuses the Redux key `comms`, so it
+        // swaps in its printed model. The Server, Slime-covered and Decon rooms use the Redux models
+        // (the Decon Room is drawn as the original Shower with cabins), and the Door Lock System
+        // borrows the Redux Containment rig.
         if (tile === 'comms') return 'radioRoom';
-        if (tile === 'contaminated') return 'slimeRoom';
+        if (tile === 'decon') return 'shower';
+        if (tile === 'doorLock') return 'containment';
         return tile;
     }
 
