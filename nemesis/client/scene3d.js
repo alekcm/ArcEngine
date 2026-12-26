@@ -4749,13 +4749,13 @@ export class Scene3D {
      *  Where a Redux model already fits the printed room (Server, Slime-covered, Decon, Door Lock),
      *  that model is used; the alarm and workshop rooms are gallery-only until their actions land. */
     visualTile(view, tile) {
-        if (!view || view.rules !== 'original') return tile;
-        // Original base game deals the 2018 pool. The Server, Radio, Slime-covered and Decon rooms use
-        // the Redux models (the Decon Room is drawn as the original Shower with cabins), and the Door Lock
-        // System borrows the Redux Containment rig.
-        if (tile === 'decon') return 'shower';
+        // The printed slime room and original server are replaced by the Redux models under both rule sets:
+        // their old builders must never be drawn, whichever ruleset the table or the gallery shows.
         if (tile === 'slimeRoom') return 'contaminated';
         if (tile === 'originalServer') return 'server';
+        if (!view || view.rules !== 'original') return tile;
+        // Under the original rules the Decon Room is drawn as the original Shower with cabins.
+        if (tile === 'decon') return 'shower';
         return tile;
     }
 
