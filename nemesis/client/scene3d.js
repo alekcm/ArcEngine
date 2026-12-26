@@ -1890,79 +1890,83 @@ export class Scene3D {
                         bx(0.3, 0.08, 0.04, -2.35, 0.55, 1.43, M('#b5372c'));
                         bx(0.08, 0.3, 0.04, -2.35, 0.55, 1.43, M('#b5372c'));
                     }
-                    // --- the wall: fire panel, blankets, hose reel, alarm, sand, riser ---
-                    const pp = wallSpot(pickAngle([0, 0.45, -0.45, 0.9, -0.9], 0.55, 1.8), 5.75, 1.8);
-                    if (!pp) return;                                   // no wall left for the fire panel
-                    const pf = frameOf(pp);
-                    cabinet(pp, 1.6, 1.5, 0.45, panel, M('#3a4149'), null);
-                    bx(1.24, 0.62, 0.03, pf.at(0, 0.26)[0], 0.92, pf.at(0, 0.26)[1], M('#e05252', 0.5), pp.ry);   // red display, on the doors
-                    bx(1.1, 0.07, 0.03, pf.at(0, 0.29)[0], 1.03, pf.at(0, 0.29)[1], M('#ffd0d0', 0.6), pp.ry);
-                    bx(1.1, 0.05, 0.03, pf.at(0, 0.29)[0], 0.83, pf.at(0, 0.29)[1], M('#ffd0d0', 0.6), pp.ry);
-                    cpu_(pp.x, pp.z, pp.ry);   // the fire panel is this room's Computer
-                    // two blanket cabinets on the wall, doors facing the room, white cross on each door
-                    for (const side of [-1, 1]) {
-                        const bp = wallSpot(pickAngle([pp.a + side * 0.62, pp.a + side * 0.9, pp.a + side * 0.34], 0.42, 1.1), 5.82, 1.1);
-                        if (!bp || bp === pp) continue;
-                        const bf = frameOf(bp);
-                        bx(0.92, 1.1, 0.34, bp.x, 0.66, bp.z, M('#b5372c'), bp.ry);
-                        bx(0.96, 0.07, 0.38, bp.x, 1.24, bp.z, M('#8e2a22'), bp.ry);
-                        bx(0.04, 0.9, 0.36, bf.at(0, 0)[0], 0.66, bf.at(0, 0)[1], M('#8e2a22'), bp.ry);        // door seam
-                        bx(0.22, 0.06, 0.03, bf.at(0, 0.19)[0], 0.72, bf.at(0, 0.19)[1], M('#e8eef4'), bp.ry);  // white cross
-                        bx(0.06, 0.22, 0.03, bf.at(0, 0.19)[0], 0.72, bf.at(0, 0.19)[1], M('#e8eef4'), bp.ry);
-                        for (const sd of [-1, 1]) bx(0.04, 0.14, 0.03, bf.at(sd * 0.09, 0.19)[0], 0.5, bf.at(sd * 0.09, 0.19)[1], metal, bp.ry);
-                    }
-                    // hose reel on a wall bracket, its drum facing the room
-                    const hp = wallSpot(pickAngle([pp.a - 1.25, pp.a + 1.25, pp.a - 1.5, pp.a + 1.5], 0.5, 1.1), 5.85, 1.1);
-                    if (hp) {
-                        const hf = frameOf(hp);
-                        bx(0.5, 0.7, 0.16, hp.x, 0.85, hp.z, M('#2b333d'), hp.ry);                              // bracket plate
-                        discZ(0.92, 0.24, hf.at(0, 0.2)[0], 1.02, hf.at(0, 0.2)[1], M('#b5372c'), hp.ry, 12);   // drum
-                        discZ(0.56, 0.26, hf.at(0, 0.26)[0], 1.02, hf.at(0, 0.26)[1], metal, hp.ry, 10);        // hub
-                        bx(0.5, 0.06, 0.09, hf.at(0.24, 0.34)[0], 0.72, hf.at(0.24, 0.34)[1], M('#20262c'), hp.ry);   // trailing hose
-                    }
-                    // alarm box with its red lamp, on the same wall
-                    const ap = wallSpot(pickAngle([pp.a + 2.0, pp.a - 2.0, pp.a + 2.4], 0.45, 0.8), 5.85, 0.8);
-                    if (ap) {
-                        const af = frameOf(ap);
-                        bx(0.44, 0.54, 0.24, ap.x, 1.2, ap.z, M('#8a929c'), ap.ry);
-                        bx(0.18, 0.18, 0.06, af.at(0, 0.14)[0], 1.31, af.at(0, 0.14)[1], M('#e05252', 0.9), ap.ry);
-                        bx(0.4, 0.08, 0.06, af.at(0, 0.14)[0], 1.05, af.at(0, 0.14)[1], M('#2b333d'), ap.ry);
-                    }
-                    // wall rack of spare bottles and a foam tank, next to the panel
-                    // the spare-bottle rack reserves its whole 1.8, and stays out of the room entirely
-                    // when the ring has no stretch that wide left
-                    const sp = wallSpot(pickAngle([pp.a + 1.62, pp.a - 1.62, pp.a + 1.9], 0.42, 1.8), 5.86, 1.8);
-                    if (sp) {
-                    const sf = frameOf(sp);
-                    bx(1.7, 1.9, 0.12, sp.x, 0.98, sp.z, M('#2b333d'), sp.ry);                                 // backboard
-                    for (const y of [0.24, 1.02]) {
-                        bx(1.76, 0.09, 0.34, sp.x, y, sp.z, metal, sp.ry);                                     // shelf
-                        bx(1.7, 0.05, 0.06, sf.at(0, 0.14)[0], y + 0.07, sf.at(0, 0.14)[1], M('#ffd0d0', 0.55), sp.ry);   // its lit lip
-                        for (const u of [-0.5, 0, 0.5]) bottle(sf.at(u, -0.02)[0], sf.at(u, -0.02)[1], sp.ry, y + 0.05, 0.72);
-                    }
-                    bx(1.7, 0.1, 0.3, sp.x, 2.04, sp.z, metal, sp.ry);                                         // top cap
-                    }
-                    cy(0.9, 0.9, 0.72, 2.95, 0.36, 2.2, M('#b5372c'), 10);                                     // foam tank on the deck
-                    cy(0.24, 0.24, 0.12, 2.95, 0.78, 2.2, metal, 8);
-                    cy(0.06, 0.06, 0.5, 3.3, 0.6, 2.2, dark, 6, 0.6);                                          // its hose
-                    // sand bucket, and the fire axe on its board hung over it
-                    cy(0.56, 0.44, 0.52, 2.55, 0.26, 1.35, M('#c9a227'), 10);
-                    cy(0.6, 0.6, 0.06, 2.55, 0.55, 1.35, M('#8e2a22'), 10);
-                    bx(0.3, 0.04, 0.3, 2.55, 0.58, 1.35, M('#2b333d'));
-                    cy(0.24, 0.24, 0.62, 1.95, 0.31, 3.55, M('#c9a227'), 10);                 // second bucket by the wall
-                    bx(0.9, 1.0, 0.1, 2.55, 1.62, 1.6, M('#39424e'));                         // axe board
-                    bx(0.07, 0.86, 0.07, 2.55, 1.6, 1.68, M('#8a5a2a'));                      // haft
-                    bx(0.34, 0.2, 0.05, 2.55, 1.92, 1.68, M('#aab6c2'));                      // head
-                    bx(0.12, 0.3, 0.05, 2.68, 1.92, 1.68, M('#aab6c2'));                      // its blade
-                    // sprinkler riser: a floor-to-rail pipe with a hand wheel and a branch along the wall
-                    const rp = wallSpot(pickAngle([pp.a + 0.95, pp.a - 0.95], 0.4, 0.7), 5.9, 0.7);
-                    if (rp) {
-                        cy(0.18, 0.18, 2.6, rp.x, 1.3, rp.z, metal, 8);
-                        cy(0.3, 0.3, 0.06, rp.x, 1.7, rp.z, M('#c9a227'), 10);
-                        cy(0.38, 0.38, 0.05, rp.x, 2.05, rp.z, M('#b5372c'), 10);
-                        cy(0.1, 0.1, 0.3, rp.x, 2.5, rp.z, metal, 6);                                          // riser up to the ceiling
-                        cy(0.24, 0.16, 0.1, rp.x, 2.66, rp.z, M('#aab6c2'), 6);                               // sprinkler head
-                        bx(0.1, 0.1, 0.1, rp.x, 2.72, rp.z, M('#e05252', 0.8));                               // its red bulb
+                    // The fire post's wall and floor fittings (panel, cabinets, hose, axe board, buckets, riser,
+                    // foam tank) belong to the fire post only: the alarm room shows its own siren and horns.
+                    if (tile !== 'alarmControl') {
+                      // --- the wall: fire panel, blankets, hose reel, alarm, sand, riser ---
+                      const pp = wallSpot(pickAngle([0, 0.45, -0.45, 0.9, -0.9], 0.55, 1.8), 5.75, 1.8);
+                      if (!pp) return;                                   // no wall left for the fire panel
+                      const pf = frameOf(pp);
+                      cabinet(pp, 1.6, 1.5, 0.45, panel, M('#3a4149'), null);
+                      bx(1.24, 0.62, 0.03, pf.at(0, 0.26)[0], 0.92, pf.at(0, 0.26)[1], M('#e05252', 0.5), pp.ry);   // red display, on the doors
+                      bx(1.1, 0.07, 0.03, pf.at(0, 0.29)[0], 1.03, pf.at(0, 0.29)[1], M('#ffd0d0', 0.6), pp.ry);
+                      bx(1.1, 0.05, 0.03, pf.at(0, 0.29)[0], 0.83, pf.at(0, 0.29)[1], M('#ffd0d0', 0.6), pp.ry);
+                      cpu_(pp.x, pp.z, pp.ry);   // the fire panel is this room's Computer
+                      // two blanket cabinets on the wall, doors facing the room, white cross on each door
+                      for (const side of [-1, 1]) {
+                          const bp = wallSpot(pickAngle([pp.a + side * 0.62, pp.a + side * 0.9, pp.a + side * 0.34], 0.42, 1.1), 5.82, 1.1);
+                          if (!bp || bp === pp) continue;
+                          const bf = frameOf(bp);
+                          bx(0.92, 1.1, 0.34, bp.x, 0.66, bp.z, M('#b5372c'), bp.ry);
+                          bx(0.96, 0.07, 0.38, bp.x, 1.24, bp.z, M('#8e2a22'), bp.ry);
+                          bx(0.04, 0.9, 0.36, bf.at(0, 0)[0], 0.66, bf.at(0, 0)[1], M('#8e2a22'), bp.ry);        // door seam
+                          bx(0.22, 0.06, 0.03, bf.at(0, 0.19)[0], 0.72, bf.at(0, 0.19)[1], M('#e8eef4'), bp.ry);  // white cross
+                          bx(0.06, 0.22, 0.03, bf.at(0, 0.19)[0], 0.72, bf.at(0, 0.19)[1], M('#e8eef4'), bp.ry);
+                          for (const sd of [-1, 1]) bx(0.04, 0.14, 0.03, bf.at(sd * 0.09, 0.19)[0], 0.5, bf.at(sd * 0.09, 0.19)[1], metal, bp.ry);
+                      }
+                      // hose reel on a wall bracket, its drum facing the room
+                      const hp = wallSpot(pickAngle([pp.a - 1.25, pp.a + 1.25, pp.a - 1.5, pp.a + 1.5], 0.5, 1.1), 5.85, 1.1);
+                      if (hp) {
+                          const hf = frameOf(hp);
+                          bx(0.5, 0.7, 0.16, hp.x, 0.85, hp.z, M('#2b333d'), hp.ry);                              // bracket plate
+                          discZ(0.92, 0.24, hf.at(0, 0.2)[0], 1.02, hf.at(0, 0.2)[1], M('#b5372c'), hp.ry, 12);   // drum
+                          discZ(0.56, 0.26, hf.at(0, 0.26)[0], 1.02, hf.at(0, 0.26)[1], metal, hp.ry, 10);        // hub
+                          bx(0.5, 0.06, 0.09, hf.at(0.24, 0.34)[0], 0.72, hf.at(0.24, 0.34)[1], M('#20262c'), hp.ry);   // trailing hose
+                      }
+                      // alarm box with its red lamp, on the same wall
+                      const ap = wallSpot(pickAngle([pp.a + 2.0, pp.a - 2.0, pp.a + 2.4], 0.45, 0.8), 5.85, 0.8);
+                      if (ap) {
+                          const af = frameOf(ap);
+                          bx(0.44, 0.54, 0.24, ap.x, 1.2, ap.z, M('#8a929c'), ap.ry);
+                          bx(0.18, 0.18, 0.06, af.at(0, 0.14)[0], 1.31, af.at(0, 0.14)[1], M('#e05252', 0.9), ap.ry);
+                          bx(0.4, 0.08, 0.06, af.at(0, 0.14)[0], 1.05, af.at(0, 0.14)[1], M('#2b333d'), ap.ry);
+                      }
+                      // wall rack of spare bottles and a foam tank, next to the panel
+                      // the spare-bottle rack reserves its whole 1.8, and stays out of the room entirely
+                      // when the ring has no stretch that wide left
+                      const sp = wallSpot(pickAngle([pp.a + 1.62, pp.a - 1.62, pp.a + 1.9], 0.42, 1.8), 5.86, 1.8);
+                      if (sp) {
+                      const sf = frameOf(sp);
+                      bx(1.7, 1.9, 0.12, sp.x, 0.98, sp.z, M('#2b333d'), sp.ry);                                 // backboard
+                      for (const y of [0.24, 1.02]) {
+                          bx(1.76, 0.09, 0.34, sp.x, y, sp.z, metal, sp.ry);                                     // shelf
+                          bx(1.7, 0.05, 0.06, sf.at(0, 0.14)[0], y + 0.07, sf.at(0, 0.14)[1], M('#ffd0d0', 0.55), sp.ry);   // its lit lip
+                          for (const u of [-0.5, 0, 0.5]) bottle(sf.at(u, -0.02)[0], sf.at(u, -0.02)[1], sp.ry, y + 0.05, 0.72);
+                      }
+                      bx(1.7, 0.1, 0.3, sp.x, 2.04, sp.z, metal, sp.ry);                                         // top cap
+                      }
+                      cy(0.9, 0.9, 0.72, 2.95, 0.36, 2.2, M('#b5372c'), 10);                                     // foam tank on the deck
+                      cy(0.24, 0.24, 0.12, 2.95, 0.78, 2.2, metal, 8);
+                      cy(0.06, 0.06, 0.5, 3.3, 0.6, 2.2, dark, 6, 0.6);                                          // its hose
+                      // sand bucket, and the fire axe on its board hung over it
+                      cy(0.56, 0.44, 0.52, 2.55, 0.26, 1.35, M('#c9a227'), 10);
+                      cy(0.6, 0.6, 0.06, 2.55, 0.55, 1.35, M('#8e2a22'), 10);
+                      bx(0.3, 0.04, 0.3, 2.55, 0.58, 1.35, M('#2b333d'));
+                      cy(0.24, 0.24, 0.62, 1.95, 0.31, 3.55, M('#c9a227'), 10);                 // second bucket by the wall
+                      bx(0.9, 1.0, 0.1, 2.55, 1.62, 1.6, M('#39424e'));                         // axe board
+                      bx(0.07, 0.86, 0.07, 2.55, 1.6, 1.68, M('#8a5a2a'));                      // haft
+                      bx(0.34, 0.2, 0.05, 2.55, 1.92, 1.68, M('#aab6c2'));                      // head
+                      bx(0.12, 0.3, 0.05, 2.68, 1.92, 1.68, M('#aab6c2'));                      // its blade
+                      // sprinkler riser: a floor-to-rail pipe with a hand wheel and a branch along the wall
+                      const rp = wallSpot(pickAngle([pp.a + 0.95, pp.a - 0.95], 0.4, 0.7), 5.9, 0.7);
+                      if (rp) {
+                          cy(0.18, 0.18, 2.6, rp.x, 1.3, rp.z, metal, 8);
+                          cy(0.3, 0.3, 0.06, rp.x, 1.7, rp.z, M('#c9a227'), 10);
+                          cy(0.38, 0.38, 0.05, rp.x, 2.05, rp.z, M('#b5372c'), 10);
+                          cy(0.1, 0.1, 0.3, rp.x, 2.5, rp.z, metal, 6);                                          // riser up to the ceiling
+                          cy(0.24, 0.16, 0.1, rp.x, 2.66, rp.z, M('#aab6c2'), 6);                               // sprinkler head
+                          bx(0.1, 0.1, 0.1, rp.x, 2.72, rp.z, M('#e05252', 0.8));                               // its red bulb
+                      }
                     }
                 });
                 // two drum feeders against a clear stretch of wall — placed by width, so the pair can
