@@ -391,8 +391,9 @@ export class Relief {
     /**
      * @param {BABYLON.Scene} scene
      * @param {BABYLON.ShadowGenerator} shadows
-     * @param {{ mapW: number, mapH: number, url: string, pins: number[][] }} o  pins — image pixels
-     *   of every location badge (their plates and miniature spots are kept level)
+     * @param {{ mapW: number, mapH: number, url: string, pins: number[][], sculptVersion?: string }} o
+     *   pins — image pixels of every location badge (their plates and miniature spots are kept level);
+     *   url and sculptVersion carry the build stamp, so a cached painting or sculpt never comes back
      */
     constructor(scene, shadows, o) {
         this.scene = scene; this.shadows = shadows; this.o = o;
@@ -410,7 +411,7 @@ export class Relief {
         this.imgW = img.naturalWidth; this.imgH = img.naturalHeight;
         this.sculptGridW = Math.floor((this.imgW - 1) / this.sculptStep) + 1;
         this.sculptGridH = Math.floor((this.imgH - 1) / this.sculptStep) + 1;
-        await this.loadDefaultSculpt();
+        await this.loadDefaultSculpt(this.o.sculptVersion);
         this.mats = this.makeMaterials();
         // courtyard floors lie just over the levelled terrace: drawn in front of it at any depth precision
         for (const f of ['yard', 'vengGrass', 'hengGrass']) this.mats[f].zOffset = -2;
@@ -481,10 +482,15 @@ export class Relief {
         } catch { this.sculptEdits.clear(); return false; }
     }
 
-    /** The sculpt shipped with the game is the only one loaded: editor changes are never stored. */
-    async loadDefaultSculpt() {
+    /**
+     * The sculpt shipped with the game is the only one loaded: editor changes are never stored, and a
+     * copy of the file cached by the browser is never accepted — the version stamp makes the request
+     * a different URL after every relief update, `no-store` covers servers that send no headers.
+     */
+    async loadDefaultSculpt(version) {
         try {
-            const r = await fetch('assets/terrain-sculpt.json');
+            const url = 'assets/terrain-sculpt.json' + (version ? `?v=${encodeURIComponent(version)}` : '');
+            const r = await fetch(url, { cache: 'no-store' });
             if (!r.ok) return false;
             return this.applySculpt(await r.json());
         } catch { return false; }

@@ -46,6 +46,9 @@ const MIME = {
 // ---------------------------------------------------------------------------------------------
 // Build stamp: a tab that survived a restart compares it and reloads itself.
 // ---------------------------------------------------------------------------------------------
+// The relief inputs are part of the stamp: a new sculpt or a new painting must reach an open tab as
+// well as a fresh one, so an old relief cannot outlive the update that replaced it.
+const RELIEF_INPUTS = new Set(['terrain-sculpt.json', 'continent.jpg']);
 function buildStamp() {
     const h = crypto.createHash('sha1');
     const walk = (dir) => {
@@ -54,7 +57,7 @@ function buildStamp() {
         for (const e of list.sort((a, b) => a.name.localeCompare(b.name))) {
             const p = path.join(dir, e.name);
             if (e.isDirectory()) walk(p);
-            else if (/\.(js|mjs|css|html)$/.test(e.name)) { const st = fs.statSync(p); h.update(p + st.size + Math.round(st.mtimeMs)); }
+            else if (/\.(js|mjs|css|html)$/.test(e.name) || RELIEF_INPUTS.has(e.name)) { const st = fs.statSync(p); h.update(p + st.size + Math.round(st.mtimeMs)); }
         }
     };
     walk(path.join(HERE, 'client')); walk(path.join(HERE, 'shared'));
@@ -109,6 +112,16 @@ function serve(req, res) {
         try { for (const f of fs.readdirSync(path.join(HERE, 'client', 'art'))) { const mm = /^(.+)\.(jpe?g|png|webp|svg)$/i.exec(f); if (mm) idx[mm[1]] = f; } } catch { /* no art yet */ }
         res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
         res.end(JSON.stringify(idx));
+        return;
+    }
+    if (p === '/relief/version') {
+        // Stamps of the relief inputs. The client keeps the sculpt it applied and, at every lobby
+        // entry, reloads it as soon as these change - so the game's relief always wins.
+        const stamp = (f) => { try { const st = fs.statSync(f); return `${Math.round(st.mtimeMs)}-${st.size}`; } catch { return 'none'; } };
+        res.writeHead(200, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ build: BUILD,
+            sculpt: stamp(path.join(HERE, 'client', 'assets', 'terrain-sculpt.json')),
+            map: stamp(path.join(HERE, 'client', 'assets', 'continent.jpg')) }));
         return;
     }
     let m;

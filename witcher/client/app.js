@@ -119,8 +119,9 @@ function onMessage(m) {
             if (m.phase === 'lobby') { S.view = null; $('hud').classList.add('hidden'); hideGameLayers(); updateTitle(); }
             renderLobby();
             // Warm up the world while players are in the lobby so the first game state does not
-            // have to construct the full 3D board on demand.
-            if (m.phase === 'lobby') ensureBoard();
+            // have to construct the full 3D board on demand. Every lobby entry also wipes the relief
+            // a player may keep on the machine and reloads the sculpt shipped with the game.
+            if (m.phase === 'lobby') ensureBoard().refreshRelief().catch(() => {});
             break;
         // Заготовка фазы I: пока идёт репетиция, настоящий стол рисуется только тогда, когда ход
         // уже мой (или ждут моего решения) — до этого на экране приватная копия.

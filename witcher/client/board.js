@@ -10,6 +10,12 @@ import { Relief, BOARD_TOON, REGIONS } from './relief.js';
 import { boardScaling, reliefStepForAdapter } from './render-performance.mjs';
 import { disposeOwned } from './scene-resources.mjs';
 import { TerrainEditor } from './terrain-editor.mjs';
+import { wipeLocalRelief } from './relief-cache.mjs';
+
+// Build stamp of the running page (injected by the server): the relief inputs are requested with it,
+// so a cached painting or sculpt from an earlier build can never be served again.
+const BUILD = (typeof window === 'undefined' ? '' : window.__BUILD) || 'dev';
+const stamped = (url) => `${url}?v=${BUILD}`;
 
 // Board pins: pixel coordinates of the location number badges on Игровой стол.jpg.
 const PINS = {
@@ -191,7 +197,10 @@ export class Board {
         // Relief (relief.js): mountains, forests and Kaer Morhen in 3D over the painted board.
         // Everything placed on the board takes its height from it (ground()); until the painting is
         // read the board is flat, then resnap() lifts what already stands on it.
-        this.relief = new Relief(scene, this.shadows, { mapW: MAP_W, mapH: MAP_H, url: 'assets/continent.jpg', terrainStep: this.reliefStep, pins: Object.entries(PINS).map(([n, p]) => [...pxImage(p), BANNER_RIGHT.has(+n), +n]) });
+        this.relief = new Relief(scene, this.shadows, { mapW: MAP_W, mapH: MAP_H, url: stamped('assets/continent.jpg'),
+            sculptVersion: BUILD, terrainStep: this.reliefStep,
+            pins: Object.entries(PINS).map(([n, p]) => [...pxImage(p), BANNER_RIGHT.has(+n), +n]) });
+        this.reliefStamp = null;   // the sculpt version this page has applied (see refreshRelief)
         this.relief.ready.then(() => { this.resnap(); this.invalidateShadows(); });
         this.terrainEditor = new TerrainEditor(this);
         this.witchers = {};   // seat -> { root, school }
@@ -257,7 +266,7 @@ export class Board {
         map.position.y = 0.0;
         // the same toon lighting as the relief regions (relief.js), so they meet the flat board without a seam
         const mm = toonMaterial(scene, 'mm', '#ffffff', BOARD_TOON);
-        const mt = new BABYLON.Texture('assets/continent.jpg', scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
+        const mt = new BABYLON.Texture(stamped('assets/continent.jpg'), scene, false, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
         mt.anisotropicFilteringLevel = 8;
         mm.diffuseTexture = mt; mm.specularColor = new BABYLON.Color3(0, 0, 0);
         map.material = mm; map.receiveShadows = true; map.isPickable = true;
@@ -315,6 +324,38 @@ export class Board {
         for (const s of Object.values(this.mageSpecs || {})) lift(s, 0.012);   // ability decals ride the relief too
         if (this.activeRing) lift(this.activeRing, 0.13);
         for (const r of Object.values(this.searchRings || {})) lift(r, 0.13);
+    }
+
+    /**
+     * Lobby entry: the relief of the game always wins over the one a player keeps on the machine.
+     * The local copies are wiped, and when the shipped sculpt differs from the one this page has
+     * applied, the edits are dropped, the shipped file is read again and the terrain is rebuilt under
+     * everything already standing on the board. Returns true when the relief was reloaded.
+     */
+    async refreshRelief() {
+        const wiped = await wipeLocalRelief().catch(() => null);
+        if (wiped && (wiped.keys.length || wiped.caches.length)) console.info('relief: local copies dropped', wiped);
+        const relief = this.relief;
+        if (!relief || this.disposed) return false;
+        let stamp = null;
+        try {
+            const r = await fetch('/relief/version', { cache: 'no-store' });
+            if (r.ok) stamp = (await r.json()).sculpt || null;
+        } catch { /* an older server: the sculpt was read on page load anyway */ }
+        await relief.ready.catch(() => {});
+        if (relief.error || !relief.loaded || this.disposed) return false;
+        // No stamp means no news: the page has just read the sculpt itself.
+        if (!stamp || stamp === this.reliefStamp) return false;
+        this.reliefStamp = stamp;
+        const applied = await relief.loadDefaultSculpt(stamp);
+        if (!applied) return false;
+        relief.updateSculptMesh(null);
+        relief.refreshSculptNormals(null);
+        // The editor's own history belongs to the sculpt that was just dropped: undo would bring it back.
+        if (this.terrainEditor) { this.terrainEditor.undoStack.length = this.terrainEditor.redoStack.length = 0; this.terrainEditor.updateActions(); }
+        this.invalidateShadows();
+        this.resnap();
+        return true;
     }
 
     buildPin(n) {
