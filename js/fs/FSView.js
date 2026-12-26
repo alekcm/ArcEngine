@@ -4842,13 +4842,14 @@ const FSView = {
         sys.tokens.forEach((tok, i) => {
             const owner = state.players.find(p2 => p2.seat === tok.seat);
             const faction = owner ? owner.faction : '';
-            const color = (owner && owner.color) || this.factionColor(faction);
-            // In the coalition the closed face carries the team's symbol, not
-            // the crest of whichever player laid the token.
+            // In the coalition the token is the team's: the team's colour on
+            // the body and the team's symbol on the closed face, never the
+            // colour or the crest of whichever player laid it.
             const teams = Teams.of(state);
             const team = teams.coalition ? teams.teamOf(tok.seat) : null;
             const identity = Number.isInteger(team)
                 ? this.teamOrderTexture(view, team, this.teamObjectiveColor(team)) : null;
+            const color = identity ? this.teamObjectiveColor(team) : ((owner && owner.color) || this.factionColor(faction));
             const root = new BABYLON.TransformNode('fs-tok-' + sys.id + '-' + i, view.scene);
             // The pile grows upwards: every new token lies on the one below.
             root.position.set(p.x, base + i * 7.4, p.y);

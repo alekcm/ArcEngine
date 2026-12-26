@@ -2615,39 +2615,24 @@ screen('orders-pop-1', 'окно приказов доступно из инте
     });
 });
 
-screen('token-stack-1', 'клик по стопке жетонов: столбик сверху вниз — свои и командные целиком, чужие закрытые только игрок/команда и «???»; верхний свой жетон предлагается вскрыть', () => {
+screen('token-stack-1', 'окно стопки над жетоном: плашка со списком сверху вниз (свои и командные целиком, чужие закрытые — кто положил и «???»); отдельного углового окна стопки больше нет', () => {
     return withAltUI(({ root }) => {
-        const players = ['эльдары', 'орки', 'тираниды', 'некроны'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
-        const st = FS_RULES.newReadyGame({ seed: 'token-stack', players, teams: [0, 1, 0, 1], coalition: { map: 1 } });
-        const sys = st.systems[0];
-        sys.tokens = [
-            { seat: 1, order: 'advance', faceUp: false },
-            { seat: 2, order: 'deploy', faceUp: false },
-            { seat: 0, order: 'dominate', faceUp: false },
+        if (typeof FSUI.showTokenStack === 'function') return 'старое угловое окно стопки всё ещё существует';
+        const stack = [
+            { color: '#d4a034', who: 'Команда α', top: true, icon: 'order.event', kind: FSUI.orderLabel('dominate') },
+            { color: '#d4a034', who: 'Команда α', top: false, icon: 'order.event', kind: FSUI.orderLabel('deploy') },
+            { color: '#6ba5d6', who: 'Команда β', top: false, icon: null, kind: null },
         ];
-        const view = FS_RULES.view(st, 0);
-        const vsys = view.systems.find(x => x.id === sys.id);
-        if (Object.hasOwn(vsys.tokens[0], 'order')) return 'вид не скрыл закрытый приказ противника';
-        if (vsys.tokens[1].order !== 'deploy') return 'вид скрыл приказ союзника команды: ' + vsys.tokens[1].order;
-        if (vsys.tokens[2].order !== 'dominate') return 'вид скрыл собственный приказ';
-        let revealed = null;
-        FSUI.showTokenStack(sys.id, () => { revealed = sys.id; });
-        FSUI.renderModern(view, Object.assign({}, SCREEN_CTX, { actions: [] }));
-        const pop = nodesWithClass(root, 'fs-token-stack')[0];
-        if (!pop) return 'список стопки не нарисован';
-        const rows = nodesWithClass(pop, 'fs-token-row');
-        if (rows.length !== 3) return 'в стопке ' + rows.length + ' строк, ждали три';
-        const rowTexts = rows.map(r => textsOf(r).join(' '));
-        if (!/Верх/.test(rowTexts[0]) || !rowTexts[0].includes('И0') || !rowTexts[0].includes(FSUI.orderLabel('dominate'))) return 'верхняя строка — не свой жетон целиком: ' + rowTexts[0];
-        if (!rowTexts[1].includes('И2') || !rowTexts[1].includes(FSUI.orderLabel('deploy'))) return 'вторая строка — не жетон союзника целиком: ' + rowTexts[1];
-        if (!rowTexts[2].includes('Команда β') || !rowTexts[2].includes('И1') || !rowTexts[2].includes('???')) return 'третья строка — не чужой закрытый жетон: ' + rowTexts[2];
-        if (rowTexts.some(t => t.includes(FSUI.orderLabel('advance')))) return 'тип чужого закрытого приказа раскрыт в списке';
-        const reveal = nodesWithClass(pop, 'fs-token-reveal')[0];
-        if (!reveal) return 'верхнему своему жетону не предложено вскрытие';
-        reveal.click();
-        if (revealed !== sys.id) return 'кнопка вскрытия не сработала';
-        FSUI.tokenStackSystem = null;
-        FSUI.tokenStackReveal = null;
+        FSUI.setPlaque({ kicker: 'Система 1', title: 'Жетоны приказов', stack, actions: [] });
+        const rows = nodesWithClass(root, 'fs-plaque-tok');
+        if (rows.length !== 3) return 'в плашке стопки ' + rows.length + ' строк, ждали три';
+        const texts = rows.map(r => textsOf(r).join(' '));
+        if (!texts[0].includes('Команда α') || !texts[0].includes(FSUI.orderLabel('dominate')) || !texts[0].includes('верх')) return 'верхняя строка не свой жетон целиком: ' + texts[0];
+        if (!texts[1].includes('Команда α') || !texts[1].includes(FSUI.orderLabel('deploy'))) return 'вторая строка не жетон союзника целиком: ' + texts[1];
+        if (!texts[2].includes('Команда β') || !texts[2].includes('???')) return 'третья строка не чужой закрытый жетон: ' + texts[2];
+        if (texts.some(x => x.includes(FSUI.orderLabel('advance')))) return 'тип чужого закрытого приказа раскрыт';
+        if (nodesWithClass(root, 'fs-token-stack').length) return 'угловое окно стопки снова появляется';
+        FSUI.setPlaque(null);
         return true;
     });
 });
@@ -6251,6 +6236,14 @@ screen('coal-order-token-letter-1', 'закрытая сторона жетон�
         if (texName(0) !== 'fs-order-team-0') return 'жетон места 0 без буквы команды А: ' + texName(0);
         if (texName(1) !== 'fs-order-team-0') return 'жетон союзника без буквы команды А: ' + texName(1);
         if (texName(2) !== 'fs-order-dominate') return 'открытый жетон потерял знак приказа: ' + texName(2);
+        const bodyPaint = i => {
+            const mesh = scene.getMeshByName('fs-tok-body-' + sys.id + '-' + i);
+            return mesh && String(mesh.material.diffuseColor.toHexString()).toLowerCase();
+        };
+        const teamA = String(ctx.FS_RULES_CONFIG.TEAM_COLORS[0]).toLowerCase();
+        const teamB = String(ctx.FS_RULES_CONFIG.TEAM_COLORS[1]).toLowerCase();
+        if (bodyPaint(0) !== teamA || bodyPaint(1) !== teamA) return 'тела жетонов команды А не командного цвета: ' + bodyPaint(0) + ' / ' + bodyPaint(1) + ', ждали ' + teamA;
+        if (bodyPaint(2) !== teamB) return 'тело жетона команды Б не командного цвета: ' + bodyPaint(2);
         const plain = FS_RULES.newReadyGame({ seed: 'order-faction-face', players, teams: [0, 1, 0, 1] });
         const psys = plain.systems[0];
         psys.tokens = [{ seat: 1, order: 'advance', faceUp: false }];
@@ -6258,6 +6251,45 @@ screen('coal-order-token-letter-1', 'закрытая сторона жетон�
         const mesh = scene.getMeshByName('fs-tok-top-' + psys.id + '-0');
         const name = mesh && mesh.material.diffuseTexture && mesh.material.diffuseTexture.name;
         if (name !== 'fs-faction-' + plain.players[1].faction) return 'вне «Коалиции» закрытая сторона не фракционная: ' + name;
+        return true;
+    });
+});
+
+screen('coal-pile-plaque-1', 'окно стопки в коалиции: только команда без игрока и командный цвет точки; кнопки — «Вскрыть» и «В колоду событий», «Отмена» нет; в «2×2» написаны и команда, и игрок', () => {
+    return boardScene(({ view, app }) => {
+        const players = ['эльдары', 'орки', 'тираниды', 'некроны'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
+        const sent = [];
+        const pile = (teams, coalition) => {
+            const st = FS_RULES.newReadyGame({ seed: 'coal-pile-plaque', players, teams, ...(coalition ? { coalition: { map: 1 } } : {}) });
+            const sys = st.systems[0];
+            sys.tokens = [
+                { seat: 1, order: 'advance', faceUp: false },
+                { seat: 2, order: 'deploy', faceUp: false },
+                { seat: 0, order: 'dominate', faceUp: false },
+            ];
+            st.phase = 'operations'; st.turn = 0; st.order = null;
+            const state = FS_RULES.view(st, 0);
+            const game = Object.create(FS_GAME.prototype);
+            Object.assign(game, { app, view, state, mode: 'order', pending: { system: sys.id }, status: '', refresh: nothing, net: { cmd: c => sent.push(c) } });
+            return { info: game.plaqueInfo(state), sys };
+        };
+        const coal = pile([0, 1, 0, 1], true);
+        if (!coal.info || !coal.info.view.stack) return 'плашка стопки коалиции не собрана';
+        const rows = coal.info.view.stack;
+        if (rows.length !== 3) return 'в стопке коалиции ' + rows.length + ' строк';
+        if (rows[0].who !== 'Команда α' || rows[0].kind !== FS_RULES.orderName('dominate') || !rows[0].top) return 'верхняя строка коалиции: ' + JSON.stringify(rows[0]);
+        if (rows[1].who !== 'Команда α' || rows[1].kind !== FS_RULES.orderName('deploy')) return 'строка союзника в коалиции не целиком командная: ' + JSON.stringify(rows[1]);
+        if (rows[2].who !== 'Команда β' || rows[2].kind !== null) return 'чужая строка в коалиции: ' + JSON.stringify(rows[2]);
+        const teamColor = String(ctx.FS_RULES_CONFIG.TEAM_COLORS[0]).toLowerCase();
+        if (String(rows[0].color).toLowerCase() !== teamColor || String(rows[1].color).toLowerCase() !== teamColor) return 'точки своих жетонов не командного цвета: ' + rows.map(r => r.color).join('|');
+        const labels = coal.info.view.actions.map(a => a.label);
+        if (labels.join('|') !== 'Вскрыть|В колоду событий') return 'кнопки окна стопки: ' + labels.join('|');
+        coal.info.view.actions[0].onClick();
+        if (JSON.stringify(sent[sent.length - 1]) !== JSON.stringify({ type: 'resolveOrder', system: coal.sys.id })) return 'кнопка «Вскрыть» не послала resolveOrder: ' + JSON.stringify(sent);
+        const plain = pile([0, 1, 0, 1], false);
+        const prow = plain.info.view.stack;
+        if (prow[0].who !== 'команда α · И0') return 'в «2×2» верхняя строка без команды и игрока: ' + prow[0].who;
+        if (prow[2].who !== 'команда β · И1' || prow[2].kind !== null) return 'в «2×2» чужая строка: ' + JSON.stringify(prow[2]);
         return true;
     });
 });

@@ -4289,17 +4289,45 @@ class FSGame {
             if (!sys || !tok) return null;
             const p = FSView.tilePos(this.app, sys, metrics);
             const y = this.app.location.terrain.heightAt(p.x, p.y);
+            // The pile window itself, top token first: own (and coalition
+            // teammates') tokens by their kind, everyone else's facedown —
+            // who laid them and «???» instead of the kind. In the coalition
+            // only the team is named; in a team game the team and the player.
+            const teams = Teams.of(s);
+            const stack = [...sys.tokens].reverse().map((t, i) => {
+                const owner = s.players[t.seat];
+                const team = teams.active ? teams.teamOf(t.seat) : null;
+                const who = teams.coalition ? Teams.label(team)
+                    : teams.active ? Teams.label(team, true) + ' · ' + (owner ? owner.name : '?')
+                    : (owner ? owner.name : '?');
+                return {
+                    color: teams.active ? FS_RULES_CONFIG.TEAM_COLORS[team] : ((owner && owner.color) || '#888888'),
+                    who,
+                    top: i === 0,
+                    icon: t.order ? (FS_ORDER_ICONS[t.order] || null) : null,
+                    kind: t.order ? FS_RULES.orderName(t.order) : null,
+                };
+            });
+            // No cancel button: a click away, Escape or a right click closes
+            // the window. The two answers appear only when the top token is
+            // the viewer's to open now.
+            const me = Seat.of(s).me;
+            const canOpen = tok.seat === me && GamePhase.of(s).is(GamePhase.OPERATIONS)
+                && GamePhase.of(s).isTurn(me) && !s.order;
             /** @type {{label: string, icon: string, primary?: boolean, onClick: () => void}[]} */
-            const actions = [{ label: 'Вскрыть', icon: 'order.event', primary: true, onClick: () => this.resolveOrder(sys.id) }];
-            if (tok.order !== 'strategize') {
-                actions.push({ label: 'В колоду событий', icon: 'ui.next', onClick: () => this.resolveOrder(sys.id, true) });
+            const actions = [];
+            if (canOpen) {
+                actions.push({ label: 'Вскрыть', icon: 'order.event', primary: true, onClick: () => this.resolveOrder(sys.id) });
+                if (tok.order !== 'strategize') {
+                    actions.push({ label: 'В колоду событий', icon: 'ui.next', onClick: () => this.resolveOrder(sys.id, true) });
+                }
             }
-            actions.push({ label: 'Отмена', icon: 'ui.close', onClick: () => { this.mode = 'idle'; this.pending = null; this.refresh(); } });
             return {
                 world: { x: p.x, y: y + 34, z: p.y },
                 view: {
                     kicker: 'Система ' + sys.tile,
-                    title: 'Вскрыть приказ «' + FS_RULES.orderName(tok.order) + '»',
+                    title: 'Жетоны приказов',
+                    stack,
                     actions,
                 },
             };
@@ -4727,6 +4755,7 @@ class FSGame {
         const pick = scene.pick(px == null ? scene.pointerX : px, py == null ? scene.pointerY : py, m => this.pickable(m));
         if (!pick || !pick.hit || !pick.pickedMesh) {
             if (this.mode === 'move' || this.mode === 'idle') this.clearSelection();
+            if (this.mode === 'order') { this.mode = 'idle'; this.pending = null; this.refresh(); }
             return;
         }
         const meta = pick.pickedMesh.metadata;
@@ -4841,21 +4870,15 @@ class FSGame {
                     return;
                 }
             }
-            // A click on the pile lists it from the top token down: own (and
-            // coalition teammates') tokens by their kind, everyone else's
-            // facedown — who laid them, and «???» instead of the kind. When
-            // the top token is the viewer's to open, the list offers the
-            // reveal itself; the pile and the hex under it are one target.
+            // A click on the pile opens the pile window right over the token:
+            // every token from the top down, and — when the top one is the
+            // viewer's to open — the reveal buttons under the list. The pile
+            // and the hex under it are one target.
             const top = meta.system ? this.topOrderOf(s, meta.system) : null;
             if (top) {
-                const revealable = top.seat === me && GamePhase.of(s).is(GamePhase.OPERATIONS)
-                    && GamePhase.of(s).isTurn(me) && !s.order;
-                FSUI.showTokenStack(meta.system, revealable ? () => {
-                    FSUI.tokenStackSystem = null;
-                    this.mode = 'order';
-                    this.pending = { system: meta.system };
-                    this.refresh();
-                } : null);
+                this.mode = 'order';
+                this.pending = { system: meta.system };
+                this.status = '';
                 this.refresh();
                 return;
             }
