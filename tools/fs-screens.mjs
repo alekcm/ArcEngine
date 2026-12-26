@@ -6719,6 +6719,17 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
             if (!entry || entry.yaw !== 180 || entry.framing !== 'full' || entry.zoom !== 1.4 || entry.panY !== 0.3) return 'экспорт не содержит правку: ' + JSON.stringify(exp);
             if (!root.querySelector('.fs-icon-preview')) return 'в панели нет живого превью иконки';
             if (!root.querySelector('.fs-icon-json')) return 'в панели нет поля JSON';
+            // In-game portrait elements keep their tier frame: the shared
+            // portrait class rounds everything into a disc, so non-circle
+            // frames must un-round themselves in iconEl (the owner's
+            // requisition list showed every tier as a circle).
+            const FSUI_SCREEN = vm.runInContext('FSUI', ctx);
+            const ogrIco = FSUI_SCREEN.iconEl(vm.runInContext('FSIcons.unitIcon("имперская-гвардия", "огрины")', ctx));
+            if (ogrIco.style.borderRadius !== '0') return 'иконка Огрина в панели круглая вместо квадратной рамки: ' + ogrIco.style.borderRadius;
+            const cruIco = FSUI_SCREEN.iconEl(vm.runInContext('FSIcons.unitIcon("имперская-гвардия", "крейсеры")', ctx));
+            if (cruIco.style.borderRadius !== '0' || !String(cruIco.style.clipPath || '').includes('24%')) return 'иконка крейсера в панели не трапеция: ' + cruIco.style.clipPath;
+            const grdIco = FSUI_SCREEN.iconEl(vm.runInContext('FSIcons.unitIcon("имперская-гвардия", "гвардейцы")', ctx));
+            if (grdIco.style.borderRadius === '0') return 'иконка гвардейца потеряла круглую рамку Т0';
             // Free flight: orbit and pitch the camera, then any write must fold
             // the camera pose into the draft (and the export) beside the turn.
             const cam = app.camera;
@@ -8047,6 +8058,16 @@ screen('unit-icons-catalog-2', 'иконки отрядов — портреты
     }
     if (total < 71) return 'проверено только ' + total + ' отрядов';
     if (withModel < 71) return 'портреты моделей есть только у ' + withModel + ' из ' + total;
+    // The DOM clip: every painted portrait must announce its baked tier
+    // frame, or the panel rounds it back into a disc whatever the tier.
+    const frameWant = { 'имперская-гвардия/огрины': 'square', 'имперская-гвардия/крейсеры': 'trap', 'некроны/ктан': 'cross', 'имперская-гвардия/танки-леман-русс': 'hexagon', 'некроны/воины': 'circle' };
+    for (const [k, want] of Object.entries(frameWant)) {
+        const [f, u] = k.split('/');
+        const got = FS_ICONS_SCREENS.portraitShape(FS_ICONS_SCREENS.unitIcon(f, u));
+        if (got !== want) return k + ': рамка портрета «' + got + '», ожидалась «' + want + '»';
+        const storedFrame = FS_ICONS_SCREENS.shape(FS_ICONS_SCREENS.unitIcon(f, u)).model.frame;
+        if (storedFrame !== want) return k + ': модельная рамка портрета «' + storedFrame + '», ожидалась «' + want + '»';
+    }
     // Freshness: the model on disk must still render into the stored portrait.
     for (const key of ['имперская-гвардия/гвардейцы', 'имперская-гвардия/танки-леман-русс', 'эльдары/фрегаты-класса-хелебор']) {
         const [f, u] = key.split('/');

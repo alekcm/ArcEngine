@@ -933,6 +933,22 @@ function fsUnitPortraitPath(name) {
     return (entry && entry.img) || '';
 }
 
+// The tier frame baked into the unit's portrait. The tuning base is the
+// authority (the generator writes the shape it masked with); the tier
+// derivation only stands in when the base has no entry.
+function fsUnitFrame(name) {
+    const spec = fsUnitIconSpec(name);
+    if (!spec) return '';
+    const key = spec.factionId + '/' + spec.unitId;
+    const base = (typeof FS_ICON_TUNING_BASE !== 'undefined' && FS_ICON_TUNING_BASE) || {};
+    if (base[key] && base[key].shape) return base[key].shape;
+    const faction = typeof FS_CATALOG !== 'undefined' && FS_CATALOG ? FS_CATALOG.faction(spec.factionId) : null;
+    const def = spec.def || (faction && faction.units.find(u => u.id === spec.unitId));
+    if (!def) return '';
+    if (def.type === 'ship') return def.kl >= 3 ? 'tri-down' : def.kl === 2 ? 'pent' : def.kl === 0 ? 'trap' : 'tri-up';
+    return def.kl >= 3 ? 'cross' : def.kl === 2 ? 'hexagon' : def.kl === 1 ? 'square' : 'circle';
+}
+
 // The dark badge under every unit icon: the plate the portrait lies on, or
 // the frame of the hand-drawn glyph for a unit without a readable model.
 function fsUnitBadgeParts(spec) {
@@ -961,7 +977,7 @@ function fsUnitShape(name) {
     };
     const entry = typeof FS_UNIT_ICON_DATA !== 'undefined' && FS_UNIT_ICON_DATA
         ? FS_UNIT_ICON_DATA[spec.factionId + '/' + spec.unitId] : null;
-    if (entry) shape.model = { src: entry.src, img: entry.img };
+    if (entry) shape.model = { src: entry.src, img: entry.img, frame: fsUnitFrame(name) };
     return shape;
 }
 
@@ -1208,6 +1224,12 @@ const FSIcons = {
     // Does this icon show a painted portrait (and want the dark badge under it)?
     hasPortrait(name) {
         return !!(/^unit\./.test(String(name || '')) && fsUnitPortraitPath(name));
+    },
+
+    // The tier frame baked into the portrait — what the DOM clip must keep,
+    // or every portrait rounds back into a disc whatever its tier.
+    portraitShape(name) {
+        return /^unit\./.test(String(name || '')) ? fsUnitFrame(name) : '';
     },
 
     // The icons a hand of cards may need: the cubes, the tokens and the dice.

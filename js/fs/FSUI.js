@@ -139,6 +139,21 @@ const FSUI = {
 
     // An icon of the game: a shape drawn by FSIcons, never a character of a font.
     // A name that is not a shape stays a letter of the interface ('?' or a digit).
+    // The CSS clip of a portrait's baked tier frame. Square needs no clip:
+    // the PNG's masked corners are already transparent.
+    portraitClip(frame) {
+        const CLIPS = {
+            circle: 'circle(48% at 50% 50%)',
+            hexagon: 'polygon(50% 2%, 93% 26%, 93% 74%, 50% 98%, 7% 74%, 7% 26%)',
+            cross: 'polygon(35% 0%, 65% 0%, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0% 65%, 0% 35%, 35% 35%)',
+            'tri-up': 'polygon(50% 2%, 98% 98%, 2% 98%)',
+            'tri-down': 'polygon(50% 98%, 98% 2%, 2% 2%)',
+            trap: 'polygon(2% 24%, 98% 24%, 81% 76%, 19% 76%)',
+            pent: 'polygon(2% 24%, 98% 24%, 98% 54%, 50% 76%, 2% 54%)',
+        };
+        return CLIPS[frame] || '';
+    },
+
     iconEl(name, cls) {
         const node = this.el('span', 'fs-ico' + (cls ? ' ' + cls : ''));
         if (!name) return node;
@@ -149,6 +164,18 @@ const FSUI = {
             const portrait = FSIcons.hasPortrait && FSIcons.hasPortrait(name);
             node.className = 'fs-ico fs-ico-svg' + (portrait ? ' fs-ico-portrait' : '') + (cls ? ' ' + cls : '');
             node.style.backgroundImage = FSIcons.url(name);
+            if (portrait) {
+                // The portrait's baked tier frame rules the element: the
+                // class rounds every portrait into a disc (tier 0's frame),
+                // so a square/hexagon/cross/trap/pent portrait must un-round
+                // itself and take its own clip instead.
+                const frame = FSIcons.portraitShape ? FSIcons.portraitShape(name) : '';
+                if (frame && frame !== 'circle') {
+                    node.style.borderRadius = '0';
+                    const clip = this.portraitClip(frame);
+                    if (clip) node.style.clipPath = clip;
+                }
+            }
             node.setAttribute('data-icon', name);
             return node;
         }
@@ -2522,16 +2549,8 @@ const FSUI = {
         const live = this.el('img', 'fs-icon-preview');
         live.src = t.img || '';
         live.alt = '';
-        const CLIPS = {
-            circle: 'circle(48% at 50% 50%)',
-            hexagon: 'polygon(50% 2%, 93% 26%, 93% 74%, 50% 98%, 7% 74%, 7% 26%)',
-            cross: 'polygon(35% 0%, 65% 0%, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0% 65%, 0% 35%, 35% 35%)',
-            'tri-up': 'polygon(50% 2%, 98% 98%, 2% 98%)',
-            'tri-down': 'polygon(50% 98%, 98% 2%, 2% 2%)',
-            trap: 'polygon(2% 24%, 98% 24%, 81% 76%, 19% 76%)',
-            pent: 'polygon(2% 24%, 98% 24%, 98% 54%, 50% 76%, 2% 54%)',
-        };
-        if (CLIPS[t.shape] && live.style) live.style.clipPath = CLIPS[t.shape];
+        const clip = this.portraitClip(t.shape);
+        if (clip && live.style) live.style.clipPath = clip;
         prevRow.append(live, this.el('span', 'fs-icon-current-label', 'Кадр иконки сейчас'));
         const fin = this.el('img', 'fs-icon-final');
         fin.src = t.finalImg || t.img || '';
