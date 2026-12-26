@@ -2834,7 +2834,7 @@ const FSUI = {
 
     /** The mark of a team in the lobby and in the panel of the players: «α» or «β». */
     teamTag(team, long = true) {
-        const tag = this.el('span', 'fs-team-tag ' + this.teamClass(team), long ? Teams.label(team) : Teams.letter(team));
+        const tag = this.el('span', 'fs-team-tag ' + this.teamClass(team), long ? 'КОМАНДА ' + Teams.letter(team) : Teams.letter(team));
         tag.title = Teams.label(team);
         return tag;
     },

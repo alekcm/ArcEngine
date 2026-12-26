@@ -1165,6 +1165,12 @@ screen('coal-lobby-1', 'лобби «Коалиции»: один режим и�
     // У каждого из шести мест метка своей команды.
     const tags = nodesWithClass(FSUI.modernRoot, 'fs-team-tag');
     if (tags.length !== 6) return 'меток команд ' + tags.length + ', ждали шесть';
+    // The badge spells the word in caps itself and keeps the symbol lowercase:
+    // a CSS uppercase would raise α to Α, and the symbol would read as a letter again.
+    const tagTexts = tags.map(t => textsOf(t).join(''));
+    if (tagTexts.some(x => !/^КОМАНДА [αβγε]$/.test(x))) return 'бейджи команд не с греческим символом: ' + tagTexts.join('|');
+    const uiCss = fs.readFileSync(path.join(ROOT, 'js/fs/FSUI.css'), 'utf8');
+    if (/\.fs-team-tag[{,][^}]*text-transform/.test(uiCss)) return 'бейджу команды снова задан uppercase в CSS: символ поднимется в букву';
     // Бот: меню команды с четырьмя пунктами.
     const selects = [];
     (function walk(n) { if (!n) return; if (n.tagName === 'SELECT') selects.push(n); for (const c of n.children || []) walk(c); })(FSUI.modernRoot);
