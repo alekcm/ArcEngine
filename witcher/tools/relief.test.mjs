@@ -1,7 +1,7 @@
 // Relief of the board (client/relief-height.mjs): the height field read from the painting.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { heightField, sample, inpaint, isForest, riverMask, limitSlope, rockDetail, classify, ridgeField, seaMask, SEA_LEVEL, waterWeight } from '../client/relief-height.mjs';
+import { heightField, sample, inpaint, isForest, riverMask, limitSlope, rockDetail, classify, ridgeField, seaMask, SEA_LEVEL, waterWeight, shoreRamp, BANK_W } from '../client/relief-height.mjs';
 import { PLATES, MEDALLIONS, levelPlates, onPlate } from '../client/plates.mjs';
 import { axisSamples } from '../client/relief-grid.mjs';
 
@@ -350,4 +350,25 @@ test('a hand-drawn ridge field rises along its ridge and is flat outside the coa
     assert.ok(f[50 * w + 50] > 0.18);
     assert.ok(f[20 * w + 50] < 0.03);
     assert.equal(f[5 * w + 5], 0);
+});
+
+test('берег: низкая земля сходит к воде полого, островок и утёс не трогаются', () => {
+    const w = 200, h = 120;
+    const mask = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) mask[y * w + x] = x < 100 ? 0 : 1;   // вода справа
+    const ramp = shoreRamp(mask, w, h);
+    // у самой воды вес 0, дальше вглубь — 1, и не раньше чем через BANK_W пикселей
+    assert.ok(ramp[60 * w + 99] < 0.02, 'у воды вес ноль');
+    assert.ok(ramp[60 * w + 99 - Math.round(BANK_W)] > 0.98, 'через BANK_W пикселей земля как была');
+    for (let d = 1; d < BANK_W; d++) assert.ok(ramp[60 * w + 99 - d] > ramp[60 * w + 100 - d] - 1e-6, 'вес растёт вглубь берега');
+    // узкий островок: земля мельче полосы разгона остаётся как есть, иначе море съело бы его целиком
+    const isle = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const inside = x > 40 && x < 60 && y > 40 && y < 60;
+        isle[y * w + x] = inside ? 0 : 1;
+    }
+    const ir = shoreRamp(isle, w, h);
+    assert.equal(ir[50 * w + 50], 1, 'островок не тронут');
+    // вода: вес нулевой, высота остаётся уровнем моря
+    assert.equal(ramp[60 * w + 150], 0, 'вода не поднимается');
 });

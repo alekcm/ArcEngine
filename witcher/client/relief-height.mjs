@@ -342,6 +342,75 @@ export function fillPolygons(map, w, h, polys, v = 1) {
  * very mask the water is levelled with. The client keeps the hand sculpt off the water with it: a
  * brush stroke over the sea used to leave a straight cliff in the waves.
  */
+/**
+ * The shore of the low land. The plain stands 4.5 cm above the board and the water mask ends within
+ * one mesh step, so every beach fell to the board as a curb. Here the low ground eases down from
+ * BANK_W pixels inland to the waterline; rock (above BANK_TOP) keeps its own face, and a landmass
+ * thinner than the ramp (an islet) is left untouched, so no island sinks into the sea.
+ */
+export const BANK_W = 34, BANK_LOW = 0.075, BANK_TOP = 0.15;
+
+/**
+ * Ramp of the shore for every pixel: 1 = the ground stays as it is, 0 = the waterline. `sea` is the
+ * water mask of a region padded by BANK_W pixels (see relief.js), so a region border never cuts the
+ * ramp in half. Pure: the node test feeds it a synthetic mask.
+ */
+export function shoreRamp(sea, w, h) {
+    const n = w * h, INF = 1e9;
+    const dist = new Float32Array(n);
+    for (let i = 0; i < n; i++) dist[i] = sea[i] > 0.5 ? 0 : INF;
+    // chamfer 3-4 distance to the nearest water pixel
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (dist[i] === 0) continue;
+        let v = dist[i];
+        if (x > 0) v = Math.min(v, dist[i - 1] + 3);
+        if (y > 0) {
+            v = Math.min(v, dist[i - w] + 3);
+            if (x > 0) v = Math.min(v, dist[i - w - 1] + 4);
+            if (x < w - 1) v = Math.min(v, dist[i - w + 1] + 4);
+        }
+        dist[i] = v;
+    }
+    for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+        const i = y * w + x;
+        if (dist[i] === 0) continue;
+        let v = dist[i];
+        if (x < w - 1) v = Math.min(v, dist[i + 1] + 3);
+        if (y < h - 1) {
+            v = Math.min(v, dist[i + w] + 3);
+            if (x < w - 1) v = Math.min(v, dist[i + w + 1] + 4);
+            if (x > 0) v = Math.min(v, dist[i + w - 1] + 4);
+        }
+        dist[i] = v;
+    }
+    for (let i = 0; i < n; i++) dist[i] /= 3;
+    const ramp = new Float32Array(n);
+    const seen = new Uint8Array(n), stack = new Int32Array(n), again = new Int32Array(n);
+    const BIG = BANK_W * 0.9;
+    for (let i0 = 0; i0 < n; i0++) {
+        if (seen[i0] || sea[i0] > 0.5) continue;
+        let sp = 0, top = 0, edge = false, count = 0;
+        stack[sp++] = i0; seen[i0] = 1; again[count++] = i0;
+        while (sp) {
+            const i = stack[--sp], x = i % w, y = (i - x) / w;
+            if (dist[i] > top) top = dist[i];
+            if (x === 0 || y === 0 || x === w - 1 || y === h - 1) edge = true;
+            for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1]) {
+                if (j >= 0 && !seen[j] && sea[j] <= 0.5) { seen[j] = 1; stack[sp++] = j; again[count++] = j; }
+            }
+        }
+        const islet = !edge && top < BIG;   // the sea would eat a small island whole
+        for (let q = 0; q < count; q++) {
+            const i = again[q];
+            if (islet) { ramp[i] = 1; continue; }
+            const t = Math.max(0, Math.min(1, dist[i] / BANK_W));
+            ramp[i] = t * t * (3 - 2 * t);
+        }
+    }
+    return ramp;
+}
+
 export function seaMask(w, h, sea = [], land = []) {
     const arr = new Uint8Array(w * h);
     fillPolygons(arr, w, h, sea, 1);

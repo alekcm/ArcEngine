@@ -13,7 +13,7 @@
 // The first region is Kaer Morhen (location 3) with Ban Ard (4) and the valley between them;
 // more regions are entries of REGIONS. Pure presentation: no rule reads anything from here.
 /* global BABYLON */
-import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllipses, ridgeField, seaMask, SEA_LEVEL, waterWeight } from './relief-height.mjs';
+import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllipses, ridgeField, seaMask, SEA_LEVEL, waterWeight, shoreRamp, BANK_W, BANK_LOW, BANK_TOP } from './relief-height.mjs';
 import { toonMaterial } from './toon.js';
 import { axisSamples } from './relief-grid.mjs';
 import { SHIELD_OFFSETS } from './marker-positions.mjs';
@@ -445,7 +445,7 @@ export class Relief {
         const lx = ix - p.reg.px[0], ly = iy - p.reg.px[1];
         const k = this.waterAt(p, lx, ly);
         const land = levelPlates(ix, iy, sample(p.field, p.w, p.h, lx, ly) + this.sculptDeltaAt(ix, iy) * (1 - k));
-        return land * (1 - k) + SEA_LEVEL * k;
+        return this.shoreLevel(p, lx, ly, land) * (1 - k) + SEA_LEVEL * k;
     }
 
     /**
@@ -459,7 +459,21 @@ export class Relief {
         const k = this.waterAt(p, lx, ly);
         const x = p.reg.px[0] + lx, y = p.reg.px[1] + ly;
         const land = levelPlates(x, y, p.field[ly * p.w + lx] + this.sculptDeltaAt(x, y) * (1 - k));
-        return land * (1 - k) + SEA_LEVEL * k;
+        return this.shoreLevel(p, lx, ly, land) * (1 - k) + SEA_LEVEL * k;
+    }
+
+    /**
+     * The low ground of a shore eases down to the water over the bank (see shoreRamp); rock keeps its
+     * own face, so a cliff over the sea is not shaved. Only ever cuts: nothing can grow out of the
+     * shore, and the water itself is left at SEA_LEVEL by the caller.
+     */
+    shoreLevel(p, lx, ly, land) {
+        if (!p.bank) return land;
+        const x = Math.max(0, Math.min(p.w - 1, Math.round(lx))), y = Math.max(0, Math.min(p.h - 1, Math.round(ly)));
+        const b = p.bank[y * p.w + x] / 255;
+        if (b >= 1 || land <= 0) return land;   // nothing to do, and a hole keeps its depth
+        const t = Math.max(0, Math.min(1, (land - BANK_LOW) / (BANK_TOP - BANK_LOW)));
+        return land * (b + (1 - b) * t * t * (3 - 2 * t));
     }
 
     /** The painted water at a local pixel of a part, bilinear (0 = land, 1 = open sea). */
@@ -790,18 +804,29 @@ export class Relief {
         const field = new Float32Array(w * h);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) field[y * w + x] = pfield[(y + y0 - py0) * pw + x + x0 - px0];
         if (reg.blendLeft) this.blendRidges(REGIONS.find(r => r.id === reg.blendLeft), field, img, reg);
-        return { reg, field, rgba, px: await paintJob, holes, sea: this.seaOf(reg) };
+        const water = this.seaOf(reg);
+        return { reg, field, rgba, px: await paintJob, holes, sea: water.sea, bank: water.bank };
     }
 
     /** The painted water of a region (0..255, 1 = open sea, region-local), the same mask the water
-     *  is levelled with — the sculpt is held off it (see vertexHeight). */
+     *  is levelled with — the sculpt is held off it (see vertexHeight) — plus the shore ramp of the
+     *  low land. The ramp comes from a mask padded by `pad` pixels: the same water seen from both
+     *  sides of a region border gives the same numbers, so no crease runs along the seam. The water
+     *  itself is read exactly as before, so no shoreline moves. */
     seaOf(reg) {
-        const [x0, y0, w, h] = reg.px;
-        const local = (polys) => (polys || []).map(poly => poly.map(([x, y]) => [x - x0, y - y0]));
-        const soft = seaMask(w, h, REGIONS.flatMap(r => local(r.sea)), REGIONS.flatMap(r => local(r.land)));
-        const out = new Uint8Array(w * h);
-        for (let i = 0; i < out.length; i++) out[i] = Math.round(255 * waterWeight(soft[i]));
-        return out;
+        const [x0, y0, w, h] = reg.px, pad = Math.ceil(BANK_W) + 22;
+        const pw = w + 2 * pad, ph = h + 2 * pad;
+        const local = (polys) => (polys || []).map(poly => poly.map(([x, y]) => [x - x0 + pad, y - y0 + pad]));
+        const near = (polys) => (polys || []).map(poly => poly.map(([x, y]) => [x - x0, y - y0]));
+        const own = seaMask(w, h, REGIONS.flatMap(r => near(r.sea)), REGIONS.flatMap(r => near(r.land)));
+        const soft = seaMask(pw, ph, REGIONS.flatMap(r => local(r.sea)), REGIONS.flatMap(r => local(r.land)));
+        const ramp = shoreRamp(soft, pw, ph);
+        const sea = new Uint8Array(w * h), bank = new Uint8Array(w * h);   // 255 steps: 0.2 mm apart
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            sea[y * w + x] = Math.round(255 * waterWeight(own[y * w + x]));
+            bank[y * w + x] = Math.round(255 * ramp[(y + pad) * pw + x + pad]);
+        }
+        return { sea, bank };
     }
 
     /** Over the first pixels of a region's west side the hand-drawn ridges of the neighbour
@@ -823,11 +848,11 @@ export class Relief {
     }
 
     /** Builds a prepared region (on the main thread, in order: the seams follow the ones before). */
-    buildRegion({ reg, field, rgba, px, holes, sea }) {
+    buildRegion({ reg, field, rgba, px, holes, sea, bank }) {
         const S = this.scene;
         const [x0, y0, w, h] = reg.px;
         this.stitch(reg, field, w, h);
-        const part = { reg, field, w, h, sea, positions: null, indices: null, mesh: null };
+        const part = { reg, field, w, h, sea, bank, positions: null, indices: null, mesh: null };
         this.parts.push(part);
         const tcv = document.createElement('canvas');
         tcv.width = w; tcv.height = h;
