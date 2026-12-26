@@ -14,7 +14,20 @@ export const PLAN = {
     key: '',          // партия, к которой относится заготовка
     asking: false,    // предложение «разыграть?» показано в этом ходу
     startLoc: null,   // начало маршрута; не зависит от того, чей ход сейчас отображает стол
+    // Настоящий стол, а не копия для репетиции: в копии мой игрок всегда «действует», и по ней
+    // нельзя понять, чей ход на самом деле.
+    realActing: false,
+    realTurn: '',     // имя того, чей ход идёт на самом деле
+    pending: '',      // ход, для которого репетиция уже запрошена у сервера
 };
+
+/** Настоящий стол пришёл: запомнить, мой ли это ход (репетиция рисует на экране копию). */
+export function noteRealState(m) {
+    PLAN.realActing = !!(m && m.options && m.options.acting);
+    // В копии для репетиции ход всегда мой, поэтому имя того, чей ход на самом деле, берём отсюда.
+    const v = m && m.view;
+    PLAN.realTurn = v && v.turn && v.players[v.turn.seat] ? v.players[v.turn.seat].name : '';
+}
 
 /** Партия определяется составом стола: новая игра или загрузка сейва даёт другой ключ. */
 function gameKey(v) {
@@ -75,21 +88,31 @@ export function onPlanStep(m) {
 /** A reconnect drops the server-side rehearsal copy; leave rehearsal mode but retain saved steps. */
 export function onPlanDisconnect() {
     PLAN.mode = false;
+    PLAN.pending = '';
 }
 
 export function startPlan() {
-    if (!S.view || S.view.stage !== 'turn') return;
+    if (!S.view || S.view.stage !== 'turn') return false;
     const cmds = PLAN.cmds.map(x => x.cmd);
     if (S.you >= 0 && S.view.players[S.you]) PLAN.startLoc = S.view.players[S.you].loc;
     PLAN.asking = false;
     send({ t: 'plan', on: true });
     // Продолжаем с уже собранного: сервер заново наполнит черновик этими шагами.
     if (cmds.length) { PLAN.key = gameKey(S.view); save(); send({ t: 'planReset', cmds }); }
+    return true;
+}
+
+/** Сервер отказал в репетиции: не зацикливаться, попробовать в следующем состоянии стола. */
+export function planFailed(err) {
+    if (!/заготов|репетиц/i.test(String(err || ''))) return;
+    PLAN.pending = '';
+    PLAN.mode = false;
 }
 
 /** Черновик репетиции пришёл с сервера: дальше рисуем его как обычный стол. */
 export function onPlanState(m) {
     PLAN.mode = true;
+    PLAN.pending = '';
     const loc = m && m.view && m.view.turn && m.view.turn.startLoc;
     if (loc != null && Number.isFinite(Number(loc))) PLAN.startLoc = Number(loc);
     save();
@@ -103,7 +126,10 @@ export function planRealState(m) {
     const myPrompt = !!(v && v.prompt && v.prompt.seat === S.you);
     if (over || mine || myPrompt) {
         PLAN.mode = false;
-        send({ t: 'plan', on: false });   // черновик на сервере больше не нужен
+        // Черновик на сервере больше не нужен, и запрос репетиции для этого хода — тоже: иначе
+        // поздний planState придёт уже в мой ход и полоса останется «готовлю репетицию».
+        PLAN.pending = '';
+        send({ t: 'plan', on: false });
         return true;                      // рисуем настоящий стол
     }
     renderPlanBar();
@@ -112,6 +138,7 @@ export function planRealState(m) {
 
 export function stopPlan(keep = true) {
     PLAN.mode = false;
+    PLAN.pending = '';
     send({ t: 'plan', on: false });
     if (!keep) clearPlan();
     renderPlanBar();
@@ -167,27 +194,39 @@ export function syncPhantom() {
     if (S.board.setPhantomPath) S.board.setPhantomPath(path);
 }
 
-/** Полоса внизу: вход в репетицию, ход репетиции и предложение разыграть заготовку. */
+/**
+ * Полоса внизу. Вне моего хода заготовка идёт всегда и сама: кнопки «Заготовить ход» нет, вместо неё
+ * подсвеченное оповещение о том, что ход заготавливается. Когда ход доходит до меня, репетиция
+ * заканчивается и полоса предлагает разыграть собранное.
+ */
 export function renderPlanBar() {
     const el = $('planbar');
     if (!el) return;
     const v = S.view;
-    // Заготовка — личное дело игрока: зрителям и в бою полоса не нужна.
-    if (!v || v.stage !== 'turn' || v.fight || S.you < 0) { el.classList.add('hidden'); syncPhantom(); return; }
+    // Заготовка — личное дело игрока: зрителям она не нужна, а в своём бою не до неё. Чужой бой
+    // (он идёт на моём экране, пока я жду своего хода) заготовку больше не выключает.
+    const myFight = !!(v && v.fight && (v.fight.att === S.you || v.fight.def === S.you || v.fight.seat === S.you));
+    if (!v || v.stage !== 'turn' || S.you < 0 || myFight) { el.classList.add('hidden'); syncPhantom(); return; }
     load(v);
+    const mine = PLAN.realActing;
+    const myPrompt = !!(v.prompt && v.prompt.seat === S.you);
     // Ход прошёл, а заготовку так и не разыграли — она устарела.
-    if (!PLAN.mode && PLAN.asking && PLAN.cmds.length && !(S.options && S.options.acting)) clearPlan();
+    if (!mine && PLAN.asking && PLAN.cmds.length) clearPlan();
     const sum = planSummary(PLAN.cmds.map(x => x.cmd));
-    const mine = !!(S.options && S.options.acting);
-    const other = v.turn && v.players[v.turn.seat] ? v.players[v.turn.seat].name : '';
-    // Not my turn: the plan is recorded by itself, once for each turn — no start or save button.
+    const other = PLAN.mode ? PLAN.realTurn : v.turn && v.players[v.turn.seat] ? v.players[v.turn.seat].name : '';
     const turnKey = v.turn ? `${v.turn.seat}:${v.turn.phase || ''}:${v.turn.seq || ''}` : '';
-    if (!mine && !PLAN.mode && PLAN.autoFor !== turnKey) { PLAN.autoFor = turnKey; startPlan(); }
+    // Not my turn: the rehearsal starts by itself, once for the whole turn. My own pending decision
+    // (a parallel turn of mine) keeps the real table: that choice is not rehearsed.
+    if (!mine && !myPrompt && !PLAN.mode && PLAN.pending !== turnKey) { PLAN.pending = turnKey; if (!startPlan()) PLAN.pending = ''; }
     // My turn: the repetition ends first, so the replay goes to the real table.
     if (mine && PLAN.mode) { stopPlan(true); return; }
     let html = '';
-    if (PLAN.mode) {
-        html = `<span class="pb-t">Ходит ${esc(other)}</span><span class="pb-s">Заготовка фазы I: ${PLAN.cmds.length ? `шагов: ${sum.steps} (${sum.text})` : 'кликните локацию на карте — шаг запишется в заготовку'}</span>
+    if (!mine && !myPrompt) {
+        const state = PLAN.mode
+            ? (PLAN.cmds.length ? `Шагов: ${sum.steps} (${sum.text}).` : 'Кликните подсвеченную локацию на карте — шаг запишется в заготовку.')
+            : 'Готовлю репетицию фазы I…';
+        html = `<span class="pb-wait" role="status"><i></i>Идёт заготовка хода</span>
+            <span class="pb-s">${state}${other ? ` Ходит ${esc(other)}.` : ''} Фаза II начнётся, когда ход дойдёт до вас.</span>
             ${btn({ id: 'pbBack', label: 'Шаг назад', small: true, why: PLAN.cmds.length ? null : 'В заготовке нет шагов' })}
             ${btn({ id: 'pbReset', label: 'Сбросить', small: true, why: PLAN.cmds.length ? null : 'В заготовке нет шагов' })}`;
     } else if (mine && PLAN.cmds.length) {
@@ -195,26 +234,19 @@ export function renderPlanBar() {
         html = `<span class="pb-t">Ваш ход</span><span class="pb-s">Разыграть заготовленную фазу I? В ней шагов: ${sum.steps} (${sum.text}). На карте — её путь.</span>
             ${btn({ id: 'pbReplay', label: 'Разыграть', small: true, primary: true })}
             ${btn({ id: 'pbNo', label: 'Нет, я передумал', small: true })}`;
-    } else if (mine) {
+    } else if (PLAN.cmds.length) {
+        // Мой выбор в другом ходу стола: заготовка ждёт, но полосе нечего предложить.
+        html = `<span class="pb-t">Заготовка фазы I</span><span class="pb-s">Готова: шагов ${sum.steps} (${sum.text}). Разыграю, когда ход дойдёт до вас.</span>`;
+    } else {
         el.classList.add('hidden');
         syncPhantom();
         return;
-    } else if (PLAN.cmds.length) {
-        html = `<span class="pb-t">Заготовка фазы I</span><span class="pb-s">Готова: шагов ${sum.steps} (${sum.text}). Ходит ${esc(other)}.</span>
-            ${btn({ id: 'pbEdit', label: 'Доработать', small: true })}
-            ${btn({ id: 'pbDrop', label: 'Удалить', small: true })}`;
-    } else {
-        html = `<span class="pb-t">Ходит ${esc(other)}</span><span class="pb-s">Пока ждём — можно заготовить свою фазу I и разыграть её, когда ход дойдёт до вас.</span>
-            ${btn({ id: 'pbStart', label: 'Заготовить ход', small: true })}`;
     }
     el.innerHTML = html;
     el.classList.remove('hidden');
     const on = (id, fn) => { const b = $(id); if (b) b.onclick = fn; };
-    on('pbStart', () => startPlan());
-    on('pbEdit', () => startPlan());
     on('pbBack', () => stepBack());
     on('pbReset', () => resetPlan());
-    on('pbDrop', () => { stopPlan(false); syncPhantom(); });
     on('pbReplay', () => replay());
     on('pbNo', () => { PLAN.asking = false; stopPlan(false); syncPhantom(); toast('Заготовка отменена — играйте фазу I как обычно', 'info'); });
     syncPhantom();

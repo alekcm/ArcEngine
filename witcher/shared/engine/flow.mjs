@@ -4,7 +4,7 @@
 // and reconnects work at any moment — even in the middle of a fight.
 
 import { ATTACKS } from '../data/gen-data.mjs';
-import { rowSig } from './util.mjs';
+import { rowSig, log } from './util.mjs';
 
 /** @type {Record<string, (state: any, step: any) => void>} */
 export const STEPS = {};
@@ -15,6 +15,8 @@ export function push(state, ...steps) { state.queue.unshift(...steps); }
 export function later(state, ...steps) { state.queue.push(...steps); }
 
 export function run(state) {
+    // The previous decision has been made: the next ask is a new wait, even if it asks the same.
+    if (!state.prompt) state.waitLogged = null;
     let guard = 0;
     while (!state.prompt && state.queue.length && state.stage !== 'over') {
         if (++guard > 20000) throw new Error('engine loop');
@@ -51,6 +53,23 @@ export function ask(state, prompt) {
     state.prompt = p;
     // Remember the row this choice was offered from (see refreshRowPrompts in turn.mjs).
     if (prompt.rowWatch) state.prompt.rowSig = rowSig(state, prompt.rowWatch);
+    announceWait(state, p);
+}
+
+/**
+ * A prompt parks the whole table until *this* seat answers, and a silent wait looks like a frozen
+ * game. Everyone gets a line about who is deciding what; bots answer at once, so they are skipped,
+ * and a repeated ask for the same decision (the row was re-dealt) is not announced twice.
+ */
+function announceWait(state, p) {
+    const seat = state.players[p.seat];
+    if (!seat || seat.bot) return;
+    const title = String(p.title || 'решение');
+    const key = `${p.seat}:${title}`;
+    if (state.waitLogged === key) return;
+    state.waitLogged = key;
+    const short = title.startsWith(`${seat.name}: `) ? title.slice(seat.name.length + 2) : title;
+    log(state, `Ждём: ${seat.name} — ${short}`, { kind: 'wait', seat: p.seat });
 }
 
 // ---------------------------------------------------------------------------------------------

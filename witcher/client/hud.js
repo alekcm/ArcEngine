@@ -16,6 +16,7 @@ import { movePaymentError } from '/shared/engine/turn.mjs';
 import { isMuted, setMuted, sfx } from './sound.js';
 import { schoolInfoHtml } from './character-info.js';
 import { renderPrompt } from './prompt.js';
+import { monsterTokens } from './monster-tokens.mjs';
 
 const WIN = TROPHIES_TO_WIN || 4;
 const skillIc = { combat: 'combat', defense: 'defense', alchemy: 'alchemy', spec: 'spec' };
@@ -57,7 +58,8 @@ function renderPlayers(v) {
         // The character's current location, clickable: the top left of the table answers "where am
         // I?" without hunting for the miniature on the map. Mages have no location until setup.
         const here = p.loc != null ? LOC[p.loc] : null;
-        const locRow = here ? `<div class="loc" data-tip="${esc(`${here.name}${here.terrain ? ' · ' + TERRAIN_NAME[here.terrain] : ''}\nКлик — показать локацию на карте`)}"><span class="ic">${icon('explore')}</span><button type="button" class="pl-loc" data-focus-city="${p.loc}">${esc(here.name)}</button><small class="c-${here.terrain || 'joker'}">${esc(TERRAIN_NAME[here.terrain] || '')}</small></div>` : '';
+        // Only the place itself: the terrain of the location is not part of "where the witcher is".
+        const locRow = here ? `<div class="loc" data-tip="${esc(`${here.name}\nКлик — показать локацию на карте`)}"><span class="ic">${icon('explore')}</span><button type="button" class="pl-loc" data-focus-city="${p.loc}">${esc(here.name)}</button></div>` : '';
         const tracks = ['forest', 'mountain', 'water'].map(t => {
             const vulns = (p.vulns || []).filter(x => x.terrain === t);
             return `<span class="trk c-${t}" data-tip="${esc(`${TERRAIN_NAME[t]}: ${p.trackTokens[t] ? 'жетон следа есть' : 'жетона следа нет'}\nЖетонов уязвимости: ${vulns.length}${vulns.length ? ` (${vulns.map(x => VROMAN[x.n - 1]).join(', ')})` : ''}`)}"><img class="terrain-token ${p.trackTokens[t] ? 'on' : ''}" src="assets/tokens/${t}.png" alt=""><span class="vuln-n${vulns.length ? ' has' : ''}">${vulns.length}</span></span>`;
@@ -156,9 +158,9 @@ function monsterPanel({ kind, id, name, level = '', loc, terrain, slotIndex = nu
     const sideBadge = side ? `<span class="lvb">${esc(side)}</span>` : '';
     // The legendary monster's panel shows no terrain icon (its location button already names the place).
     const terrainMark = terrain && kind !== 'legend' ? `<span class="terrain-glyph" data-tip="${esc(TERRAIN_NAME[terrain] || '')}">${icon(terrain, 'c-' + terrain)}</span>` : '';
-    // Whether a track token is present next to the monster (never how many) and the number of
-    // my vulnerability tokens against it.
-    const traces = tracePresent == null ? '' : `<span class="monster-traces ${tracePresent ? 'on' : ''}" data-tip="${esc(`${TERRAIN_NAME[terrain] || ''}: ${tracePresent ? 'жетон следа есть' : 'жетона следа нет'}\nЖетонов уязвимости: ${vulnCount}`)}">${traceToken(terrain)}<b>${vulnCount}</b></span>`;
+    // My own track token next to the monster (never another player's and never how many) plus the
+    // number of my vulnerability tokens against it.
+    const traces = tracePresent == null ? '' : `<span class="monster-traces ${tracePresent ? 'on' : ''}" data-tip="${esc(`${TERRAIN_NAME[terrain] || ''}: ${tracePresent ? 'у меня есть жетон следа этого монстра' : 'у меня нет жетона следа этого монстра'}\nМоих жетонов уязвимости: ${vulnCount}`)}">${traceToken(terrain)}<b>${vulnCount}</b></span>`;
     const locButton = dagonTrack == null
         ? `<button class="monster-city" type="button" data-focus-city="${loc}" data-tip="Переместить камеру к городу: ${esc(place)}">${esc(place)}</button>`
         : `<button class="monster-city" type="button" data-focus-dagon="${dagonTrack}" data-tip="Переместить камеру к текущему участку пути Дагона">${esc(place)}</button>`;
@@ -190,11 +192,14 @@ function renderMonsters(v) {
     const regular = v.slots.map((slot, i) => {
         if (!slot.mon) return `<div class="mslot panel"><div class="mini" style="background:#0005"></div><div class="inf"><div class="monster-head"><b style="color:var(--dim)">Нет монстра</b><span class="terrain-glyph">${icon(slot.terrain, 'c-' + slot.terrain)}</span></div></div></div>`;
         const mon = MONSTER[slot.mon];
-        const tracePresent = (v.players || []).some(player => !!player.trackTokens?.[slot.terrain]);
-        const vuln = !slot.practice && (v.vulnBoard || []).find(x => x.terrain === slot.terrain);
-        const vulnNote = vuln ? ` · <button class="monster-trace-location" type="button" data-focus-trace-token="${vuln.loc}" data-tip="Показать локацию жетона выслеживания">Жетон выслеживания — ${esc(LOC[vuln.loc]?.name || '')}</button>` : '';
+        // Only my own hunt belongs in my panel: another player's track token must not light it up.
+        const tokens = monsterTokens(v, slot.terrain, S.you);
+        const tokenNote = !slot.practice ? [
+            tokens.vuln ? `<button class="monster-trace-location vuln" type="button" data-focus-trace-token="${tokens.vuln.loc}" data-tip="Показать локацию жетона уязвимости">Жетон уязвимости — ${esc(LOC[tokens.vuln.loc]?.name || '')}</button>` : '',
+            ...tokens.hunts.map(h => `<button class="monster-trace-location hunt" type="button" data-focus-trace-token="${h.loc}" data-tip="Показать локацию жетона выслеживания">Жетон выслеживания — ${esc(LOC[h.loc]?.name || '')}${h.own ? '' : ` (${esc(h.name)})`}</button>`),
+        ].filter(Boolean).map(x => ` · ${x}`).join('') : '';
         return monsterPanel({ kind: 'regular', practice: slot.practice, id: slot.mon, name: mon.name, level: ['', 'I', 'II', 'III'][mon.level], loc: slot.token, terrain: slot.terrain,
-            tracePresent, vulnCount: myVulns(v, slot.terrain).length, slotIndex: i, description: `${esc(monsterText(mon.ability, isMage(p)))}${vulnNote}` });
+            tracePresent: tokens.trail, vulnCount: tokens.vulnCount, slotIndex: i, description: `${esc(monsterText(mon.ability, isMage(p)))}${tokenNote}` });
     }).join('');
     $('monsters').innerHTML = legend + dagon + regular;
 

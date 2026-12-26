@@ -11,7 +11,7 @@ import { showRuinWindow, renderHud, renderChat, startMove, confirmMove, cancelMo
 import { renderPrompt, promptKey, initZoom } from './prompt.js';
 import { renderFight, fightKey, fightEvents, fightStarted } from './fight.js';
 import { renderPoker, pokerKey } from './poker.js';
-import { PLAN, renderPlanBar, onPlanState, onPlanDisconnect, onPlanStep, planRealState, replayFailed, stepBack } from './plan.js';
+import { PLAN, renderPlanBar, onPlanState, onPlanDisconnect, onPlanStep, planRealState, replayFailed, stepBack, noteRealState, planFailed } from './plan.js';
 import { sfx, unlockAudio } from './sound.js';
 import { MONSTER, LOC } from '/shared/engine/util.mjs';
 import { SCHOOLS, mutagenName, altOn, isMage } from '/shared/data/rules-data.mjs';
@@ -130,13 +130,15 @@ function onMessage(m) {
         // Заготовка фазы I: пока идёт репетиция, настоящий стол рисуется только тогда, когда ход
         // уже мой (или ждут моего решения) — до этого на экране приватная копия.
         case 'state':
+            // The real table, not the rehearsal copy: it decides whether the plan bar may rehearse.
+            noteRealState(m);
             if (PLAN.mode && !planRealState(m)) break;
             onState(m);
             break;
         case 'planState': onPlanState(m); onState({ ...m, host: S.host, undo: S.undo, chat: null }); break;
         case 'planOk': onPlanStep(m); break;
         case 'replayFail': replayFailed(m.err, m.at); break;
-        case 'error': toast(m.err); break;
+        case 'error': planFailed(m.err); toast(m.err); break;
         case 'notice': toast(m.text, 'info'); break;
         case 'chat': S.chat.push(m.msg); renderChat(); if (S.ui.tab !== 'chat') toast(`${m.msg.from}: ${m.msg.text}`, 'info'); break;
         case 'reset': releaseBoard(); S.view = null; hideGameLayers(); updateTitle(); break;
