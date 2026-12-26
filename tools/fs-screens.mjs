@@ -1045,7 +1045,7 @@ screen('team-lobby-1', 'лобби: хозяин включает «2×2», ка
     return true;
 });
 
-screen('team-lobby-2', 'клиент: настоящие FSNet и FSGame — список комнаты с командами включает выбор команды, а «2×2», «Б» и команда бота уходят на сервер своими сообщениями', () => {
+screen('team-lobby-2', 'клиент: настоящие FSNet и FSGame — список комнаты с командами включает выбор команды, а «2×2», «β» и команда бота уходят на сервер своими сообщениями', () => {
     // The network is the real FSNet.js over a recorder socket: the shapes of the
     // messages are the client's own, the server's list is what drives the lobby.
     const sockets = [];
@@ -1152,16 +1152,16 @@ screen('coal-lobby-1', 'лобби «Коалиции»: один режим и�
     // even when the room snapshot still carries the old map 2.
     if (buttons.some(b => /fs-map-choice/.test(b.className))) return 'игроку показана кнопка выбора карты коалиции';
     if (textsOf(FSUI.modernRoot).some(t => /4 тайла/.test(t))) return 'карта «Коалиция (4 тайла на команду)» всё ещё в лобби';
-    // Команды: четыре кнопки А…Г с числом занятых мест; у хозяина выбрана А.
+    // Команды: четыре кнопки α…ε с числом занятых мест; у хозяина выбрана α.
     const pick = nodesWithClass(FSUI.modernRoot, 'fs-team-pick')[0];
     const choices = buttonsOf(pick);
-    if (choices.length !== 4) return 'в выборе команды ' + choices.length + ' кнопок, ждали четыре (А, Б, В, Г)';
-    if (choices.map(b => textsOf(b)[0]).join('') !== 'АБВГ') return 'буквы команд: ' + choices.map(b => textsOf(b)[0]).join('');
+    if (choices.length !== 4) return 'в выборе команды ' + choices.length + ' кнопок, ждали четыре (α, β, γ, ε)';
+    if (choices.map(b => textsOf(b)[0]).join('') !== 'αβγε') return 'символы команд: ' + choices.map(b => textsOf(b)[0]).join('');
     if (!textsOf(choices[0]).includes('2 из 2') || !textsOf(choices[2]).includes('2 из 2') || !textsOf(choices[3]).includes('0 из 2')) return 'числа занятых мест: ' + choices.map(b => textsOf(b).join('|')).join(' ; ');
-    if (!/is-selected/.test(choices[0].className)) return 'у хозяина выбрана не его команда (А)';
-    if (!/is-team-c/.test(choices[2].className) || !/is-team-d/.test(choices[3].className)) return 'у кнопок В и Г нет своих цветов команд';
+    if (!/is-selected/.test(choices[0].className)) return 'у хозяина выбрана не его команда (α)';
+    if (!/is-team-c/.test(choices[2].className) || !/is-team-d/.test(choices[3].className)) return 'у кнопок γ и ε нет своих цветов команд';
     choices[3].click();
-    if (picked.join() !== '3') return 'кнопка «Г» передала команду ' + picked.join();
+    if (picked.join() !== '3') return 'кнопка «ε» передала команду ' + picked.join();
     // У каждого из шести мест метка своей команды.
     const tags = nodesWithClass(FSUI.modernRoot, 'fs-team-tag');
     if (tags.length !== 6) return 'меток команд ' + tags.length + ', ждали шесть';
@@ -2634,7 +2634,7 @@ screen('token-stack-1', 'клик по стопке жетонов: столби
         const rowTexts = rows.map(r => textsOf(r).join(' '));
         if (!/Верх/.test(rowTexts[0]) || !rowTexts[0].includes('И0') || !rowTexts[0].includes(FSUI.orderLabel('dominate'))) return 'верхняя строка — не свой жетон целиком: ' + rowTexts[0];
         if (!rowTexts[1].includes('И2') || !rowTexts[1].includes(FSUI.orderLabel('deploy'))) return 'вторая строка — не жетон союзника целиком: ' + rowTexts[1];
-        if (!rowTexts[2].includes('Команда Б') || !rowTexts[2].includes('И1') || !rowTexts[2].includes('???')) return 'третья строка — не чужой закрытый жетон: ' + rowTexts[2];
+        if (!rowTexts[2].includes('Команда β') || !rowTexts[2].includes('И1') || !rowTexts[2].includes('???')) return 'третья строка — не чужой закрытый жетон: ' + rowTexts[2];
         if (rowTexts.some(t => t.includes(FSUI.orderLabel('advance')))) return 'тип чужого закрытого приказа раскрыт в списке';
         const reveal = nodesWithClass(pop, 'fs-token-reveal')[0];
         if (!reveal) return 'верхнему своему жетону не предложено вскрытие';

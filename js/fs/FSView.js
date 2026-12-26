@@ -1288,7 +1288,7 @@ const FSView = {
         return tex;
     },
 
-    // The closed face of a coalition order token: the team's letter on the
+    // The closed face of a coalition order token: the team's symbol on the
     // team's colour, never one player's crest — the token is the team's.
     teamOrderTexture(view, team, color) {
         if (!view.teamOrderTex) view.teamOrderTex = new Map();
@@ -1311,13 +1311,13 @@ const FSView = {
         ctx.strokeStyle = color; ctx.globalAlpha = .9; ctx.lineWidth = 7;
         ctx.beginPath(); ctx.arc(c, c, c - 19, 0, Math.PI * 2); ctx.stroke();
         ctx.globalAlpha = 1;
-        const letter = typeof Teams !== 'undefined' ? Teams.letter(team) : String(team + 1);
+        const symbol = typeof Teams !== 'undefined' ? Teams.letter(team) : String(team + 1);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.font = '700 150px Georgia, serif';
         ctx.lineWidth = 4; ctx.strokeStyle = paint.outline;
-        ctx.strokeText(letter, c, c + 4);
+        ctx.strokeText(symbol, c, c + 4);
         ctx.fillStyle = paint.ink;
-        ctx.fillText(letter, c, c + 4);
+        ctx.fillText(symbol, c, c + 4);
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
         tex.update(false);
         view.teamOrderTex.set(team, tex);
@@ -1406,7 +1406,7 @@ const FSView = {
         return (FS_RULES_CONFIG.TEAM_COLORS || [])[team] || '#e3b64f';
     },
 
-    /** The flag of a Coalition objective: the same team letter and colour on every token. */
+    /** The flag of a Coalition objective: the same team symbol and colour on every token. */
     teamObjectiveFlagTexture(view, team, color) {
         if (!view.teamFlagTex) view.teamFlagTex = new Map();
         if (view.teamFlagTex.has(team)) return view.teamFlagTex.get(team);
@@ -1436,13 +1436,13 @@ const FSView = {
         ctx.globalAlpha = .94; ctx.fillStyle = ink;
         ctx.beginPath(); ctx.arc(cx, cy, 68, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = 1;
-        const letter = typeof Teams !== 'undefined' ? Teams.letter(team) : String(team + 1);
+        const symbol = typeof Teams !== 'undefined' ? Teams.letter(team) : String(team + 1);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.font = '700 112px Georgia, serif';
         ctx.lineWidth = 3; ctx.strokeStyle = ink === '#1a1418' ? '#efe4c8' : '#171310';
-        ctx.strokeText(letter, cx, cy + 2);
+        ctx.strokeText(symbol, cx, cy + 2);
         ctx.fillStyle = ink === '#1a1418' ? '#efe4c8' : '#171310';
-        ctx.fillText(letter, cx, cy + 2);
+        ctx.fillText(symbol, cx, cy + 2);
         ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
         tex.update(false);
         view.teamFlagTex.set(team, tex);
@@ -4803,7 +4803,7 @@ const FSView = {
         root.position.set(p.x + 40, h(p.x, p.y) + 6.5, p.y + 40);
         const teamOwned = Number.isInteger(team);
         // Coalition tokens are the team's pieces: every one uses the same
-        // canonical team paint and letter, regardless of its faction metadata.
+        // canonical team paint and symbol, regardless of its faction metadata.
         // Outside the Coalition the printed faction flag is unchanged.
         const color = teamOwned ? this.teamObjectiveColor(team) : (this.factionColor(o.faction) || ownerColor || '#e3b64f');
         const identity = teamOwned ? 'team-' + team : 'faction-' + o.faction;
@@ -4843,7 +4843,7 @@ const FSView = {
             const owner = state.players.find(p2 => p2.seat === tok.seat);
             const faction = owner ? owner.faction : '';
             const color = (owner && owner.color) || this.factionColor(faction);
-            // In the coalition the closed face carries the team's letter, not
+            // In the coalition the closed face carries the team's symbol, not
             // the crest of whichever player laid the token.
             const teams = Teams.of(state);
             const team = teams.coalition ? teams.teamOf(tok.seat) : null;

@@ -107,7 +107,7 @@ class GameOutcome {
 
     /**
      * «Побеждает: X» or «Победа делится: X и Y»; empty while the game is on. A
-     * team game says «Побеждает команда А — X и Y» or «Ничья: команда А и команда Б».
+     * team game says «Побеждает команда α — X и Y» or «Ничья: команда α и команда β».
      */
     headline(nameOf) {
         if (!this.over) return '';

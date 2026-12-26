@@ -96,15 +96,15 @@ class Teams {
         return out;
     }
 
-    /** The letter a team is called by: «А» and «Б». */
+    /** The symbol a team is called by: «α» and «β». */
     static letter(team) {
         return Teams.LETTERS[team] || '?';
     }
 
     /**
-     * «Команда А» — the name of a team for the lobby, the panel and the log.
+     * «Команда α» — the name of a team for the lobby, the panel and the log.
      * @param {number} team
-     * @param {boolean} [inline] mid-sentence: «команда А»
+     * @param {boolean} [inline] mid-sentence: «команда α»
      */
     static label(team, inline = false) {
         return (inline ? 'команда ' : 'Команда ') + Teams.letter(team);
@@ -566,15 +566,15 @@ class Teams {
         return Math.min(...this.members(seat));
     }
 
-    /** «Команда А» for a seat of a team party; an empty line otherwise. */
+    /** «Команда α» for a seat of a team party; an empty line otherwise. */
     labelOf(seat) {
         const team = this.teamOf(seat);
         return team === null ? '' : Teams.label(team);
     }
 }
 
-/** The letters of the teams. */
-Teams.LETTERS = ['А', 'Б', 'В', 'Г'];
+/** The symbols of the teams: alpha, beta, gamma, epsilon. */
+Teams.LETTERS = ['α', 'β', 'γ', 'ε'];
 /** The same four teams as the suffix of a style class: is-team-a … is-team-d. */
 Teams.LETTERS_LATIN = ['a', 'b', 'c', 'd'];
 

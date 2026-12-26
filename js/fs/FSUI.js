@@ -2877,7 +2877,7 @@ const FSUI = {
     /**
      * The mode of the party — ONE of three (free-for-all, «2×2», «Коалиция»), chosen by the host.
      * In a team mode every player picks his team (the host picks the teams of the bots in their
-     * menus); the server seats the table А, Б, А, Б (А, Б, В, … in the coalition) and starts
+     * menus); the server seats the table α, β, α, β (α, β, γ, … in the coalition) and starts
      * only with complete teams of two. The coalition map is fixed: three systems a team.
      */
     renderLobbyTeams(info) {
