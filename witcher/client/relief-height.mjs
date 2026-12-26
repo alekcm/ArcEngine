@@ -343,10 +343,55 @@ export function fillPolygons(map, w, h, polys, v = 1) {
  * brush stroke over the sea used to leave a straight cliff in the waves.
  */
 export function seaMask(w, h, sea = [], land = []) {
+    return blur2(Float32Array.from(waterOutline(w, h, sea, land)), w, h, 6);
+}
+
+/** The painted water as a hard 0/1 map: 1 inside the sea outlines, 0 on land. */
+export function waterOutline(w, h, sea = [], land = []) {
     const arr = new Uint8Array(w * h);
     fillPolygons(arr, w, h, sea, 1);
     fillPolygons(arr, w, h, land, 0);
-    return blur2(Float32Array.from(arr), w, h, 6);
+    return arr;
+}
+
+/**
+ * Distance in pixels from every pixel to the painted water (0 inside the water), two passes of a
+ * chamfer transform. A hand-listed stretch of coast can be given a wide bank with it: the bank is
+ * one-sided — it lowers the land towards the waterline and leaves the water itself on the board, so
+ * no shore can lift the sea above the printed map.
+ */
+export function shoreDistance(map, w, h) {
+    const FAR = 1e6, D = 1.4142, d = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) d[i] = map[i] ? 0 : FAR;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        let v = d[i];
+        if (x > 0) v = Math.min(v, d[i - 1] + 1);
+        if (y > 0) {
+            v = Math.min(v, d[i - w] + 1);
+            if (x > 0) v = Math.min(v, d[i - w - 1] + D);
+            if (x < w - 1) v = Math.min(v, d[i - w + 1] + D);
+        }
+        d[i] = v;
+    }
+    for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
+        const i = y * w + x;
+        let v = d[i];
+        if (x < w - 1) v = Math.min(v, d[i + 1] + 1);
+        if (y < h - 1) {
+            v = Math.min(v, d[i + w] + 1);
+            if (x < w - 1) v = Math.min(v, d[i + w + 1] + D);
+            if (x > 0) v = Math.min(v, d[i + w - 1] + D);
+        }
+        d[i] = v;
+    }
+    return d;
+}
+
+/** The bank over a shore of the given width: 1 at the waterline (the water keeps its own weight),
+ *  0 `width` pixels inland — the land slopes down to the water instead of ending on a ledge. */
+export function shoreBank(dist, width) {
+    return 1 - smooth(0, width, dist);
 }
 
 /** Height at a fractional pixel of a field (bilinear). */
