@@ -18,6 +18,7 @@ const STEPS = [
         }
         return { status: 0 };
     }],
+    ['способности монстров автоматизированы', () => node([path.join(ROOT, 'tools/monster-audit.mjs'), '--check'])],
     ['аудит правил и партии ботов', () => node(['--test', ...fs.readdirSync(path.join(ROOT, 'tools')).filter(f => f.endsWith('.test.mjs')).map(f => path.join(ROOT, 'tools', f))])],
 ];
 const failed = [];

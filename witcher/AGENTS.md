@@ -44,6 +44,8 @@ tools/ciri-hero.test.mjs Цири: планшет, школа, «Старшая 
 tools/bombs.test.mjs    бомбы: получение, лимиты, эффекты, Чёртов гриб, восстановление, боты
 tools/art.mjs           арт карт из фото в Witcher/ → client/art/*.webp (нужен sharp: SHARP=путь)
 tools/frames.mjs        разовая нарезка лиц карт из сканов (нужен sharp, не зависимость игры)
+tools/monster-audit.mjs способности монстров: текст «контролирующий игрок» ↔ автоматика движка (в воротах, --check)
+tools/monster-auto.test.mjs способности монстров не ждут игрока, которого нет: соло/бот/away/столы 2–3, Дагон, легендарные
 tools/sim.mjs           партии ботов: node witcher/tools/sim.mjs [игр] [игроков] (MODE=mmr — все правила стола)
 tools/scenarios.mjs     песочницы (битва, покер, исследование, снаряжение, середина партии) — в лобби как сохранения
 tools/import.mjs obj.mjs  импорт md → данные; OBJ → меш с UV для текстур

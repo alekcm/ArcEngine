@@ -271,7 +271,17 @@ function runCommand(seat, cmd, label) {
     const st = room.state;
     const json = JSON.stringify(st);
     const before = JSON.parse(json);
-    const r = apply(st, seat, cmd);
+    let r;
+    try {
+        r = apply(st, seat, cmd);
+    } catch (e) {
+        // An engine error must not hang the table or take the whole server down: put the snapshot
+        // back, keep the game playable, and say so. Such errors mean a card asked for a decision
+        // nobody at the table can make (see the guards in shared/engine/flow.mjs, ask()).
+        room.state = JSON.parse(json);
+        console.error('engine error:', label, e);
+        return { ok: false, err: 'Ошибка движка на шаге «' + label + '»: ' + e.message };
+    }
     if (!r.ok) return r;
     tutorialAfterCommand(st, before, seat, cmd);
     // A live combo draft only shows the chosen cards to the table: it is not a step to take back.
@@ -282,12 +292,20 @@ function runCommand(seat, cmd, label) {
 }
 
 let botTimer = null;
+let stuckKey = null;
 function scheduleBots() {
     clearTimeout(botTimer);
     const st = room.state;
     if (!st || st.stage === 'over') return;
+    const acting = actingSeats(st);
+    // Nobody can act: that is a card asking for a decision the table cannot make, not a thinking
+    // player. Say it once per position instead of freezing silently.
+    if (!acting.length) {
+        const key = JSON.stringify([st.round, st.stage, (st.queue || []).length, st.prompt && st.prompt.op]);
+        if (key !== stuckKey) { stuckKey = key; console.warn('в партии некому действовать:', key); }
+    } else stuckKey = null;
     // Turns run in parallel: a human who thinks in one of them must not stop the bots of the others.
-    const seats = actingSeats(st).filter(i => room.seats[i] && (room.seats[i].bot || st.players[i].away));
+    const seats = acting.filter(i => room.seats[i] && (room.seats[i].bot || st.players[i].away));
     if (!seats.length) return;
     botTimer = setTimeout(() => {
         const moved = seats.some(seat => {
@@ -614,7 +632,11 @@ server.on('upgrade', (req, sock) => {
     sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
     const ws = new Socket(sock);
     clients.add(ws);
-    ws.onmessage = (m) => onMessage(ws, m);
+    // Last line of defence: an engine bug must not take the whole server down with it.
+    ws.onmessage = (m) => {
+        try { onMessage(ws, m); }
+        catch (e) { console.error('engine error:', e); try { ws.send({ t: 'error', err: 'Ошибка движка: ' + e.message }); } catch { /* socket gone */ } }
+    };
     ws.onclose = () => {
         clients.delete(ws);
         const i = seatOf(ws);

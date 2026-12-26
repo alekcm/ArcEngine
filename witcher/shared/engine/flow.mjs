@@ -32,7 +32,23 @@ export function run(state) {
  * The answer is turned into the step { op, ...args, ids | choice }.
  */
 export function ask(state, prompt) {
-    state.prompt = { min: 0, max: 0, ...prompt };
+    const p = { min: 0, max: 0, ...prompt };
+    // A prompt is a parking brake for the whole table: the queue stops until *this* seat answers.
+    // A seat that is absent (no such player — e.g. a monster "controller" in a solo game) or a
+    // prompt that cannot be answered at all would stop the game for good, so both are refused
+    // here instead of waiting silently. Cards that need a decision from a side the game plays
+    // itself must automate it before asking (see vCheapAsk / vPoolPick / monsterAttack).
+    const seats = Array.isArray(state.players) ? state.players.length : 0;
+    if (!Number.isInteger(p.seat) || p.seat < 0 || p.seat >= seats) {
+        throw new Error(`engine: запрос «${p.title || p.op || p.kind}» адресован месту ${p.seat}, которого нет за столом`);
+    }
+    if ((p.kind === 'cards' || p.kind === 'dice') && (p.ids || []).length < p.min) {
+        throw new Error(`engine: запрос «${p.title || p.op}» требует выбрать ${p.min}, а предложено ${(p.ids || []).length}`);
+    }
+    if (p.kind === 'choice' && !(p.options || []).some(o => !o.disabled)) {
+        throw new Error(`engine: запрос «${p.title || p.op}» без доступных вариантов`);
+    }
+    state.prompt = p;
     // Remember the row this choice was offered from (see refreshRowPrompts in turn.mjs).
     if (prompt.rowWatch) state.prompt.rowSig = rowSig(state, prompt.rowWatch);
 }
