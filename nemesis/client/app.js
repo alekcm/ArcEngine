@@ -10,7 +10,7 @@ import { TUNE } from './tuning.js';
 import { galleryPods } from './gallery.js';
 import { characterColors } from './characters.js';
 import { characterPartSlots, characterParts } from '../shared/appearance.mjs';
-import { PAINT_REGIONS, PAINT_PATTERNS, detailKey } from '../shared/paint.mjs';
+import { PAINT_PATTERNS, PAINT_SCALES, detailKey, parseDetailKey } from '../shared/paint.mjs';
 import { DiceUI } from './dice.js';
 import { TableFX } from './fx.js';
 import { itemDeckBadge, knowledgeTrack, larvaBadge, slimeBadge } from './status-display.mjs';
@@ -554,9 +554,10 @@ function openLabWorkshop() {
     preview.show(app.charId, app.colors, app.parts);
     updateLabSelection();
     // Painting by picking: clicks on the figure choose a body part while the workshop is open.
-    app.paintPart = null;
-    preview.onPartPick = part => { setLabPage('colors'); selectPaintPart(part); };
-    preview.setSelectedPart(null);
+    app.selectedParts = [];
+    app.copyMode = false;
+    preview.onPartPick = (part, shift) => onPaintPick(part, shift);
+    preview.setSelectedParts([]);
     preview.setPaintPick(true);
     renderLabPaint();
     preview.engine.resize();
@@ -566,8 +567,8 @@ function openLabWorkshop() {
 function closeLabWorkshop(restoreFocus = true) {
     if (!app.labWorkshop) return;
     app.labWorkshop = false;
-    if (preview) { preview.setPaintPick(false); preview.setSelectedPart(null); preview.onPartPick = null; }
-    app.paintPart = null;
+    if (preview) { preview.setPaintPick(false); preview.setSelectedParts([]); preview.onPartPick = null; }
+    app.selectedParts = []; app.copyMode = false;
     $('charPreview').appendChild($('previewCanvas'));
     $('paintLobbyHost').appendChild($('paintZones'));
     $('labWorkshop').classList.add('hidden');
@@ -599,57 +600,97 @@ $('labColorsTab').onclick = () => setLabPage('colors');
 $('labReset').onclick = () => setLabParts({});
 
 // ---------------------------------------------------------------------------------------------
-// Painting one body part. A part is a zone (armour, coat, ...) cut by a body region (sleeves, torso,
-// legs...); the picked part gets its own colour, pattern and second colour in app.colors. Whole zones
-// are still painted from the palette below, and a part without its own entry follows its zone.
+// Painting geometric parts. Every mesh of the figure is a part: click one to select it, Shift+click to add
+// or remove parts from the selection. The selected parts get one colour, pattern, pattern size, second
+// colour, or are hidden; parts can also take the paint of another part. The parts carry no names.
 // ---------------------------------------------------------------------------------------------
 const PAINT_SAVES_KEY = 'nemesis.paint.saves';
 const PAINT_AUTO_KEY = 'nemesis.paint.autosave';
+const PAINT_PALETTE_KEY = 'nemesis.paint.palette';
+const PAINT_PALETTE_MAX = 24;
+const PAINT_FIELDS = ['', 'p', '2', 's', 'h'];
 
-/** Which part of the figure is selected, or null after the figure changed under it. */
-function currentPaintPart() {
+/** The current selection, without parts that the figure no longer has. */
+function currentSelection() {
     const parts = preview ? preview.partList() : [];
-    const sel = app.paintPart;
-    if (sel && !parts.some(p => p.zone === sel.zone && p.region === sel.region)) app.paintPart = null;
-    return app.paintPart;
+    if (!parts.length) return [];
+    app.selectedParts = (app.selectedParts || []).filter(sel => parts.some(p => p.zone === sel.zone && p.id === sel.id));
+    return app.selectedParts;
 }
-function selectPaintPart(part) {
-    app.paintPart = { zone: part.zone, region: part.region };
-    if (preview) preview.setSelectedPart(app.paintPart);
+function isSelected(part) {
+    return currentSelection().some(p => p.zone === part.zone && p.id === part.id);
+}
+function setSelection(parts) {
+    app.selectedParts = parts.map(p => ({ zone: p.zone, id: p.id }));
+    if (preview) preview.setSelectedParts(app.selectedParts);
     renderLabPaint();
+}
+/** One click on the figure: select this part alone, or with Shift add/remove it. A copy request takes its paint. */
+function onPaintPick(part, shift) {
+    if (!part) return;
+    setLabPage('colors');
+    if (app.copyMode) { copyPaintTo(part); return; }
+    if (!shift) { setSelection([part]); return; }
+    const sel = currentSelection();
+    setSelection(isSelected(part) ? sel.filter(p => !(p.zone === part.zone && p.id === part.id)) : [...sel, part]);
+}
+/** Palette colours the player keeps (saved in this browser). */
+function readPalette() {
+    try { const list = JSON.parse(localStorage.getItem(PAINT_PALETTE_KEY) || '[]'); return Array.isArray(list) ? list.filter(c => /^#[0-9a-fA-F]{6}$/.test(c)) : []; }
+    catch { return []; }
+}
+function writePalette(list) { try { localStorage.setItem(PAINT_PALETTE_KEY, JSON.stringify(list.slice(0, PAINT_PALETTE_MAX))); } catch { /* storage full */ } }
+
+/** The colour and pattern of one part as the figure shows it (zone colour where the part has none). */
+function effectivePaint(part) {
+    const resolved = characterColors(app.charId, app.colors);
+    const get = field => app.colors[detailKey(part.zone, part.id, field)];
+    return {
+        colour: get('') || resolved[part.zone] || '#888888',
+        p: get('p'), '2': get('2'), s: get('s'),
+    };
 }
 function renderLabPaint() {
     const host = $('labPaintPart'); if (!host) return;
     const ch = app.lobby && app.lobby.characters && app.lobby.characters[app.charId];
     if (!app.labWorkshop || !ch || !preview) { host.innerHTML = ''; return; }
-    const parts = preview.partList();
-    const zoneOf = id => ch.zones.find(z => z.id === id);
-    const regionLabel = id => (PAINT_REGIONS.find(r => r.id === id) || { label: id }).label;
-    const sel = currentPaintPart();
-    const chips = parts.map(p => {
-        const on = !!sel && sel.zone === p.zone && sel.region === p.region;
-        return '<button type="button" class="lab-part-chip" data-zone="' + esc(p.zone) + '" data-region="' + esc(p.region) + '" aria-pressed="' + on + '">' +
-            '<b>' + esc(zoneOf(p.zone)?.label || p.zone) + '</b> ' + esc(regionLabel(p.region)) + '</button>';
-    }).join('');
-    let editor = '<p class="lab-part-hint">Нажмите на часть модели или выберите её в списке.</p>';
-    if (sel) {
-        const zone = zoneOf(sel.zone);
-        const cur = app.colors[detailKey(sel.zone, sel.region)] || characterColors(app.charId, app.colors)[sel.zone] || (zone && zone.presets[0]) || '#888888';
-        const pattern = app.colors[detailKey(sel.zone, sel.region, 'p')] || 'solid';
-        const second = app.colors[detailKey(sel.zone, sel.region, '2')] || '#1b1f25';
-        const presets = zone ? zone.presets : [];
-        const row = (field, value) => '<div class="lab-part-swatches">' + presets.map(c =>
-            '<button type="button" class="swatch' + (c.toLowerCase() === value.toLowerCase() ? ' sel' : '') + '" data-paint-field="' + field + '" data-paint-color="' + c + '" style="background:' + c + '" aria-label="' + esc(c) + '"></button>').join('') +
-            '<input type="color" data-paint-field="' + field + '" value="' + value + '" aria-label="Свой цвет"></div>';
-        editor = '<div class="lab-part-editor"><h5>' + esc(zone ? zone.label : sel.zone) + ' · ' + esc(regionLabel(sel.region)) + '</h5>' +
-            '<div class="lab-part-row"><span>Цвет</span>' + row('', cur) + '</div>' +
+    const sel = currentSelection();
+    const hiddenCount = Object.keys(app.colors).filter(k => /~h$/.test(k)).length;
+    let html = sel.length ? '<div class="lab-part-bar"><span>Выбрано деталей: ' + sel.length + '</span>' +
+        '<button type="button" class="btn small" data-paint-act="clear">Снять выбор</button></div>' : '';
+    if (app.copyMode) {
+        html += '<p class="lab-part-hint lab-part-copy">Нажмите деталь на модели, с которой нужно скопировать покрас.</p>' +
+            '<button type="button" class="btn small" data-paint-act="copy-cancel">Отмена</button>';
+    } else if (!sel.length) {
+        html += '<p class="lab-part-hint">Нажмите деталь на модели. Shift + клик — добавить деталь к выбору или убрать её.</p>';
+    } else {
+        const presets = [];
+        for (const z of new Set(sel.map(p => p.zone))) for (const c of (ch.zones.find(x => x.id === z) || { presets: [] }).presets) if (!presets.includes(c)) presets.push(c);
+        const palette = readPalette();
+        const first = effectivePaint(sel[0]);
+        const pattern = first.p || 'solid';   // the pattern shown is the first selected part's
+        const second = app.colors[detailKey(sel[0].zone, sel[0].id, '2')] || '#1b1f25';
+        const scale = Number(app.colors[detailKey(sel[0].zone, sel[0].id, 's')] || 1);
+        const hiddenAll = sel.every(p => app.colors[detailKey(p.zone, p.id, 'h')] === 1);
+        const swatches = (list, attr) => list.map(c => '<button type="button" class="swatch" ' + attr + ' data-color="' + c + '" style="background:' + c + '" aria-label="' + c + '"></button>').join('');
+        html += '<div class="lab-part-row"><span>Цвет</span><div class="lab-part-swatches">' +
+            swatches(presets, 'data-paint-color') +
+            '<input type="color" data-paint-picker value="' + first.colour + '" aria-label="Свой цвет"></div></div>' +
+            '<div class="lab-part-row"><span>Мои цвета</span><div class="lab-part-swatches">' + swatches(palette, 'data-palette-color') +
+            '<button type="button" class="btn small" data-paint-act="palette-add">+ текущий</button></div></div>' +
             '<div class="lab-part-row"><span>Узор</span><div class="lab-pattern-grid">' + PAINT_PATTERNS.map(pt =>
-                '<button type="button" class="lab-pattern" data-pattern="' + pt.id + '" aria-pressed="' + (pattern === pt.id) + '">' + esc(pt.label) + '</button>').join('') + '</div></div>' +
-            (pattern !== 'solid' ? '<div class="lab-part-row"><span>Второй цвет</span>' + row('2', second) + '</div>' : '') +
-            '<div class="lab-part-actions"><button type="button" data-paint-act="reset-part">Сбросить эту часть</button>' +
-            '<button type="button" data-paint-act="reset-zone">Сбросить всю зону</button></div></div>';
+                '<button type="button" class="lab-pattern" data-pattern="' + pt.id + '" aria-pressed="' + (pattern === pt.id) + '">' + esc(pt.label) + '</button>').join('') + '</div></div>';
+        if (pattern !== 'solid') {
+            html += '<div class="lab-part-row"><span>Второй цвет</span><div class="lab-part-swatches">' + swatches(presets, 'data-paint-color2') +
+                '<input type="color" data-paint-picker2 value="' + second + '" aria-label="Второй цвет"></div></div>' +
+                '<div class="lab-part-row"><span>Размер узора: ×' + scale + '</span><input type="range" min="0" max="' + (PAINT_SCALES.length - 1) + '" step="1" value="' + PAINT_SCALES.indexOf(scale) + '" data-paint-scale aria-label="Размер узора"></div>';
+        }
+        html += '<label class="lab-check"><input type="checkbox" data-paint-hide' + (hiddenAll ? ' checked' : '') + '> Скрыть выбранные детали</label>' +
+            '<div class="lab-part-actions"><button type="button" data-paint-act="copy-mode">Скопировать покрас с детали</button>' +
+            '<button type="button" data-paint-act="reset-selected">Сбросить выбранные</button></div>';
     }
-    host.innerHTML = '<h4 class="lab-zone-title">Точечная покраска</h4><div class="lab-part-chips">' + chips + '</div>' + editor;
+    if (hiddenCount) html += '<div class="lab-part-actions"><button type="button" data-paint-act="show-all">Показать все скрытые детали</button></div>';
+    host.innerHTML = html;
 }
 /** Send a whole new colours object: the server keeps only what the character can show. */
 function sendPaint(colors) {
@@ -660,40 +701,84 @@ function sendPaint(colors) {
     net.send({ t: 'lobby', colors: app.colors });
     renderLabPaint();
 }
-function setPaintValue(part, field, value) {
-    sendPaint(Object.assign({}, app.colors, { [detailKey(part.zone, part.region, field)]: value }));
-}
-function resetPaint(part, zoneOnly) {
-    const next = {};
-    for (const [key, value] of Object.entries(app.colors)) {
-        const inZone = key.startsWith(part.zone + '/');
-        const inPart = key.startsWith(detailKey(part.zone, part.region));
-        if (zoneOnly ? !inZone : !inPart) next[key] = value;
+/** Set (or with value null, remove) one field of every selected part. */
+function setPaintField(field, value) {
+    const next = Object.assign({}, app.colors);
+    for (const part of currentSelection()) {
+        const key = detailKey(part.zone, part.id, field);
+        if (value === null || value === undefined) delete next[key]; else next[key] = value;
     }
     sendPaint(next);
 }
+function resetPaint(parts) {
+    const next = {};
+    for (const [key, value] of Object.entries(app.colors)) {
+        const p = parseDetailKey(key);
+        const hit = p ? parts.some(x => x.zone === p.zone && x.id === p.id) : false;
+        if (!hit) next[key] = value;
+    }
+    sendPaint(next);
+}
+/** Copy the paint of one part (colour, pattern, second colour, scale) onto the selected parts. */
+function copyPaintTo(source) {
+    app.copyMode = false;
+    const targets = currentSelection().filter(p => !(p.zone === source.zone && p.id === source.id));
+    if (!targets.length) { notice('Сначала выберите детали, которые нужно покрасить.', 'error'); renderLabPaint(); return; }
+    const from = effectivePaint(source);
+    const next = Object.assign({}, app.colors);
+    for (const t of targets) {
+        for (const f of ['', 'p', '2', 's']) delete next[detailKey(t.zone, t.id, f)];
+        next[detailKey(t.zone, t.id)] = from.colour;
+        if (from.p && from.p !== 'solid') next[detailKey(t.zone, t.id, 'p')] = from.p;
+        if (from['2']) next[detailKey(t.zone, t.id, '2')] = from['2'];
+        if (from.s) next[detailKey(t.zone, t.id, 's')] = from.s;
+    }
+    sendPaint(next);
+    notice('Покрас скопирован на ' + targets.length + ' дет.');
+}
 $('labPaintPart').onclick = e => {
     const t = e.target;
-    const chip = t.closest('.lab-part-chip');
-    if (chip) { selectPaintPart({ zone: chip.dataset.zone, region: chip.dataset.region }); return; }
-    const part = currentPaintPart();
-    if (!part) return;
-    const pattern = t.closest('[data-pattern]');
-    if (pattern) { setPaintValue(part, 'p', pattern.dataset.pattern); return; }
-    const swatch = t.closest('[data-paint-field][data-paint-color]');
-    if (swatch) { setPaintValue(part, swatch.dataset.paintField, swatch.dataset.paintColor); return; }
     const act = t.closest('[data-paint-act]');
-    if (act) resetPaint(part, act.dataset.paintAct === 'reset-zone');
+    if (act) {
+        const a = act.dataset.paintAct;
+        if (a === 'clear') setSelection([]);
+        else if (a === 'copy-mode') { app.copyMode = true; renderLabPaint(); }
+        else if (a === 'copy-cancel') { app.copyMode = false; renderLabPaint(); }
+        else if (a === 'reset-selected') resetPaint(currentSelection());
+        else if (a === 'show-all') { const next = {}; for (const [k, v] of Object.entries(app.colors)) if (!/~h$/.test(k)) next[k] = v; sendPaint(next); }
+        else if (a === 'palette-add') {
+            const picker = $('labPaintPart').querySelector('[data-paint-picker]');
+            const list = readPalette().filter(c => c !== picker.value);
+            list.unshift(picker.value); writePalette(list); renderLabPaint();
+        }
+        return;
+    }
+    const pattern = t.closest('[data-pattern]');
+    if (pattern) { setPaintField('p', pattern.dataset.pattern === 'solid' ? null : pattern.dataset.pattern); return; }
+    const swatch = t.closest('[data-color]');
+    if (swatch) setPaintField(swatch.hasAttribute('data-paint-color2') ? '2' : '', swatch.dataset.color);
 };
 $('labPaintPart').onchange = e => {
-    const input = e.target.closest('input[type=color][data-paint-field]'); const part = currentPaintPart();
-    if (input && part) setPaintValue(part, input.dataset.paintField, input.value);
+    const t = e.target;
+    if (t.matches('[data-paint-picker]')) setPaintField('', t.value);
+    else if (t.matches('[data-paint-picker2]')) setPaintField('2', t.value);
+    else if (t.matches('[data-paint-scale]')) { const v = PAINT_SCALES[Number(t.value)]; setPaintField('s', v === 1 ? null : v); }
+    else if (t.matches('[data-paint-hide]')) setPaintField('h', t.checked ? 1 : null);
 };
 $('labPaintPart').oninput = e => {
-    // A native colour picker fires many inputs while the user is still choosing: preview them locally only.
-    const input = e.target.closest('input[type=color][data-paint-field]'); const part = currentPaintPart();
-    if (!input || !part) return;
-    app.colors = Object.assign({}, app.colors, { [detailKey(part.zone, part.region, input.dataset.paintField)]: input.value });
+    // A native colour picker fires many inputs while the player chooses: preview them locally only.
+    const t = e.target;
+    if (t.matches('[data-paint-scale]')) {
+        const v = PAINT_SCALES[Number(t.value)];
+        app.colors = Object.assign({}, app.colors);
+        for (const part of currentSelection()) { const k = detailKey(part.zone, part.id, 's'); if (v === 1) delete app.colors[k]; else app.colors[k] = v; }
+        if (preview) preview.show(app.charId, app.colors, app.parts);
+        return;
+    }
+    if (!t.matches('[data-paint-picker],[data-paint-picker2]')) return;
+    const field = t.matches('[data-paint-picker2]') ? '2' : '';
+    app.colors = Object.assign({}, app.colors);
+    for (const part of currentSelection()) app.colors[detailKey(part.zone, part.id, field)] = t.value;
     if (preview) preview.show(app.charId, app.colors, app.parts);
 };
 
@@ -708,9 +793,9 @@ function writeSaves(list) {
     try { localStorage.setItem(PAINT_SAVES_KEY, JSON.stringify(list)); return true; }
     catch { notice('В хранилище браузера не осталось места — удалите ненужные образы.', 'error'); return false; }
 }
-/** Remember the current look for the next page load. Called after every local change. */
+/** Remember the current look and selection for the next page load. Called after every local change. */
 function rememberPaint() {
-    try { localStorage.setItem(PAINT_AUTO_KEY, JSON.stringify({ charId: app.charId, colors: app.colors, parts: app.parts, savedAt: Date.now() })); }
+    try { localStorage.setItem(PAINT_AUTO_KEY, JSON.stringify({ charId: app.charId, colors: app.colors, parts: app.parts, selection: app.selectedParts || [], savedAt: Date.now() })); }
     catch { /* storage full or disabled: the look still works, it just is not remembered */ }
 }
 /** On the first lobby of a page load: bring back the look that was not saved by hand before the crash. */
@@ -724,6 +809,7 @@ function restoreAutosave(L, seat) {
     }
     const same = auto.charId === seat.charId && JSON.stringify(auto.colors || {}) === JSON.stringify(seat.colors || {});
     if (same || !ws || ws.readyState !== 1) return;
+    app.selectedParts = Array.isArray(auto.selection) ? auto.selection : [];
     net.send({ t: 'lobby', charId: auto.charId, colors: auto.colors || {}, parts: auto.parts || {} });
     notice('Восстановлена автосохранённая покраска.');
 }
@@ -744,7 +830,7 @@ function saveLook() {
     const ch = app.lobby && app.lobby.characters && app.lobby.characters[app.charId];
     const list = readSaves();
     list.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name: name || ((ch ? ch.name : 'Образ') + ' · ' + saveDate(Date.now())),
-        savedAt: Date.now(), charId: app.charId, colors: app.colors, parts: app.parts });
+        savedAt: Date.now(), charId: app.charId, colors: app.colors, parts: app.parts, selection: currentSelection().slice() });
     if (!writeSaves(list)) return;
     $('labSaveName').value = '';
     renderLabSaves();
@@ -759,6 +845,7 @@ function loadLook(id) {
         notice('Этот персонаж сейчас занят другим игроком — образ не загружен.', 'error');
         return;
     }
+    app.selectedParts = Array.isArray(sv.selection) ? sv.selection.slice() : [];
     net.send({ t: 'lobby', charId: sv.charId, colors: sv.colors || {}, parts: sv.parts || {} });
     notice('Образ «' + (sv.name || 'Образ') + '» загружен.');
 }

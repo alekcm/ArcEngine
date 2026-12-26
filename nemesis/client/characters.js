@@ -5,7 +5,7 @@
 // Every part is bound to a paint zone (CHARACTERS[*].zones) so the player can recolour it.
 
 import { characterParts } from '../shared/appearance.mjs';
-import { PAINT_REGIONS, regionOf, detailKey } from '../shared/paint.mjs';
+import { partId, detailKey } from '../shared/paint.mjs';
 import { soldierVariant, mechanicVariant } from './role-variants.js';
 import { scoutVariant, pilotVariant } from './explorer-variants.js';
 import { hackerVariant, scientistVariant } from './research-variants.js';
@@ -41,10 +41,10 @@ export function flatMat(scene, hex, opts = {}) {
 const PATTERN_CACHE = new WeakMap();   // scene -> Map(pattern|colours -> material)
 /** A material that paints one body part with a pattern of two colours. The pattern is drawn once per
  *  scene and colour pair. Parts are boxes and tubes, so every face carries one whole repeat of it. */
-export function patternMat(scene, pattern, a, b) {
+export function patternMat(scene, pattern, a, b, scale = 1) {
     let cache = PATTERN_CACHE.get(scene);
     if (!cache) { cache = new Map(); PATTERN_CACHE.set(scene, cache); }
-    const key = pattern + '|' + a + '|' + b;
+    const key = pattern + '|' + a + '|' + b + '|' + scale;
     if (cache.has(key)) return cache.get(key);
     const W = 256;
     const tex = new (B().DynamicTexture)('pat_' + pattern, { width: W, height: W }, scene, false);
@@ -66,6 +66,7 @@ export function patternMat(scene, pattern, a, b) {
     }
     tex.update();
     tex.wrapU = tex.wrapV = B().Texture.WRAP_ADDRESSMODE;
+    tex.uScale = tex.vScale = scale;   // repeats per face: the player's pattern size
     const m = new (B().StandardMaterial)('pm_' + pattern, scene);
     m.diffuseTexture = tex; m.diffuseColor = new (B().Color3)(1, 1, 1);
     m.specularColor = new (B().Color3)(0.2, 0.2, 0.2); m.specularPower = 48;
@@ -1615,41 +1616,47 @@ export function buildCharacter(scene, charId, colors = {}, parts = {}) {
     // ---------------------------------------------------------------------------------------
     const emissiveZones = new Set(['visor', 'lights']);
     for (const [mesh, hex, opts] of fixed) mesh.material = flatMat(S, hex, opts || { spec: 0.3 });
-    // Every zoned mesh is sorted into its body region at rest, before the rig moves any arm, so a part
-    // keeps its identity while the figure animates. The workshop picks parts by this tag.
-    const paintParts = new Map();   // "zone/region" -> { zone, region, meshes }
+    // Every zoned mesh is one paint part, named by its centre at rest, before the rig moves any arm, so a
+    // part keeps its identity while the figure animates. The workshop picks parts by this tag.
+    const paintParts = new Map();   // "zone/id" -> { zone, id, meshes }
     const restBase = root.getAbsolutePosition();
     for (const [zone, meshes] of Object.entries(zones)) for (const m of meshes) {
         m.computeWorldMatrix(true);
         const c = m.getBoundingInfo().boundingBox.centerWorld;
-        const region = regionOf(c.x - restBase.x, c.y - restBase.y);
-        m.metadata = { ...(m.metadata || {}), paint: { zone, region } };
-        const key = detailKey(zone, region);
-        if (!paintParts.has(key)) paintParts.set(key, { zone, region, meshes: [] });
-        paintParts.get(key).meshes.push(m);
+        let id = partId(c.x - restBase.x, c.y - restBase.y, c.z - restBase.z);
+        // two meshes on exactly the same spot are one part; the extra ones get a suffix
+        for (let n = 2; paintParts.has(zone + '/' + id); n++) id = id.replace(/(#\d+)?$/, '#' + n);
+        m.metadata = { ...(m.metadata || {}), paint: { zone, id } };
+        paintParts.set(zone + '/' + id, { zone, id, meshes: [m] });
     }
-    const regionRank = new Map(PAINT_REGIONS.map((r, i) => [r.id, i]));
-    const partList = [...paintParts.values()].sort((a, b) => (Object.keys(zones).indexOf(a.zone) - Object.keys(zones).indexOf(b.zone)) || (regionRank.get(a.region) - regionRank.get(b.region)));
+    const zoneRank = new Map(Object.keys(zones).map((z, i) => [z, i]));
+    const partList = [...paintParts.values()].sort((a, b) => zoneRank.get(a.zone) - zoneRank.get(b.zone));
     function setColors(c = {}) {
         const resolved = characterColors(charId, c);
         const zoneOpts = zone => emissiveZones.has(zone) ? { emissive: 1.0 } : { spec: zone === 'skin' || zone === 'hair' ? 0.02 : 0.2 };
         for (const [zone, meshes] of Object.entries(zones)) {
             const hex = resolved[zone] || '#888888';
             const mat = flatMat(S, hex, zoneOpts(zone));
-            for (const m of meshes) m.material = mat;
+            for (const m of meshes) { m.material = mat; m.setEnabled(true); }
         }
-        // A detailed part overrides its zone: one flat colour, or a pattern of two colours.
-        // Glowing zones (visors, lights) stay flat: a pattern would dim the light.
+        // A detailed part overrides its zone: one flat colour, or a pattern of two colours, at the chosen
+        // scale. A hidden part is switched off. Glowing zones (visors, lights) stay flat: a pattern would dim the light.
         for (const part of partList) {
-            const key = detailKey(part.zone, part.region);
+            const key = detailKey(part.zone, part.id);
+            const hidden = resolved[detailKey(part.zone, part.id, 'h')] === 1;
             const primary = resolved[key];
-            if (!primary) continue;
-            const pattern = resolved[detailKey(part.zone, part.region, 'p')] || 'solid';
-            const second = resolved[detailKey(part.zone, part.region, '2')] || '#1b1f25';
-            const mat = pattern === 'solid' || emissiveZones.has(part.zone)
-                ? flatMat(S, primary, zoneOpts(part.zone))
-                : patternMat(S, pattern, primary, second);
-            for (const m of part.meshes) m.material = mat;
+            const pattern = resolved[detailKey(part.zone, part.id, 'p')] || 'solid';
+            const scale = resolved[detailKey(part.zone, part.id, 's')] || 1;
+            const touched = primary || pattern !== 'solid' || scale !== 1 || hidden;
+            if (touched) {
+                const first = primary || resolved[part.zone] || '#888888';
+                const second = resolved[detailKey(part.zone, part.id, '2')] || '#1b1f25';
+                const mat = pattern === 'solid' || emissiveZones.has(part.zone)
+                    ? flatMat(S, first, zoneOpts(part.zone))
+                    : patternMat(S, pattern, first, second, scale);
+                for (const m of part.meshes) m.material = mat;
+            }
+            for (const m of part.meshes) m.setEnabled(!hidden);
         }
     }
     setColors(colors);
@@ -1662,7 +1669,7 @@ export function buildCharacter(scene, charId, colors = {}, parts = {}) {
     updateConnections(0, false); animateDog(0, false);
     // The workshop keeps the dog attached; the game scene can animate her independently.
     const animate = (t, moving, dogMoving = moving) => { anim.animate(t, moving); updateConnections(t, moving); animateDog(t, dogMoving); };
-    return { root, zones, setColors, animate, dogRoot, shoot: anim.shoot, paintParts: partList.map(({ zone, region }) => ({ zone, region })) };
+    return { root, zones, setColors, animate, dogRoot, shoot: anim.shoot, paintParts: partList.map(({ zone, id }) => ({ zone, id })) };
 }
 
 /**

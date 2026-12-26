@@ -1148,3 +1148,7 @@ body:has(#prompt.finalmode:not(.hidden))::after { content: ''; position: fixed; 
 .lab-save b { display: block; color: #ded8e2; font-size: 12px; }
 .lab-save small { color: #958d9c; font-size: 11px; }
 .lab-save-actions { display: flex; gap: 5px; flex: none; }
+.lab-part-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 10px; color: #ded8e2; font-size: 12px; }
+.lab-part-copy { color: #f0d9f7; }
+.lab-check { display: flex; align-items: center; gap: 7px; margin: 4px 0 10px; color: #d9d2de; font-size: 12px; cursor: pointer; }
+.lab-part-swatches .swatch[data-paint-color2] { border-color: #0008; }

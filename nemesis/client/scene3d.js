@@ -1852,28 +1852,44 @@ export class Scene3D {
                         bx(0.12 * s, 0.2 * s, 0.03 * s, LX(x, z, ry, 0, 0.18 * s), y0 + 0.62 * s, LZ(x, z, ry, 0, 0.18 * s), M('#e8eef4'), ry);                  // label
                         cy(0.1 * s, 0.1 * s, 0.05 * s, LX(x, z, ry, -0.16 * s, 0), y0 + 0.98 * s, LZ(x, z, ry, -0.16 * s, 0), M('#dfe6ee'), 8);                // gauge
                     };
-                    // --- the rack in the middle: a long steel plinth, two ranks of bottles, rail above ---
-                    bx(4.5, 0.14, 1.5, 0, 0.07, 1.0, M('#2b333d'));
-                    bx(4.56, 0.05, 1.56, 0, 0.145, 1.0, M('#3a4552'));
-                    for (const s of [-1, 1]) {
-                        bx(0.1, 1.62, 0.1, s * 2.22, 0.81, 1.0, metal);                                     // end post
-                        bx(0.26, 0.06, 0.26, s * 2.22, 0.03, 1.0, dark);                                    // its foot
+                    if (tile === 'alarmControl') {
+                        // The alarm room keeps the Redux room's walls but has no fire equipment in the middle:
+                        // a central alarm desk, a siren column with a red beacon on top, and wall horns that
+                        // are aimed into the room.
+                        bx(1.6, 1.0, 1.0, 0, 0.5, 0, dark);                                  // desk
+                        bx(1.2, 0.5, 0.06, 0, 1.05, 0.5, screen);                            // alarm readout on the desk
+                        cy(0.12, 0.12, 1.9, 0, 1.95, 0, metal, 8);                           // siren column
+                        cy(0.4, 0.4, 0.42, 0, 3.0, 0, M('#e05252', 1), 12);                  // red beacon dome
+                        for (const ang of [2.4, -2.4, 1.7, -1.7]) {                          // wall horns, facing the room
+                            const h = wallSpot(ang, 5.75, 0.6);                              // placed clear of the doorways
+                            if (!h) continue;
+                            bx(0.55, 0.45, 0.35, h.x, 2.3, h.z, dark, h.ry);
+                            bx(0.4, 0.3, 0.05, h.x - Math.sin(h.ry) * 0.2, 2.3, h.z - Math.cos(h.ry) * 0.2, M('#e05252', 0.9), h.ry);
+                        }
+                    } else {
+                          // --- the rack in the middle: a long steel plinth, two ranks of bottles, rail above ---
+                        bx(4.5, 0.14, 1.5, 0, 0.07, 1.0, M('#2b333d'));
+                        bx(4.56, 0.05, 1.56, 0, 0.145, 1.0, M('#3a4552'));
+                        for (const s of [-1, 1]) {
+                            bx(0.1, 1.62, 0.1, s * 2.22, 0.81, 1.0, metal);                                     // end post
+                            bx(0.26, 0.06, 0.26, s * 2.22, 0.03, 1.0, dark);                                    // its foot
+                        }
+                        bx(4.56, 0.1, 0.14, 0, 1.66, 1.0, metal);                                               // top rail
+                        bx(4.2, 0.05, 0.05, 0, 1.58, 0.94, M('#ffd0d0', 0.7));                                  // lit strip under the rail
+                        for (const x of [-1.62, -0.54, 0.54, 1.62]) { bottle(x, 0.72, 0, 0.17); bottle(x, 1.3, 0, 0.17); }
+                        // a rank of spare bottles behind the rack, on a low rail
+                        for (const x of [-1.62, -0.54, 0.54, 1.62]) bottle(x, 2.42, 0, 0, 1.05);
+                        bx(4.1, 0.06, 0.08, 0, 0.52, 2.76, metal);                                              // rail that they lean on
+                        for (const s of [-1, 1]) bx(0.08, 0.52, 0.08, s * 2.05, 0.26, 2.76, metal);
+                        bx(3.6, 0.02, 0.3, 0, 0.012, 1.9, M('#c9a227'));                                         // painted hazard strip in front
+                        for (let k = 0; k < 8; k++) bx(0.2, 0.02, 0.3, -1.54 + k * 0.44, 0.016, 1.9, M('#1a1a1a'), Math.PI / 4);
+                        // fire-blanket box on a floor stand beside the rack, lid on top
+                        bx(0.5, 0.9, 0.42, -2.35, 0.45, 1.2, M('#b5372c'));
+                        bx(0.56, 0.08, 0.48, -2.35, 0.94, 1.2, M('#8e2a22'));
+                        bx(0.3, 0.3, 0.03, -2.35, 0.55, 1.42, M('#e8eef4'));                                      // white cross on the lid
+                        bx(0.3, 0.08, 0.04, -2.35, 0.55, 1.43, M('#b5372c'));
+                        bx(0.08, 0.3, 0.04, -2.35, 0.55, 1.43, M('#b5372c'));
                     }
-                    bx(4.56, 0.1, 0.14, 0, 1.66, 1.0, metal);                                               // top rail
-                    bx(4.2, 0.05, 0.05, 0, 1.58, 0.94, M('#ffd0d0', 0.7));                                  // lit strip under the rail
-                    for (const x of [-1.62, -0.54, 0.54, 1.62]) { bottle(x, 0.72, 0, 0.17); bottle(x, 1.3, 0, 0.17); }
-                    // a rank of spare bottles behind the rack, on a low rail
-                    for (const x of [-1.62, -0.54, 0.54, 1.62]) bottle(x, 2.42, 0, 0, 1.05);
-                    bx(4.1, 0.06, 0.08, 0, 0.52, 2.76, metal);                                              // rail that they lean on
-                    for (const s of [-1, 1]) bx(0.08, 0.52, 0.08, s * 2.05, 0.26, 2.76, metal);
-                    bx(3.6, 0.02, 0.3, 0, 0.012, 1.9, M('#c9a227'));                                         // painted hazard strip in front
-                    for (let k = 0; k < 8; k++) bx(0.2, 0.02, 0.3, -1.54 + k * 0.44, 0.016, 1.9, M('#1a1a1a'), Math.PI / 4);
-                    // fire-blanket box on a floor stand beside the rack, lid on top
-                    bx(0.5, 0.9, 0.42, -2.35, 0.45, 1.2, M('#b5372c'));
-                    bx(0.56, 0.08, 0.48, -2.35, 0.94, 1.2, M('#8e2a22'));
-                    bx(0.3, 0.3, 0.03, -2.35, 0.55, 1.42, M('#e8eef4'));                                      // white cross on the lid
-                    bx(0.3, 0.08, 0.04, -2.35, 0.55, 1.43, M('#b5372c'));
-                    bx(0.08, 0.3, 0.04, -2.35, 0.55, 1.43, M('#b5372c'));
                     // --- the wall: fire panel, blankets, hose reel, alarm, sand, riser ---
                     const pp = wallSpot(pickAngle([0, 0.45, -0.45, 0.9, -0.9], 0.55, 1.8), 5.75, 1.8);
                     if (!pp) return;                                   // no wall left for the fire panel
@@ -3046,6 +3062,25 @@ export class Scene3D {
                 });
                 break;
             }
+            case 'doorLock': {
+                // The door-control room: a sealed steel door set into the inner wall, locked by two bolts
+                // that run into the frame, and the control pedestal that opens it. Nothing stands in the
+                // middle of the room, so the door reads as a door and the pedestal as the lock.
+                fix(() => {
+                    const leaf = M('#4a5a63'), bolt = M('#e05252', 0.6), hazard = M('#c9a227');
+                    const DZ = -4.4;                                                  // the door's place on the inner wall
+                    bx(2.4, 2.7, 0.22, 0, 1.35, DZ, leaf);                             // door leaf
+                    for (const sx of [-1, 1]) bx(0.22, 2.9, 0.34, sx * 1.4, 1.45, DZ, metal);   // frame posts
+                    bx(3.0, 0.22, 0.34, 0, 2.92, DZ, metal);                           // lintel
+                    for (const sx of [-1, 1]) bx(0.5, 0.16, 0.16, sx * 1.25, 1.0, DZ, bolt);    // locking bolts, red = locked
+                    bx(2.2, 0.08, 0.04, 0, 0.12, DZ + 0.13, hazard);                   // hazard strip on the threshold
+                    bx(1.3, 1.0, 0.7, 0, 0.5, DZ + 1.8, dark);                         // control pedestal in front of the door
+                    bx(0.9, 0.5, 0.06, 0, 1.1, DZ + 1.44, screen);                     // lock readout
+                    for (let k = 0; k < 3; k++) cy(0.07, 0.07, 0.05, -0.3 + k * 0.3, 1.0, DZ + 1.47, M(k === 0 ? '#e05252' : '#7fd6a0', 1), 8);   // status lamps
+                    bx(0.4, 0.5, 0.05, 0.4, 0.5, DZ + 1.48, panel);                    // key-card reader
+                });
+                break;
+            }
             case 'containment': {
                 // The rig is centred on the room's floor ring: base plate, four posts flush with it and
                 // the glass cell between them, with the intruder asleep on the pad inside.
@@ -3912,71 +3947,6 @@ export class Scene3D {
                 });
                 break;
             }
-            case 'doorLock': {
-                groupFix(() => {
-                    // Original Door Lock System: a central blast door with its lock wheel, flanked by red /
-                    // green status boards and a console for sealing or unsealing a corridor.
-                    const red = M('#e05252', 0.9), green = M('#4fcf7a', 0.8), blue = M('#4aa3df', 0.8);
-                    // blast door in the middle of the room, standing on the floor finish
-                    bx(1.0, 2.4, 0.2, -0.52, 1.2, -0.35, M('#3a4450'));
-                    bx(1.0, 2.4, 0.2, 0.52, 1.2, -0.35, M('#3a4450'));
-                    bx(2.3, 0.24, 0.32, 0, 2.48, -0.35, metal);
-                    for (const sd of [-1, 1]) bx(0.16, 2.5, 0.32, sd * 1.1, 1.25, -0.35, dark);
-                    for (let k = 0; k < 4; k++) bx(1.9, 0.06, 0.06, 0, 0.5 + k * 0.5, -0.22, k % 2 ? hazard : dark);
-                    discZ(0.86, 0.16, 0, 1.32, -0.18, metal, 0, 12);
-                    discZ(0.62, 0.12, 0, 1.32, -0.1, dark, 0, 12);
-                    for (let k = 0; k < 6; k++) {
-                        const a = k * Math.PI / 3;
-                        bx(0.09, 0.14, 0.12, Math.sin(a) * 0.34, 1.32 + Math.cos(a) * 0.34, -0.02, metal, a);
-                    }
-                    discZ(0.18, 0.12, 0, 1.32, 0.04, red, 0, 8);
-                    for (const sd of [-1, 1]) {
-                        for (let k = 0; k < 5; k++) bx(0.07, 1.9, 0.08, sd * (0.18 + k * 0.18), 1.2, -0.22, k % 2 ? M('#52607a') : dark);
-                        for (let k = 0; k < 4; k++) discZ(0.1, 0.06, sd * 0.75, 0.62 + k * 0.55, -0.2, metal, 0, 8);
-                        bx(0.34, 0.5, 0.05, sd * 0.72, 1.75, -0.2, M('#4aa3df', 0.6));
-                        for (let k = 0; k < 3; k++) bx(0.24, 0.04, 0.04, sd * 0.72, 1.9 - k * 0.12, -0.15, M('#dff0ff', 0.5));
-                    }
-                    for (const [x, z] of [[-2.1, -1.15], [2.1, -1.15]]) {
-                        bx(0.9, 1.6, 0.5, x, 0.8, z, M('#3a4450'));
-                        bx(0.96, 0.08, 0.56, x, 1.64, z, metal);
-                        for (let k = 0; k < 3; k++) bx(0.8, 0.05, 0.04, x, 0.4 + k * 0.5, z + 0.27, dark);
-                        discZ(0.16, 0.06, x, 1.2, z + 0.3, green, 0, 8);
-                    }
-                    // the operator's desk in front of the door, with a split door diagram
-                    bx(1.5, 0.9, 0.55, 0, 0.45, 1.15, M('#2b333d'));
-                    bx(1.6, 0.08, 0.62, 0, 0.94, 1.15, metal);
-                    pat(1.36, 0.56, 0.05, 0, 1.15, 0, 0, -0.1, 1.24, M('#1e252c'), -0.3);
-                    for (const sd of [-1, 1]) pat(0.56, 0.42, 0.03, 0, 1.15, 0, sd * 0.32, -0.08, 1.26, sd > 0 ? green : blue, -0.3);
-                    for (let k = 0; k < 4; k++) pat(0.16, 0.05, 0.08, 0, 1.15, 0, -0.48 + k * 0.32, 0.16, 0.99, k === 0 ? red : metal);
-                    fix(() => {
-                        wall([Math.PI, -2.4, 2.4, 0.8], 3.4, (p, fr) => {
-                            bx(3.4, 1.7, 0.14, p.x, 1.9, p.z, M('#2b333d'), p.ry);
-                            bx(3.2, 1.5, 0.04, fr.at(0, 0.12)[0], 1.9, fr.at(0, 0.12)[1], M('#1e252c'), p.ry);
-                            for (let k = 0; k < 6; k++) {
-                                const u = -1.3 + k * 0.52;
-                                bx(0.42, 0.8, 0.03, fr.at(u, 0.16)[0], 2.0, fr.at(u, 0.16)[1], k % 2 ? green : red, p.ry);
-                                bx(0.42, 0.06, 0.03, fr.at(u, 0.18)[0], 1.6, fr.at(u, 0.18)[1], metal, p.ry);
-                            }
-                            bx(2.8, 0.08, 0.04, fr.at(0, 0.18)[0], 1.2, fr.at(0, 0.18)[1], hazard, p.ry);
-                            for (let k = 0; k < 8; k++) {
-                                const u = -1.45 + k * 0.41;
-                                discZ(0.09, 0.03, fr.at(u, 0.2)[0], 1.42, fr.at(u, 0.2)[1], k % 3 ? green : red, p.ry, 8);
-                                bx(0.06, 0.2, 0.03, fr.at(u, 0.2)[0], 1.2, fr.at(u, 0.2)[1], metal, p.ry);
-                            }
-                        });
-                        wall([1.4, -1.4, 2.8, -2.8], 1.4, (p, fr) => {
-                            bx(1.4, 1.6, 0.16, p.x, 1.4, p.z, M('#3a4450'), p.ry);
-                            discZ(0.7, 0.1, fr.at(0, 0.16)[0], 1.5, fr.at(0, 0.16)[1], dark, p.ry, 12);
-                            discZ(0.5, 0.06, fr.at(0, 0.22)[0], 1.5, fr.at(0, 0.22)[1], metal, p.ry, 12);
-                            discZ(0.16, 0.08, fr.at(0, 0.28)[0], 1.5, fr.at(0, 0.28)[1], blue, p.ry, 8);
-                        });
-                    });
-                    for (let k = 0; k < 6; k++) bx(0.7, 0.02, 0.12, -1.0 + k * 0.4, 0.02, 2.0, k % 2 ? hazard : red, Math.PI / 4);
-                    for (let k = 0; k < 5; k++) bx(1.2, 0.02, 0.06, -1.2 + k * 0.6, 0.018, 1.7, M('#4a5a6e', 0.6), 0);
-                    for (let k = 0; k < 4; k++) cy(0.12, 0.12, 0.03, -1.5 + k, 0.03, -1.5, metal, 8);
-                });
-                break;
-            }
             case 'originalServer': {
                 groupFix(() => {
                     // The original Server Room art (Aftermath's fourth new tile) is not the Redux sphere
@@ -4784,7 +4754,6 @@ export class Scene3D {
         // the Redux models (the Decon Room is drawn as the original Shower with cabins), and the Door Lock
         // System borrows the Redux Containment rig.
         if (tile === 'decon') return 'shower';
-        if (tile === 'doorLock') return 'containment';
         if (tile === 'slimeRoom') return 'contaminated';
         if (tile === 'originalServer') return 'server';
         return tile;
@@ -5814,7 +5783,7 @@ export class Preview3D {
         this.char = null; this.charId = null; this.partsKey = null;
         // Painting by picking: while the workshop's paint mode is on, a click (no drag) on a body part
         // reports that part; hovering outlines it. The camera keeps working for drag and zoom.
-        this.paintPick = false; this.onPartPick = null; this.hoverPart = null; this.selectedPart = null;
+        this.paintPick = false; this.onPartPick = null; this.hoverPart = null; this.selectedParts = [];
         let down = null;
         this.scene.onPointerObservable.add(info => {
             const ev = info.event, T = B().PointerEventTypes;
@@ -5822,7 +5791,7 @@ export class Preview3D {
             else if (info.type === T.POINTERUP) {
                 const moved = !down || Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 5;
                 down = null;
-                if (!moved && this.paintPick && this.onPartPick) { const part = this.pickPart(); if (part) this.onPartPick(part); }
+                if (!moved && this.paintPick && this.onPartPick) { const part = this.pickPart(); this.onPartPick(part, !!ev.shiftKey); }
             } else if (info.type === T.POINTERMOVE && this.paintPick) this.setHover(this.pickPart());
         });
         this.engine.runRenderLoop(() => this.scene.render());
@@ -5835,22 +5804,23 @@ export class Preview3D {
         if (!on) this.hoverPart = null;
         this.refreshHighlight();
     }
-    /** The body part under the pointer, as { zone, region }, or null. */
+    /** The body part under the pointer, as { zone, id }, or null. */
     pickPart() {
         const info = this.scene.pick(this.scene.pointerX, this.scene.pointerY, m => m.isPickable && !!m.metadata?.paint);
         return info && info.hit && info.pickedMesh.metadata?.paint ? { ...info.pickedMesh.metadata.paint } : null;
     }
     setHover(part) {
-        const same = (a, b) => a === b || (a && b && a.zone === b.zone && a.region === b.region);
+        const same = (a, b) => a === b || (a && b && a.zone === b.zone && a.id === b.id);
         if (same(part, this.hoverPart)) return;
         this.hoverPart = part;
         this.refreshHighlight();
     }
-    setSelectedPart(part) { this.selectedPart = part || null; this.refreshHighlight(); }
-    /** Every mesh of one body part of the figure on screen. */
+    /** The selected parts: a list of { zone, id }. */
+    setSelectedParts(parts) { this.selectedParts = (parts || []).slice(); this.refreshHighlight(); }
+    /** Every mesh of one paint part of the figure on screen. */
     partMeshes(part) {
         if (!part || !this.char) return [];
-        return this.char.root.getChildMeshes().filter(m => m.metadata?.paint && m.metadata.paint.zone === part.zone && m.metadata.paint.region === part.region);
+        return this.char.root.getChildMeshes().filter(m => m.metadata?.paint && m.metadata.paint.zone === part.zone && m.metadata.paint.id === part.id);
     }
     refreshHighlight() {
         const B_ = B();
@@ -5861,13 +5831,13 @@ export class Preview3D {
         this.hlSelect.removeAllMeshes(); this.hlHover.removeAllMeshes();
         if (!this.paintPick) return;
         const gold = B_.Color3.FromHexString('#ffd23b'), blue = B_.Color3.FromHexString('#7fd6ff');
-        for (const m of this.partMeshes(this.selectedPart)) this.hlSelect.addMesh(m, gold);
-        // the hovered part is only shown when it is not the selected one, so the gold outline stays visible
-        if (!(this.hoverPart && this.selectedPart && this.hoverPart.zone === this.selectedPart.zone && this.hoverPart.region === this.selectedPart.region)) {
-            for (const m of this.partMeshes(this.hoverPart)) this.hlHover.addMesh(m, blue);
+        const same = (a, b) => a && b && a.zone === b.zone && a.id === b.id;
+        for (const part of this.selectedParts || []) for (const m of this.partMeshes(part)) if (m.isEnabled()) this.hlSelect.addMesh(m, gold);
+        // the hovered part is only shown when it is not selected, so the gold outline stays visible
+        if (!(this.hoverPart && (this.selectedParts || []).some(p => same(p, this.hoverPart)))) {
+            for (const m of this.partMeshes(this.hoverPart)) if (m.isEnabled()) this.hlHover.addMesh(m, blue);
         }
     }
-    /** The parts a figure of this character has, in the order the workshop lists them. */
     partList() { return this.char ? this.char.paintParts : []; }
     show(charId, colors = {}, selectedParts) {
         // Companion roles share the stand with a complete second figure. Recenter and widen it

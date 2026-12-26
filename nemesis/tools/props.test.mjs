@@ -264,7 +264,8 @@ test('PR-14 the original Server Room is one rack aisle, not the Redux sphere cha
 test('PR-15 original-only rooms reuse the Redux model they stand in for', () => {
     // Radio, Alarm System, Workshop, Observation and Crew Cabins are drawn with the same props as the
     // Redux room that shares their function: the same meshes at the same places, nothing extra.
-    const sameAs = { radioRoom: 'comms', alarmControl: 'fireControl', workshop: 'repository', observation: 'archives', cabins: 'cafeteria' };
+    // The alarm system is not the Redux fire post any more: it has its own desk, siren and horns (PR-18).
+    const sameAs = { radioRoom: 'comms', workshop: 'repository', observation: 'archives', cabins: 'cafeteria' };
     // Wall dressing (pipes, vents) varies by tile name on purpose, so only the furniture inside the
     // room is compared: everything closer to the middle than the wall band.
     const furniture = ms => ms.filter(x => Math.hypot(x.position.x, x.position.z) < WALL_R - 1.2);
@@ -273,6 +274,16 @@ test('PR-15 original-only rooms reuse the Redux model they stand in for', () => 
         assert.ok(furniture(buildPropsOnly(orig)).length > 0, `${orig} has furniture`);
         assert.equal(sig(buildPropsOnly(orig)), sig(buildPropsOnly(redux)), `${orig} builds as ${redux}`);
     }
+});
+
+test('PR-18 the alarm system has no fire equipment in the middle and carries a siren', () => {
+    const alarm = buildPropsOnly('alarmControl');
+    const fire = buildPropsOnly('fireControl');
+    assert.notEqual(JSON.stringify(alarm.map(x => x.opts)), JSON.stringify(fire.map(x => x.opts)), 'не копия пожарного поста');
+    const siren = alarm.filter(x => x.kind === 'cyl' && Math.abs((x.opts.diameter ?? x.opts.diameterTop) - 0.4) < 1e-9);
+    assert.equal(siren.length, 1, 'красный маяк сирены');
+    const inMiddle = alarm.filter(x => Math.hypot(x.position.x, x.position.z) < 2 && x.kind === 'cyl' && Math.abs(x.opts.height - 0.82) < 1e-9);
+    assert.equal(inMiddle.length, 0, 'в центре нет баллонов огнетушителей');
 });
 
 test('PR-17 the original base-game rooms have their own furniture, not Redux stand-ins', () => {
@@ -291,11 +302,15 @@ test('PR-17 the original base-game rooms have their own furniture, not Redux sta
     assert.equal(slime.filter(x => x.kind === 'box' && Math.abs(x.opts.width - SC * 1.5) < 1e-9 && Math.abs(x.opts.height - 0.08) < 1e-9).length, 4, 'четыре разорванных решётки по краям');
     assert.ok(!slime.some(x => x.kind === 'box' && Math.abs(x.opts.width - SC * 0.7) < 1e-9 && Math.abs(x.opts.height - SC * 0.35) < 1e-9), 'на печатном тайле нет ящиков с боеприпасами');
 
+    // The door-control room: one sealed leaf set into the inner wall, not a blast door in the middle.
     const door = buildPropsOnly('doorLock');
-    assert.equal(door.filter(x => x.kind === 'box' && Math.abs(x.opts.width - SC) < 1e-9 && Math.abs(x.opts.height - 2.4) < 1e-9).length, 2, 'две створки гермодвери');
-    assert.equal(door.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameter - SC * 0.86) < 1e-9).length, 1, 'блокировочное колесо');
-    assert.equal(door.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameter - SC * 0.1) < 1e-9).length >= 8, true, 'ряды индикаторов замков');
-
+    const leaf = door.filter(x => x.kind === 'box' && Math.abs(x.opts.width - 2.4) < 1e-9 && Math.abs(x.opts.height - 2.7) < 1e-9);
+    assert.equal(leaf.length, 1, 'одна створка двери');
+    assert.ok(leaf[0].position.z < -3, 'дверь стоит у внутренней стены, а не в центре');
+    assert.equal(door.filter(x => x.kind === 'box' && Math.abs(x.opts.width - 0.5) < 1e-9 && Math.abs(x.opts.height - 0.16) < 1e-9).length, 2, 'два засова');
+    assert.equal(door.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameter - SC * 0.86) < 1e-9).length, 0, 'старое блокировочное колесо больше не строится');
+    const centreTall = door.filter(x => Math.hypot(x.position.x, x.position.z) < 2.5 && (x.opts.height || 0) > 1.2);
+    assert.equal(centreTall.length, 0, 'в центре комнаты ничего высокого не стоит');
 });
 
 // --- wall furniture against the generated passages -----------------------------------------
