@@ -165,6 +165,7 @@ export function contamArt() { return 'art/misc/contamination.jpg'; }
 export function computerArt(id) { return id === 'lockdown' ? 'art/misc/lockdown.jpg' : 'art/misc/computer.jpg'; }
 export function objectiveArt(kind) { return kind === 'corporate' ? 'art/misc/objectiveCorporate.jpg' : 'art/misc/objectivePersonal.jpg'; }
 export function cardArt(cardId) {
+    if (cardId.startsWith('contam#')) return contamArt();
     const [owner, key] = cardId.split('#')[0].split('.');
     if (owner === 'field') return ART_FIELD.includes(key) ? 'art/field/' + key + '.jpg' : null;
     const list = ART_DECKS[owner]; if (!list) return null;

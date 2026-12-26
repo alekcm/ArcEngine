@@ -14,6 +14,7 @@ const read = p => fs.readFileSync(new URL('../client/' + p, import.meta.url), 'u
 const html = read('index.html');
 const css = read('style.css');
 const app = read('app.js');
+const cardsSrc = read('cards.js');
 
 test('HUD-01: the top-bar popup layer is outside the scrolling bar', () => {
     assert.match(html, /<div id="tbPop"/, 'the popup layer exists');
@@ -154,8 +155,9 @@ test('HUD-07: the final check is a stage — dimmed board, shrink-to-fit panel, 
     assert.match(app, /final-segments/, 'the draw progress is a segmented bar');
     assert.match(app, /data-opt="continue"/, 'the notice still starts with the continue answer');
     assert.match(app, /isReveal \? 'resolve' : 'draw'/, 'draw/resolve answers are unchanged');
-    // Ordinary drawn cards show their printed illustration; contamination cards never get art.
-    assert.match(app, /const art = !c\.contam && c\.id \? cardArt\(c\.id\) : null;/, 'the tile art comes from the same cardArt as the hand');
+    // Ordinary drawn cards show their printed illustration; contamination cards render whole, through cardHtml.
+    assert.match(app, /const art = c\.id \? cardArt\(c\.id\) : null;/, 'the tile art comes from the same cardArt as the hand');
+    assert.match(app, /if \(c\.contam\) return '<article class="final-card contam">'/, 'drawn contamination cards use the shared renderer too');
     assert.match(app, /final-card-art/, 'the illustration band is rendered on the tile');
     assert.match(css, /\.final-card-art \{/, 'and styled flush with the tile top');
     // The printed scan phase: cards turn one by one behind a half-second hold, result is public.
@@ -163,7 +165,9 @@ test('HUD-07: the final check is a stage — dimmed board, shrink-to-fit panel, 
     assert.match(app, /finalScanTile\(/, 'turned scan cards render as infected/clean stamps');
     assert.match(app, /id="finalCardHold"/, 'the scan flip is held on the card itself, not a button');
     assert.doesNotMatch(app, /id="finalHold"/, 'no separate hold button');
-    assert.match(css, /art\/misc\/contamination\.jpg/, 'scan cards are the printed contamination card, not a placeholder');
+    assert.match(app, /cardHtml\(c\.id/, 'turned scan cards render through the shared card renderer — printed art, name and rules text');
+    assert.doesNotMatch(app, /final-scan-stamp/, 'no invented INFECTED/clean stamps on contamination cards');
+    assert.match(cardsSrc, /startsWith\('contam#'\).*contamArt/, 'contamination cards get their printed art through cardArt like every other deck');
     assert.match(app, /addEventListener\('pointerdown', holdStart\)/, 'the hold starts on press');
     assert.match(app, /addEventListener\('pointerup', holdStop\)/, 'letting go early cancels the flip');
     assert.match(app, /\}, 300\);/, 'the hold lasts 0.3 seconds');

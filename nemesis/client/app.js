@@ -14,7 +14,7 @@ import { DiceUI } from './dice.js';
 import { TableFX } from './fx.js';
 import { itemDeckBadge, knowledgeTrack, larvaBadge, slimeBadge } from './status-display.mjs';
 import * as Snd from './sound.js';
-import { cardArt, cardHtml, computerArt, describeCard, esc, setCardRules, butcherArt, contamArt, itemArtHtml, itemLabel, itemTitle, objectiveArt, roomActionText, woundName, woundShort, eventArt, attackArt, panicArt, queenArt, itemArt } from './cards.js';
+import { cardArt, cardHtml, computerArt, describeCard, esc, setCardRules, butcherArt, itemArtHtml, itemLabel, itemTitle, objectiveArt, roomActionText, woundName, woundShort, eventArt, attackArt, panicArt, queenArt, itemArt } from './cards.js';
 import { ROOM_TILES, BASIC_TILES, ADDITIONAL_TILES, galleryShip, tileKeyedEdits, tileName } from '/shared/ship.mjs';
 import { ITEMS, INTRUDER_NAMES, COMPUTER_CARDS, OBJECTIVES, DESTINATION_NAMES, COORDINATE_CARDS, CHARACTERS, ADAPTATIONS, WEAKNESSES, FEATS, CHARACTER_TRAITS, objectiveTextOf,
     EVENT_CARDS, ATTACK_CARDS, QUEEN_CARDS, WOUNDS, DECK_NAMES } from '/shared/data/cards.mjs';
@@ -1211,11 +1211,12 @@ function finalVerdictHtml(pr) {
         (par.extra ? '<small>' + esc(par.extra) + '</small>' : '') + '</div>' + meter + '</div>';
 }
 
-/** One turned contamination card from the public scan: the printed card with a result stamp. */
-function finalScanTile(c, i) {
+/** One turned contamination card from the public scan: the shared card renderer, printed art,
+ * name and rules text exactly as in hand — the frame colour carries the scan result. */
+function finalScanTile(c, i, enemySet) {
     return '<article class="final-scan-card ' + (c.infected ? 'bad' : 'ok') + '">' +
         '<span class="final-card-num">' + (i + 1) + '</span>' +
-        '<span class="final-scan-stamp">' + (c.infected ? '☣ INFECTED' : '✔ чисто') + '</span></article>';
+        cardHtml(c.id || ('contam#scan' + i), null, false, enemySet) + '</article>';
 }
 
 /** Everyone still in the finale, in seat order, with the player being checked lit up. */
@@ -1457,7 +1458,8 @@ function renderPrompt() {
         }
         case 'finalScan': {
             // The public contamination scan (printed step A): every card is on the table in one
-            // row/grid — turned ones stamped, the current one raised and held to turn it over.
+            // grid, rendered as a hand card — turned ones framed by result, the current one raised
+            // and held to turn it over (its infected flag stays server-side until flipped).
             const scanned = pr.revealed || [];
             const total = pr.count || scanned.length;
             const foundSoFar = scanned.filter(c => c.infected).length;
@@ -1466,16 +1468,18 @@ function renderPrompt() {
                 ? '<article class="final-scan-card current' + (pr.mine ? ' actionable' : '') + '"' +
                     (pr.mine ? ' id="finalCardHold" tabindex="0" role="button" aria-label="Удерживайте, чтобы перевернуть карту заражения" title="Удерживайте 0,3 секунды"' : '') + '>' +
                     '<span class="final-card-num">' + currentNum + '</span>' +
+                    cardHtml('contam#scan' + scanned.length, null, false, v.enemySet) +
                     '<span class="final-scan-holdfill"></span>' +
                     (pr.mine ? '<span class="final-scan-cta">удерживайте</span>' : '') + '</article>'
                 : '';
             const facedown = Array.from({ length: Math.max(0, total - scanned.length - 1) }, (_, k) =>
-                '<article class="final-scan-card facedown"><span class="final-card-num">' + (currentNum + 1 + k) + '</span></article>').join('');
+                '<article class="final-scan-card facedown"><span class="final-card-num">' + (currentNum + 1 + k) + '</span>' +
+                cardHtml('contam#scan' + (currentNum + k), null, false, v.enemySet) + '</article>').join('');
             html = '<div class="final-stage scan-stage">' +
                 '<div class="final-eyebrow">☣ Финал игры</div>' +
                 '<h3 class="final-title">Проверка заражения</h3>' +
                 finalPlayerHtml(pr, v, who) +
-                '<div class="final-scan-grid">' + scanned.map((c, i) => finalScanTile(c, i)).join('') + current + facedown + '</div>' +
+                '<div class="final-scan-grid">' + scanned.map((c, i) => finalScanTile(c, i, v.enemySet)).join('') + current + facedown + '</div>' +
                 '<p class="final-hint">Проверено <b>' + scanned.length + ' из ' + total + '</b>' +
                 (foundSoFar ? ' · заражено: <b class="final-contam-n">' + foundSoFar + ' ☣</b>' : '') +
                 (pr.mine ? ' · удерживайте карту, чтобы перевернуть' : ' · ' + esc(who) + ' переворачивает…') + '</p>' +
@@ -1495,7 +1499,7 @@ function renderPrompt() {
                 '<div class="final-eyebrow">☣ Финал игры</div>' +
                 '<h3 class="final-title">' + esc(pr.title) + '</h3>' +
                 finalPlayerHtml(pr, v, who) +
-                '<div class="final-scan-grid">' + scanned.map((c, i) => finalScanTile(c, i)).join('') + '</div>' +
+                '<div class="final-scan-grid">' + scanned.map((c, i) => finalScanTile(c, i, v.enemySet)).join('') + '</div>' +
                 (found
                     ? '<div class="final-alarm-banner">' + esc(outcome) + '</div>'
                     : '<div class="final-calm-banner">' + esc(outcome) + '</div>');
@@ -1528,16 +1532,19 @@ function renderPrompt() {
             const par = finalParasite(pr);
             const segments = Array.from({ length: total }, (_, i) =>
                 '<i class="seg ' + (i < cards.length ? (cards[i].contam ? 'bad' : 'ok') : 'todo') + '"></i>').join('');
-            // Ordinary cards carry their printed illustration (the same art as in hand); a
-            // contamination card has none and keeps the biohazard mark instead.
+            // Ordinary cards carry their printed illustration (the same art as in hand);
+            // a contamination card renders through the shared card renderer, text and all.
             const tiles = cards.map((c, i) => {
-                const art = !c.contam && c.id ? cardArt(c.id) : null;
-                return '<article class="final-card' + (c.contam ? ' contam' : '') + (art ? ' with-art' : '') + '">' +
+                if (c.contam) return '<article class="final-card contam">' +
+                    '<span class="final-card-num">' + (i + 1) + '</span>' +
+                    cardHtml(c.id || ('contam#draw' + i), null, false, v.enemySet) + '</article>';
+                const art = c.id ? cardArt(c.id) : null;
+                return '<article class="final-card' + (art ? ' with-art' : '') + '">' +
                     (art ? '<span class="final-card-art" style="background-image:url(' + esc(art) + ')"></span>' : '') +
                     '<span class="final-card-num">' + (i + 1) + '</span>' +
-                    (art ? '' : '<span class="final-card-ico">' + (c.contam ? '☣' : '🂠') + '</span>') +
+                    (art ? '' : '<span class="final-card-ico">🂠</span>') +
                     '<b>' + esc(c.name || 'Карта') + '</b>' +
-                    (c.contam ? '' : '<p>' + esc(c.text || '') + '</p>') + '</article>';
+                    '<p>' + esc(c.text || '') + '</p></article>';
             });
             for (let i = cards.length; i < total; i++) {
                 tiles.push('<article class="final-card facedown"><span class="final-card-num">' + (i + 1) +
