@@ -13,14 +13,11 @@
 // The first region is Kaer Morhen (location 3) with Ban Ard (4) and the valley between them;
 // more regions are entries of REGIONS. Pure presentation: no rule reads anything from here.
 /* global BABYLON */
-import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllipses, ridgeField, seaMask, SEA_LEVEL, waterWeight, smooth, waterOutline, shoreDistance, shoreBank } from './relief-height.mjs';
+import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllipses, ridgeField, seaMask, SEA_LEVEL, waterWeight } from './relief-height.mjs';
 import { toonMaterial } from './toon.js';
 import { axisSamples } from './relief-grid.mjs';
 import { SHIELD_OFFSETS } from './marker-positions.mjs';
 import { PLATES, levelPlates, onPlate } from './plates.mjs';
-
-/** Width in image pixels of the hand-listed wide banks (see REGIONS.shoreBank). */
-const BANK_W = 40;
 
 /** Lighting of everything painted on the board (soft bands, no hard glint, a faint rim). */
 export const BOARD_TOON = { bands: 4, soft: 0.07, low: 0.5, spec: 0, specSize: 0.075, rim: 0.1, rimWidth: 0.2 };
@@ -147,13 +144,6 @@ export const REGIONS = [{
     open: { top: true },
     blendLeft: 'west-cape',     // the cape's massifs run on into this region's western edge
     noCopy: [{ x: 1447, y: 345, rx: 62, ry: 62 }],   // the Griffin school medallion
-    // the three coasts the customer ringed on this side of the map: the ledge they read as a step
-    // is softened into a bank here, and nowhere else (see seaOf / BANK_W)
-    shoreBank: [
-        { x: 1560, y: 560, rx: 250, ry: 200 },     // Kaer Seren: the cape and its bay
-        { x: 1770, y: 1040, rx: 160, ry: 140 },    // Novigrad: the harbour by the name plate
-        { x: 1420, y: 1290, rx: 160, ry: 120 },    // Cidaris: the shore under the plate and the badge
-    ],
     // the sea west of the coast (Kaer Seren's bay, Novigrad's and Cidaris's harbours, Cintra's bay)
     sea: [[[1251, 480], [1330, 505], [1400, 515], [1480, 520], [1560, 530], [1650, 545], [1700, 560], [1760, 600], [1760, 690], [1732, 720], [1728, 800], [1730, 880],
         [1740, 960], [1720, 1020], [1640, 1040], [1560, 1042], [1480, 1045], [1400, 1050], [1330, 1075], [1300, 1110], [1290, 1160], [1300, 1180], [1310, 1290],
@@ -188,9 +178,6 @@ export const REGIONS = [{
     step: 3, maxH: 0.3,
     open: { bottom: true },
     holes: [{ x: 1756, y: 2216, rx: 110, ry: 30 }],   // the foot of Glenmore (built with the west)
-    shoreBank: [
-        { x: 1720, y: 2370, rx: 200, ry: 140 },    // Glenmore: the meadow bank behind its banner
-    ],
     sea: [[[1251, 2195], [1596, 2195], [1586, 2260], [1590, 2380], [1610, 2480], [1600, 2560], [1590, 2640], [1615, 2720], [1630, 2800], [1640, 2880],
         [1660, 2960], [1700, 3040], [1760, 3120], [1830, 3200], [1880, 3370], [1251, 3370]]],
     buildings: [
@@ -811,28 +798,9 @@ export class Relief {
     seaOf(reg) {
         const [x0, y0, w, h] = reg.px;
         const local = (polys) => (polys || []).map(poly => poly.map(([x, y]) => [x - x0, y - y0]));
-        const sea = REGIONS.flatMap(r => local(r.sea)), land = REGIONS.flatMap(r => local(r.land));
-        const soft = seaMask(w, h, sea, land);
-        // a wide bank over hand-listed stretches of coast only (REGIONS.shoreBank): the land eases
-        // down to the waterline over BANK_W px instead of ending on a ledge, while every other shore
-        // keeps the narrow blend, and the water keeps its weight of exactly 1 (the bank is one-sided)
-        const banks = (reg.shoreBank || []).map(e => ({ ...e, x: e.x - x0, y: e.y - y0 }));
-        const outline = banks.length ? waterOutline(w, h, sea, land) : null;
-        const dist = banks.length ? shoreDistance(outline, w, h) : null;
+        const soft = seaMask(w, h, REGIONS.flatMap(r => local(r.sea)), REGIONS.flatMap(r => local(r.land)));
         const out = new Uint8Array(w * h);
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-            const i = y * w + x;
-            let k = waterWeight(soft[i]);
-            if (dist && outline[i] === 0) {
-                let wt = 0;
-                for (const e of banks) {
-                    const q = ((x - e.x) / e.rx) ** 2 + ((y - e.y) / e.ry) ** 2;
-                    if (q < 1) wt = Math.max(wt, 1 - smooth(0.55, 1, q));
-                }
-                if (wt > 0) k += (shoreBank(dist[i], BANK_W) - k) * wt;
-            }
-            out[i] = Math.round(255 * Math.min(1, Math.max(0, k)));
-        }
+        for (let i = 0; i < out.length; i++) out[i] = Math.round(255 * waterWeight(soft[i]));
         return out;
     }
 

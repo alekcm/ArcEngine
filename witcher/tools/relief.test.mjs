@@ -1,7 +1,7 @@
 // Relief of the board (client/relief-height.mjs): the height field read from the painting.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { heightField, sample, inpaint, isForest, riverMask, limitSlope, rockDetail, classify, ridgeField, seaMask, SEA_LEVEL, waterWeight, waterOutline, shoreDistance, shoreBank } from '../client/relief-height.mjs';
+import { heightField, sample, inpaint, isForest, riverMask, limitSlope, rockDetail, classify, ridgeField, seaMask, SEA_LEVEL, waterWeight } from '../client/relief-height.mjs';
 import { PLATES, MEDALLIONS, levelPlates, onPlate } from '../client/plates.mjs';
 import { axisSamples } from '../client/relief-grid.mjs';
 
@@ -258,24 +258,6 @@ test('the water mask marks the open sea, cuts the islands out and softens the sh
     assert.ok(shore > 0 && shore < 1, `the shore fades instead of cutting: ${shore}`);
     assert.equal(waterWeight(1), 1);
     assert.equal(waterWeight(0), 0);
-});
-
-test('a hand-listed shore gets a wide one-sided bank, and the water keeps its own weight', () => {
-    // a strip of sea on the left of a small map
-    const w = 120, h = 60, sea = [[[0, 0], [40, 0], [40, 60], [0, 60]]];
-    const outline = waterOutline(w, h, sea, []);
-    assert.equal(outline[30 * w + 20], 1, 'the outline marks the water');
-    assert.equal(outline[30 * w + 70], 0, 'and nothing else');
-    const d = shoreDistance(outline, w, h);
-    assert.equal(d[30 * w + 20], 0, 'zero inside the water');
-    assert.ok(d[30 * w + 41] >= 1 && d[30 * w + 41] <= 2, `one pixel from the waterline: ${d[30 * w + 41]}`);
-    assert.ok(Math.abs(d[30 * w + 61] - 21) < 1.6, `about twenty-one pixels inland: ${d[30 * w + 61]}`);
-    // the bank is 1 at the waterline (so the water is left exactly as it was) and 0 at its width
-    assert.equal(shoreBank(0, 40), 1);
-    assert.equal(shoreBank(40, 40), 0);
-    const mid = shoreBank(20, 40);
-    assert.ok(mid > 0.4 && mid < 0.6, `and it eases in between: ${mid}`);
-    assert.ok(shoreBank(5, 40) > shoreBank(15, 40) && shoreBank(15, 40) > shoreBank(35, 40), 'no step in the bank');
 });
 
 test('the painted water stays dead level on the board and the hand sculpt keeps out of it', async () => {
