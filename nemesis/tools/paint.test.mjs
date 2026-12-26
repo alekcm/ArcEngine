@@ -108,3 +108,45 @@ test('PT-04: a hidden part is switched off, a patterned part gets the pattern at
     for (const m of meshesOf(b)) assert.ok(!m.material.diffuseTexture);
     ch.root.dispose(); scene.dispose(); engine.dispose();
 });
+
+test('PT-05: every visible mesh of every character, in every part variant, is a paint part', async () => {
+    const { buildCharacter } = await import('../client/characters.js');
+    const { CHARACTERS } = await import('../shared/data/cards.mjs');
+    const { characterPartSlots } = await import('../shared/appearance.mjs');
+    const engine = new B.NullEngine(), scene = new B.Scene(engine);
+    const variants = [];
+    for (const cid of Object.keys(CHARACTERS)) {
+        variants.push([cid, {}]);
+        for (const slot of characterPartSlots(cid)) for (const opt of slot.options || []) variants.push([cid, { [slot.id]: opt.id }]);
+    }
+    const bad = [];
+    for (const [cid, parts] of variants) {
+        const ch = buildCharacter(scene, cid, {}, parts);
+        ch.root.computeWorldMatrix(true);
+        const loose = ch.root.getChildMeshes(false).filter(m => m.isEnabled() && m.isVisible && !m.metadata?.paint && m.name !== 'flash');
+        if (loose.length) bad.push(cid + ' ' + JSON.stringify(parts) + ': ' + loose.slice(0, 3).map(m => m.name || 'anon').join(', '));
+        ch.root.dispose();
+    }
+    assert.deepEqual(bad, [], 'parts without a paint tag');
+    engine.dispose();
+});
+
+test('PT-06: glow can be switched on and off for any part; without a choice the built glow stays', async () => {
+    const { buildCharacter } = await import('../client/characters.js');
+    const engine = new B.NullEngine(), scene = new B.Scene(engine);
+    const ch = buildCharacter(scene, 'pilot', {}, {});
+    const lit = ch.paintParts.find(p => p.zone === 'visor') || ch.paintParts.find(p => p.glow);
+    const plain = ch.paintParts.find(p => p.zone !== 'visor' && p.zone !== 'lights' && !p.glow);
+    assert.ok(lit && plain, 'pilot has a glowing part and a plain part');
+    const glowing = part => ch.root.getChildMeshes(false)
+        .filter(m => m.metadata?.paint && m.metadata.paint.zone === part.zone && m.metadata.paint.id === part.id);
+    const emissive = m => m.material.emissiveColor && (m.material.emissiveColor.r + m.material.emissiveColor.g + m.material.emissiveColor.b) > 0.05;
+    ch.setColors({ [`${plain.zone}/${plain.id}~g`]: 1 });
+    for (const m of glowing(plain)) assert.ok(emissive(m), 'plain part glows when switched on');
+    ch.setColors({ [`${lit.zone}/${lit.id}~g`]: 0 });
+    for (const m of glowing(lit)) assert.ok(!emissive(m), 'glowing part is dark when switched off');
+    ch.setColors({});
+    for (const m of glowing(plain)) assert.ok(!emissive(m), 'no choice: a plain part is not lit');
+    for (const m of glowing(lit)) assert.ok(emissive(m), 'no choice: a built glow stays');
+    ch.root.dispose(); scene.dispose(); engine.dispose();
+});

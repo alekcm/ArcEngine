@@ -624,7 +624,8 @@ const CREW_ORIGINAL_HASHES = {
     mechanic: 'a97e7e4e829cb149f9626da7623e6381934dd52237c297196f8a9809df2cb401',
     // The original Pilot keeps its shape except for the repaired closed coat and joined hem.
     pilot: '0b317008a6d597f46cda0d8b6ce08fc48489a939abc0f7ed5ef1ae8e44ac9650',
-    hacker: 'bf0e8e492b9a175443b8894ec6f506b9cb7980a78c5c9a0263cff99459578e27',
+    // The Hacker's loose cable rods at the neck were removed on the player's request.
+    hacker: '8239b05a8500165fc7d31013c764d82208e66e3d6001e27a144ddbd22934b1d5',
     // The original Scientist keeps its pose and equipment; only the neck joint was lengthened.
     scientist: '776876a693bef7e043c3420d3c0b949ee4eb6f9a2157bb1e14be538df7d63682',
     // Medic: joined neck, concealed nose, and a cap enlarged to cover all hairstyles.

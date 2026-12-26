@@ -666,7 +666,7 @@ function sanitizeColors(charId, colors) {
     const out = {};
     for (const z of CHARACTERS[charId].zones) { const v = colors[z.id]; if (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) out[z.id] = v.toLowerCase(); }
     // detailed parts (one body region of one zone, with pattern and second colour) ride along
-    return Object.assign(out, sanitizePaint(colors, CHARACTERS[charId].zones.map(z => z.id)));
+    return Object.assign(out, sanitizePaint(colors, [...CHARACTERS[charId].zones.map(z => z.id), 'trim']));
 }
 function lanAddresses() {
     const out = [];

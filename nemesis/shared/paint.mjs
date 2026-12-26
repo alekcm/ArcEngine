@@ -9,6 +9,9 @@
 //   "armor/-0.38,1.84,0.00~2"      second colour, used by every pattern except "solid"
 //   "armor/-0.38,1.84,0.00~s"      pattern scale (PAINT_SCALES): how many repeats on the part
 //   "armor/-0.38,1.84,0.00~h"      1 = the part is hidden
+//   "armor/-0.38,1.84,0.00~g"      1 = the part glows, 0 = it does not (no key: the built default)
+// Every mesh of a figure that is not in one of its paint zones belongs to the zone "trim" (masks, weapon
+// parts, straps, cables). Its colours are the built ones until it is painted.
 // Two meshes that sit on exactly the same spot share one part; the second one gets a "#2" suffix.
 
 export const PAINT_PATTERNS = [
@@ -20,12 +23,18 @@ export const PAINT_PATTERNS = [
     { id: 'dots', label: 'Горох' },
 ];
 
+/** Colours offered for "trim" parts, which have no zone palette of their own. */
+export const TRIM_PRESETS = ['#1a1d21', '#3a424b', '#8c96a0', '#e6e9ec', '#b5372c', '#c9a227', '#3f7fbf', '#3bff7a', '#ffffff'];
+
+/** The paint zone of every mesh that is not in one of the character's zones. */
+export const TRIM_ZONE = 'trim';
+
 /** How many repeats of the pattern fit on one part. 1 is the default. */
 export const PAINT_SCALES = [0.5, 1, 2, 4];
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const PART = '-?\\d+\\.\\d{2},-?\\d+\\.\\d{2},-?\\d+\\.\\d{2}(?:#\\d+)?';
-const KEY = new RegExp('^([A-Za-z0-9_]+)\\/(' + PART + ')(?:~(p|2|s|h))?$');
+const KEY = new RegExp('^([A-Za-z0-9_]+)\\/(' + PART + ')(?:~(p|2|s|h|g))?$');
 
 /** The id of a mesh part from its centre at rest (world units of the built model). */
 export function partId(x, y, z) {
@@ -56,6 +65,7 @@ export function sanitizePaint(colors, zoneIds) {
         if (p.field === 'p') { if (patterns.has(value)) out[key] = value; }
         else if (p.field === 's') { if (PAINT_SCALES.includes(Number(value))) out[key] = Number(value); }
         else if (p.field === 'h') { if (value === 1 || value === true || value === '1') out[key] = 1; }
+        else if (p.field === 'g') { if (value === 0 || value === 1) out[key] = value; }
         else if (typeof value === 'string' && HEX.test(value)) out[key] = value.toLowerCase();
     }
     return out;

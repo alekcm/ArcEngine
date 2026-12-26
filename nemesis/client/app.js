@@ -10,7 +10,7 @@ import { TUNE } from './tuning.js';
 import { galleryPods } from './gallery.js';
 import { characterColors } from './characters.js';
 import { characterPartSlots, characterParts } from '../shared/appearance.mjs';
-import { PAINT_PATTERNS, PAINT_SCALES, detailKey, parseDetailKey } from '../shared/paint.mjs';
+import { PAINT_PATTERNS, PAINT_SCALES, TRIM_PRESETS, TRIM_ZONE, detailKey, parseDetailKey } from '../shared/paint.mjs';
 import { DiceUI } from './dice.js';
 import { TableFX } from './fx.js';
 import { itemDeckBadge, knowledgeTrack, larvaBadge, slimeBadge } from './status-display.mjs';
@@ -646,8 +646,8 @@ function effectivePaint(part) {
     const resolved = characterColors(app.charId, app.colors);
     const get = field => app.colors[detailKey(part.zone, part.id, field)];
     return {
-        colour: get('') || resolved[part.zone] || '#888888',
-        p: get('p'), '2': get('2'), s: get('s'),
+        colour: get('') || (part.zone === TRIM_ZONE ? part.hex : resolved[part.zone]) || '#888888',
+        p: get('p'), '2': get('2'), s: get('s'), g: get('g'),
     };
 }
 function renderLabPaint() {
@@ -665,7 +665,7 @@ function renderLabPaint() {
         html += '<p class="lab-part-hint">Нажмите деталь на модели. Shift + клик — добавить деталь к выбору или убрать её.</p>';
     } else {
         const presets = [];
-        for (const z of new Set(sel.map(p => p.zone))) for (const c of (ch.zones.find(x => x.id === z) || { presets: [] }).presets) if (!presets.includes(c)) presets.push(c);
+        for (const z of new Set(sel.map(p => p.zone))) for (const c of (z === TRIM_ZONE ? TRIM_PRESETS : (ch.zones.find(x => x.id === z) || { presets: [] }).presets)) if (!presets.includes(c)) presets.push(c);
         const palette = readPalette();
         const first = effectivePaint(sel[0]);
         const pattern = first.p || 'solid';   // the pattern shown is the first selected part's
@@ -685,7 +685,11 @@ function renderLabPaint() {
                 '<input type="color" data-paint-picker2 value="' + second + '" aria-label="Второй цвет"></div></div>' +
                 '<div class="lab-part-row"><span>Размер узора: ×' + scale + '</span><input type="range" min="0" max="' + (PAINT_SCALES.length - 1) + '" step="1" value="' + PAINT_SCALES.indexOf(scale) + '" data-paint-scale aria-label="Размер узора"></div>';
         }
-        html += '<label class="lab-check"><input type="checkbox" data-paint-hide' + (hiddenAll ? ' checked' : '') + '> Скрыть выбранные детали</label>' +
+        const partOf = sel[0], glowOn = app.colors[detailKey(partOf.zone, partOf.id, 'g')] === undefined
+            ? !!(preview.partList().find(p => p.zone === partOf.zone && p.id === partOf.id) || {}).glow
+            : app.colors[detailKey(partOf.zone, partOf.id, 'g')] === 1;
+        html += '<label class="lab-check"><input type="checkbox" data-paint-glow' + (glowOn ? ' checked' : '') + '> Свечение</label>' +
+            '<label class="lab-check"><input type="checkbox" data-paint-hide' + (hiddenAll ? ' checked' : '') + '> Скрыть выбранные детали</label>' +
             '<div class="lab-part-actions"><button type="button" data-paint-act="copy-mode">Скопировать покрас с детали</button>' +
             '<button type="button" data-paint-act="reset-selected">Сбросить выбранные</button></div>';
     }
@@ -727,7 +731,8 @@ function copyPaintTo(source) {
     const from = effectivePaint(source);
     const next = Object.assign({}, app.colors);
     for (const t of targets) {
-        for (const f of ['', 'p', '2', 's']) delete next[detailKey(t.zone, t.id, f)];
+        for (const f of ['', 'p', '2', 's', 'g']) delete next[detailKey(t.zone, t.id, f)];
+        if (from.g !== undefined) next[detailKey(t.zone, t.id, 'g')] = from.g;
         next[detailKey(t.zone, t.id)] = from.colour;
         if (from.p && from.p !== 'solid') next[detailKey(t.zone, t.id, 'p')] = from.p;
         if (from['2']) next[detailKey(t.zone, t.id, '2')] = from['2'];
@@ -764,6 +769,7 @@ $('labPaintPart').onchange = e => {
     else if (t.matches('[data-paint-picker2]')) setPaintField('2', t.value);
     else if (t.matches('[data-paint-scale]')) { const v = PAINT_SCALES[Number(t.value)]; setPaintField('s', v === 1 ? null : v); }
     else if (t.matches('[data-paint-hide]')) setPaintField('h', t.checked ? 1 : null);
+    else if (t.matches('[data-paint-glow]')) setPaintField('g', t.checked ? 1 : 0);
 };
 $('labPaintPart').oninput = e => {
     // A native colour picker fires many inputs while the player chooses: preview them locally only.

@@ -701,7 +701,6 @@ export function buildCharacter(scene, charId, colors = {}, parts = {}) {
             });
             else original();
         }
-        if (sp.cables) { for (let i = 0; i < 3; i++) F(FIXED.rubber, cy(0.03, 0.03, 0.5, 5, R, -0.3 * W + i * 0.05, 1.98, -0.3 - i * 0.04, [0.4, 0, 0.3])); Z(sp.cables, bx(0.12, 0.08, 0.06, R, -0.2 * W, 2.18, -0.3)); }
         if (sp.toolBelt && (!sp.janitorParts || sp.janitorParts.outfit === 'classic')) { for (let i = 0; i < 3; i++) F(FIXED.steel, bx(0.06, 0.14, 0.06, R, -0.22 * W + i * 0.1, 1.42, 0.17)); F(FIXED.strap, bx(0.14, 0.16, 0.1, R, 0.26 * W, 1.4, 0.12)); }
         if (sp.shoulderLamp && (!sp.captainParts || sp.captainParts.shoulders === 'classic'))
             Z(sp.shoulderLamp, bx(0.08, 0.06, 0.06, R, -0.38 * W, 2.2, 0.12));
@@ -1616,20 +1615,32 @@ export function buildCharacter(scene, charId, colors = {}, parts = {}) {
     // ---------------------------------------------------------------------------------------
     const emissiveZones = new Set(['visor', 'lights']);
     for (const [mesh, hex, opts] of fixed) mesh.material = flatMat(S, hex, opts || { spec: 0.3 });
-    // Every zoned mesh is one paint part, named by its centre at rest, before the rig moves any arm, so a
-    // part keeps its identity while the figure animates. The workshop picks parts by this tag.
-    const paintParts = new Map();   // "zone/id" -> { zone, id, meshes }
+    // Every visible mesh of the figure is one paint part, named by its centre at rest, before the rig moves
+    // any arm, so a part keeps its identity while the figure animates. A mesh of a paint zone keeps that
+    // zone; every other mesh (masks, weapon parts, straps, cables) belongs to the "trim" zone and keeps its
+    // own built colour until it is painted.
+    const zoneOf = new Map();
+    for (const [zone, meshes] of Object.entries(zones)) for (const m of meshes) zoneOf.set(m, zone);
+    const paintParts = new Map();   // "zone/id" -> { zone, id, meshes, orig, hex, glow }
     const restBase = root.getAbsolutePosition();
-    for (const [zone, meshes] of Object.entries(zones)) for (const m of meshes) {
+    // Zoned meshes get their material in setColors below, so the filter is by mesh, not by material.
+    const figure = root.getChildMeshes(false).filter(m => m.name !== 'flash');
+    for (const m of figure) {
+        const zone = zoneOf.get(m) || 'trim';
         m.computeWorldMatrix(true);
         const c = m.getBoundingInfo().boundingBox.centerWorld;
         let id = partId(c.x - restBase.x, c.y - restBase.y, c.z - restBase.z);
-        // two meshes on exactly the same spot are one part; the extra ones get a suffix
+        // meshes on exactly the same spot are one part; the extra ones get a suffix
         for (let n = 2; paintParts.has(zone + '/' + id); n++) id = id.replace(/(#\d+)?$/, '#' + n);
         m.metadata = { ...(m.metadata || {}), paint: { zone, id } };
-        paintParts.set(zone + '/' + id, { zone, id, meshes: [m] });
+        const orig = m.material || null, e = orig && orig.emissiveColor, d = orig && orig.diffuseColor;
+        paintParts.set(zone + '/' + id, {
+            zone, id, meshes: [m], orig, enabled0: m.isEnabled(false),
+            hex: d ? d.toHexString() : '#888888',
+            glow: emissiveZones.has(zone) || !!(e && e.r + e.g + e.b > 0.05),
+        });
     }
-    const zoneRank = new Map(Object.keys(zones).map((z, i) => [z, i]));
+    const zoneRank = new Map([...Object.keys(zones).map((z, i) => [z, i]), ['trim', 999]]);
     const partList = [...paintParts.values()].sort((a, b) => zoneRank.get(a.zone) - zoneRank.get(b.zone));
     function setColors(c = {}) {
         const resolved = characterColors(charId, c);
@@ -1637,26 +1648,32 @@ export function buildCharacter(scene, charId, colors = {}, parts = {}) {
         for (const [zone, meshes] of Object.entries(zones)) {
             const hex = resolved[zone] || '#888888';
             const mat = flatMat(S, hex, zoneOpts(zone));
-            for (const m of meshes) { m.material = mat; m.setEnabled(true); }
+            for (const m of meshes) m.material = mat;
         }
         // A detailed part overrides its zone: one flat colour, or a pattern of two colours, at the chosen
-        // scale. A hidden part is switched off. Glowing zones (visors, lights) stay flat: a pattern would dim the light.
+        // scale. A hidden part is switched off. Glow: the player can switch it on or off per part (key ~g).
+        // Glowing parts stay flat: a pattern would dim the light.
         for (const part of partList) {
             const key = detailKey(part.zone, part.id);
             const hidden = resolved[detailKey(part.zone, part.id, 'h')] === 1;
             const primary = resolved[key];
             const pattern = resolved[detailKey(part.zone, part.id, 'p')] || 'solid';
             const scale = resolved[detailKey(part.zone, part.id, 's')] || 1;
-            const touched = primary || pattern !== 'solid' || scale !== 1 || hidden;
+            const glowField = resolved[detailKey(part.zone, part.id, 'g')];
+            const glow = glowField === undefined ? part.glow : glowField === 1;
+            const touched = primary || pattern !== 'solid' || scale !== 1 || glowField !== undefined;
             if (touched) {
-                const first = primary || resolved[part.zone] || '#888888';
+                const first = primary || (part.zone === 'trim' ? part.hex : resolved[part.zone]) || '#888888';
                 const second = resolved[detailKey(part.zone, part.id, '2')] || '#1b1f25';
-                const mat = pattern === 'solid' || emissiveZones.has(part.zone)
-                    ? flatMat(S, first, zoneOpts(part.zone))
+                const mat = pattern === 'solid' || glow
+                    ? flatMat(S, first, glow ? { emissive: 1.0 } : { spec: 0.2 })
                     : patternMat(S, pattern, first, second, scale);
                 for (const m of part.meshes) m.material = mat;
+            } else if (part.zone === 'trim') {
+                if (part.orig) for (const m of part.meshes) m.material = part.orig;   // back to the colour it was built with
             }
-            for (const m of part.meshes) m.setEnabled(!hidden);
+            // a part that was switched off in the built figure (a lamp, a spare) stays off
+            for (const m of part.meshes) m.setEnabled(part.enabled0 && !hidden);
         }
     }
     setColors(colors);
@@ -1669,7 +1686,7 @@ export function buildCharacter(scene, charId, colors = {}, parts = {}) {
     updateConnections(0, false); animateDog(0, false);
     // The workshop keeps the dog attached; the game scene can animate her independently.
     const animate = (t, moving, dogMoving = moving) => { anim.animate(t, moving); updateConnections(t, moving); animateDog(t, dogMoving); };
-    return { root, zones, setColors, animate, dogRoot, shoot: anim.shoot, paintParts: partList.map(({ zone, id }) => ({ zone, id })) };
+    return { root, zones, setColors, animate, dogRoot, shoot: anim.shoot, paintParts: partList.map(({ zone, id, hex, glow }) => ({ zone, id, hex, glow })) };
 }
 
 /**
