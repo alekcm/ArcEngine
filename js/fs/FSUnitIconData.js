@@ -80,7 +80,7 @@ const FS_UNIT_ICON_DATA = {
     "эльдары/исследователи-пустоты": { src: "EldarStalker02.obj", img: "docs/forbidden-stars/unit-icons/efac244ef1dd6031617a732b4ef0dcb2.png" },
     "эльдары/призрачные-стражи": { src: "EldarWraithguard01.obj", img: "docs/forbidden-stars/unit-icons/125a1dabffd664b80f18b6f944a84e1a.png" },
     "эльдары/фрегаты-класса-хелебор": { src: "Хелебор.unity3d", img: "docs/forbidden-stars/unit-icons/325c604376ae4e5e2e79191c1e9e7da4.png" },
-    "structure/bastion": { src: "Бастион.obj", img: "docs/forbidden-stars/unit-icons/f792db278511c2f9d1d617cf1fa26b95.png", frame: "square" },
+    "structure/bastion": { src: "Бастион.obj", img: "docs/forbidden-stars/unit-icons/f792db278511c2f9d1d617cf1fa26b95.png", frame: "tri-up" },
     "structure/city": { src: "Город.obj", img: "docs/forbidden-stars/unit-icons/1d0e5155de33c424d2f6eda48f5bdbff.png", frame: "tri-up" },
-    "structure/factory": { src: "фабрика.obj", img: "docs/forbidden-stars/unit-icons/94e3f890fc8588b918d9bd6c01d25edd.png", frame: "rect" },
+    "structure/factory": { src: "фабрика.obj", img: "docs/forbidden-stars/unit-icons/94e3f890fc8588b918d9bd6c01d25edd.png", frame: "tri-up" },
 };

@@ -795,12 +795,11 @@ export function portraitStart(spec, unitType, key) {
 
 /** Every unit of every faction: key -> { src, img, portrait buffer }. */
 /** The structure portraits: one model per kind for every faction (the
- * board's STRUCTURE_MODELS), framed whole — the city in a triangle, the
- * factory in a wide rectangle, the bastion in a square. */
+ * board's STRUCTURE_MODELS), framed whole — every kind in a triangle. */
 export const STRUCTURE_PORTRAITS = {
     city: { spec: ['Warhammer/', 'Город.obj'], shape: 'tri-up', yaw: 0 },
-    factory: { spec: ['Warhammer/', 'фабрика.obj'], shape: 'rect', yaw: 0 },
-    bastion: { spec: ['Warhammer/', 'Бастион.obj'], shape: 'square', yaw: 0 },
+    factory: { spec: ['Warhammer/', 'фабрика.obj'], shape: 'tri-up', yaw: 0 },
+    bastion: { spec: ['Warhammer/', 'Бастион.obj'], shape: 'tri-up', yaw: 0 },
 };
 
 export function generateAll() {
