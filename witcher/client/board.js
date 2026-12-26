@@ -50,17 +50,19 @@ const CITY_BUILDING_BY_LOC = {
     15: 'gorthurGvaed', 16: 'duvod', 17: 'stygga', 18: 'ardModron',
 };
 const CITY_BUILDINGS = new Map(REGIONS.flatMap(r => r.buildings.map(b => [b.kind, b])));
-// Glenmore's action strip lies south of the city roofs. Keep its pick oval compact and
-// biased toward the printed city/panel instead of catching the forest above it.
+// The picking oval is flat and wide (a city plus its printed plaque, not the table row above it):
+// a tall oval also swallowed the neighbouring city's name and action strip on the map's vertical.
+// Glenmore's action strip lies south of the city roofs: its pick oval is compact and biased toward
+// the printed city/panel instead of catching the forest above it.
 const CITY_HIT_OVERRIDES = {
-    12: { rx: 0.65, rz: 0.96, shiftZ: -0.18 },
+    12: { rx: 0.72, rz: 0.66, shiftZ: -0.18 },
     // Ban Ard's default oval stretched north over Kaer Morhen's (clicks there hit Ban Ard):
     // a smaller oval pulled south of the fortress, clear of the Wolf school's own hit area.
-    4: { rx: 0.8, rz: 0.9, shiftZ: -0.38 },
-    3: { rx: 0.88, rz: 1.18, shiftZ: 0.14 },
+    4: { rx: 0.9, rz: 0.62, shiftZ: -0.38 },
+    3: { rx: 0.98, rz: 0.8, shiftZ: 0.14 },
     // Ard Modron's terrain badge and shield hang off the lower right of its plaque: the east half is
     // wider and its southern corner is squared off to take them in.
-    18: { rxEast: 1.22, squareSE: 3.5 },
+    18: { rxEast: 1.34, squareSE: 3.5 },
 };
 function cityHitWorld(n) {
     const building = CITY_BUILDINGS.get(CITY_BUILDING_BY_LOC[n]);
@@ -94,6 +96,8 @@ export function figureSpot(loc, size = 1) {
     return imageWorld([x + dx + side * fromBadge, y + dy + 8]);
 }
 const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
+/** Edge colour of a printed chip (quest, hunt): the dark leather cardboard of the physical piece. */
+const CHIP_EDGE = '#4a3b28';
 export const TERRAIN_HEX = { forest: '#3f9a3a', mountain: '#9aa0a8', water: '#2f86cf', joker: '#c49a3a' };
 
 export function pinWorld(n) {
@@ -307,6 +311,7 @@ export class Board {
         if (this.sk?.mini?.root) lift(this.sk.mini.root);
         for (const ship of this.sk?.ships || []) lift(ship.node);
         for (const c of Object.values(this.markers)) lift(c, c.metadata ? c.metadata.dy : 0.03);
+        for (const t of Object.values(this.sk?.tiles || {})) lift(t, (t.metadata && t.metadata.dy) || 0.06);
         for (const s of Object.values(this.mageSpecs || {})) lift(s, 0.012);   // ability decals ride the relief too
         if (this.activeRing) lift(this.activeRing, 0.13);
         for (const r of Object.values(this.searchRings || {})) lift(r, 0.13);
@@ -322,11 +327,12 @@ export class Board {
         // The visible pin remains independent of this invisible picking surface.
         // Build the oval directly in the XZ plane (rather than rotating a 2D disc, whose
         // transformed scale can introduce an unintended vertical extent).
-        // Sized to span the city, its printed action/name panel and the adjacent terrain badge,
-        // matching the broad area requested (rather than merely the building's own footprint).
+        // Sized to span the city and its printed plaque: wide, and lower than it is wide — the
+        // user asked for every city's hit area to be flatter and a little wider, so a click meant
+        // for one city no longer lands on the next one up or down the map.
         const segments = 48;
         const hitShape = CITY_HIT_OVERRIDES[n] || {};
-        const rx = hitShape.rx ?? 0.9, rz = hitShape.rz ?? 1.35;
+        const rx = hitShape.rx ?? 1.0, rz = hitShape.rz ?? 0.92;
         const disc = new BABYLON.Mesh('pin' + n, scene);
         const positions = [0, 0, 0], indices = [];
         for (let i = 0; i < segments; i++) {
@@ -691,7 +697,7 @@ export class Board {
             else if (BABYLON.Vector3.Distance(s.node.position, to) > 0.01) this.slide(s.node, to);
         }
         // The event islands: a parchment tile with the island's name.
-        for (const n of sk.islands) if (!st.tiles[n]) { st.tiles[n] = this.makeIslandTile(n); this.appear(st.tiles[n]); }
+        for (const n of sk.islands) if (!st.tiles[n]) { st.tiles[n] = this.makeIslandToken(n); this.appear(st.tiles[n]); }
         // Dagon advances along the four track spaces, then stands on the printed location.
         const fightingDagon = !!(fight && fight.kind === 'monster' && fight.mon === 'DAGON');
         const target = track => this.ground(dagonSpot(track));
@@ -730,29 +736,50 @@ export class Board {
         });
         return root;
     }
-    makeIslandTile(n) {
+    /** «Скеллиге»: an event island as a big printed chip on its own pin — a thick cardboard disc
+     *  with the island illustration on its face and the name printed along the lower edge. It is the
+     *  same kind of piece as the vulnerability and quest chips (a token, not a flat square picture). */
+    makeIslandToken(n) {
+        const diameter = 1.06, height = 0.11, S = 512;
         // Use the actual island illustration from its Skellige event card. The first card's
         // printed name is mistranslated, so the label comes from the corrected location data.
-        const tex = new BABYLON.DynamicTexture('isl' + n, { width: 512, height: 512 }, this.scene, true);
+        const tex = new BABYLON.DynamicTexture('isle' + n, { width: S, height: S }, this.scene, true);
         const g = tex.getContext();
-        g.fillStyle = '#1d3440'; g.fillRect(0, 0, 512, 512);
+        const clip = () => { g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2); g.clip(); };
         const image = new Image();
         image.onload = () => {
-            g.drawImage(image, 0, 0, 512, 442);
-            g.fillStyle = '#e1d2aa'; g.fillRect(0, 442, 512, 70);
-            g.fillStyle = '#2c201a'; g.font = 'bold 32px serif'; g.textAlign = 'center';
-            g.fillText(`${LOC_NAMES[n] || ''} · ${n}`, 256, 487, 490);
+            // The illustration fills the disc (cover crop) instead of being squeezed into a square.
+            const scale = Math.max(S / image.width, S / image.height), w = image.width * scale, h = image.height * scale;
+            g.save(); clip(); g.drawImage(image, (S - w) / 2, (S - h) / 2, w, h); g.restore();
+            // A dark band under the name so the print stays readable over the picture.
+            const band = g.createLinearGradient(0, S * 0.6, 0, S);
+            band.addColorStop(0, 'rgba(14,11,8,0)'); band.addColorStop(1, 'rgba(14,11,8,0.94)');
+            g.save(); clip(); g.fillStyle = band; g.fillRect(0, S * 0.6, S, S * 0.4); g.restore();
+            g.fillStyle = '#f2e4c0'; g.font = `bold ${Math.round(S * 0.072)}px serif`; g.textAlign = 'center';
+            g.fillText(LOC_NAMES[n] || '', S / 2, S * 0.905, S * 0.82);
             tex.update();
         };
         image.src = `assets/islands/${n}.jpg`;
         tex.update();
-        const tile = BABYLON.MeshBuilder.CreateGround('tile' + n, { width: 1.25, height: 1.25 }, this.scene);
-        const m = new BABYLON.StandardMaterial('tilem' + n, this.scene);
-        m.diffuseTexture = tex; m.specularColor = new BABYLON.Color3(0, 0, 0);
-        // Flat, like a printed map picture: centred on its own pin, so the tokens on the island sit on it.
-        tile.material = m; tile.isPickable = false; tile.receiveShadows = false;
-        tile.position = pinWorld(n).add(new BABYLON.Vector3(0, 0.005, 0));
-        return tile;
+        tex.hasAlpha = true;
+        const body = BABYLON.MeshBuilder.CreateCylinder('isle' + n, { diameter, height, tessellation: 64 }, this.scene);
+        const m = new BABYLON.StandardMaterial('islem' + n, this.scene);
+        m.diffuseColor = BABYLON.Color3.FromHexString('#6d5837');        // cardboard edge
+        m.emissiveColor = BABYLON.Color3.FromHexString('#6d5837').scale(0.18);
+        m.specularColor = BABYLON.Color3.Black();
+        body.material = m; body.isPickable = false; body.receiveShadows = false;
+        const face = BABYLON.MeshBuilder.CreateGround('isle' + n + '-face', { width: diameter * 0.99, height: diameter * 0.99 }, this.scene);
+        face.parent = body; face.position.y = height / 2 + 0.002; face.isPickable = false;
+        const fm = new BABYLON.StandardMaterial('isle' + n + '-face-mat', this.scene);
+        fm.diffuseTexture = tex; fm.diffuseTexture.hasAlpha = true; fm.useAlphaFromDiffuseTexture = true;
+        fm.specularColor = BABYLON.Color3.Black(); fm.emissiveColor = new BABYLON.Color3(0.16, 0.15, 0.13);
+        face.material = fm;
+        body.metadata = { dy: height / 2 + 0.004 };
+        // Centred on its own pin, so the tokens and ships of the island sit around it.
+        const base = this.ground(pinWorld(n));
+        body.position = new BABYLON.Vector3(base.x, base.y + body.metadata.dy, base.z);
+        this.addShadowCaster(body);
+        return body;
     }
 
     // A picture on the top face; the coloured cardboard edge remains visible.
@@ -766,14 +793,13 @@ export class Board {
         face.material = mat;
     }
 
-    /** Hunt markers: a small coin-like token on each location with gold from a hunt. */
+    /** Board markers: quest and hunt tokens, vulnerability chips, closed taverns and ruins. */
     syncMarkers(list) {
-        const keep = new Set(), stacks = new Map();
+        const keep = new Set(), stacks = new Map(), questStacks = new Map();
         for (const mk of list) {
             const key = mk.key; keep.add(key);
-            // Quest and hunt tokens are chunky round chips (the printed artwork is round):
-            // a thick body over a wider dark base disc, with a lighter cap under the face —
-            // a physical 3D piece on the board, not a flat sticker.
+            // Every marker is a printed chip: a thick cardboard disc with the round artwork on its
+            // face — a physical 3D piece on the board, not a flat sticker.
             let c = this.markers[key];
             const ciriCell = mk.ciriSpec ? specDecal(mk.loc, 'ciri') : null;
             if (!c && mk.ciriSpec && ciriCell) {
@@ -791,8 +817,12 @@ export class Board {
                 // centred on the medallion. (The ability sign below stays a flat decal.)
                 const diameter = 0.48, height = 0.09;
                 c = BABYLON.MeshBuilder.CreateCylinder('mk' + key, { diameter, height, tessellation: 32 }, this.scene);
+                // Quest and hunt chips are the printed cardboard pieces (only their owner sees them),
+                // so their edge is the same dark leather board colour instead of the school colour a
+                // square sticker used to sit on. Vulnerability chips keep their printed dark red.
+                const edge = mk.quest || mk.hunt ? CHIP_EDGE : mk.color;
                 const m = new BABYLON.StandardMaterial('mkm' + key, this.scene);
-                m.diffuseColor = BABYLON.Color3.FromHexString(mk.color); m.emissiveColor = BABYLON.Color3.FromHexString(mk.color).scale(0.25);
+                m.diffuseColor = BABYLON.Color3.FromHexString(edge); m.emissiveColor = BABYLON.Color3.FromHexString(edge).scale(0.25);
                 c.material = m; c.isPickable = false;
                 const token = markerArtwork(mk);
                 if (token) this.tokenFace(c, token, diameter, height);
@@ -815,29 +845,21 @@ export class Board {
             if (!c) {
                 // Marker frames stay smaller than the city discs they sit next to. A vulnerability
                 // token is the exception: it covers the printed terrain disc of its location and is
-                // the same size (its face is 0.45 units — the disc on the 16-unit map).
-                const diameter = mk.ruin ? 0.32 : mk.tavern || mk.quest ? 0.30 : mk.vuln ? 0.48 : 0.38;
-                const height = mk.ruin ? 0.09 : mk.quest ? 0.13 : mk.vuln ? 0.08 : 0.09;
+                // the same size (its face is 0.45 units — the disc on the 16-unit map). A quest token
+                // is the same printed chip: one thick cardboard disc with the artwork on its face,
+                // not a square sticker on a cylinder of another colour (the user's complaint).
+                const diameter = mk.ruin ? 0.32 : mk.tavern ? 0.30 : mk.vuln || mk.quest ? 0.48 : 0.38;
+                const height = mk.ruin ? 0.09 : mk.vuln || mk.quest ? 0.08 : 0.09;
                 c = BABYLON.MeshBuilder.CreateCylinder('mk' + key, { diameter, height, tessellation: 32 }, this.scene);
+                // Quest and hunt chips are the printed cardboard pieces (only their owner sees them),
+                // so their edge is the same dark leather board colour instead of the school colour a
+                // square sticker used to sit on. Vulnerability chips keep their printed dark red.
+                const edge = mk.quest || mk.hunt ? CHIP_EDGE : mk.color;
                 const m = new BABYLON.StandardMaterial('mkm' + key, this.scene);
-                m.diffuseColor = BABYLON.Color3.FromHexString(mk.color); m.emissiveColor = BABYLON.Color3.FromHexString(mk.color).scale(0.25);
+                m.diffuseColor = BABYLON.Color3.FromHexString(edge); m.emissiveColor = BABYLON.Color3.FromHexString(edge).scale(0.25);
                 c.material = m; c.isPickable = false;
                 const token = markerArtwork(mk);
                 if (token) this.tokenFace(c, token, diameter, height);
-                if (mk.quest || (!mk.ruin && !mk.tavern && !mk.vuln && !mk.mageHome)) {
-                    const baseH = height * 0.38;
-                    const base = BABYLON.MeshBuilder.CreateCylinder('mkbase' + key, { diameter: diameter * 1.07, height: baseH, tessellation: 32 }, this.scene);
-                    base.parent = c; base.position.y = -height / 2 + baseH / 2; base.isPickable = false;
-                    const bm = new BABYLON.StandardMaterial('mkmb' + key, this.scene);
-                    bm.diffuseColor = BABYLON.Color3.FromHexString(mk.color).scale(0.45);
-                    bm.specularColor = BABYLON.Color3.Black(); base.material = bm;
-                    const cap = BABYLON.MeshBuilder.CreateCylinder('mkcap' + key, { diameter: diameter * 0.95, height: 0.03, tessellation: 32 }, this.scene);
-                    cap.parent = c; cap.position.y = height / 2 - 0.015; cap.isPickable = false;
-                    const cm = new BABYLON.StandardMaterial('mkmt' + key, this.scene);
-                    cm.diffuseColor = BABYLON.Color3.FromHexString(mk.color).scale(1.15);
-                    cm.emissiveColor = BABYLON.Color3.FromHexString(mk.color).scale(0.18);
-                    cm.specularColor = BABYLON.Color3.Black(); cap.material = cm;
-                }
                 this.addShadowCaster(c);
                 this.markers[key] = c;
             }
@@ -847,7 +869,11 @@ export class Board {
             const stackKey = `${mk.loc}:badge`;
             const stack = onBadge ? (stacks.get(stackKey) || 0) : 0;
             if (onBadge) stacks.set(stackKey, stack + (mk.vuln ? 0.08 : 0.09));
-            const dy = mk.ciriSpec ? 0.02 : mk.mageHome ? 0.045 : mk.ruin ? 0.045 : mk.vuln ? 0.04 + stack : onBadge ? 0.03 + stack : 0.03 + (mk.quest ? (mk.i || 0) * 0.15 : 0);
+            // Quest chips stack on their city pin the way vulnerability chips stack on the terrain
+            // badge: one on top of the other, a token thick — not floating apart in the air.
+            const qStack = mk.quest ? (questStacks.get(mk.loc) || 0) : 0;
+            if (mk.quest) questStacks.set(mk.loc, qStack + 1);
+            const dy = mk.ciriSpec ? 0.02 : mk.mageHome ? 0.045 : mk.ruin ? 0.045 : mk.vuln ? 0.04 + stack : onBadge ? 0.03 + stack : 0.03 + qStack * 0.082;
             c.metadata = { dy };
             let pos;
             if (mk.mageHome && SCHOOL_CREST[mk.loc]) pos = imageWorld(SCHOOL_CREST[mk.loc]);
@@ -863,7 +889,7 @@ export class Board {
                 // shield offset, clear of the city itself.
                 const [x, y] = pxImage(PINS[mk.loc]), [dx, dyPx] = markerOffset(mk.loc, true);
                 pos = imageWorld([x + dx, y + dyPx]);
-            } else pos = pinWorld(mk.loc).add(mk.quest ? new BABYLON.Vector3(-0.42 + (mk.i || 0) * 0.14, 0, -0.05) : BABYLON.Vector3.Zero());
+            } else pos = pinWorld(mk.loc).add(mk.quest ? new BABYLON.Vector3(-0.42, 0, -0.05) : BABYLON.Vector3.Zero());
             const target = this.ground(pos.add(new BABYLON.Vector3(0, dy, 0)));
             if (!c.position.equalsWithEpsilon(target)) this.invalidateShadows();
             c.position = target;

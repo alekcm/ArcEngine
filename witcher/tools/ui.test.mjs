@@ -35,7 +35,7 @@ test('ui: экран результатов боя всплывает тольк
     assert.match(app, /e\.k === 'fightEnd' && \(e\.seat === S\.you \|\| e\.vs === S\.you\)/);
 });
 
-test('ui: личные жетоны целей — только свои (поле и панели); жетон задания объёмный; предыдущая карта цепочки слева', () => {
+test('ui: личные жетоны целей — только свои (поле и панели); жетон задания — объёмный жетон, как у уязвимости; предыдущая карта цепочки слева', () => {
     const app = read('app.js');
     assert.match(app, /const mp = v\.players\[S\.you\];/);
     assert.match(app, /mp\.hunts\.forEach/);
@@ -51,8 +51,11 @@ test('ui: личные жетоны целей — только свои (пол
     const css = read('style.css');
     assert.match(css, /\.evprev \{[^}]*opacity: \.55/);
     const board = read('board.js');
-    assert.match(board, /mk\.quest \? 0\.13/);
-    assert.match(board, /mkbase/);
+    // The quest token is the same printed chip as a vulnerability token — one thick disc with the
+    // round artwork on its face; the square sticker on a separate coloured base/cap is gone.
+    assert.match(board, /mk\.vuln \|\| mk\.quest \? 0\.48/, 'жетон задания того же диаметра, что и жетон уязвимости');
+    assert.match(board, /mk\.vuln \|\| mk\.quest \? 0\.08/, 'жетон задания той же толщины, что и жетон уязвимости');
+    assert.doesNotMatch(board, /mkbase|mkcap/, 'подложки mkbase/mkcap из-под квадратного спрайта убраны');
     assert.doesNotMatch(board, /tessellation: mk\.quest \? 4/);
 });
 

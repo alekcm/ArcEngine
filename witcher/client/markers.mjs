@@ -15,6 +15,8 @@ export function specialLocationMarkers(view) {
 }
 
 export function markerArtwork(marker) {
-    // The tracking token is always the gold coin (Coin3_d), whatever monster is hunted.
-    return marker.ruin ? 'ruin-city' : marker.tavern ? 'ruin-tavern' : marker.vuln ? 'vuln-' + marker.terrain : marker.quest ? 'quest' : marker.hunt ? 'hunt' : marker.school;
+    // A hunt token shows the hunted monster's face with the gold coin as a small corner badge
+    // (tokens/hunt-MON-*.png); a track token whose monster is not known keeps the plain coin.
+    if (marker.hunt) return marker.mon ? `hunt-${marker.mon}` : 'hunt';
+    return marker.ruin ? 'ruin-city' : marker.tavern ? 'ruin-tavern' : marker.vuln ? 'vuln-' + marker.terrain : marker.quest ? 'quest' : marker.school;
 }

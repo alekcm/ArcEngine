@@ -23,16 +23,59 @@ for kind,name in {'alzur':'Альзур','ardea':'Ардея','gehira':'Гехи
 for kind,name in {'forest':'Loc-Forest','mountain':'Loc-Mountain','water':'Loc-Water','vuln-forest':'Weakness_Forest','vuln-mountain':'Weakness_Mountain','vuln-water':'Weakness_Water'}.items():convert(next((root/'Жетоны').glob('*'+name+'.jpg')),tokens/(kind+'.jpg'),512)
 for kind,name in {'dagon':'Жетон Дагона','quest':'Квест иконка','ruin-city':'Жетон разрушенного города','ruin-tavern':'Жетон разрушенной таверны'}.items():convert(root/'Прочее'/(name+'.jpg'),tokens/(kind+'.jpg'),512)
 
-# Round cardboard tokens use transparency outside their printed circular face.
+# Round cardboard tokens use transparency outside their printed circular face. The quest
+# token gets the same circular alpha as the others: it is a round chip on the board too, and
+# a square sprite on a cylinder showed its black corners around the printed circle.
 for f in tokens.glob('*.jpg'):
  im = Image.open(f).convert('RGBA')
  w, h = im.size
- if f.stem != 'quest':
-  mask = Image.new('L', (w * 4, h * 4))
-  ImageDraw.Draw(mask).ellipse((1, 1, w * 4 - 2, h * 4 - 2), fill=255)
-  im.putalpha(mask.resize((w, h), Image.Resampling.LANCZOS))
+ mask = Image.new('L', (w * 4, h * 4))
+ ImageDraw.Draw(mask).ellipse((1, 1, w * 4 - 2, h * 4 - 2), fill=255)
+ im.putalpha(mask.resize((w, h), Image.Resampling.LANCZOS))
  im.save(f.with_suffix('.png'), optimize=True)
  f.unlink()
+
+# Hunt tokens: the hunted monster's FACE on a round chip, with the gold coin as a small badge in
+# a corner (the plain coin token neither named the monster nor read as a token). The face is cut
+# from the printed small-card illustration (client/art/<ID>.webp, cut by tools/art.mjs); the coin
+# badge is the gold coin face of the plain tracking token (tokens/hunt.png, no Witcher/ source).
+hunt_coin = tokens / 'hunt.png'
+if hunt_coin.exists():
+    coin = Image.open(hunt_coin).convert('RGBA')
+    bbox = coin.getbbox()
+    if bbox:
+        coin = coin.crop(bbox)
+    art_dir = Path('witcher/client/art')
+    S = 256
+    made = 0
+    for key in [k for k in models if k.startswith('MON-')]:
+        art = Image.open(art_dir / (key + '.webp')).convert('RGB')
+        w, h = art.size
+        # The head of the creature sits in the upper half of the printed illustration.
+        side = int(min(w, h) * 0.68)
+        left = int(w * 0.5 - side * 0.5)
+        top = int(h * 0.14)
+        face = art.crop((left, top, left + side, top + side)).resize((S, S), Image.Resampling.LANCZOS)
+        alpha = Image.new('L', (S * 4, S * 4), 0)
+        ImageDraw.Draw(alpha).ellipse((2, 2, S * 4 - 3, S * 4 - 3), fill=255)
+        alpha = alpha.resize((S, S), Image.Resampling.LANCZOS)
+        token = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+        token.paste(face, (0, 0), alpha)
+        draw = ImageDraw.Draw(token)
+        draw.ellipse((1, 1, S - 2, S - 2), outline=(58, 44, 28, 235), width=max(2, S // 48))
+        draw.ellipse((S // 24, S // 24, S - S // 24, S - S // 24), outline=(196, 158, 92, 120), width=max(1, S // 90))
+        # The coin badge: a dark felt ring under a small gold coin, clear of the face.
+        cs = int(S * 0.34)
+        pad = max(2, int(cs * 0.10))
+        back = Image.new('RGBA', (cs + pad * 2, cs + pad * 2), (0, 0, 0, 0))
+        ImageDraw.Draw(back).ellipse((0, 0, back.size[0] - 1, back.size[1] - 1), fill=(30, 24, 16, 225), outline=(214, 176, 106, 220), width=max(1, cs // 22))
+        back.alpha_composite(coin.resize((cs, cs), Image.Resampling.LANCZOS), (pad, pad))
+        token.alpha_composite(back, (S - back.size[0] - S // 40, S - back.size[1] - S // 40))
+        token.save(tokens / ('hunt-' + key + '.png'), optimize=True)
+        made += 1
+    print('hunt tokens', made)
+else:
+    print('hunt tokens skipped: no', hunt_coin)
 
 # The first five event cards depict the discoverable Skellige islands.
 islands=Path('witcher/client/assets/islands'); islands.mkdir(exist_ok=True)

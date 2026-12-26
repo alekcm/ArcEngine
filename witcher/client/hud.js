@@ -54,12 +54,17 @@ function renderPlayers(v) {
         // destruction (ruin) tokens. Mutagens, gifts, the Dagon track token and secrets stay
         // in the card tooltip.
         const totalCards = (p.cardIds || []).length || (p.deckCount + p.handCount + (p.discard || []).length);
+        // The character's current location, clickable: the top left of the table answers "where am
+        // I?" without hunting for the miniature on the map. Mages have no location until setup.
+        const here = p.loc != null ? LOC[p.loc] : null;
+        const locRow = here ? `<div class="loc" data-tip="${esc(`${here.name}${here.terrain ? ' · ' + TERRAIN_NAME[here.terrain] : ''}\nКлик — показать локацию на карте`)}"><span class="ic">${icon('explore')}</span><button type="button" class="pl-loc" data-focus-city="${p.loc}">${esc(here.name)}</button><small class="c-${here.terrain || 'joker'}">${esc(TERRAIN_NAME[here.terrain] || '')}</small></div>` : '';
         const tracks = ['forest', 'mountain', 'water'].map(t => {
             const vulns = (p.vulns || []).filter(x => x.terrain === t);
             return `<span class="trk c-${t}" data-tip="${esc(`${TERRAIN_NAME[t]}: ${p.trackTokens[t] ? 'жетон следа есть' : 'жетона следа нет'}\nЖетонов уязвимости: ${vulns.length}${vulns.length ? ` (${vulns.map(x => VROMAN[x.n - 1]).join(', ')})` : ''}`)}"><img class="terrain-token ${p.trackTokens[t] ? 'on' : ''}" src="assets/tokens/${t}.png" alt=""><span class="vuln-n${vulns.length ? ' has' : ''}">${vulns.length}</span></span>`;
         }).join('');
         return `<div class="pl panel ${p.seat === act ? 'active' : ''} ${p.seat === S.you ? 'me' : ''}" style="--sc:${sc.color}" data-seat="${p.seat}" data-tip="Нажмите, чтобы посмотреть информацию о персонаже">
             <div class="hd">${p.bot ? icon('bot') : ''}<span class="nm">${esc(p.name)}</span><small style="color:var(--dim)">${esc(sc.name)}</small><button type="button" class="pl-info" data-player-info="${p.seat}" aria-label="Информация о персонаже ${esc(p.name)}" data-tip="Способность и уровни специализации">?</button></div>
+            ${locRow}
             <div class="stats">
                 <span class="c-gold" data-tip="Золото">${icon('coin')}${p.gold}</span>
                 <span data-tip="Карты в руке">${icon('hand')}${p.handCount}</span>
@@ -79,6 +84,8 @@ function renderPlayers(v) {
     box.scrollTop = st;
     for (const el of box.querySelectorAll('.pl')) el.onclick = () => openPlayer(Number(el.dataset.seat));
     for (const b of box.querySelectorAll('[data-player-info]')) b.onclick = (e) => { e.stopPropagation(); openPlayer(Number(b.dataset.playerInfo)); };
+    // The location is a button of its own: the click must not also open the character card.
+    for (const b of box.querySelectorAll('[data-focus-city]')) b.onclick = (e) => { e.stopPropagation(); S.board?.focusCity(Number(b.dataset.focusCity), 7.5); };
 }
 
 function renderTop(v) {

@@ -1,6 +1,13 @@
 // OBJ -> compact mesh for the client: positions + indices, normalised to height 1 with the
 // base at y = 0, decimated by vertex clustering to roughly `targetTris` triangles. The source
 // OBJ files are never modified (Witcher/Модели.md); MTL files do not exist, colour comes from the game.
+//
+// A supplied paint photo (client/assets/models/<id>.jpg, from Witcher/Материалы) is only used when
+// its UVs belong to the mesh. The creature OBJs carry their own atlases, while the witcher and mage
+// miniatures do not: painting those from the «Материалы» photos covered them with random fragments
+// of the scan (a grey patchwork in every school colour). Their miniatures keep the plain mesh and
+// the game's own character colour (SCHOOLS[...].color / the mage's colour).
+export const usesPaintTexture = key => !String(key).startsWith('w-');
 export function objToMesh(text, { targetTris = 7000 } = {}) {
     const vs = [];
     const tris = [];

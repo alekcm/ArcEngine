@@ -25,7 +25,7 @@ import { SCHOOLS, SCHOOL_ORDER, BOT_NAMES, normalizeRules, normalizeExp, normali
 import { MONSTERS, LEGENDS } from './shared/data/gen-data.mjs';
 import { createTutorialGame, tutorialAfterCommand, tutorialScene } from './shared/tutorial.mjs';
 import { TUTORIAL_MONSTERS, TUTORIAL_VAMPIRE } from './shared/data/tutorial-data.mjs';
-import { objToMesh, objToTexturedMesh } from './tools/obj.mjs';
+import { objToMesh, objToTexturedMesh, usesPaintTexture } from './tools/obj.mjs';
 import { writeScenarios, SCENARIO_NAMES } from './tools/scenarios.mjs';
 
 const HERE = path.dirname(url.fileURLToPath(import.meta.url));
@@ -83,9 +83,11 @@ function modelJson(key, tris = MODEL_TRIS) {
     const source = fs.readFileSync(file, 'utf8');
     // Keep supplied paint textures for models that fit the existing triangle budget. Fall back
     // to the clustered, game-tinted mesh for unusually dense OBJ files instead of uploading an
-    // unbounded textured mesh.
+    // unbounded textured mesh. Player and mage miniatures never take the «Материалы» photo: those
+    // are not UV textures for their OBJs (see tools/obj.mjs usesPaintTexture), so they are tinted
+    // with the character's own colour instead.
     const texture = path.join(HERE, 'client', 'assets', 'models', key + '.jpg');
-    const textured = fs.existsSync(texture) ? objToTexturedMesh(source) : null;
+    const textured = usesPaintTexture(key) && fs.existsSync(texture) ? objToTexturedMesh(source) : null;
     const mesh = textured && textured.i.length / 3 <= Math.max(tris, TEXTURED_MODEL_TRIS) ? textured : objToMesh(source, { targetTris: tris });
     if (mesh === textured) mesh.texture = '/client/assets/models/' + key + '.jpg';
     const json = JSON.stringify(mesh);

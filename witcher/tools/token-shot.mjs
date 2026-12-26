@@ -4,7 +4,9 @@
 // visually instead of guessed. Usage:
 //   node witcher/tools/token-shot.mjs [preset ...]     (default: all presets below)
 // Presets: haern (Alzur home + hunt token at loc 10), kaerMorhen (Ciri at loc 3),
-//          stigga (Philippa home + hunt token at loc 17). Output: /tmp/token-shots/<preset>.png
+//          stigga (Philippa home + hunt token at loc 17), vizima (quest chips, vulnerability chip
+//          and a hunt token side by side), islands (the Skellige event chips).
+//          Output: /tmp/token-shots/<preset>.png
 // Needs a Chromium: PLAYWRIGHT_CORE_PATH / SPARTICUZ_PATH env or a deps dir with
 // playwright-core + @sparticuz/chromium (default /tmp/visual/node_modules), game server on
 // GAME_URL (default http://127.0.0.1:8095), and LD_LIBRARY_PATH libs dir (default /tmp/libs)
@@ -52,6 +54,19 @@ const PRESETS = {
             { key: 'h0-17', loc: 17, color: '#7a8a9a', school: 'cat', hunt: true, mon: 'MON-03', i: 0 },
         ],
     },
+    // A stack of quest chips next to a vulnerability chip and a hunt token: one city, one frame.
+    vizima: {
+        loc: 7, radius: 3.4,
+        markers: [
+            { key: 'q0-7', loc: 7, color: '#4a6b3a', school: 'wolf', quest: true, i: 0 },
+            { key: 'q1-7', loc: 7, color: '#4a6b3a', school: 'wolf', quest: true, i: 1 },
+            { key: 'v-forest-7', loc: 7, color: '#8a2a22', terrain: 'forest', vuln: true },
+            { key: 'h0-7', loc: 7, color: '#7a8a9a', school: 'wolf', hunt: true, mon: 'MON-07', i: 0 },
+        ],
+    },
+    // The Skellige event islands are big printed chips, not flat squares on the table. A fresh
+    // game has no islands discovered yet, so the preset places them the way the server view does.
+    islands: { loc: 32, radius: 4.4, markers: [], islands: [31, 32, 33, 34, 35] },
 };
 
 const exe = await sparticuz.executablePath();
@@ -89,6 +104,13 @@ for (const name of wanted) {
     await page.waitForFunction(texturesReady, null, { timeout: 180000, polling: 500 });
     await page.evaluate(([l, r]) => window.__visualBoard.focus(l, r), [preset.loc, preset.radius]);
     await page.waitForFunction(() => window.__visualBoard.focusObs === null, null, { timeout: 20000 }).catch(() => {});
+    if (preset.islands) {
+        await page.evaluate(async (islands) => {
+            const b = window.__visualBoard;
+            await b.syncSkellige({ islands, ships: [], track: 0 });
+        }, preset.islands);
+        await page.waitForTimeout(1500);
+    }
     // The live app re-syncs markers from server state and may dispose the injected ones;
     // re-inject right before the shot (existing meshes make this a cheap no-op).
     await page.evaluate((markers) => window.__visualBoard.syncMarkers(markers), preset.markers);

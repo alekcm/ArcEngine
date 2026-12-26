@@ -118,10 +118,26 @@ test('mage ability tile: its frame sits centred on the printed symbol, inside th
     }
 });
 
-test('hunt token is always the gold coin (Coin3_d), whatever monster is hunted', () => {
-    assert.equal(markerArtwork({ hunt: true, mon: 'MON-07' }), 'hunt');
+test('the quest token is a round printed chip, not a square sprite', () => {
+    // It sits on the board as a thick disc like a vulnerability token; the artwork must be round,
+    // otherwise its square corners hang over the printed cardboard rim.
+    const img = pngAlphas(new URL('../client/assets/tokens/quest.png', import.meta.url));
+    for (const [x, y] of [[2, 2], [img.w - 3, 2], [2, img.h - 3], [img.w - 3, img.h - 3]])
+        assert.ok(img.alpha(x, y) < 8, `quest corner (${x},${y}) transparent`);
+    assert.ok(img.alpha(img.w >> 1, img.h >> 1) > 250, 'quest centre opaque');
+    assert.ok(img.alpha(img.w >> 1, 2) > 250, 'the face reaches the rim: no gap between the picture and the edge');
+});
+
+test('a hunt token shows the hunted monster and the gold coin stays a corner badge', () => {
+    // The monster is named by the token itself; the coin is the small badge printed in its corner.
+    for (let i = 1; i <= 30; i++) {
+        const id = 'MON-' + String(i).padStart(2, '0');
+        assert.equal(markerArtwork({ hunt: true, mon: id }), `hunt-${id}`, `${id} token art`);
+        assert.ok(existsSync(new URL(`../client/assets/tokens/hunt-${id}.png`, import.meta.url)), `${id} hunt token exists`);
+    }
+    // A track token kept after its monster left the board has no face to show: the plain coin.
     assert.equal(markerArtwork({ hunt: true }), 'hunt');
-    assert.ok(existsSync(new URL('../client/assets/tokens/hunt.png', import.meta.url)), 'gold hunt coin exists');
+    assert.ok(existsSync(new URL('../client/assets/tokens/hunt.png', import.meta.url)), 'plain gold coin exists');
 });
 
 // Minimal PNG alpha reader (8-bit RGBA, non-interlaced) for the roundness checks below.
@@ -155,7 +171,7 @@ function pngAlphas(path) {
             out[y * stride + x] = v & 255;
         }
     }
-    return { w, h, alpha: (x, y) => out[(y * w + x) * 4 + 3] };
+    return { w, h, alpha: (x, y) => out[(y * w + x) * 4 + 3], pixel: (x, y) => [...out.subarray((y * w + x) * 4, (y * w + x) * 4 + 4)] };
 }
 
 test('hunt tokens are fully round: transparent corners, opaque centre (monster and coin)', () => {
@@ -165,6 +181,10 @@ test('hunt tokens are fully round: transparent corners, opaque centre (monster a
         for (const [x, y] of [[2, 2], [img.w - 3, 2], [2, img.h - 3], [img.w - 3, img.h - 3]])
             assert.ok(img.alpha(x, y) < 8, `${id} corner (${x},${y}) transparent — token is round, not square`);
         assert.ok(img.alpha(img.w >> 1, img.h >> 1) > 250, `${id} centre opaque`);
+        // The coin badge: gold in the lower right corner, small (the monster face keeps the middle).
+        const [r, g, b, a] = img.pixel(Math.round(img.w * 0.79), Math.round(img.h * 0.79));
+        assert.ok(a > 250, `${id} coin badge opaque`);
+        assert.ok(r > 150 && g > 110 && b < 130 && r > b + 60, `${id} coin badge is gold: ${r},${g},${b}`);
     }
 });
 
