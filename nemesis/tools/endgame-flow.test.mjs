@@ -23,6 +23,13 @@ test('table final check waits for the player and reveals selected contamination 
     const s = finale(), p = s.players[0];
     assert.equal(s.prompt.kind, 'finalNotice');
     assert.match(s.prompt.text, /Личинка: есть/);
+    // the client stages the verdict panel from structured data, not from parsing that sentence
+    const noticeView = viewFor(s, 1).prompt;
+    assert.equal(noticeView.parasite.label, 'Личинка');
+    assert.equal(noticeView.parasite.value, 'есть');
+    assert.equal(noticeView.parasite.tone, 'danger');
+    assert.equal(viewFor(s, 0).prompt.parasite.value, 'есть', 'the checked player sees the same verdict');
+    assert.equal(viewFor(s, 0).prompt.mine, true);
     assert.equal(p.status, 'active', 'no death is announced before the player draws');
     assert.equal(s.log.some(l => /погибает|ЗАРАЖЁН/.test(l.text)), false);
 

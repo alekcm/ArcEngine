@@ -1139,6 +1139,64 @@ function ackHeld(pr) {
         pr.flipped && app.ackHold.until > Date.now());
 }
 
+/** The final-check parasite verdict for the prompt: structured data from the server
+ *  (view.mjs), with a fallback that lifts label/value out of the prompt sentence for
+ *  a view built before that field existed. */
+function finalParasite(pr) {
+    if (pr.parasite && pr.parasite.label) return pr.parasite;
+    const line = (pr.text || '').split('\n').find(s => s.includes(':')) || '';
+    const colon = line.indexOf(':');
+    const labelRaw = (colon >= 0 ? line.slice(0, colon) : line).trim();
+    const valueRaw = (colon >= 0 ? line.slice(colon + 1) : '').trim();
+    const [value, extra] = valueRaw.split(' · ').map(s => s.trim());
+    const bad = /^есть/i.test(value || '') || /^5\s/.test(value || '');
+    return {
+        label: labelRaw || 'Проверка', value: value || '—',
+        tone: bad ? 'danger' : (/нет/i.test(value || '') ? 'clean' : 'warn'),
+        icon: '☣', extra: extra || '', meter: null,
+    };
+}
+
+/** Colour of a player's character (the avatar dot on the final-check stage). */
+function finalPlayerColor(pl) {
+    return (pl.charId && CHARACTERS[pl.charId] && CHARACTERS[pl.charId].color) || '#8a99ab';
+}
+
+/** "Who is being checked right now": avatar, player name, character name, whose turn badge. */
+function finalPlayerHtml(pr, v, who) {
+    const pl = v.players[pr.player] || {};
+    const initials = (who || '?').trim().slice(0, 2).toUpperCase();
+    return '<div class="final-player">' +
+        '<span class="final-avatar" style="background:' + esc(finalPlayerColor(pl)) + '">' + esc(initials) + '</span>' +
+        '<div class="final-player-id"><b>' + esc(who) + (pr.mine ? ' <span class="final-you">(вы)</span>' : '') + '</b>' +
+        (pl.charName ? '<small>' + esc(pl.charName) + '</small>' : '') + '</div>' +
+        '<span class="final-turnbadge">' + (pr.mine ? 'Ваша проверка' : 'Проверяет сейчас') + '</span></div>';
+}
+
+/** The parasite verdict as one big panel: icon, label, value, track meter when there is one. */
+function finalVerdictHtml(pr) {
+    const par = finalParasite(pr);
+    const meter = par.meter && par.meter.total
+        ? '<div class="final-meter">' + Array.from({ length: par.meter.total }, (_, i) =>
+            '<i class="' + (i < par.meter.filled ? 'on' : '') + '"></i>').join('') + '</div>'
+        : '';
+    return '<div class="final-verdict ' + esc(par.tone || 'warn') + '">' +
+        '<div class="final-verdict-ico">' + esc(par.icon || '☣') + '</div>' +
+        '<div class="final-verdict-main"><span class="final-verdict-label">' + esc(par.label) + '</span>' +
+        '<b class="final-verdict-value">' + esc(par.value) + '</b>' +
+        (par.extra ? '<small>' + esc(par.extra) + '</small>' : '') + '</div>' + meter + '</div>';
+}
+
+/** Everyone still in the finale, in seat order, with the player being checked lit up. */
+function finalQueueHtml(pr, v) {
+    const alive = (v.players || []).filter(x => x.status !== 'dead');
+    if (alive.length < 2) return '';
+    return '<div class="final-queue"><span class="final-queue-label">Финал по очереди</span>' +
+        alive.map(x => '<span class="final-qchip' + (x.id === pr.player ? ' cur' : '') + '">' +
+            '<i style="background:' + esc(finalPlayerColor(x)) + '"></i>' + esc(x.name || ('#' + x.id)) + '</span>').join('') +
+        '</div>';
+}
+
 function renderPrompt() {
     const v = app.view; const pr = v.prompt; const el = $('prompt'); const tg = $('menuToggle');
     app.selectedCards.clear();
@@ -1148,7 +1206,7 @@ function renderPrompt() {
     if (pr && pr.kind !== 'dice' && tableFx && tableFx.holding) {
         el.classList.add('hidden'); tg.classList.add('hidden'); app.promptDeferred = true; return;
     }
-    if (!pr || pr.kind === 'dice') { if ($('scannedCardModal')) $('scannedCardModal').classList.add('hidden'); el.classList.add('hidden'); tg.classList.add('hidden'); el.classList.remove('bagmode', 'eventmode', 'finalmode'); closeItemPicker(); return; }   // dice prompts are shown by DiceUI
+    if (!pr || pr.kind === 'dice') { if ($('scannedCardModal')) $('scannedCardModal').classList.add('hidden'); el.classList.add('hidden'); tg.classList.add('hidden'); el.classList.remove('bagmode', 'eventmode', 'finalmode', 'final-notice', 'final-reveal', 'final-alarm'); closeItemPicker(); return; }   // dice prompts are shown by DiceUI
     // A state update can land in the middle of the half-second the card takes to turn. Rewriting
     // #prompt then rebuilt the card — the turn restarted, or finished in a flash. The card is left
     // alone (with the ready ticks it carries) until the turn is over.
@@ -1202,6 +1260,10 @@ function renderPrompt() {
     el.classList.toggle('bagmode', bagMode);
     el.classList.toggle('eventmode', eventMode);
     el.classList.toggle('finalmode', finalMode);
+    el.classList.toggle('final-notice', pr.kind === 'finalNotice');
+    el.classList.toggle('final-reveal', pr.kind === 'finalReveal');
+    // All four cards face up with contamination among them: the stage goes red before the resolve.
+    el.classList.toggle('final-alarm', pr.kind === 'finalReveal' && (pr.revealed || []).some(c => c.contam));
     tg.classList.toggle('hidden', bagMode || eventMode || finalMode || (!mine && !pr.waiting));
     tg.textContent = app.promptCollapsed ? '☰ ' + (pr.kind === 'turn' ? 'Действия' : 'Открыть окно') : '✕ Свернуть';
     tg.classList.toggle('attention', mine && app.promptCollapsed);
@@ -1260,8 +1322,10 @@ function renderPrompt() {
     } else if (scanModal) {
         scanModal.classList.add('hidden');
     }
-    let html = '<h4>' + esc(pr.title) + '</h4>';
-    if (pr.text) html += '<div class="ptext">' + esc(pr.text) + '</div>';
+    // The finale stages build their own header: the generic title + text block would print the
+    // parasite sentence twice (once here, once inside the stage).
+    let html = finalMode ? '' : '<h4>' + esc(pr.title) + '</h4>';
+    if (pr.text && !finalMode) html += '<div class="ptext">' + esc(pr.text) + '</div>';
     switch (pr.kind) {
         case 'turn': {
             html += '<div class="menu-cols"><div><h5>Действия</h5><div class="opts">' + pr.actions.map(a =>
@@ -1357,18 +1421,63 @@ function renderPrompt() {
             if (app.host && flipped) html += '<div class="prompt-buttons"><button class="btn small" data-opt="all" title="Если кто-то отошёл">Готово за всех</button></div>';
             break;
         }
-        case 'finalNotice':
-            html += '<div class="final-parasite">' + esc(pr.text || '') + '</div>' +
-                '<div class="final-watch">' + (pr.mine ? 'Ваша очередь. Остальные игроки ждут и наблюдают.' : esc(who) + ' проводит проверку — дождитесь результата.') + '</div>';
-            if (pr.mine) html += '<div class="prompt-buttons"><button class="btn primary big" data-opt="continue">Начать проверку</button></div>';
+        case 'finalNotice': {
+            html = '<div class="final-stage">' +
+                '<div class="final-watermark" aria-hidden="true">☣</div>' +
+                '<div class="final-eyebrow">☣ Финал игры</div>' +
+                '<h3 class="final-title">' + esc(pr.title) + '</h3>' +
+                finalPlayerHtml(pr, v, who) +
+                finalVerdictHtml(pr) +
+                finalQueueHtml(pr, v) +
+                '<p class="final-hint">' + (pr.mine
+                    ? 'Остальные игроки сейчас наблюдают за вашим столом. Когда будете готовы — начните проверку.'
+                    : esc(who) + ' проводит проверку — дождитесь результата.') + '</p>';
+            if (pr.mine) html += '<div class="prompt-buttons"><button class="btn primary big" data-opt="continue">▶ Начать проверку</button></div>';
+            else html += '<div class="final-waiting">⏳ Ждём начала проверки<span class="waiting-dots"></span></div>';
+            html += '</div>';
             break;
+        }
         case 'finalDraw': case 'finalReveal': {
             const cards = pr.revealed || [];
-            html += '<div class="final-watch">Карт открыто: ' + cards.length + ' из ' + (pr.count || cards.length) + ' · ' + (pr.kind === 'finalReveal' ? 'все карты уже открыты' : (pr.mine ? 'тяните следующую карту сами' : esc(who) + ' тянет карты')) + '</div>' +
-                '<div class="final-cards">' + cards.map(c => '<article class="final-card' + (c.contam ? ' contam' : '') + '"><b>' + esc(c.name || 'Карта') + '</b><p>' + esc(c.contam ? 'Карта заражения · статус пока не проверен' : (c.text || '')) + '</p></article>').join('') + '</div>';
-            if (pr.mine) html += pr.kind === 'finalReveal'
-                ? '<div class="prompt-buttons"><button class="btn primary big" data-opt="resolve">Проверить результат</button></div>'
-                : '<div class="prompt-buttons"><button class="btn primary big" data-opt="draw">Вытянуть следующую карту</button></div>';
+            const total = pr.count || cards.length;
+            const contamCount = cards.filter(c => c.contam).length;
+            const isReveal = pr.kind === 'finalReveal';
+            const par = finalParasite(pr);
+            const segments = Array.from({ length: total }, (_, i) =>
+                '<i class="seg ' + (i < cards.length ? (cards[i].contam ? 'bad' : 'ok') : 'todo') + '"></i>').join('');
+            const tiles = cards.map((c, i) =>
+                '<article class="final-card' + (c.contam ? ' contam' : '') + '">' +
+                '<span class="final-card-num">' + (i + 1) + '</span>' +
+                '<span class="final-card-ico">' + (c.contam ? '☣' : '🂠') + '</span>' +
+                '<b>' + esc(c.name || 'Карта') + '</b>' +
+                '<p>' + esc(c.contam ? 'Карта заражения · результат ещё не разрешён' : (c.text || '')) + '</p></article>');
+            for (let i = cards.length; i < total; i++) {
+                tiles.push('<article class="final-card facedown"><span class="final-card-num">' + (i + 1) +
+                    '</span><span class="final-card-q">?</span><small>ещё не открыта</small></article>');
+            }
+            html = '<div class="final-stage">' +
+                '<div class="final-watermark" aria-hidden="true">☣</div>' +
+                '<div class="final-eyebrow">☣ Финал игры</div>' +
+                '<h3 class="final-title">' + esc(pr.title) + '</h3>' +
+                finalPlayerHtml(pr, v, who) +
+                '<div class="final-progress"><div class="final-segments">' + segments + '</div>' +
+                '<span class="final-progress-text">Открыто <b>' + cards.length + ' из ' + total + '</b>' +
+                (contamCount ? ' · заражение среди открытых: <b class="final-contam-n">' + contamCount + ' ☣</b>' : '') + '</span></div>' +
+                '<div class="final-cards" style="grid-template-columns:repeat(' + Math.max(1, total) + ',1fr)">' + tiles.join('') + '</div>';
+            if (isReveal) {
+                html += contamCount
+                    ? '<div class="final-alarm-banner">☣ Среди открытых карт — заражение (' + contamCount + '). Результат будет разрешён сейчас.</div>'
+                    : '<div class="final-calm-banner">✔ Среди открытых карт заражения нет.</div>';
+            }
+            html += '<p class="final-hint">' + esc(par.label) + ': ' + esc(par.value) + ' · ' +
+                (isReveal
+                    ? 'Все карты открыты — проверьте результат.'
+                    : pr.mine ? 'Тяните карты по одной и показывайте столу.' : esc(who) + ' тянет карты по одной…') + '</p>';
+            if (pr.mine) html += '<div class="prompt-buttons"><button class="btn primary big" data-opt="' +
+                (isReveal ? 'resolve' : 'draw') + '">' +
+                (isReveal ? 'Проверить результат' : '🂠 Вытянуть следующую карту') + '</button></div>';
+            else html += '<div class="final-waiting">⏳ ' + esc(who) + (isReveal ? ' проверяет результат' : ' тянет карты') + '<span class="waiting-dots"></span></div>';
+            html += '</div>';
             break;
         }
         case 'bag':
@@ -1831,8 +1940,23 @@ function minimizeItemPicker() {
 // ---------------------------------------------------------------------------------------------
 function renderEnd() {
     const r = app.view.result;
-    $('endBody').innerHTML = '<p>' + (r.shipDestroyed ? 'Корабль уничтожен.' : 'Корабль прибыл: ' + esc(DESTINATION_NAMES[r.destination] || r.destination) + '.') + '</p>' +
-        r.results.map(x => '<div class="end-row"><span class="res ' + (x.win ? 'win' : 'lose') + '">' + (x.win ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ') + '</span><span><b>' + esc(app.view.players[x.player].name) + '</b> — ' + esc(x.objective) + '<br><small>' + esc(x.objectiveText) + ' · ' + esc(x.why) + '</small></span></div>').join('');
+    const winners = r.results.filter(x => x.win).length;
+    const rows = [...r.results].sort((a, b) => Number(b.win) - Number(a.win));
+    $('endBody').innerHTML =
+        '<div class="end-head' + (r.shipDestroyed ? ' wrecked' : '') + '">' +
+        '<span class="end-head-ico">' + (r.shipDestroyed ? '💥' : '🚀') + '</span>' +
+        '<div><b>' + (r.shipDestroyed ? 'Корабль уничтожен' : 'Корабль прибыл: ' + esc(DESTINATION_NAMES[r.destination] || r.destination)) + '</b>' +
+        '<small>' + (winners ? '🏆 Целей выполнено: ' + winners + ' из ' + r.results.length : 'Никто не достиг своей цели') + '</small></div></div>' +
+        rows.map(x => {
+            const pl = app.view.players[x.player] || {};
+            return '<div class="end-row ' + (x.win ? 'win' : 'lose') + '">' +
+                '<span class="final-avatar end-avatar" style="background:' + esc(finalPlayerColor(pl)) + '">' +
+                esc((pl.name || '?').trim().slice(0, 2).toUpperCase()) + '</span>' +
+                '<span class="end-main"><b>' + esc(pl.name || ('#' + x.player)) + (pl.charName ? ' <small>· ' + esc(pl.charName) + '</small>' : '') + '</b>' +
+                '<span class="end-obj">' + esc(x.objective) + '</span>' +
+                '<small>' + esc(x.objectiveText) + ' · ' + esc(x.why) + '</small></span>' +
+                '<span class="res ' + (x.win ? 'win' : 'lose') + '">' + (x.win ? '🏆 ПОБЕДА' : 'ПОРАЖЕНИЕ') + '</span></div>';
+        }).join('');
     // The game is over: the host starts a new one. It goes back to the lobby, where the map, the seed
     // and the draft can be changed — nothing is locked in after a finished game.
     $('restartBtn').textContent = app.host ? '🔄 Новая игра' : 'Закрыть';

@@ -133,3 +133,25 @@ test('HUD-05: the end-of-game button starts a new game and lets the host change 
     assert.match(app, /\$\('seedInput'\)\.disabled = !app\.host/, 'and the seed');
     assert.match(app, /const sendSettings = \(\) => net\.send\(\{ t: 'lobby', settings:/, 'settings are sent to the server');
 });
+
+test('HUD-07: the final check is a stage — dimmed board, shrink-to-fit panel, no doubled text', () => {
+    // The stretched-window bug this pins: the base #prompt pins bottom:10px; the centred
+    // .finalmode window set top:50% without bottom:auto, so the box ran from mid-screen to the
+    // lower edge and the two lines of text floated over a huge empty panel.
+    const finalRule = css.match(/#prompt\.finalmode\s*\{([^}]*)\}/);
+    assert.ok(finalRule, 'the final-mode window rule exists');
+    assert.match(finalRule[1], /bottom:\s*auto/, 'the centred window does not stretch to the bottom edge');
+    assert.match(finalRule[1], /translate\(-50%,\s*-50%\)/, 'and stays centred on its own height');
+    assert.match(css, /body:has\(#prompt\.finalmode:not\(\.hidden\)\)::after/, 'the board dims behind the finale');
+    // The prompt sentence was printed twice: once by the generic text block, once by the stage.
+    assert.match(app, /if \(pr\.text && !finalMode\)/, 'final prompts skip the generic text block');
+    assert.doesNotMatch(app, /final-parasite/, 'the old doubled parasite paragraph is gone');
+    // The stage: who is checked, the verdict panel, the queue, and the draw progress.
+    assert.match(app, /function finalVerdictHtml\(/, 'the verdict is rendered as its own panel');
+    assert.match(app, /function finalPlayerHtml\(/, 'the checked player gets a named header');
+    assert.match(app, /function finalQueueHtml\(/, 'the survivors queue is shown');
+    assert.match(app, /final-card facedown/, 'unopened draw cards keep a face-down slot');
+    assert.match(app, /final-segments/, 'the draw progress is a segmented bar');
+    assert.match(app, /data-opt="continue"/, 'the notice still starts with the continue answer');
+    assert.match(app, /isReveal \? 'resolve' : 'draw'/, 'draw/resolve answers are unchanged');
+});

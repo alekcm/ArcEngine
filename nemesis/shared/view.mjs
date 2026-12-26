@@ -117,6 +117,10 @@ function promptView(state, viewer) {
         return Object.assign({}, pr, {
             mine: pr.player === viewer,
             waiting: pr.player !== viewer,
+            // The parasite/analogue verdict the prompt announces in prose, as structured data the
+            // client can stage as a big verdict panel. Same facts the prompt text already shows
+            // every seat — nothing new is revealed, it is only lifted out of the sentence.
+            parasite: finalParasiteInfo(state, state.players.find(p => p.id === pr.player)),
             revealed: state.finalDraw ? state.finalDraw.revealed.map(id => ({ id, contam: id.startsWith('contam#'), ...describeCard(id, state.rules) })) : [],
         });
     }
@@ -135,6 +139,31 @@ function promptView(state, viewer) {
         title: (pr.kind === 'info' || pr.secret) ? 'Персонаж изучает скрытую информацию' : pr.title };
     if (!pr.secret && pr.kind !== 'info' && pr.kind !== 'cards') { out.options = pr.options; out.rooms = pr.rooms; }
     return out;
+}
+
+/** The final-check verdict for one player, per creature set — the structured form of the
+ *  `finalParasiteText` sentence in engine/endgame.mjs. `tone` drives the client's colour:
+ *  danger (the thing is present), warn (a track is climbing), clean (absent). */
+function finalParasiteInfo(state, p) {
+    if (!p) return null;
+    if (state.enemySet === 'chytrids') {
+        return { label: 'Спора хитрида', value: p.chySpore ? 'есть' : 'нет', tone: p.chySpore ? 'danger' : 'clean', icon: '🍄', extra: '', meter: null };
+    }
+    if (state.enemySet === 'carnomorphs') {
+        const markers = Math.min(4, p.mutationMarkers || 0);
+        return {
+            label: 'Мутация', value: p.mutationCard ? 'есть' : 'нет', tone: p.mutationCard ? 'danger' : 'clean', icon: '🧬',
+            extra: 'Фишки мутации: ' + markers + ' из 4', meter: { filled: markers, total: 4 },
+        };
+    }
+    if (state.enemySet === 'voidseeders') {
+        const madness = Math.min(5, p.madness || 0);
+        return {
+            label: 'Безумие', value: madness + ' из 5', tone: madness >= 5 ? 'danger' : madness > 0 ? 'warn' : 'clean', icon: '🌀',
+            extra: madness >= 5 ? 'Потолок безумия достигнут — проверка карт' : '', meter: { filled: madness, total: 5 },
+        };
+    }
+    return { label: 'Личинка', value: p.larva ? 'есть' : 'нет', tone: p.larva ? 'danger' : 'clean', icon: '🪱', extra: '', meter: null };
 }
 
 /** Human-readable card description for hand cards (used by the client, but kept here so bots/tests can share it). */
