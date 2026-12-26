@@ -3740,60 +3740,61 @@ export class Scene3D {
             }
             case 'shower': {
                 groupFix(() => {
-                    // Original base-game Shower: grey tiling, curtained stalls, floor drains and a bench of
-                    // clean towels. The printed art has no Computer, so no console or clickable spot here.
-                    const water = M('#9fd7ff', 0.7), tileGrey = M('#9aa9b8');
-                    const stall = (x, z, ry) => {
-                        bx(1.5, 2.1, 0.1, x, 1.05, z, M('#46505c'), ry);                 // back wall
-                        for (const sd of [-1, 1]) {
-                            bx(0.08, 2.0, 0.62, LX(x, z, ry, sd * 0.78, 0.3), 1.0, LZ(x, z, ry, sd * 0.78, 0.3), metal, ry);
-                            bx(0.72, 1.72, 0.03, LX(x, z, ry, sd * 0.39, 0.58), 1.16, LZ(x, z, ry, sd * 0.39, 0.58), M('#9fd7ff', 0.5, { alpha: 0.34 }), ry);
-                            bx(0.72, 0.06, 0.04, LX(x, z, ry, sd * 0.39, 0.6), 2.02, LZ(x, z, ry, sd * 0.39, 0.6), metal, ry);
-                        }
-                        for (const sd of [-1, 1]) {
-                            cy(0.08, 0.08, 0.5, LX(x, z, ry, 0, 0.34), 1.88 + sd * 0.12, LZ(x, z, ry, 0, 0.34), metal, 6);
-                        }
-                        cy(0.3, 0.3, 0.1, LX(x, z, ry, 0, 0.34), 1.62, LZ(x, z, ry, 0, 0.34), water, 10);
-                        bx(0.06, 0.5, 0.06, LX(x, z, ry, 0, 0.34), 2.15, LZ(x, z, ry, 0, 0.34), metal);
-                        // a drain in the stall and a second one just outside the curtain
-                        for (const v of [0.7, 1.25]) {
-                            cy(0.62, 0.62, 0.03, LX(x, z, ry, 0, v), 0.16, LZ(x, z, ry, 0, v), M('#39424e'), 10);
-                            for (let k = 0; k < 4; k++) bx(0.4, 0.02, 0.06, LX(x, z, ry, 0, v), 0.18, LZ(x, z, ry, 0, v), dark, k * Math.PI / 4);
-                        }
-                    };
+                    // Original base-game Shower, after the printed tile: an open grey-tiled room. The
+                    // centrepiece is the S-bench — two staggered rows of three round shower heads with
+                    // T-valves — with machine cabinets and boiler tanks along the walls, drains and
+                    // puddles on the deck. The printed tile has no Computer, so no console here.
+                    const water = M('#9fd7ff', 0.7), headMat = M('#c7d3de', 0.35), darkSteel = M('#39424e');
                     fix(() => {
-                        wall([Math.PI, -2.4, 2.4, 0.7], 3.2, (p, fr) => {
-                            for (const u of [-0.8, 0.8]) stall(...fr.at(u, 0), p.ry);
-                            bx(3.3, 0.12, 0.12, fr.at(0, 0.12)[0], 2.3, fr.at(0, 0.12)[1], metal, p.ry);
-                        });
-                        wall([1.5, -1.5, 2.8, -2.8], 1.6, (p) => {
-                            stall(p.x, p.z, p.ry);
-                        });
-                        wall([-0.9, 0.9, -2.6, 2.6], 1.4, (p, fr) => {
-                            bx(1.4, 1.7, 0.16, p.x, 1.55, p.z, M('#46505c'), p.ry);
-                            for (let k = 0; k < 3; k++) {
-                                bx(1.3, 0.06, 0.36, fr.at(0, 0.2)[0], 1.05 + k * 0.42, fr.at(0, 0.2)[1], tileGrey, p.ry);
-                                bx(0.36, 0.14, 0.26, fr.at(-0.36, 0.24)[0], 1.18 + k * 0.42, fr.at(-0.36, 0.24)[1], white, p.ry);
+                        wall([Math.PI, -2.4, 2.4, 0.7], 3.4, (p, fr) => {
+                            for (const u of [-1.25, 0, 1.25]) {
+                                const pt = fr.at(u, 0);
+                                cabinet({ x: pt[0], z: pt[1], ry: p.ry, a: p.a }, 1.05, 1.85, 0.5, M('#46505c'), M('#52607a'), water);
                             }
-                            bx(1.2, 0.05, 0.06, fr.at(0, 0.24)[0], 0.78, fr.at(0, 0.24)[1], water, p.ry);
                             for (const sd of [-1, 1]) {
-                                cy(0.22, 0.22, 0.34, fr.at(sd * 0.45, 0.26)[0], 1.5, fr.at(sd * 0.45, 0.26)[1], white, 8);
-                                bx(0.12, 0.06, 0.06, fr.at(sd * 0.45, 0.3)[0], 1.28, fr.at(sd * 0.45, 0.3)[1], water, p.ry);
+                                cy(0.16, 0.16, 1.9, fr.at(sd * 1.72, 0.3)[0], 0.95, fr.at(sd * 1.72, 0.3)[1], metal, 8);
+                                cy(0.2, 0.2, 0.12, fr.at(sd * 1.72, 0.3)[0], 1.95, fr.at(sd * 1.72, 0.3)[1], hazard, 8);
                             }
+                        });
+                        wall([1.5, -1.5, 2.8, -2.8], 1.7, (p, fr) => {
+                            for (const sd of [-1, 1]) {
+                                const pt = fr.at(sd * 0.45, 0.25);
+                                cy(0.52, 0.52, 1.7, pt[0], 0.85, pt[1], M('#46505c'), 10);
+                                ball(0.54, pt[0], 1.72, pt[1], metal, 1, 0.5, 1);
+                                cy(0.1, 0.1, 0.5, pt[0], 1.95, pt[1], hazard, 6);
+                            }
+                            bx(1.7, 0.12, 0.12, fr.at(0, 0.3)[0], 2.15, fr.at(0, 0.3)[1], metal, p.ry);
                         });
                     });
-                    // a bench with folded towels and a laundry basket on the open deck
-                    bx(1.5, 0.1, 0.6, 0.1, 0.5, -0.7, metal);
-                    for (const x of [-0.5, 0.7]) bx(0.1, 0.5, 0.5, x, 0.25, -0.7, dark);
-                    for (let k = 0; k < 3; k++) bx(0.42, 0.1, 0.34, -0.3 + k * 0.42, 0.6, -0.7, white);
-                    cy(0.66, 0.56, 0.5, 1.25, 0.25, 0.65, M('#4a5a6e'), 8);
-                    for (let k = 0; k < 4; k++) ball(0.34, 1.25 + (k - 1.5) * 0.12, 0.52, 0.65 + (k % 2) * 0.1, white, 1, 0.6, 1);
+                    // the S-bench: two staggered rows of round heads on shared spines, T-valves up
+                    const headRow = (cx, cz, ry) => {
+                        bx(2.9, 0.3, 0.95, cx, 0.55, cz, darkSteel, ry);
+                        bx(2.95, 0.08, 1.0, cx, 0.74, cz, metal, ry);
+                        for (const u of [-1.0, 0, 1.0]) {
+                            const hx = LX(cx, cz, ry, u, 0), hz = LZ(cx, cz, ry, u, 0);
+                            cy(0.66, 0.7, 0.07, hx, 0.82, hz, darkSteel, 14);
+                            cy(0.58, 0.58, 0.06, hx, 0.88, hz, headMat, 14);
+                            cy(0.16, 0.16, 0.1, hx, 0.94, hz, metal, 10);
+                            const vx = LX(cx, cz, ry, u, 0.42), vz = LZ(cx, cz, ry, u, 0.42);
+                            cy(0.045, 0.045, 0.34, vx, 1.02, vz, metal, 6);
+                            bx(0.26, 0.045, 0.045, vx, 1.19, vz, M('#c0392b'), ry);
+                            cy(0.5, 0.44, 0.08, hx, 0.2, hz, darkSteel, 10);
+                        }
+                    };
+                    headRow(-0.45, -0.62, 0.42);
+                    headRow(0.45, 0.62, 0.42);
+                    // a bench with folded towels and a laundry basket clear of the bench rows
+                    bx(1.4, 0.1, 0.55, -2.0, 0.5, 1.35, metal, 0.5);
+                    for (const s of [-1, 1]) bx(0.1, 0.5, 0.45, -2.0 + Math.cos(0.5) * s * 0.5, 0.25, 1.35 - Math.sin(0.5) * s * 0.5, darkSteel, 0.5);
+                    for (let k = 0; k < 3; k++) bx(0.4, 0.1, 0.32, -2.35 + k * 0.38, 0.6, 1.48 - k * 0.18, white, 0.5);
+                    cy(0.62, 0.52, 0.5, 2.05, 0.25, -1.3, M('#4a5a6e'), 8);
+                    for (let k = 0; k < 4; k++) ball(0.34, 2.05 + (k - 1.5) * 0.12, 0.52, -1.3 + (k % 2) * 0.1, white, 1, 0.6, 1);
                     // the wet floor: tile grout lines and pale puddles between the drains
                     for (let k = 0; k < 5; k++) {
                         bx(2.6, 0.015, 0.03, -0.1, 0.016, -1.2 + k * 0.55, M('#5d6b7a', 0.5));
                         bx(0.03, 0.015, 2.4, -1.4 + k * 0.62, 0.016, 0.1, M('#5d6b7a', 0.5));
                     }
-                    for (const [x, z, d] of [[-1.35, 0.9, 0.9], [0.6, 1.35, 0.7], [1.4, -1.1, 0.6]]) {
+                    for (const [x, z, d] of [[-1.5, -0.9, 0.9], [1.3, 0.9, 0.7], [0.2, -1.7, 0.6]]) {
                         cy(d, d, 0.02, x, 0.02, z, M('#9fd7ff', 0.25), 10);
                     }
                 });
@@ -3801,9 +3802,11 @@ export class Scene3D {
             }
             case 'cabins': {
                 groupFix(() => {
-                    // Original Crew Cabins: stacked bunks along one wall, a round viewport with a lit blue
-                    // pane on the other, and a small table with stools and sailors' cases in the middle.
+                    // Original Crew Cabins, after the printed tile: stacked bunks along one wall with a
+                    // stair down to the lounge; below, a round blue hydro fountain with three stools, a
+                    // curved bench and greenery in planters along the edges. No Computer here.
                     const blue = M('#4aa3df', 0.85), warm = M('#7fa7c4', 0.5), wood = M('#6b5338');
+                    const leafA = M('#3f7a35', 0.55), leafB = M('#5da244', 0.5), leafC = M('#6db34e', 0.5);
                     fix(() => {
                         wall([Math.PI, -2.5, 2.5, 0.8], 3.2, (p, fr) => {
                             bx(3.2, 2.5, 0.14, p.x, 1.25, p.z, M('#3a4450'), p.ry);
@@ -3819,39 +3822,65 @@ export class Scene3D {
                                 for (let s = 0; s < 5; s++) bx(0.05, 0.5, 0.05, fr.at(-1.35 + s * 0.68, 0.82)[0], y + 0.36, fr.at(-1.35 + s * 0.68, 0.82)[1], metal, p.ry);
                                 discZ(0.14, 0.04, fr.at(1.3, 0.5)[0], y + 0.3, fr.at(1.3, 0.5)[1], k ? warm : blue, p.ry, 8);
                             }
+                            // the stair down from the bunk walkway at the right-hand end
+                            for (let k = 0; k < 4; k++) {
+                                bx(0.85, 0.16, 0.44, fr.at(1.32, 1.02 + k * 0.44)[0], 1.22 - k * 0.34, fr.at(1.32, 1.02 + k * 0.44)[1], metal, p.ry);
+                                bx(0.85, 0.05, 0.1, fr.at(1.32, 1.2 + k * 0.44)[0], 1.3 - k * 0.34, fr.at(1.32, 1.2 + k * 0.44)[1], blue, p.ry);
+                            }
+                            bx(0.07, 0.07, 2.0, fr.at(1.72, 1.55)[0], 1.05, fr.at(1.72, 1.55)[1], metal, p.ry, 0.62);
+                            for (const sd of [-1, 1]) bx(0.06, 0.85, 0.06, fr.at(1.72, 1.05)[0], 1.35, fr.at(1.72, 1.05)[1], metal, p.ry);
+                            for (const sd of [-1, 1]) bx(0.06, 0.85, 0.06, fr.at(1.72, 2.1)[0], 0.45, fr.at(1.72, 2.1)[1], metal, p.ry);
                         });
                         wall([1.6, -1.6, 2.9, -2.9], 2.4, (p, fr) => {
-                            bx(2.4, 2.1, 0.14, p.x, 1.55, p.z, M('#3a4450'), p.ry);
-                            discZ(1.5, 0.12, fr.at(0, 0.16)[0], 1.65, fr.at(0, 0.16)[1], metal, p.ry, 16);
-                            discZ(1.28, 0.04, fr.at(0, 0.22)[0], 1.65, fr.at(0, 0.22)[1], blue, p.ry, 16);
-                            discZ(0.9, 0.02, fr.at(0, 0.25)[0], 1.65, fr.at(0, 0.25)[1], M('#9fd7ff', 0.5), p.ry, 16);
-                            for (let k = 0; k < 6; k++) {
-                                const a = k * Math.PI / 3;
-                                bx(0.09, 0.08, 0.5, fr.at(Math.sin(a) * 0.72, 0.26)[0], 1.65 + Math.cos(a) * 0.72, fr.at(Math.sin(a) * 0.72, 0.26)[1], metal, p.ry, a);
+                            // lounge-side planter wall: greenery in a long trough under small round gauges
+                            bx(2.4, 0.55, 0.42, fr.at(0, 0.26)[0], 0.28, fr.at(0, 0.26)[1], M('#3a4450'), p.ry);
+                            for (let k = 0; k < 5; k++) {
+                                const pt = fr.at(-0.95 + k * 0.48, 0.3);
+                                ball(0.66, pt[0], 0.74, pt[1], k % 2 ? leafA : leafB, 1, 0.75, 1);
+                                ball(0.4, pt[0] + 0.16, 0.98, pt[1], leafC, 1, 0.8, 1);
                             }
-                            bx(2.2, 0.08, 0.34, fr.at(0, 0.3)[0], 0.62, fr.at(0, 0.3)[1], wood, p.ry);
-                            for (const sd of [-1, 1]) bx(0.08, 0.6, 0.28, fr.at(sd * 0.95, 0.3)[0], 0.3, fr.at(sd * 0.95, 0.3)[1], dark, p.ry);
+                            bx(2.0, 0.08, 0.3, fr.at(0, 0.24)[0], 1.18, fr.at(0, 0.24)[1], wood, p.ry);
+                            for (const sd of [-1, 1]) discZ(0.17, 0.05, fr.at(sd * 0.85, 0.42)[0], 1.45, fr.at(sd * 0.85, 0.42)[1], blue, p.ry, 10);
+                            for (let k = 0; k < 3; k++) bx(0.4, 0.1, 0.12, fr.at(-0.6 + k * 0.6, 0.3)[0], 1.26, fr.at(-0.6 + k * 0.6, 0.3)[1], white, p.ry);
                         });
                         wall([-0.8, 0.8, -2.5, 2.5], 1.2, (p) => cabinet(p, 1.2, 1.7, 0.5, M('#3a4450'), M('#52607a'), blue));
                     });
-                    // table, two stools and the crew's cases
-                    cy(1.5, 1.5, 0.1, 0, 0.78, 0, wood, 12);
-                    cy(0.16, 0.22, 0.72, 0, 0.4, 0, metal, 8);
-                    cy(0.9, 0.9, 0.05, 0, 0.02, 0, M('#4aa3df', 0.18), 12);
-                    for (const [x, z] of [[-1.2, 0.4], [1.2, -0.4]]) {
-                        cy(0.56, 0.56, 0.1, x, 0.52, z, M('#3a4450'), 8);
-                        cy(0.12, 0.14, 0.46, x, 0.27, z, metal, 6);
+                    // the hydro fountain: a round basin with a glowing blue plant at its centre
+                    cy(1.85, 1.95, 0.38, 0, 0.19, 0.15, M('#2e3742'), 14);
+                    cy(1.9, 1.9, 0.08, 0, 0.4, 0.15, metal, 14);
+                    cy(1.6, 1.6, 0.05, 0, 0.42, 0.15, M('#2f7fc4', 0.85), 14);
+                    cy(1.05, 1.05, 0.03, 0, 0.45, 0.15, M('#4aa3df', 0.7), 12);
+                    cy(0.07, 0.1, 0.5, 0, 0.68, 0.15, leafA, 6);
+                    ball(0.52, 0, 1.0, 0.15, M('#7fe9ff', 0.9), 1, 0.75, 1);
+                    for (let k = 0; k < 6; k++) {
+                        const a = k * Math.PI / 3 + 0.4;
+                        ball(0.3, Math.sin(a) * 0.34, 0.88, 0.15 + Math.cos(a) * 0.34, M('#59e6ff', 0.85), 1, 0.65, 1);
+                        ball(0.36, Math.sin(a + 0.5) * 0.62, 0.52, 0.15 + Math.cos(a + 0.5) * 0.62, k % 2 ? leafB : leafC, 1, 0.55, 1);
                     }
-                    crateLid(-1.35, -1.15, 0.62, 0.4, crateMat, false);
-                    crateLid(1.45, 1.0, 0.55, -0.3, crateMat2, true);
-                    bx(0.5, 0.06, 0.36, 0, 0.85, 0.1, white);
-                    cy(0.22, 0.22, 0.16, 0.35, 0.9, -0.18, M('#4aa3df', 0.6), 8);
-                    for (let k = 0; k < 6; k++) bx(0.09, 0.02, 0.8, -1.2 + k * 0.48, 0.02, -0.5 + (k % 2) * 0.12, M('#4aa3df', 0.22));
-                    for (const [x, z] of [[-2.0, 0.4], [2.0, -0.4]]) {
-                        bx(0.7, 1.4, 0.42, x, 0.7, z, M('#3a4450'));
-                        for (let k = 0; k < 3; k++) bx(0.6, 0.04, 0.03, x, 0.3 + k * 0.42, z + 0.23, metal);
-                        discZ(0.1, 0.04, x, 1.15, z + 0.26, blue, 0, 8);
+                    // three stools around the fountain
+                    for (const a of [0.5, 2.6, 4.7]) {
+                        const x = Math.sin(a) * 1.5, z = 0.15 + Math.cos(a) * 1.5;
+                        cy(0.58, 0.58, 0.1, x, 0.52, z, wood, 10);
+                        cy(0.12, 0.15, 0.46, x, 0.26, z, metal, 8);
+                        cy(0.3, 0.34, 0.06, x, 0.03, z, dark, 8);
                     }
+                    // the curved bench sweeping around the fountain's far side
+                    for (let k = 0; k < 5; k++) {
+                        const a = -2.3 + k * 0.55, x = Math.sin(a) * 2.05, z = 0.15 + Math.cos(a) * 2.05;
+                        bx(0.95, 0.1, 0.44, x, 0.48, z, wood, a);
+                        bx(0.95, 0.5, 0.09, Math.sin(a) * 2.24, 0.78, 0.15 + Math.cos(a) * 2.24, M('#5d4a32'), a);
+                        bx(0.09, 0.44, 0.4, x, 0.22, z, dark, a);
+                    }
+                    // crew cases and lockers clear of the lounge, greenery in the corners
+                    crateLid(-1.9, -1.5, 0.62, 0.4, crateMat, false);
+                    crateLid(2.0, -1.35, 0.55, -0.3, crateMat2, true);
+                    for (const [x, z] of [[-2.2, 0.9], [2.15, 1.1]]) {
+                        bx(1.0, 0.4, 0.5, x, 0.2, z, M('#3a4450'), 0.5);
+                        ball(0.85, x, 0.62, z, leafA, 1, 0.7, 1);
+                        ball(0.55, x + 0.3, 0.85, z - 0.15, leafB, 1, 0.75, 1);
+                        ball(0.45, x - 0.35, 0.8, z + 0.2, leafC, 1, 0.75, 1);
+                    }
+                    for (let k = 0; k < 6; k++) bx(0.09, 0.02, 0.8, -1.2 + k * 0.48, 0.02, -0.9 + (k % 2) * 0.12, M('#4aa3df', 0.22));
                     for (let k = 0; k < 4; k++) cy(0.08, 0.08, 2.8, -1.8 + k * 1.2, 2.95, 0, metal, 6, Math.PI / 2);
                 });
                 break;
@@ -4000,23 +4029,25 @@ export class Scene3D {
             }
             case 'observation': {
                 groupFix(() => {
-                    // Original Observation Room: a wide blue viewport, a bank of monitoring scopes and three
-                    // padded observer chairs. The printed tile has a Computer, carried by the wall panel.
+                    // Original Observation Room, after the printed tile: one great round dome viewport on
+                    // the back wall, a single observer's chair at the console beneath it, flanking scope
+                    // desks, and the translucent blue holo-table in front. The printed tile has a
+                    // Computer, carried by the monitoring wall panel.
                     const blue = M('#4aa3df', 0.9), pale = M('#9fd7ff', 0.6), red = M('#e05252', 0.8);
                     fix(() => {
                         wall([Math.PI, -2.5, 2.5, 0.9], 3.6, (p, fr) => {
-                            bx(3.6, 2.4, 0.14, p.x, 1.55, p.z, M('#2b333d'), p.ry);
-                            discZ(2.0, 0.14, fr.at(0, 0.14)[0], 1.7, fr.at(0, 0.14)[1], metal, p.ry, 16);
-                            discZ(1.76, 0.06, fr.at(0, 0.22)[0], 1.7, fr.at(0, 0.22)[1], blue, p.ry, 16);
-                            discZ(1.3, 0.03, fr.at(0, 0.26)[0], 1.7, fr.at(0, 0.26)[1], pale, p.ry, 16);
+                            bx(3.6, 2.7, 0.14, p.x, 1.65, p.z, M('#2b333d'), p.ry);
+                            discZ(2.3, 0.14, fr.at(0, 0.14)[0], 1.68, fr.at(0, 0.14)[1], metal, p.ry, 18);
+                            discZ(2.04, 0.06, fr.at(0, 0.22)[0], 1.68, fr.at(0, 0.22)[1], blue, p.ry, 18);
+                            discZ(1.55, 0.03, fr.at(0, 0.26)[0], 1.68, fr.at(0, 0.26)[1], pale, p.ry, 18);
                             for (let k = 0; k < 8; k++) {
                                 const a = k * Math.PI / 4;
-                                bx(0.1, 0.12, 0.7, fr.at(Math.sin(a) * 0.95, 0.3)[0], 1.7 + Math.cos(a) * 0.95, fr.at(Math.sin(a) * 0.95, 0.3)[1], metal, p.ry, a);
+                                bx(0.1, 0.12, 0.7, fr.at(Math.sin(a) * 1.08, 0.3)[0], 1.68 + Math.cos(a) * 1.08, fr.at(Math.sin(a) * 1.08, 0.3)[1], metal, p.ry, a);
                             }
                             bx(3.4, 0.1, 0.16, fr.at(0, 0.2)[0], 0.5, fr.at(0, 0.2)[1], M('#4a5a6e'), p.ry);
                             for (let k = 0; k < 8; k++) {
                                 const u = -1.5 + k * 0.43;
-                                discZ(0.09, 0.04, fr.at(u, 0.24)[0], 2.42, fr.at(u, 0.24)[1], k % 3 ? metal : pale, p.ry, 8);
+                                discZ(0.09, 0.04, fr.at(u, 0.24)[0], 2.62, fr.at(u, 0.24)[1], k % 3 ? metal : pale, p.ry, 8);
                             }
                         });
                         wall([1.5, -1.5, 2.9, -2.9], 2.4, (p, fr) => {
@@ -4029,17 +4060,35 @@ export class Scene3D {
                             cpu_(fr.at(0, 0.7)[0], fr.at(0, 0.7)[1], p.ry);
                         });
                     });
-                    for (let k = 0; k < 3; k++) {
-                        const a = -0.75 + k * 0.75, x = Math.sin(a) * 0.85, z = Math.cos(a) * 0.85, ry = a;
-                        pat(0.72, 0.75, 0.42, x, z, ry, 0, 0, 0.38, M('#3a4450'));
-                        pat(0.78, 0.07, 0.48, x, z, ry, 0, 0, 0.78, metal);
-                        pat(0.58, 0.42, 0.04, x, z, ry, 0, -0.14, 1.05, blue, -0.3);
-                        cy(0.24, 0.24, 0.5, LX(x, z, ry, -0.2, 0.02), 1.02, LZ(x, z, ry, -0.2, 0.02), M('#59697b'), 8);
-                        discZ(0.18, 0.05, LX(x, z, ry, 0.2, 0.04), 1.02, LZ(x, z, ry, 0.2, 0.04), pale, ry, 10);
-                        chair(LX(x, z, ry, 0, 0.9), LZ(x, z, ry, 0, 0.9), ry + Math.PI, M('#2b333d'));
+                    // the central observing station: desk and tilted screen under the dome, one chair
+                    bx(1.5, 0.85, 0.65, 0, 0.43, -0.85, M('#3a4450'));
+                    bx(1.56, 0.07, 0.72, 0, 0.89, -0.85, metal);
+                    bx(1.15, 0.7, 0.06, 0, 1.32, -1.02, M('#1e252c'), 0, -0.3);
+                    bx(1.0, 0.56, 0.03, 0, 1.34, -0.99, blue, 0, -0.3);
+                    for (let k = 0; k < 3; k++) bx(0.8, 0.03, 0.02, 0, 1.46 - k * 0.14, -0.96, M('#dff0ff', 0.5), 0, -0.3);
+                    bx(1.1, 0.05, 0.36, 0, 0.95, -0.62, dark);
+                    cy(0.24, 0.24, 0.5, -0.2, 1.0, -0.55, M('#59697b'), 8);
+                    discZ(0.18, 0.05, 0.2, 1.0, -0.55, pale, 0, 10);
+                    chair(0, 0.05, Math.PI, M('#2b333d'));
+                    // flanking scope desks angled toward the dome
+                    for (const sd of [-1, 1]) {
+                        const x = sd * 1.3, z = 0.3, ry = -sd * 0.55;
+                        pat(1.15, 0.7, 0.55, x, z, ry, 0, 0, 0.35, M('#3a4450'));
+                        pat(1.2, 0.06, 0.6, x, z, ry, 0, 0, 0.73, metal);
+                        pat(0.85, 0.55, 0.05, x, z, ry, 0, -0.18, 1.08, blue, -0.3);
+                        pat(0.7, 0.42, 0.03, x, z, ry, 0, -0.15, 1.1, sd < 0 ? pale : M('#1e252c'), -0.3);
+                        cy(0.2, 0.2, 0.45, LX(x, z, ry, -0.25, 0.05), 0.95, LZ(x, z, ry, -0.25, 0.05), M('#59697b'), 8);
+                        discZ(0.15, 0.05, LX(x, z, ry, 0.25, 0.05), 0.95, LZ(x, z, ry, 0.25, 0.05), pale, ry, 10);
                     }
-                    for (let k = 0; k < 5; k++) bx(0.7, 0.02, 0.1, -1.0 + k * 0.5, 0.02, 1.65, k % 2 ? blue : dark, Math.PI / 4);
-                    for (let k = 0; k < 4; k++) bx(1.1, 0.02, 0.06, -0.9 + k * 0.6, 0.018, 1.35, M('#4a5a6e', 0.6));
+                    // the holo-table: a translucent hexagonal platform with its projector at the front
+                    cy(2.15, 2.25, 0.2, 0, 0.1, 1.95, M('#2b333d'), 6);
+                    cy(2.0, 2.0, 0.07, 0, 0.24, 1.95, M('#4aa3df', 0.4, { alpha: 0.32 }), 6);
+                    cy(0.16, 0.3, 0.26, 0, 0.36, 1.95, metal, 8);
+                    cy(0.55, 0.2, 0.45, 0, 0.72, 1.95, M('#9fd7ff', 0.3, { alpha: 0.22 }), 8);
+                    for (let k = 0; k < 6; k++) {
+                        const a = k * Math.PI / 3 + 0.26;
+                        bx(0.42, 0.03, 0.09, Math.sin(a) * 0.82, 0.29, 1.95 + Math.cos(a) * 0.82, pale, a);
+                    }
                     for (const [x, z] of [[-2.0, 0.9], [2.0, 0.9]]) {
                         bx(0.6, 1.3, 0.4, x, 0.65, z, M('#3a4450'));
                         bx(0.64, 0.08, 0.44, x, 1.34, z, metal);

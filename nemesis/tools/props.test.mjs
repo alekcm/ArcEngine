@@ -293,14 +293,15 @@ test('PR-16 the Workshop follows the printed fabrication machine and vent bulkhe
 
 test('PR-17 the original base-game rooms have their own furniture, not Redux stand-ins', () => {
     const shower = buildPropsOnly('shower');
-    assert.equal(shower.filter(x => x.kind === 'box' && Math.abs(x.opts.width - 1.5) < 1e-9 && Math.abs(x.opts.height - 2.1) < 1e-9).length, 3, 'три душевые кабины');
-    assert.equal(shower.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameterTop - 0.62) < 1e-9).length, 6, 'сливные решётки в кабинах и перед ними');
+    assert.equal(shower.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameterTop - SC * 0.58) < 1e-9).length, 6, 'шесть круглых головок S-скамьи печатной Душевой');
+    assert.equal(shower.filter(x => x.kind === 'box' && Math.abs(x.opts.width - SC * 2.9) < 1e-9 && Math.abs(x.opts.height - 0.3) < 1e-9).length, 2, 'два ряда S-скамьи со сдвигом');
 
     const cabins = buildPropsOnly('cabins');
     const bunks = cabins.filter(x => x.kind === 'box' && Math.abs(x.opts.width - 3.2) < 1e-9 && Math.abs(x.opts.height - 2.5) < 1e-9);
     assert.equal(bunks.length, 1, 'двухъярусные койки у стены');
     assert.ok(Math.hypot(bunks[0].position.x, bunks[0].position.z) > 5.0, 'койки стоят у стены');
-    assert.equal(cabins.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameter - 1.5) < 1e-9).length, 1, 'круглый иллюминатор');
+    assert.equal(cabins.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameterTop - SC * 1.85) < 1e-9).length, 1, 'круглый фонтан-гидроустановка гостиной');
+    assert.equal(cabins.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameterTop - SC * 0.58) < 1e-9).length, 3, 'три табурета вокруг фонтана');
 
     const slime = buildPropsOnly('slimeRoom');
     assert.ok(slime.filter(x => x.kind === 'sphere').length >= 60, 'слизь — одна сплошная масса из перекрывающихся лепестков');
@@ -315,8 +316,10 @@ test('PR-17 the original base-game rooms have their own furniture, not Redux sta
     assert.equal(door.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameter - SC * 0.1) < 1e-9).length >= 8, true, 'ряды индикаторов замков');
 
     const observation = buildPropsOnly('observation');
-    assert.equal(observation.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameter - 2) < 1e-9).length, 1, 'широкий иллюминатор наблюдения');
-    assert.equal(observation.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameterTop - SC * 0.24) < 1e-9).length, 3, 'три наблюдательных прибора');
+    assert.equal(observation.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameter - 2.3) < 1e-9).length, 1, 'большой круглый купол-иллюминатор');
+    assert.equal(observation.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameterTop - SC * 0.24) < 1e-9).length, 1, 'центральный прибор наблюдателя');
+    assert.equal(observation.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameterTop - SC * 0.2) < 1e-9).length, 2, 'боковые приборы у пультов');
+    assert.equal(observation.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameterTop - SC * 2.0) < 1e-9).length, 1, 'голографический стол спереди');
 
     const radio = buildPropsOnly('radioRoom');
     assert.equal(radio.filter(x => x.kind === 'box' && Math.abs(x.opts.width - SC * 0.9) < 1e-9 && Math.abs(x.opts.height - 0.62) < 1e-9).length, 1, 'экран осциллографа');
