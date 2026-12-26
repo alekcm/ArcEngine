@@ -229,8 +229,8 @@ function applyFrameMask(buf, shape) {
             const idx = (y * S + x) * 4;
             let a = buf[idx + 3] * cov;
             // The frame's own rim: a bone edge hugging the shape from inside.
-            if (sd <= 0 && sd >= -2.5 && cov > 0) {
-                const t = Math.min(1, Math.max(0, 1 + sd / 2.5));
+            if (sd <= 0 && sd >= -5 && cov > 0) {
+                const t = Math.min(1, Math.max(0, 1 + sd / 5));
                 buf[idx] = Math.floor(buf[idx] * (1 - t) + 233 * t);
                 buf[idx + 1] = Math.floor(buf[idx + 1] * (1 - t) + 223 * t);
                 buf[idx + 2] = Math.floor(buf[idx + 2] * (1 - t) + 200 * t);
