@@ -280,7 +280,7 @@ function runCommand(seat, cmd, label) {
         // nobody at the table can make (see the guards in shared/engine/flow.mjs, ask()).
         room.state = JSON.parse(json);
         console.error('engine error:', label, e);
-        return { ok: false, err: 'Ошибка движка на шаге «' + label + '»: ' + e.message };
+        return { ok: false, engine: true, err: 'Ошибка движка на шаге «' + label + '»: ' + e.message };
     }
     if (!r.ok) return r;
     tutorialAfterCommand(st, before, seat, cmd);
@@ -308,14 +308,18 @@ function scheduleBots() {
     const seats = acting.filter(i => room.seats[i] && (room.seats[i].bot || st.players[i].away));
     if (!seats.length) return;
     botTimer = setTimeout(() => {
+        let broken = null;
         const moved = seats.some(seat => {
             const cmd = botCommand(viewFor(st, seat), { options: options(st, seat) });
             if (!cmd) return false;
             const r = runCommand(seat, cmd, `${room.seats[seat].name}: бот`);
             if (!r.ok) console.error('bot command rejected', cmd, r.err);
+            if (!r.ok && r.engine && !broken) broken = r.err;
             return r.ok;
         });
-        if (!moved) return;
+        // A bot seat whose step the engine refused would be waited on by the whole table: tell the
+        // humans instead of standing still, so the host can take the step back and play on.
+        if (!moved) { if (broken) notice('Ход бота не выполнен — ' + broken + ' Хозяин стола может отменить последний шаг.'); return; }
         broadcastState();
         scheduleBots();
     }, BOT_DELAY);
