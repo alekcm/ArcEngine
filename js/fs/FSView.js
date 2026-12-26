@@ -1288,6 +1288,42 @@ const FSView = {
         return tex;
     },
 
+    // The closed face of a coalition order token: the team's letter on the
+    // team's colour, never one player's crest — the token is the team's.
+    teamOrderTexture(view, team, color) {
+        if (!view.teamOrderTex) view.teamOrderTex = new Map();
+        if (view.teamOrderTex.has(team)) return view.teamOrderTex.get(team);
+        const S = 256;
+        const tex = new BABYLON.DynamicTexture('fs-order-team-' + team, { width: S, height: S }, view.scene, true);
+        tex.hasAlpha = true;
+        const ctx = /** @type {any} */ (tex.getContext());
+        // The setup screens of the checks use a texture without a painter; the
+        // real DynamicTexture always has one.
+        if (!ctx || typeof ctx.clearRect !== 'function') return tex;
+        const paint = this.emblemPaint(color);
+        const c = S / 2;
+        ctx.clearRect(0, 0, S, S);
+        const shade = ctx.createRadialGradient(c - 18, c - 22, 8, c, c, c - 8);
+        shade.addColorStop(0, fsShade(color, .34));
+        shade.addColorStop(1, '#0c0a10');
+        ctx.fillStyle = shade;
+        ctx.beginPath(); ctx.arc(c, c, c - 8, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = color; ctx.globalAlpha = .9; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.arc(c, c, c - 19, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+        const letter = typeof Teams !== 'undefined' ? Teams.letter(team) : String(team + 1);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = '700 150px Georgia, serif';
+        ctx.lineWidth = 4; ctx.strokeStyle = paint.outline;
+        ctx.strokeText(letter, c, c + 4);
+        ctx.fillStyle = paint.ink;
+        ctx.fillText(letter, c, c + 4);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        tex.update(false);
+        view.teamOrderTex.set(team, tex);
+        return tex;
+    },
+
     // The blazon on a banner must stay readable on both the pale orders and
     // the dark ones: dark ink on a light faction colour, bone on a dark one.
     emblemPaint(hex) {
@@ -4807,6 +4843,12 @@ const FSView = {
             const owner = state.players.find(p2 => p2.seat === tok.seat);
             const faction = owner ? owner.faction : '';
             const color = (owner && owner.color) || this.factionColor(faction);
+            // In the coalition the closed face carries the team's letter, not
+            // the crest of whichever player laid the token.
+            const teams = Teams.of(state);
+            const team = teams.coalition ? teams.teamOf(tok.seat) : null;
+            const identity = Number.isInteger(team)
+                ? this.teamOrderTexture(view, team, this.teamObjectiveColor(team)) : null;
             const root = new BABYLON.TransformNode('fs-tok-' + sys.id + '-' + i, view.scene);
             // The pile grows upwards: every new token lies on the one below.
             root.position.set(p.x, base + i * 7.4, p.y);
@@ -4831,7 +4873,7 @@ const FSView = {
             const topMat = view.material('tok-face-' + faceName + '-' + tok.order + '-' + color, color);
             topMat.diffuseTexture = tok.faceUp
                 ? this.orderTexture(view, tok.order)
-                : this.factionTexture(view, faction);
+                : (identity || this.factionTexture(view, faction));
             topMat.opacityTexture = topMat.diffuseTexture;
             topMat.useAlphaFromDiffuseTexture = true;
             topMat.backFaceCulling = false;
@@ -4847,7 +4889,7 @@ const FSView = {
             // would show the order of whichever token was drawn last.
             const low = view.material('tok-under-' + faceName + '-' + faction + '-' + tok.order + '-face', color);
             low.diffuseTexture = tok.faceUp
-                ? this.factionTexture(view, faction)
+                ? (identity || this.factionTexture(view, faction))
                 : this.orderTexture(view, tok.order);
             low.opacityTexture = low.diffuseTexture;
             low.useAlphaFromDiffuseTexture = true;

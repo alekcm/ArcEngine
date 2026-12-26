@@ -2096,15 +2096,16 @@ class FSGame {
                     onClick: () => { this.clearSelection(); this.refresh(); },
                 });
             }
-            // The owner of the token alone ends the movement; his teammate moves his own pieces.
-            if (OrderContext.of(order).isSeat(me)) {
+            // A coalition order is the team's: either of its two players ends a
+            // step; each still marches his own pieces.
+            if (OrderContext.of(order).acts(me)) {
                 ctx.actions.push({
                     kind: 'primary', icon: 'ui.next',
                     label: step === 'ships' ? 'Закончить движение кораблей' : 'Закончить движение',
                     onClick: () => this.net.cmd({ type: 'endAdvance' }),
                 });
             } else {
-                ctx.note = 'Приказ раскрыл ' + (s.players[OrderContext.of(order).seat] || {}).name + ': шаги и конец движения решает он, вы двигаете свои отряды.';
+                ctx.note = 'Приказ раскрыл ' + (s.players[OrderContext.of(order).seat] || {}).name + ': вы двигаете свои отряды.';
             }
             if (march.steps.length) {
                 // Отмена возвращает и шаг приказа: марш кораблей — снова шаг 1.
@@ -2481,9 +2482,9 @@ class FSGame {
                 onClick: () => this.net.cmd({ type: 'undoPurchase' }),
             });
         }
-        // The owner of the token alone moves the order on and ends it.
-        if (!OrderContext.of(order).isSeat(me)) {
-            ctx.note = 'Приказ раскрыл ' + (s.players[OrderContext.of(order).seat] || {}).name + ': вы покупаете из общей материи, закончит приказ он.';
+        // Either player of the team moves the order on and ends it.
+        if (!OrderContext.of(order).acts(me)) {
+            ctx.note = 'Приказ раскрыл ' + (s.players[OrderContext.of(order).seat] || {}).name + ': вы покупаете из общей материи.';
         } else if (step === 'units') {
             ctx.actions.push({
                 kind: 'primary', icon: 'ui.next', label: 'Закончить размещение отрядов',
@@ -2780,8 +2781,8 @@ class FSGame {
                 icon: 'ui.next',
                 kind: 'primary',
                 label: 'Закончить приказ Улучшение',
-                // The owner of the token ends the order; his teammate only buys.
-                enabled: OrderContext.of(order).isSeat(me),
+                // Either player of a coalition team ends the order.
+                enabled: OrderContext.of(order).acts(me),
                 onClick: () => this.net.cmd({ type: 'finishStrategize' }),
             },
         ];
@@ -4840,13 +4841,21 @@ class FSGame {
                     return;
                 }
             }
-            // A click on an own order token opens it right there. The pile of tokens
-            // and the hex under it are the same thing: the top token is the one that
-            // resolves, so the click always takes the top one.
+            // A click on the pile lists it from the top token down: own (and
+            // coalition teammates') tokens by their kind, everyone else's
+            // facedown — who laid them, and «???» instead of the kind. When
+            // the top token is the viewer's to open, the list offers the
+            // reveal itself; the pile and the hex under it are one target.
             const top = meta.system ? this.topOrderOf(s, meta.system) : null;
-            if (top && top.seat === me && GamePhase.of(s).is(GamePhase.OPERATIONS) && GamePhase.of(s).isTurn(me) && !s.order) {
-                this.mode = 'order';
-                this.pending = { system: meta.system };
+            if (top) {
+                const revealable = top.seat === me && GamePhase.of(s).is(GamePhase.OPERATIONS)
+                    && GamePhase.of(s).isTurn(me) && !s.order;
+                FSUI.showTokenStack(meta.system, revealable ? () => {
+                    FSUI.tokenStackSystem = null;
+                    this.mode = 'order';
+                    this.pending = { system: meta.system };
+                    this.refresh();
+                } : null);
                 this.refresh();
                 return;
             }

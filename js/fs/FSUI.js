@@ -433,6 +433,63 @@ const FSUI = {
         if (pending) setTimeout(() => this.renderModern(pending.state, pending.ctx), 0);
     },
 
+    // The pile of order tokens in one system, listed from the top token down:
+    // the viewer's own (and, in the coalition, his teammate's) tokens by their
+    // kind; everybody else's facedown ones only by who laid them — the kind
+    // is «???». A face-up token is public and shows its kind to everyone.
+    showTokenStack(systemId, onReveal) {
+        this.tokenStackSystem = systemId;
+        this.tokenStackReveal = onReveal || null;
+    },
+
+    renderTokenStack(state) {
+        const sys = (state.systems || []).find(x => x.id === this.tokenStackSystem);
+        if (!sys || !(sys.tokens || []).length) { this.tokenStackSystem = null; return null; }
+        const me = Seat.of(state).me;
+        const teams = Teams.of(state);
+        const partners = teams.partners(me);
+        const pop = this.el('section', 'fs-token-stack');
+        const head = this.el('div', 'fs-orders-head');
+        head.append(this.el('span', 'fs-eyebrow', 'Жетоны · система ' + (sys.tile || sys.id)));
+        const close = this.el('button', 'fs-pop-close');
+        close.type = 'button';
+        close.title = 'Закрыть';
+        close.append(this.iconEl('ui.close'));
+        close.addEventListener('click', () => { this.tokenStackSystem = null; this.update(state, this.lastCtx); });
+        head.append(close);
+        pop.append(head);
+        const tokens = sys.tokens.slice().reverse();
+        tokens.forEach((tok, index) => {
+            const owner = (state.players || []).find(p => p.seat === tok.seat) || {};
+            const known = !!tok.order && (!!tok.faceUp || partners.includes(tok.seat));
+            const row = this.el('div', 'fs-token-row');
+            const dot = this.el('i', 'fs-player-dot');
+            dot.style.setProperty('--player-color', owner.color || this.factionColor(owner.faction));
+            row.append(dot);
+            let who = owner.name || ('Игрок ' + (Number(tok.seat) + 1));
+            if (!partners.includes(tok.seat) && teams.active) {
+                const team = teams.teamOf(tok.seat);
+                if (team !== null && team !== undefined) who = Teams.label(team) + ' · ' + who;
+            }
+            row.append(this.el('span', 'fs-token-who', (index === 0 ? 'Верх · ' : '') + who));
+            if (known) {
+                row.append(this.iconEl('order.' + tok.order, 'fs-token-icon'));
+                row.append(this.el('span', 'fs-token-kind', this.orderLabel(tok.order)));
+            } else {
+                row.append(this.el('span', 'fs-token-kind is-hidden', '???'));
+            }
+            pop.append(row);
+        });
+        if (this.tokenStackReveal) {
+            const reveal = this.el('button', 'fs-token-reveal');
+            reveal.type = 'button';
+            reveal.append(this.iconEl('order.event', 'fs-token-icon'), this.el('span', '', 'Вскрыть верхний приказ'));
+            reveal.addEventListener('click', () => this.tokenStackReveal && this.tokenStackReveal());
+            pop.append(reveal);
+        }
+        return pop;
+    },
+
     // The window of the order tokens: what is still in the hand, what lies on the
     // board and where. A list, not a corner of the right column.
     renderOrdersPop(state) {
@@ -456,9 +513,10 @@ const FSUI = {
             for (const tok of sys.tokens || []) {
                 const owner = (state.players || []).find(player => player.seat === tok.seat) || {};
                 const mine = tok.seat === me;
-                // A face-down order belongs to its owner and may be known to him,
-                // but another player must never learn its type from this panel.
-                const known = !!tok.order && (!!tok.faceUp || mine);
+                // A face-down order belongs to its owner (and, in the coalition,
+                // his teammate — the team's orders are common), but another
+                // player must never learn its type from this panel.
+                const known = !!tok.order && (!!tok.faceUp || Teams.of(state).partners(me).includes(tok.seat));
                 rows.push({
                     tile: sys.tile || sys.id,
                     seat: tok.seat,
@@ -688,6 +746,10 @@ const FSUI = {
         corner.append(full);
         root.append(corner);
         if (state && this.panelState().orders) root.append(this.renderOrdersPop(state));
+        if (state && this.tokenStackSystem) {
+            const stackPop = this.renderTokenStack(state);
+            if (stackPop) root.append(stackPop);
+        }
         if (this.helpOpen) {
             const pop = this.el('div', 'fs-help-pop'); pop.append(this.el('h3', '', 'Как играть мышью'));
             pop.append(this.el('p', '', 'Левая кнопка с протяжкой — сдвинуть карту, правая кнопка — повернуть камеру, колесо — масштаб, клик — выбор.'));

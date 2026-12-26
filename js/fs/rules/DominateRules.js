@@ -129,7 +129,7 @@ class DominateRules {
     }
 
     cmdFinishDominate(state, seat, cmd = {}) {
-        const order = this.engine.orderOf(state, seat, 'dominate');
+        const order = this.engine.orderFor(state, seat, 'dominate');
         if (!order) return { ok: false, error: 'Нечего заканчивать.' };
         if (Question.of(state).waiting) return { ok: false, error: 'Сначала ответьте на вопрос способности.' };
         // A moved factory has already used the ability. The player may play its

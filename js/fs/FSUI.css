@@ -247,6 +247,14 @@
 .fs-icon-btn.is-on{background:#2b363d;border-color:#d8b87399;box-shadow:0 0 0 1px #d8b87355,0 0 18px #d8b87333}
 /* The window of the order tokens: the hand, the board and where the tokens lie. */
 .fs-orders-pop{position:absolute;top:66px;right:18px;width:var(--fs-panel-w);max-height:var(--fs-panel-h);display:flex;flex-direction:column;border:1px solid rgba(221,197,140,.34);border-radius:14px;background:linear-gradient(160deg,rgba(16,24,30,.97),rgba(8,13,18,.96));box-shadow:0 22px 60px #0008;backdrop-filter:blur(16px);pointer-events:auto;z-index:6;overflow:hidden}
+.fs-token-stack{position:absolute;top:66px;left:18px;width:min(340px,calc(100vw - 36px));max-height:calc(100vh - 120px);overflow:auto;border:1px solid rgba(221,197,140,.34);border-radius:14px;background:linear-gradient(160deg,rgba(16,24,30,.97),rgba(8,13,18,.96));box-shadow:0 22px 60px #0008;backdrop-filter:blur(16px);pointer-events:auto;z-index:30}
+.fs-token-row{display:flex;align-items:center;gap:8px;padding:7px 14px;border-bottom:1px solid #ffffff10;font-size:11px}
+.fs-token-row:last-of-type{border-bottom:none}
+.fs-token-who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fs-token-kind{color:var(--gold-hi);font-weight:650;white-space:nowrap}
+.fs-token-kind.is-hidden{color:var(--muted);letter-spacing:.08em}
+.fs-token-icon{width:16px;height:16px;flex:none}
+.fs-token-reveal{margin:10px 14px 12px;width:calc(100% - 28px);padding:10px 12px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #e3c78088;border-radius:10px;background:linear-gradient(120deg,#d8b8732e,#d8b87312);color:#f6e6be;font-size:12px;font-weight:650;cursor:pointer}
 .fs-orders-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px 10px;border-bottom:1px solid #ffffff12;background:radial-gradient(ellipse at 0% 0%,#d8b8731c,transparent 70%)}
 .fs-pop-close{width:26px;height:26px;border:1px solid #ffffff22;border-radius:50%;background:#ffffff0b;color:#c8c3b4!important;cursor:pointer;font-size:11px}
 .fs-pop-close:hover{background:#ffffff1c}

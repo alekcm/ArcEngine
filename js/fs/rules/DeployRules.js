@@ -495,7 +495,7 @@ class DeployRules {
     }
 
     cmdDeployStructures(state, seat) {
-        const order = this.engine.orderOf(state, seat, 'deploy');
+        const order = this.engine.orderFor(state, seat, 'deploy');
         if (!order) return { ok: false, error: 'Нечего заканчивать.' };
         if (this.deployStep(order) === 'structures') return { ok: true };
         PhasePlan.of(order).set('structures');
@@ -527,7 +527,7 @@ class DeployRules {
     }
 
     cmdFinishDeploy(state, seat) {
-        const order = this.engine.orderOf(state, seat, 'deploy');
+        const order = this.engine.orderFor(state, seat, 'deploy');
         if (!order) return { ok: false, error: 'Нечего заканчивать.' };
         return this.payAndFinish(state, seat, order);
     }

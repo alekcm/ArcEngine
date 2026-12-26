@@ -149,7 +149,7 @@ class StrategizeRules {
     }
 
     cmdFinishStrategize(state, seat) {
-        const order = this.engine.orderOf(state, seat, 'strategize');
+        const order = this.engine.orderFor(state, seat, 'strategize');
         if (!order) return { ok: false, error: 'Нечего заканчивать.' };
         // «Затем разыграйте ограниченное Развертывание …, Продвижение … или
         // Доминирование … в активной системе» («Департаменто муниторум»): the

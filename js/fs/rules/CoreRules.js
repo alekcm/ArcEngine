@@ -204,18 +204,21 @@ class CoreRules {
     }
 
     /**
-     * Does this seat work under the order of his teammate right now? Only in the coalition
-     * and only in the steps both players of a team take part in: the march of the ships and
-     * the armies, the purchases of a deploy order and of a strategize order.
+     * Does this seat work under the order of his teammate right now? Only in the coalition.
+     * A coalition order is the team's common order: either of its two players plays it —
+     * the march and its orbital strike, the purchases, the upgrades and the dominate
+     * alike. The one step that stays the owner's is the nested «Массовое Производство»,
+     * which produces for his own supply alone.
      * @param {any} state @param {number} seat
      */
     teammateWorks(state, seat) {
         const context = OrderContext.of(state.order);
         if (!context || context.isSeat(seat) || !context.acts(seat)) return false;
         const plan = PhasePlan.of(state.order);
-        if (context.isKind('advance')) return plan.is('move');
+        if (context.isKind('advance')) return plan.is('move', 'strike');
         if (context.isKind('deploy')) return !plan.is('guardDeploy', 'done');
         if (context.isKind('strategize')) return !plan.is('done');
+        if (context.isKind('dominate')) return plan.is('dominate');
         return false;
     }
 
@@ -453,16 +456,14 @@ class CoreRules {
         // The state of the generator foretells every dice and every shuffle to come:
         // it never leaves the server.
         delete copy.rng;
-        // Only a player's own top order may be inspected. Other facedown
-        // orders, even his own below the top, have no face in the LAN view.
-        // The two players of a coalition team lay their orders together: they see the faces of
-        // each other's tokens that lie on top.
+        // A facedown order has no face for anyone but the player who laid it —
+        // and, in the coalition, his teammate: the team's orders are common,
+        // so every partner token keeps its kind at any height of the pile.
         const partners = Teams.of(state).partners(seat);
         for (const sys of copy.systems || []) {
-            const tokens = sys.tokens || [];
-            tokens.forEach((token, index) => {
-                if (!token.faceUp && !(partners.includes(token.seat) && index === tokens.length - 1)) delete token.order;
-            });
+            for (const token of sys.tokens || []) {
+                if (!token.faceUp && !partners.includes(token.seat)) delete token.order;
+            }
         }
         // Older saved logs included the hidden type when placing an order.
         for (const entry of copy.log || []) {

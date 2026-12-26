@@ -460,14 +460,16 @@ class AdvanceRules {
     cmdUndoMove(state, seat) {
         const order = this.engine.orderFor(state, seat, 'advance');
         if (!order) return { ok: false, error: 'Нечего отменять.' };
-        const owner = OrderContext.of(order).isSeat(seat);
+        // A coalition order is played by either of its two players: whoever
+        // resolves it may also take the battle back. (Whose STEP it was remains
+        // his own to undo, below.)
+        const resolver = OrderContext.of(order).acts(seat);
         let battleTaken = false;
         // The last march may be taken back while the movement runs — and also
         // right after the combat has started: nothing has happened in the battle
         // yet (no reinforcements, no cards, no dice).
         if (PhasePlan.of(order).is('combat')) {
-            // The battle is the owner's: his teammate cannot take it back.
-            if (!owner) return { ok: false, error: 'Бой начал владелец приказа: отменить его может только он.' };
+            if (!resolver) return { ok: false, error: 'Бой ещё не начался для вас: отменять движение может тот, кто разыгрывает приказ.' };
             const c = state.combat;
             const turn = CombatTurn.of(c);
             const fresh = turn && !c.effectInitiated && turn.round === 1
@@ -550,7 +552,7 @@ class AdvanceRules {
         if (StrikeDamage.of(state).pending) return { ok: false, error: 'Сначала распределите урон орбитального удара.' };
         const order = state.order;
         if (!order || !OrderContext.of(order).isKind('advance')) return { ok: false, error: 'Это не приказ наступления.' };
-        if (!OrderContext.of(order).isSeat(seat)) return { ok: false, error: 'Сейчас ход другого игрока.' };
+        if (!OrderContext.of(order).acts(seat)) return { ok: false, error: 'Сейчас ход другого игрока.' };
         if (PhasePlan.of(order).is('corsair')) return { ok: false, error: 'Примените рейд или закончите приказ.' };
         if (PhasePlan.of(order).is('move') && MarchPlan.of(order).step !== 'ground') {
             const march = MarchPlan.of(order);
@@ -691,7 +693,7 @@ class AdvanceRules {
         const order = state.order;
         const strike = StrikePlan.of(order);
         if (!order || !PhasePlan.of(order).is('strike')) return { ok: false, error: 'Сейчас нельзя наносить орбитальный удар.' };
-        if (!OrderContext.of(order).isSeat(seat)) return { ok: false, error: 'Это не ваш приказ.' };
+        if (!OrderContext.of(order).acts(seat)) return { ok: false, error: 'Это не ваш приказ.' };
         const targets = this.orbitalStrikeTargets(state, seat);
         const target = targets.find(t => t.system === cmd.system && t.pos === cmd.pos
             && (cmd.from === undefined || t.from === cmd.from));
@@ -983,13 +985,13 @@ class AdvanceRules {
         let health = def ? def.health : 1;
         // «Во время этого орбитального удара здоровье отрядов вашего противника
         // уменьшается до 3» («Вирусные бомбы»).
-        const cap = state.order && OrderContext.of(state.order).isSeat(damage.attacker)
+        const cap = state.order && OrderContext.of(state.order).acts(damage.attacker)
             ? StrikePlan.of(state.order).enemyHealth : null;
         if (unit && cap) health = Math.min(health, cap);
         // «временно убавить здоровье всех юнитов в атакуемом мире на 1» («Заряд
         // радиации»): the health of every unit of the world is lower while the
         // strike lasts — «можно опустить здоровье до 0 и убить мгновенно».
-        const down = state.order && OrderContext.of(state.order).isSeat(damage.attacker)
+        const down = state.order && OrderContext.of(state.order).acts(damage.attacker)
             ? StrikePlan.of(state.order).healthDown : 0;
         if (unit && down) health = Math.max(0, health - down);
         if (damage.left >= health) {
@@ -1038,7 +1040,7 @@ class AdvanceRules {
     cmdFinishAdvance(state, seat) {
         if (StrikeDamage.of(state).pending) return { ok: false, error: 'Сначала распределите урон орбитального удара.' };
         if (state.combat) return { ok: false, error: 'Сначала закончите бой.' };
-        const order = this.engine.orderOf(state, seat, 'advance');
+        const order = this.engine.orderFor(state, seat, 'advance');
         if (!order) return { ok: false, error: 'Нечего заканчивать.' };
         if (OrderMove.of(order).preAdvance) {
             this.finishPreAdvance(state, seat);

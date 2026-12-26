@@ -13386,12 +13386,13 @@ rule('coal-21', '«Бой: кубики складываются; боец — �
     eq(turned.st.combat.pick.map(p => [p.side, p.decider]), [['attacker', 2], ['defender', 3]], 'при жетоне у места 2 решают места 2 и 3');
     eq([0, 1, 2, 3].map(seat => FS_RULES.canAct(turned.st, seat)), [false, false, true, true], 'и только они могут назвать бойца');
     eq(FS_RULES.activeSeat(turned.st), 2, 'ход в выборе бойца — у первого игрока команды нападающих, а не у меньшего места');
-    // «начатый бой — только владелец приказа»: союзник владельца, пока бой ещё не начался, марш назад не берёт.
-    const undo = FS_RULES.apply(JSON.parse(JSON.stringify(st)), 2, { type: 'undoMove' });
-    eq([undo.ok, /Бой начал владелец приказа/.test(undo.error || '')], [false, true], 'союзник владельца приказа начатый бой не отменяет: ' + undo.error);
-    const mate = JSON.parse(JSON.stringify(st));
-    FS_RULES.apply(mate, 2, { type: 'undoMove' });
-    eq(mate.combat !== null && mate.combat.step, 'pick-fighter', 'отказ союзнику бой не тронул');
+    // A coalition order is played by either of its two players: the teammate
+    // may take the just-started battle back too — and with it his own last
+    // step, which was his to undo anyway.
+    const undoState = JSON.parse(JSON.stringify(st));
+    const undo = FS_RULES.apply(undoState, 2, { type: 'undoMove' });
+    eq([undo.ok, undoState.combat, undoState.order.phase], [true, null, 'move'], 'союзник владельца приказа начатый бой отменяет: ' + undo.error);
+    eq(undoState.units.filter(u => u.system === sys.id && u.area === b && u.seat === 2).length, 0, 'свой последний шаг союзник отменил вместе с боем: его отряд вернулся');
     // Владелец начатый бой отменяет; последний шаг сделал союзник — шаг остаётся на месте.
     const taken = JSON.parse(JSON.stringify(st));
     const unitsAt = (live, pos) => live.units.filter(u => u.system === sys.id && u.area === pos).map(u => u.seat).sort();
@@ -14154,6 +14155,32 @@ rule('coal-36', 'Союзник и противник в одной област
     guard(st, 1, sys.id, pos);
     eq(FS_EFFECTS.areaStanding(st, 2, sys.id, pos), 'contested',
         'общая фабрика союзника с отрядом противника тоже спорна');
+});
+
+rule('coal-37', 'Приказ команды разыгрывает любой из двоих: союзник заканчивает шаги продвижения, переводит развёртывание к постройкам и заканчивает его, заканчивает стратегию и доминирование владельца; чужой — не может', () => {
+    // Advance: the teammate ends both steps of the owner's order.
+    const adv = coalEmpty(2, 1, 7);
+    coalOrder(adv, 0, 'advance', adv.systems[0].id);
+    eq(FS_RULES.apply(adv, 1, { type: 'endAdvance' }).ok, false, 'противник шаг чужого приказа не заканчивает');
+    eq(FS_RULES.apply(adv, 2, { type: 'endAdvance' }).ok, true, 'союзник закончил шаг кораблей чужого приказа');
+    eq(MarchPlan.of(adv.order).step, 'ground', 'дальше приказ ведёт наземные войска');
+    eq(FS_RULES.apply(adv, 2, { type: 'endAdvance' }).ok, true, 'союзник закончил движение чужого приказа');
+    eq(adv.order, null, 'продвижение без спорных областей закрыто');
+    // Deploy: the teammate moves to the structures step and finishes.
+    const dep = coalEmpty(2, 1, 7);
+    coalOrder(dep, 0, 'deploy', dep.systems[0].id);
+    eq(FS_RULES.apply(dep, 2, { type: 'deployStructures' }).ok, true, 'союзник перевёл чужой приказ к постройкам');
+    eq(FS_RULES.apply(dep, 2, { type: 'finishDeploy' }).ok, true, 'союзник закончил чужое развёртывание');
+    eq(dep.order, null, 'развёртывание закрыто');
+    // Strategize and dominate: the teammate finishes the owner's order.
+    const strat = coalEmpty(2, 1, 7);
+    coalOrder(strat, 0, 'strategize', strat.systems[0].id);
+    eq(FS_RULES.apply(strat, 2, { type: 'finishStrategize' }).ok, true, 'союзник закончил чужую стратегию');
+    eq(strat.order, null, 'стратегия закрыта');
+    const dom = coalEmpty(2, 1, 7);
+    coalOrder(dom, 0, 'dominate', dom.systems[0].id);
+    eq(FS_RULES.apply(dom, 2, { type: 'finishDominate', skip: true }).ok, true, 'союзник закончил чужое доминирование');
+    eq(dom.order, null, 'доминирование закрыто');
 });
 
 // --- the limits of a march, the undo and the seats out of the game -----------
