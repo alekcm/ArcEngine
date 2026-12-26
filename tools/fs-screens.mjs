@@ -2145,6 +2145,17 @@ screen('setup-ui-4', 'начальные силы без дублирующег�
     if (nodesWithClass(FSUI.modernRoot, 'fs-tokens').length) return 'полоса жетонов нарисована в DOM';
     const counts = nodesWithClass(FSUI.modernRoot, 'fs-pick-count').map(x => x.textContent);
     if (counts.length !== expected.length || expected.some(([, n]) => !counts.includes(n + '×'))) return 'счёт не нарисован на кнопках фигур';
+    // Structure picks carry their painted portraits (struct.*), not the
+    // generic city glyph — the assembly panel the owner screenshotted.
+    for (const [type, name] of Object.entries(structureNames)) {
+        const pick = picks.find(x => x.label === name);
+        if (pick && pick.icon !== 'struct.' + type) return 'кнопка «' + name + '» без портрета строения: ' + pick.icon;
+    }
+    if (initial.structures.factory) {
+        const facIcon = nodesWithClass(FSUI.modernRoot, 'fs-ico-portrait')
+            .find(x => x.getAttribute && x.getAttribute('data-icon') === 'struct.factory');
+        if (!facIcon) return 'фабрика на сборке карты нарисована не портретом';
+    }
     if (!p.actions.some(x => x.kind === 'primary' && /Завершить размещение сил/.test(x.label))) return 'исчезло завершение размещения сил';
     const done = FS_RULES.apply(f.live, f.seat, { type: 'finishSetupForces' });
     if (!done.ok || f.live.setup.stage !== 'objectives') return 'не удалось перейти к настоящему этапу целей';

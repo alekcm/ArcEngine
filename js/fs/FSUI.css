@@ -354,7 +354,7 @@
 --------------------------------------------------------------------------- */
 .fs-ico{display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:1;color:inherit}
 .fs-ico-svg{width:1.25em;height:1.25em;background-repeat:no-repeat;background-position:center;background-size:contain}
-.fs-pick-icon.fs-ico-svg,.fs-chip-icon.fs-ico-svg{width:20px;height:20px}
+.fs-pick-icon.fs-ico-svg{width:34px;height:34px}.fs-chip-icon.fs-ico-svg{width:20px;height:20px}
 .fs-primary-icon.fs-ico-svg{width:17px;height:17px}
 .fs-battle-damage-icon.fs-ico-svg{width:15px;height:15px}
 .fs-battle-target-icon.fs-ico-svg{width:13px;height:13px;opacity:.85}

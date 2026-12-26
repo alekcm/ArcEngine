@@ -1586,7 +1586,7 @@ class FSGame {
             for (const [type, count] of Object.entries(initial.structures)) {
                 if (!count) continue;
                 ctx.actions.push({
-                    kind: 'pick', icon: 'mark.city', count, label: structureNames[type],
+                    kind: 'pick', icon: this.structureIcon(type), count, label: structureNames[type],
                     selected: this.mode === 'setupStructure' && this.pending && this.pending.structure === type,
                     hint: 'Встаёт на мир',
                     onClick: () => {
@@ -2461,7 +2461,7 @@ class FSGame {
                 const price = FS_RULES.structureCost(s, me, type, { cache: opts.cache, shared, free });
                 const blocked = !can.ok || FS_RULES.structureBought(order) || (p.materiel - spent < price && !(free && !price));
                 ctx.actions.push({
-                    kind: 'pick', icon: 'mark.city', label: FS_RULES.structureName(type, shared),
+                    kind: 'pick', icon: this.structureIcon(type), label: FS_RULES.structureName(type, shared),
                     hint: (free && !price ? 'бесплатно' : price + ' материи') + (shared ? ' · на всю команду' : '') + (can.ok ? '' : ' · ' + can.error),
                     enabled: !blocked,
                     selected: this.mode === 'placeStructure' && this.pending && this.pending.structure === type && !!this.pending.shared === shared,
