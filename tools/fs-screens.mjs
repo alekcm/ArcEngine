@@ -6727,7 +6727,9 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
             const ogrIco = FSUI_SCREEN.iconEl(vm.runInContext('FSIcons.unitIcon("имперская-гвардия", "огрины")', ctx));
             if (ogrIco.style.borderRadius !== '0') return 'иконка Огрина в панели круглая вместо квадратной рамки: ' + ogrIco.style.borderRadius;
             const cruIco = FSUI_SCREEN.iconEl(vm.runInContext('FSIcons.unitIcon("имперская-гвардия", "крейсеры")', ctx));
-            if (cruIco.style.borderRadius !== '0' || !String(cruIco.style.clipPath || '').includes('24%')) return 'иконка крейсера в панели не трапеция: ' + cruIco.style.clipPath;
+            if (cruIco.style.borderRadius !== '0' || !String(cruIco.style.clipPath || '').includes('98% 23%')) return 'иконка крейсера в панели не трапеция: ' + cruIco.style.clipPath;
+            const ktanIco = FSUI_SCREEN.iconEl(vm.runInContext('FSIcons.unitIcon("некроны", "ктан")', ctx));
+            if (ktanIco.style.borderRadius !== '0' || !String(ktanIco.style.clipPath || '').includes('77% 23%')) return 'клип креста срезает кромку запечённой рамки (рукава маски 23–77%): ' + ktanIco.style.clipPath;
             const grdIco = FSUI_SCREEN.iconEl(vm.runInContext('FSIcons.unitIcon("имперская-гвардия", "гвардейцы")', ctx));
             if (grdIco.style.borderRadius === '0') return 'иконка гвардейца потеряла круглую рамку Т0';
             // Free flight: orbit and pitch the camera, then any write must fold
