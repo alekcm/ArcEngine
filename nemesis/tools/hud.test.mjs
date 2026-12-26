@@ -15,6 +15,7 @@ const html = read('index.html');
 const css = read('style.css');
 const app = read('app.js');
 const cardsSrc = read('cards.js');
+const soundSrc = read('sound.js');
 
 test('HUD-01: the top-bar popup layer is outside the scrolling bar', () => {
     assert.match(html, /<div id="tbPop"/, 'the popup layer exists');
@@ -176,6 +177,10 @@ test('HUD-07: the final check is a stage — dimmed board, shrink-to-fit panel, 
     assert.match(app, /pr\.scanAll/, 'the whole scan pile\'s results arrive with the prompt');
     assert.match(app, /data-synthetic/, 'without a server pile the grid falls back to synthetic face-down tiles — never an empty, hard-locked grid');
     assert.match(app, /app\.scanTurned/, 'a completed hold keeps its verdict locally until the server list catches up');
+    assert.match(soundSrc, /scanOk\(t\)/, 'a clean scan verdict has its own sound');
+    assert.match(soundSrc, /scanBad\(t\)/, 'an infected scan verdict has its own sound');
+    assert.match(app, /Snd\.play\(verdict\.infected \? 'scanBad' : 'scanOk'\)/, 'the hold-complete frame plays the verdict sound');
+    assert.match(app, /Snd\.play\('shuffle'\)/, 'laying out the scan pile shuffles audibly');
     assert.match(app, /удерживайте карту, чтобы её проверить/, 'the hint asks to check the card, not to turn it over');
     assert.match(css, /\.final-scan-card\.bad \.final-scan-mark \{ background: rgba\(163, 51, 51, \.45\)/, 'infected cards wear the translucent red wash');
     assert.match(css, /\.final-scan-card\.ok \.final-scan-mark \{ background: rgba\(63, 119, 82, \.40\)/, 'clean cards wear the translucent green wash');

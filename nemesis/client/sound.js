@@ -81,6 +81,10 @@ const FX = {
     beep(t) { tone(t, 0.1, { type: 'square', freq: 1046, gain: 0.1 }); tone(t + 0.16, 0.1, { type: 'square', freq: 1046, gain: 0.1 }); },
     /** taking damage */
     hurt(t) { noise(t, 0.2, { type: 'lowpass', freq: 400, gain: 0.8 }); tone(t, 0.25, { freq: 90, to: 35, gain: 0.4 }); },
+    /** scan verdict: a clean contamination card — soft rising confirm */
+    scanOk(t) { noise(t, 0.1, { freq: 1200, q: 1, gain: 0.18, sweepTo: 2600 }); bell(t + 0.02, 0.35, 1318.5, 0.16); bell(t + 0.11, 0.45, 1760, 0.12); },
+    /** scan verdict: an infected card — eerie detuned chord over a low thud */
+    scanBad(t) { tone(t, 0.7, { type: 'triangle', freq: 220, gain: 0.14, a: 0.06 }); tone(t, 0.7, { type: 'triangle', freq: 233, gain: 0.14, a: 0.06 }); tone(t, 0.35, { type: 'sine', freq: 120, to: 55, gain: 0.3 }); noise(t, 0.18, { type: 'lowpass', freq: 500, gain: 0.22 }); },
     /** contamination: eerie detuned chord */
     contam(t) { tone(t, 0.9, { type: 'triangle', freq: 220, gain: 0.12, a: 0.1 }); tone(t, 0.9, { type: 'triangle', freq: 233, gain: 0.12, a: 0.1 }); tone(t + 0.1, 0.8, { type: 'sine', freq: 440, to: 300, gain: 0.08, a: 0.1 }); },
     /** rummaging in the intruder bag */

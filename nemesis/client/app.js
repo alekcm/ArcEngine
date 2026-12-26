@@ -1479,6 +1479,20 @@ function renderPrompt() {
                     : { id: 'contam#scan' + i, synthetic: true, turned: false });
             const shownCount = entries.filter(c => c.turned).length;
             const foundSoFar = entries.filter(c => c.turned && c.infected).length;
+            // Sound for the whole table: laying the pile out shuffles once; each newly turned
+            // card chimes its verdict. The holder's own card already sounded at the hold-complete
+            // frame (app.scanSoundPlayedFor) — that one is skipped here, then cleared.
+            const turnedNow = entries.filter(c => c.turned);
+            if (!turnedNow.length) app.scanPrevTurned = [];
+            const scanKey = pr.player + '|' + total;
+            if (app.scanPrevKey !== scanKey) { app.scanPrevKey = scanKey; app.scanPrevTurned = []; Snd.play('shuffle'); }
+            const freshTurned = turnedNow.filter(c => !(app.scanPrevTurned || []).includes(c.id) && c.id !== app.scanSoundPlayedFor);
+            if (freshTurned.length) {
+                const c = freshTurned[freshTurned.length - 1];
+                Snd.play(c.infected ? 'scanBad' : 'scanOk');
+            }
+            if (app.scanSoundPlayedFor && turnedNow.some(c => c.id === app.scanSoundPlayedFor)) app.scanSoundPlayedFor = null;
+            app.scanPrevTurned = turnedNow.map(c => c.id);
             const tiles = entries.map((c, i) => c.turned
                 ? finalScanTile(c, i, v.enemySet)
                 : '<article class="final-scan-card facedown' + (pr.mine ? ' actionable' : '') + '"' +
@@ -1654,7 +1668,7 @@ function renderPrompt() {
             // A synthetic fallback tile (no server pile behind it) has no verdict to paint:
             // just send the plain flip and let the server's next view show the card.
             const verdict = fh.dataset.synthetic ? null : (Array.isArray(prNow.scanAll) ? prNow.scanAll[idx] : null);
-            if (!verdict) { act('flip'); return; }
+            if (!verdict) { Snd.play('flip'); act('flip'); return; }
             fh.classList.remove('facedown', 'actionable');
             fh.classList.add(verdict.infected ? 'bad' : 'ok');
             fh.removeAttribute('tabindex'); fh.removeAttribute('role');
@@ -1666,6 +1680,8 @@ function renderPrompt() {
             fh.appendChild(mark);
             if (!app.scanTurned || app.scanTurned.pid !== prNow.id) app.scanTurned = { pid: prNow.id, idx: {} };
             app.scanTurned.idx[idx] = true;
+            app.scanSoundPlayedFor = verdict.id;
+            Snd.play(verdict.infected ? 'scanBad' : 'scanOk');
             act({ flip: 'flip', card: verdict.id });
         };
         const holdStep = () => {
@@ -1677,12 +1693,15 @@ function renderPrompt() {
         const holdStart = e => {
             if (done || raf !== null) return;
             e.preventDefault();
+            Snd.play('click');
             t0 = performance.now();
             raf = requestAnimationFrame(holdStep);
         };
         const holdStop = () => {
+            const wasHolding = raf !== null;
             if (raf !== null) { cancelAnimationFrame(raf); raf = null; }
             if (fillEl) fillEl.style.height = '0';
+            if (wasHolding && !done) Snd.play('click');
         };
         fh.addEventListener('pointerdown', holdStart);
         fh.addEventListener('pointerup', holdStop);
