@@ -797,9 +797,9 @@ export function portraitStart(spec, unitType, key) {
 /** The structure portraits: one model per kind for every faction (the
  * board's STRUCTURE_MODELS), framed whole — every kind in a triangle. */
 export const STRUCTURE_PORTRAITS = {
-    city: { spec: ['Warhammer/', 'Город.obj'], shape: 'tri-up', yaw: 0 },
-    factory: { spec: ['Warhammer/', 'фабрика.obj'], shape: 'tri-up', yaw: 0 },
-    bastion: { spec: ['Warhammer/', 'Бастион.obj'], shape: 'tri-up', yaw: 0 },
+    city: { spec: ['Warhammer/', 'Город.obj'], shape: 'tri-up', yaw: 0, zoom: 0.7 },
+    factory: { spec: ['Warhammer/', 'фабрика.obj'], shape: 'tri-up', yaw: 0, zoom: 0.7 },
+    bastion: { spec: ['Warhammer/', 'Бастион.obj'], shape: 'tri-up', yaw: 0, zoom: 0.7 },
 };
 
 export function generateAll() {
@@ -823,7 +823,7 @@ export function generateAll() {
     for (const [type, sp] of Object.entries(STRUCTURE_PORTRAITS)) {
         const key = 'structure/' + type;
         let portrait = null;
-        try { portrait = unitPortrait(sp.spec, 'ground', sp.yaw || 0, 'full', 1, 1, 0); } catch (e) { portrait = null; }
+        try { portrait = unitPortrait(sp.spec, 'ground', sp.yaw || 0, 'full', 1, sp.zoom || 1, 0); } catch (e) { portrait = null; }
         if (portrait) portrait = applyFrameMask(portrait, sp.shape);
         if (!portrait) { missing.push(key + ' (' + sp.spec[1] + ')'); continue; }
         out[key] = { src: sp.spec[1], img: portraitFile('structure', type).split(path.sep).join('/'), portrait, frame: sp.shape };

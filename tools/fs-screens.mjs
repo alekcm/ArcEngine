@@ -8110,7 +8110,7 @@ screen('unit-icons-catalog-2', 'иконки отрядов — портреты
         if (!shaped || !shaped.model || !shaped.model.img) return 'structure/' + type + ': у иконки нет портрета';
         if (shaped.model.frame !== sp.shape) return 'structure/' + type + ': рамка портрета «' + shaped.model.frame + '», ожидалась «' + sp.shape + '»';
         if (FS_ICONS_SCREENS.portraitShape(name) !== sp.shape) return 'structure/' + type + ': portraitShape не отдаёт «' + sp.shape + '»';
-        let portrait = UNIT_ICON_GEN.unitPortrait(sp.spec, 'ground', sp.yaw || 0, 'full', 1, 1, 0);
+        let portrait = UNIT_ICON_GEN.unitPortrait(sp.spec, 'ground', sp.yaw || 0, 'full', 1, sp.zoom || 1, 0);
         if (portrait) portrait = UNIT_ICON_GEN.applyFrameMask(portrait, sp.shape);
         if (!portrait) return 'structure/' + type + ': модель не читается';
         const fresh = UNIT_ICON_GEN.encodePng(portrait, 96, 96);
