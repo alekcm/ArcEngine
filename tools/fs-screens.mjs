@@ -223,7 +223,7 @@ screen('lobby-1', 'лобби рисуется без состояния — д�
     drawLobby();
     const texts = textsOf(FSUI.modernRoot);
     if (!texts.some(t => /Forbidden Stars/i.test(t))) throw new Error('в лобби нет заголовка игры');
-    if (!texts.some(t => /Обычная игра/.test(t))) throw new Error('в лобби нет выбора режима');
+    if (texts.some(t => /Обычная игра|Готовая карта|Тест боя/.test(t))) throw new Error('игроку показан выбор режима — публичное лобби всегда открывает обычную партию');
     return true;
 });
 
@@ -254,6 +254,16 @@ screen('lobby-3', 'хозяин видит «Начать игру» серой,
     const shared = tiles.find(b => textsOf(b).some(t => /Выбрана: Гость · можно тоже/.test(t)));
     if (!shared) return 'плитка фракции гостя не говорит, кто её выбрал';
     if (shared.disabled) return 'фракция гостя закрыта для выбора, а одинаковые фракции разрешены';
+    // The public lobby: no way-in choice, no hand painting, no kicker line.
+    const allTexts = textsOf(FSUI.modernRoot);
+    if (allTexts.some(t => /Стратегическая игра/.test(t))) return 'верхний текст лобби виден игроку';
+    if (buttons.some(b => /(^|\s)fs-mode(\s|$)/.test(b.className))) return 'игроку показана кнопка выбора режима (обычная игра / готовая карта / тест боя и т.д.)';
+    for (const t of ['Обычная игра', 'Готовая карта', 'Тест боя', 'Настройка моделей', 'Все планеты', 'Иконки юнитов', 'Раскраска армии']) {
+        if (allTexts.includes(t)) return 'в лобби виден выбор «' + t + '"';
+    }
+    const colorInputs = [];
+    (function walk(n) { if (!n) return; if (n.tagName === 'INPUT' && n.type === 'color') colorInputs.push(n); for (const c of n.children || []) walk(c); })(FSUI.modernRoot);
+    if (colorInputs.length) return 'игроку доступна ручная раскраска армии';
     return true;
 });
 
@@ -459,20 +469,19 @@ screen('lobby-7', 'бот в лобби: фракционные личности
     return true;
 });
 
-screen('lobby-6', 'двое выбрали одну фракцию: второй видит другие цвета и подсказку, список красит места по-разному', () => {
+screen('lobby-6', 'двое выбрали одну фракцию: второй автоматически получает другие цвета, ручной раскраски в лобби нет, партия красит так же', () => {
     const seats = LOBBY_SEATS.map(p => Object.assign({}, p, { faction: 'некроны', ready: false }));
     drawLobby({
         name: 'Гость', faction: 'некроны', me: 'p2', host: 'p1', isHost: false, ready: false,
         start: { ok: false, msg: 'Ждём готовность: Гость, Третий.' }, players: seats, factions: LOBBY_FACTIONS,
     });
     const texts = textsOf(FSUI.modernRoot);
-    if (!texts.some(t => /Та же фракция у Хозяин, Третий/.test(t))) return 'нет подсказки о совпадении фракции';
+    if (texts.some(t => /Та же фракция у/.test(t) || /Раскраска армии/.test(t))) return 'лобби всё ещё показывает ручную раскраску или подсказку о ней';
     const expected = FSUI.palette(null, FS_CATALOG_SCREENS.autoPrimaries(seats).get(1));
     if (expected.primary === FS_CATALOG_SCREENS.factionColor('некроны')) return 'второму игроку оставлен цвет фракции';
     const inputs = [];
     (function walk(n) { if (!n) return; if (n.tagName === 'INPUT' && n.type === 'color') inputs.push(n); for (const c of n.children || []) walk(c); })(FSUI.modernRoot);
-    if (inputs.length !== 3) return 'ожидались три поля раскраски, найдено ' + inputs.length;
-    if (inputs[0].value !== expected.primary) return 'основной цвет второго игрока ' + inputs[0].value + ' не совпадает с тем, что даст партия: ' + expected.primary;
+    if (inputs.length) return 'игроку доступны поля ручной раскраски: ' + inputs.length;
     // The game itself paints the seats the same way the lobby showed.
     const live = FS_RULES.newGame({ seed: 5, players: seats.map(p => ({ faction: p.faction, name: p.name, palette: p.palette })) });
     if (live.players[1].color !== expected.primary) return 'партия красит второе место иначе, чем обещало лобби: ' + live.players[1].color;
@@ -1125,7 +1134,7 @@ const COALITION_SEATS = [
     { id: 'bot4', name: 'Фаэрон', faction: 'некроны', seat: 5, ready: true, online: true, bot: true, persona: 'necrons-phalanx', level: 'normal', team: 2 },
 ];
 
-screen('coal-lobby-1', 'лобби «Коалиции»: один режим из трёх, карта на выбор хозяина, четыре команды, ботам команду назначает хозяин, до восьми мест; гость видит режим и карту, но не меняет', () => {
+screen('coal-lobby-1', 'лобби «Коалиции»: один режим из трёх, карты на 4 тайла нет (только на 3), четыре команды, ботам команду назначает хозяин, до восьми мест; гость видит режим, но не меняет', () => {
     const bots = { personas: FS_BOT_SCREENS.PERSONAS.map(x => ({ id: x.id, name: x.name, text: x.text, faction: x.faction || null })), levels: FS_BOT_SCREENS.LEVELS.map(l => ({ id: l.id, name: l.name })) };
     const parties = [], maps = [], picked = [], botPatches = [];
     const base = {
@@ -1139,12 +1148,10 @@ screen('coal-lobby-1', 'лобби «Коалиции»: один режим и�
     if (modeButtons.length !== 3) return 'кнопок режима ' + modeButtons.length + ', ждали три: «2–4», «2×2», «Коалиция»';
     const selected = modeButtons.filter(b => /is-selected/.test(b.className));
     if (selected.length !== 1 || !textsOf(selected[0]).includes('Коалиция')) return 'выбран не один режим «Коалиция»: ' + selected.map(b => textsOf(b).join('|')).join(' ; ');
-    // Карта: две кнопки, выбрана вторая; кнопка первой карты уходит хозяину сервера.
-    const mapButtons = buttons.filter(b => /fs-map-choice/.test(b.className));
-    if (mapButtons.length !== 2) return 'кнопок карты ' + mapButtons.length + ', ждали две';
-    if (!textsOf(mapButtons[1]).includes('Коалиция (4 тайла на команду)') || !/is-selected/.test(mapButtons[1].className) || /is-selected/.test(mapButtons[0].className)) return 'выбрана не карта «Коалиция (4 тайла на команду)»';
-    mapButtons[0].click();
-    if (maps.join() !== '1') return 'кнопка первой карты передала ' + maps.join();
+    // No map choice at all: the coalition map is fixed at three tiles a team,
+    // even when the room snapshot still carries the old map 2.
+    if (buttons.some(b => /fs-map-choice/.test(b.className))) return 'игроку показана кнопка выбора карты коалиции';
+    if (textsOf(FSUI.modernRoot).some(t => /4 тайла/.test(t))) return 'карта «Коалиция (4 тайла на команду)» всё ещё в лобби';
     // Команды: четыре кнопки А…Г с числом занятых мест; у хозяина выбрана А.
     const pick = nodesWithClass(FSUI.modernRoot, 'fs-team-pick')[0];
     const choices = buttonsOf(pick);
@@ -1181,7 +1188,7 @@ screen('coal-lobby-1', 'лобби «Коалиции»: один режим и�
     drawLobby(Object.assign({}, base, { isHost: false, me: 'p2', name: 'Гость', faction: 'некроны' }));
     const guestTexts = textsOf(FSUI.modernRoot);
     if (!guestTexts.some(t => /Коалиция — режим выбирает хозяин комнаты/.test(t))) return 'гость не видит, что режим выбирает хозяин';
-    if (!guestTexts.some(t => /Карта: Коалиция \(4 тайла на команду\) — выбирает хозяин комнаты/.test(t))) return 'гость не видит карту: ' + guestTexts.filter(t => /Карта/.test(t)).join(' ; ');
+    if (guestTexts.some(t => /4 тайла/.test(t))) return 'гостю видна карта на 4 тайла';
     buttons = buttonsOf(FSUI.modernRoot);
     if (buttons.some(b => /fs-map-choice/.test(b.className))) return 'гостю показаны кнопки карты';
     if (buttons.some(b => /fs-mode-choice/.test(b.className) && !/fs-team-choice/.test(b.className))) return 'гостю показаны кнопки режима';
@@ -1190,7 +1197,7 @@ screen('coal-lobby-1', 'лобби «Коалиции»: один режим и�
     return true;
 });
 
-screen('coal-lobby-2', 'клиент: настоящие FSNet и FSGame — три кнопки режима шлют { mode }, кнопки карты — { map }, а список комнаты с «Коалицией» показывает режим, карту и до восьми мест', () => {
+screen('coal-lobby-2', 'клиент: настоящие FSNet и FSGame — три кнопки режима шлют { mode }, выбора карты нет (4 тайла убрана, коалиция только на 3), а список комнаты с «Коалицией» показывает режим и до восьми мест', () => {
     const sockets = [];
     class Socket {
         static OPEN = 1;
@@ -1229,13 +1236,8 @@ screen('coal-lobby-2', 'клиент: настоящие FSNet и FSGame — т�
         if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', mode: 'teams' })) return 'кнопка «2×2» отправила ' + JSON.stringify(lastOf('options'));
         modeButton('4–8').click();
         if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', mode: 'coalition' })) return 'кнопка «Коалиция» отправила ' + JSON.stringify(lastOf('options'));
-        const mapButtons = buttons().filter(b => /fs-map-choice/.test(b.className));
-        if (mapButtons.length !== 2) return 'кнопок карты ' + mapButtons.length;
-        if (!/is-selected/.test(mapButtons[1].className) || /is-selected/.test(mapButtons[0].className)) return 'список комнаты (карта 2) не подсветил вторую карту';
-        mapButtons[0].click();
-        if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', map: 1 })) return 'кнопка первой карты отправила ' + JSON.stringify(lastOf('options'));
-        mapButtons[1].click();
-        if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', map: 2 })) return 'кнопка второй карты отправила ' + JSON.stringify(lastOf('options'));
+        if (buttons().some(b => /fs-map-choice/.test(b.className))) return 'клиенту показаны кнопки выбора карты коалиции';
+        if (textsOf(FSUI.modernRoot).some(t => /4 тайла/.test(t))) return 'карта на 4 тайла всё ещё в лобби';
         // Мест в комнате восемь: при шести хозяин ещё может добавить бота.
         if (!buttons().some(b => /fs-add-bot/.test(b.className))) return 'в комнате «Коалиции» на восемь мест при шести игроках нет «Добавить бота»';
         const choices = buttonsOf(nodesWithClass(FSUI.modernRoot, 'fs-team-pick')[0]);
@@ -6600,10 +6602,11 @@ screen('lobby-models-tuner-1', 'режим «Настройка моделей»
                 shareLink: () => 'http://localhost/?room=TUNE',
             });
             game.showLobby();
-            const modeBtn = buttonsOf(root).find(b => textsOf(b).includes('Настройка моделей'));
-            if (!modeBtn) return 'в лобби нет кнопки режима «Настройка моделей»';
-            modeBtn.click();
-            if (game.testMode !== 'models') return 'клик не переключил режим в models';
+            // The public lobby offers no mode buttons; the tuner is entered programmatically.
+            game.testMode = 'models';
+            game.applyModelStage();
+            game.showLobby();
+            if (game.testMode !== 'models') return 'режим models не включился';
             if (!root.querySelector('.fs-tuner')) return 'панель тюнера не отрисована';
             if (buttonsOf(root).some(b => /fs-start-test/.test(b.className))) return 'в режиме настройки показана кнопка запуска теста';
             // Под каждым отрядом каждого из 2 рядов (6 × 2 = 12) лежит полноценная планета с карты (обод, диск поверхности, облака, ореол).
@@ -6729,10 +6732,11 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
                 shareLink: () => 'http://localhost/?room=ICON',
             });
             game.showLobby();
-            const modeBtn = buttonsOf(root).find(b => textsOf(b).includes('Иконки юнитов'));
-            if (!modeBtn) return 'в лобби нет кнопки режима «Иконки юнитов»';
-            modeBtn.click();
-            if (game.testMode !== 'icons') return 'клик не переключил режим в icons';
+            // The public lobby offers no mode buttons; the tuner is entered programmatically.
+            game.testMode = 'icons';
+            game.applyModelStage();
+            game.showLobby();
+            if (game.testMode !== 'icons') return 'режим icons не включился';
             if (!root.querySelector('.fs-icon-tuner')) return 'панель тюнера иконок не отрисована';
             const holders = (view.iconNodes || []).filter(n => n && n.metadata && n.metadata.iconKey);
             if (holders.length !== 1) return 'на сцене иконок не один юнит: ' + holders.length;
@@ -7066,10 +7070,11 @@ screen('icon-final-live-1', 'живая цепочка тюнера: полёт 
                 shareLink: () => 'http://localhost/?room=ICON',
             });
             game.showLobby();
-            const modeBtn = buttonsOf(root).find(b => textsOf(b).includes('Иконки юнитов'));
-            if (!modeBtn) return 'в лобби нет кнопки режима «Иконки юнитов»';
-            modeBtn.click();
-            if (game.testMode !== 'icons') return 'клик не переключил режим в icons';
+            // The public lobby offers no mode buttons; the tuner is entered programmatically.
+            game.testMode = 'icons';
+            game.applyModelStage();
+            game.showLobby();
+            if (game.testMode !== 'icons') return 'режим icons не включился';
             game.iconInfo().onFaction('имперская-гвардия');
             game.iconInfo().onUnit('огрины');
             const key = 'имперская-гвардия/огрины';
@@ -7314,10 +7319,11 @@ screen('planet-view-ui-1', 'режим «Все планеты» в лобби: 
             });
             game.showLobby();
             const modeBtn = label => buttonsOf(root).find(b => textsOf(b).includes(label));
-            const planetsBtn = modeBtn('Все планеты');
-            if (!planetsBtn) return 'в главном меню нет режима «Все планеты»';
-            planetsBtn.click();
-            if (game.testMode !== 'planets') return 'клик не переключил режим в planets';
+            // No mode buttons for players any more; enter programmatically.
+            game.testMode = 'planets';
+            game.applyModelStage();
+            game.showLobby();
+            if (game.testMode !== 'planets') return 'режим planets не включился';
             // The card docks to the right edge like the tuner's: the stage of
             // worlds stays visible beside it, not behind a covering window.
             const hasClass = cls => nodesWithClass(root, cls.split(' ')[0]).some(n => cls.split(' ').every(c => (n.className || '').split(/\s+/).includes(c)));
@@ -7344,8 +7350,10 @@ screen('planet-view-ui-1', 'режим «Все планеты» в лобби: 
             }
             if (app.camera.zoomTarget !== 3) return 'камера не приблизилась к планете: зум ' + app.camera.zoomTarget;
             // Switching to another mode takes the planet stage away.
-            modeBtn('Настройка моделей').click();
-            if (game.testMode !== 'models') return 'клик не переключил из планет в модели';
+            game.testMode = 'models';
+            game.applyModelStage();
+            game.showLobby();
+            if (game.testMode !== 'models') return 'режим models не включился из планет';
             if (view.planetStage) return 'сцена планет не убрана после переключения в модели';
             if ([...view.planets.keys()].some(k => k.startsWith('stage:'))) return 'планеты сцены остались на столе после переключения';
             return true;

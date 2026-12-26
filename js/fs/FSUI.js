@@ -2113,7 +2113,6 @@ const FSUI = {
         // rows stays visible and orbitable beside it.
         const card = this.el('section', 'fs-lobby' + (info.mode === 'models' || info.mode === 'icons' ? ' is-tuner' : info.mode === 'planets' ? ' is-planets' : ''));
         const hero = this.el('div', 'fs-lobby-hero');
-        hero.append(this.el('div', 'fs-lobby-kicker', 'Стратегическая игра · 2–4 игрока · командами 2×2 · «Коалиция» до восьми'));
         hero.append(this.el('h1', 'fs-lobby-title', 'Forbidden Stars'));
         hero.append(this.el('div', 'fs-lobby-subtitle', 'Выберите фракцию и вступите в борьбу за сектора галактики.'));
         const meta = this.el('div', 'fs-lobby-meta'); meta.append(this.el('span', 'fs-room-code', info.code || '…'));
@@ -2270,52 +2269,13 @@ const FSUI = {
             button.addEventListener('click', () => info.onFaction && info.onFaction(f.id)); grid.append(button);
         });
         body.append(grid);
-        // The army paint: the player picks one primary and two secondary colors;
-        // they are spread over different parts of every model of his army.
-        if (info.faction) {
-            const twins = lobbyPlayers.filter(p => p.faction === info.faction && !isMe(p)).map(p => p.name);
-            const auto = me ? this.palette(null, primaries.get(me.seat) || this.factionColor(info.faction)) : this.defaultPalette(info.faction);
-            const cur = Object.assign(auto, info.palette || {});
-            const row = this.el('div', 'fs-palette-row');
-            row.append(this.el('span', 'fs-palette-title', 'Раскраска армии'));
-            const fields = [
-                ['primary', 'Основной'],
-                ['secondary1', 'Доп. 1'],
-                ['secondary2', 'Доп. 2'],
-            ];
-            for (const [key, label] of fields) {
-                const cell = this.el('label', 'fs-palette-field');
-                const input = this.el('input');
-                input.type = 'color';
-                input.value = cur[key] || '#888888';
-                input.title = label;
-                input.addEventListener('change', () => {
-                    if (!info.onPalette) return;
-                    cur[key] = input.value;
-                    info.onPalette({ primary: cur.primary, secondary1: cur.secondary1, secondary2: cur.secondary2 });
-                });
-                cell.append(input, this.el('span', '', label));
-                row.append(cell);
-            }
-            if (twins.length) {
-                row.title = 'Фракцию играет ещё ' + twins.join(', ') + ': армиям даны разные цвета, чтобы их различать на доске. Цвета можно поменять.';
-                row.append(this.el('span', 'fs-palette-note', 'Та же фракция у ' + twins.join(', ') + ' — вам даны другие цвета, чтобы армии различались на доске.'));
-            }
-            body.append(row);
-        }
-        // How to enter the game: the ordinary party or one of the two test modes.
-        const modes = this.el('div', 'fs-mode-grid');
-        (info.modes || []).forEach(m => {
-            const button = this.el('button', 'fs-mode' + (info.mode === m.id ? ' is-selected' : ''));
-            button.type = 'button';
-            const text = this.el('div', 'fs-mode-text');
-            text.append(this.el('strong', 'fs-mode-title', m.title));
-            text.append(this.el('span', 'fs-mode-note', m.text));
-            button.append(this.iconEl(m.icon || 'ui.card', 'fs-mode-icon'), text);
-            button.addEventListener('click', () => info.onMode && info.onMode(m.id));
-            modes.append(button);
-        });
-        body.append(modes);
+        // The army paint is automatic — the faction colours, shifted for a
+        // second seat of the same faction and by teams (the primaries above).
+        // The public lobby offers no colour pickers: nobody paints by hand.
+        // No way-in choice for players: the lobby always opens the ordinary
+        // party. The test modes below (ready map, battle test, model and icon
+        // tuners, planet viewer) stay in the code for development and are
+        // entered programmatically — no button offers them here.
         if (info.mode === 'battle' && info.battle) body.append(this.renderBattleSetup(info.battle, info));
         if (info.mode === 'models' && info.tuning) body.append(this.renderModelTuner(info.tuning));
         if (info.mode === 'planets' && info.planets) body.append(this.renderPlanetViewer(info));
@@ -2856,7 +2816,7 @@ const FSUI = {
      * The mode of the party — ONE of three (free-for-all, «2×2», «Коалиция»), chosen by the host.
      * In a team mode every player picks his team (the host picks the teams of the bots in their
      * menus); the server seats the table А, Б, А, Б (А, Б, В, … in the coalition) and starts
-     * only with complete teams of two. The coalition also has a map to choose.
+     * only with complete teams of two. The coalition map is fixed: three systems a team.
      */
     renderLobbyTeams(info) {
         const wrap = this.el('div', 'fs-teams');
@@ -2883,7 +2843,6 @@ const FSUI = {
         }
         wrap.append(row);
         if (party === 'ffa') return wrap;
-        if (party === 'coalition') wrap.append(this.renderLobbyMap(info));
         const count = this.lobbyTeamCount(info);
         const sizes = new Array(count).fill(0);
         for (const p of info.players || []) if (Number.isInteger(p.team) && p.team >= 0 && p.team < count) sizes[p.team]++;
@@ -2905,30 +2864,6 @@ const FSUI = {
             : 'Цели у команды общие; нужно ровно четыре места — по два в каждой команде.'));
         wrap.append(pick);
         return wrap;
-    },
-
-    /** «Коалиция»: the map — the host chooses, the guests see which one it is. */
-    renderLobbyMap(info) {
-        const row = this.el('div', 'fs-rounds-row fs-map-pick');
-        row.append(this.el('span', 'fs-palette-title', 'Карта'));
-        const current = info.map === 2 ? 2 : 1;
-        const MAPS = [
-            [1, '3', 'Три системы на команду', 'Три системы на команду: чем больше команд, тем шире поле'],
-            [2, '4', 'Коалиция (4 тайла на команду)', 'Четыре системы на команду; при двух командах в центре лежит нейтральная система'],
-        ];
-        if (info.isHost) {
-            MAPS.forEach(([id, big, small, hint]) => {
-                const button = this.el('button', 'fs-mode-choice fs-map-choice' + (current === id ? ' is-selected' : ''));
-                button.type = 'button';
-                button.append(this.el('b', '', big), this.el('span', '', small));
-                button.title = hint;
-                button.addEventListener('click', () => info.onMap && info.onMap(id));
-                row.append(button);
-            });
-        } else {
-            row.append(this.el('span', 'fs-rounds-value', 'Карта: ' + MAPS.find(m => m[0] === current)[2] + ' — выбирает хозяин комнаты'));
-        }
-        return row;
     },
 
     renderLobbyStart(info) {
