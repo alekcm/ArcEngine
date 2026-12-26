@@ -264,3 +264,17 @@ test('undo button uses actual server history, not the sequence number', () => {
     hud.setTurn(view); assert.equal(el('.top-undo').disabled,false);
     view.undoAvailable=0; view.seq=50; hud.setTurn(view); assert.equal(el('.top-undo').disabled,true);
 });
+
+test('lobby heading names the chosen scenario year, not a hardcoded 1444', () => {
+    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUI18n.js', 'js/eu/EUPresentation.js', 'js/eu/EUHud.js']);
+    const hud = env.get('EUHud');
+    // No scenario chosen yet: the unnamed table opens in 1444.
+    assert.match(hud._lobbySubtitle(), /1444/);
+    // S3-08 opens in 1618, S1-04 in 1511: the heading follows the page.
+    for (const id of ['S3-08', 'S1-04']) {
+        hud._scenarioChoice = id;
+        const year = env.get('EU_DATA').scenarios.scenarios.find(s => s.id === id).startYear;
+        assert.match(hud._lobbySubtitle(), new RegExp(String(year)), id + ' → ' + year);
+    }
+    assert.doesNotMatch(hud._lobbySubtitle(), /\{year\}/, 'the placeholder is substituted');
+});

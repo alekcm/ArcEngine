@@ -151,7 +151,7 @@ const EUHud = {
             <div id="eu-toast" role="status" aria-live="polite"></div>
             <div id="eu-connection" hidden role="status" data-i18n="hud.connection">Связь с сервером потеряна. Переподключаемся…</div>
             <section id="eu-lobby" aria-label="Начало кампании">
-                <div class="lobby-heading"><span class="brand-kicker">THE PRICE OF POWER</span><h1>Europa<br><span>Universalis</span></h1><div class="title-rule"><span></span>${icon('crown')}<span></span></div><p data-i18n-html="lobby.subtitle">${L('lobby.subtitle')}</p></div>
+                <div class="lobby-heading"><span class="brand-kicker">THE PRICE OF POWER</span><h1>Europa<br><span>Universalis</span></h1><div class="title-rule"><span></span>${icon('crown')}<span></span></div><p data-i18n-html="lobby.subtitle">${this._lobbySubtitle()}</p></div>
                 <div class="realm-introduction"><div data-lobby-shield>${P.shield('england')}</div><div><span class="eyebrow" data-i18n="lobby.yourRealm">ВАША ДЕРЖАВА</span><h2 data-lobby-title>Англия</h2><p data-lobby-dynasty>Ланкастеры · Лондон</p></div></div>
                 <div class="lobby-panel">
                     <div class="section-heading"><span data-i18n="lobby.newCampaign">НОВАЯ КАМПАНИЯ</span><span class="edition-label">1444</span></div>
@@ -1494,6 +1494,20 @@ const EUHud = {
             this._selectScenario(list[0].id, true);
         }
     },
+    /** The year the chosen Scenario starts in (1444 for the unnamed table). */
+    _scenarioStartYear() {
+        const sc = typeof EU_DATA !== 'undefined' && EU_DATA.scenarios
+            ? (EU_DATA.scenarios.scenarios || []).find(s => s.id === this._scenarioChoice) : null;
+        return (sc && sc.startYear) || 1444;
+    },
+    /** The lobby heading line: «Европа, {year} год…» follows the Scenario. */
+    _lobbySubtitle() {
+        return t('lobby.subtitle').replace('{year}', String(this._scenarioStartYear()));
+    },
+    _repaintSubtitle() {
+        const el = this.root && this.root.querySelector ? this.root.querySelector('[data-i18n-html="lobby.subtitle"]') : null;
+        if (el) el.innerHTML = this._lobbySubtitle();
+    },
     _selectScenario(id, notify = true) {
         if (!id || this._scenarioLocked) return;
         const sc = this._playableScenarios().find(s => s.id === id);
@@ -1614,6 +1628,8 @@ const EUHud = {
         const ageLabel = this._scenarioAgeText(sc);
         const title = P.scenarioShortTitle ? P.scenarioShortTitle(sc.id, sc.title) : P.scenario(sc.id, sc.title);
         this.root.querySelector('.edition-label').textContent = String(sc.startYear);
+        // The heading's year follows the Scenario too: «Европа, 1618 год…».
+        this._repaintSubtitle();
         // The panel carries no essay: the facts line and the hook go to the
         // "about the game" caption on the left; the long summary is gone.
         const note = this.root.querySelector('#eu-scenario-note');
@@ -2200,7 +2216,9 @@ const EUHud = {
     _repaintLanguage() {
         const L = (key, vars) => t(key, vars);
         this.root.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = L(el.dataset.i18n); });
-        this.root.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = L(el.dataset.i18nHtml); });
+        this.root.querySelectorAll('[data-i18n-html]').forEach(el => {
+            el.innerHTML = el.dataset.i18nHtml === 'lobby.subtitle' ? this._lobbySubtitle() : L(el.dataset.i18nHtml);
+        });
         this.root.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', L(el.dataset.i18nAria)));
         this.root.querySelectorAll('[data-i18n-title]').forEach(el => el.setAttribute('title', L(el.dataset.i18nTitle)));
         this.root.querySelectorAll('[data-i18n-placeholder]').forEach(el => el.setAttribute('placeholder', L(el.dataset.i18nPlaceholder)));
