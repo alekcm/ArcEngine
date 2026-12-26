@@ -1219,6 +1219,7 @@ export class Scene3D {
                 }));
                 break;
             }
+            case 'observation':
             case 'archives': {
                 // The stacks: six open wall cabinets with half-pulled books, two reading desks in the
                 // free middle, a catalogue console with its card drawers, a trolley of returns and a
@@ -1372,6 +1373,7 @@ export class Scene3D {
                 });
                 break;
             }
+            case 'radioRoom':
             case 'comms': {
                 // The radio shack: a wide operator station on the clearest wall, a dish on a pedestal
                 // off to one side, a relay rack beside the desk, cable bundles running overhead and a
@@ -1828,6 +1830,7 @@ export class Scene3D {
                 });
                 break;
             }
+            case 'alarmControl':
             case 'fireControl': {
                 // Fire post, rebuilt after the board art: a hazard pad in the middle of the room carries a
                 // double-sided rack of bottles, a second rank stands behind it, and the walls take the
@@ -2485,6 +2488,7 @@ export class Scene3D {
                 }));
                 break;
             }
+            case 'workshop':
             case 'repository': {
                 // Equipment store after the board art: one long double-sided shelf island down the middle
                 // of the hall, packed with bin boxes, folded vests, ammo tins and tool boards on every
@@ -2815,6 +2819,7 @@ export class Scene3D {
                 });
                 break;
             }
+            case 'cabins':
             case 'cafeteria': {
                 // The mess: two tables with chairs in the middle, a serving counter with a lit display
                 // case on one wall, the snack machine and the water fountain on another, a noticeboard
@@ -3829,91 +3834,6 @@ export class Scene3D {
                 });
                 break;
             }
-            case 'cabins': {
-                groupFix(() => {
-                    // Original Crew Cabins, after the printed tile: stacked bunks along one wall with a
-                    // stair down to the lounge; below, a round blue hydro fountain with three stools, a
-                    // curved bench and greenery in planters along the edges. No Computer here.
-                    const blue = M('#4aa3df', 0.85), warm = M('#7fa7c4', 0.5), wood = M('#6b5338');
-                    const leafA = M('#3f7a35', 0.55), leafB = M('#5da244', 0.5), leafC = M('#6db34e', 0.5);
-                    fix(() => {
-                        wall([Math.PI, -2.5, 2.5, 0.8], 3.2, (p, fr) => {
-                            bx(3.2, 2.5, 0.14, p.x, 1.25, p.z, M('#3a4450'), p.ry);
-                            for (const sd of [-1, 1]) bx(0.1, 2.4, 0.2, fr.at(sd * 1.6, 0.18)[0], 1.25, fr.at(sd * 1.6, 0.18)[1], metal, p.ry);
-                            for (let k = 0; k < 2; k++) {
-                                const y = 0.5 + k * 1.05;
-                                bx(3.0, 0.1, 0.78, fr.at(0, 0.42)[0], y, fr.at(0, 0.42)[1], metal, p.ry);
-                                bx(2.82, 0.14, 0.66, fr.at(0, 0.44)[0], y + 0.12, fr.at(0, 0.44)[1], M('#5d6b7a'), p.ry);
-                                bx(0.5, 0.13, 0.4, fr.at(-1.05, 0.5)[0], y + 0.26, fr.at(-1.05, 0.5)[1], white, p.ry);
-                                bx(2.9, 0.08, 0.08, fr.at(0, 0.78)[0], y + 0.52, fr.at(0, 0.78)[1], dark, p.ry);
-                                for (let s = 0; s < 4; s++) bx(0.05, 0.42, 0.04, fr.at(-1.1 + s * 0.72, 0.8)[0], y + 0.28, fr.at(-1.1 + s * 0.72, 0.8)[1], k ? M('#4aa3df', 0.5) : warm, p.ry);
-                                bx(1.15, 0.06, 0.5, fr.at(0.55, 0.5)[0], y + 0.24, fr.at(0.55, 0.5)[1], M('#3a4450'), p.ry);
-                                for (let s = 0; s < 5; s++) bx(0.05, 0.5, 0.05, fr.at(-1.35 + s * 0.68, 0.82)[0], y + 0.36, fr.at(-1.35 + s * 0.68, 0.82)[1], metal, p.ry);
-                                discZ(0.14, 0.04, fr.at(1.3, 0.5)[0], y + 0.3, fr.at(1.3, 0.5)[1], k ? warm : blue, p.ry, 8);
-                            }
-                            // the stair down from the bunk walkway at the right-hand end
-                            for (let k = 0; k < 4; k++) {
-                                bx(0.85, 0.16, 0.44, fr.at(1.32, 1.02 + k * 0.44)[0], 1.22 - k * 0.34, fr.at(1.32, 1.02 + k * 0.44)[1], metal, p.ry);
-                                bx(0.85, 0.05, 0.1, fr.at(1.32, 1.2 + k * 0.44)[0], 1.3 - k * 0.34, fr.at(1.32, 1.2 + k * 0.44)[1], blue, p.ry);
-                            }
-                            bx(0.07, 0.07, 2.0, fr.at(1.72, 1.55)[0], 1.05, fr.at(1.72, 1.55)[1], metal, p.ry, 0.62);
-                            for (const sd of [-1, 1]) bx(0.06, 0.85, 0.06, fr.at(1.72, 1.05)[0], 1.35, fr.at(1.72, 1.05)[1], metal, p.ry);
-                            for (const sd of [-1, 1]) bx(0.06, 0.85, 0.06, fr.at(1.72, 2.1)[0], 0.45, fr.at(1.72, 2.1)[1], metal, p.ry);
-                        });
-                        wall([1.6, -1.6, 2.9, -2.9], 2.4, (p, fr) => {
-                            // lounge-side planter wall: greenery in a long trough under small round gauges
-                            bx(2.4, 0.55, 0.42, fr.at(0, 0.26)[0], 0.28, fr.at(0, 0.26)[1], M('#3a4450'), p.ry);
-                            for (let k = 0; k < 5; k++) {
-                                const pt = fr.at(-0.95 + k * 0.48, 0.3);
-                                ball(0.66, pt[0], 0.74, pt[1], k % 2 ? leafA : leafB, 1, 0.75, 1);
-                                ball(0.4, pt[0] + 0.16, 0.98, pt[1], leafC, 1, 0.8, 1);
-                            }
-                            bx(2.0, 0.08, 0.3, fr.at(0, 0.24)[0], 1.18, fr.at(0, 0.24)[1], wood, p.ry);
-                            for (const sd of [-1, 1]) discZ(0.17, 0.05, fr.at(sd * 0.85, 0.42)[0], 1.45, fr.at(sd * 0.85, 0.42)[1], blue, p.ry, 10);
-                            for (let k = 0; k < 3; k++) bx(0.4, 0.1, 0.12, fr.at(-0.6 + k * 0.6, 0.3)[0], 1.26, fr.at(-0.6 + k * 0.6, 0.3)[1], white, p.ry);
-                        });
-                        wall([-0.8, 0.8, -2.5, 2.5], 1.2, (p) => cabinet(p, 1.2, 1.7, 0.5, M('#3a4450'), M('#52607a'), blue));
-                    });
-                    // the hydro fountain: a round basin with a glowing blue plant at its centre
-                    cy(1.85, 1.95, 0.38, 0, 0.19, 0.15, M('#2e3742'), 14);
-                    cy(1.9, 1.9, 0.08, 0, 0.4, 0.15, metal, 14);
-                    cy(1.6, 1.6, 0.05, 0, 0.42, 0.15, M('#2f7fc4', 0.85), 14);
-                    cy(1.05, 1.05, 0.03, 0, 0.45, 0.15, M('#4aa3df', 0.7), 12);
-                    cy(0.07, 0.1, 0.5, 0, 0.68, 0.15, leafA, 6);
-                    ball(0.52, 0, 1.0, 0.15, M('#7fe9ff', 0.9), 1, 0.75, 1);
-                    for (let k = 0; k < 6; k++) {
-                        const a = k * Math.PI / 3 + 0.4;
-                        ball(0.3, Math.sin(a) * 0.34, 0.88, 0.15 + Math.cos(a) * 0.34, M('#59e6ff', 0.85), 1, 0.65, 1);
-                        ball(0.36, Math.sin(a + 0.5) * 0.62, 0.52, 0.15 + Math.cos(a + 0.5) * 0.62, k % 2 ? leafB : leafC, 1, 0.55, 1);
-                    }
-                    // three stools around the fountain
-                    for (const a of [0.5, 2.6, 4.7]) {
-                        const x = Math.sin(a) * 1.5, z = 0.15 + Math.cos(a) * 1.5;
-                        cy(0.58, 0.58, 0.1, x, 0.52, z, wood, 10);
-                        cy(0.12, 0.15, 0.46, x, 0.26, z, metal, 8);
-                        cy(0.3, 0.34, 0.06, x, 0.03, z, dark, 8);
-                    }
-                    // the curved bench sweeping around the fountain's far side
-                    for (let k = 0; k < 5; k++) {
-                        const a = -2.3 + k * 0.55, x = Math.sin(a) * 2.05, z = 0.15 + Math.cos(a) * 2.05;
-                        bx(0.95, 0.1, 0.44, x, 0.48, z, wood, a);
-                        bx(0.95, 0.5, 0.09, Math.sin(a) * 2.24, 0.78, 0.15 + Math.cos(a) * 2.24, M('#5d4a32'), a);
-                        bx(0.09, 0.44, 0.4, x, 0.22, z, dark, a);
-                    }
-                    // crew cases and lockers clear of the lounge, greenery in the corners
-                    crateLid(-1.9, -1.5, 0.62, 0.4, crateMat, false);
-                    crateLid(2.0, -1.35, 0.55, -0.3, crateMat2, true);
-                    for (const [x, z] of [[-2.2, 0.9], [2.15, 1.1]]) {
-                        bx(1.0, 0.4, 0.5, x, 0.2, z, M('#3a4450'), 0.5);
-                        ball(0.85, x, 0.62, z, leafA, 1, 0.7, 1);
-                        ball(0.55, x + 0.3, 0.85, z - 0.15, leafB, 1, 0.75, 1);
-                        ball(0.45, x - 0.35, 0.8, z + 0.2, leafC, 1, 0.75, 1);
-                    }
-                    for (let k = 0; k < 6; k++) bx(0.09, 0.02, 0.8, -1.2 + k * 0.48, 0.02, -0.9 + (k % 2) * 0.12, M('#4aa3df', 0.22));
-                    for (let k = 0; k < 4; k++) cy(0.08, 0.08, 2.8, -1.8 + k * 1.2, 2.95, 0, metal, 6, Math.PI / 2);
-                });
-                break;
-            }
             case 'slimeRoom': {
                 groupFix(() => {
                     // The printed Slime-covered Room has no furniture at all: the deck itself is one
@@ -4056,127 +3976,6 @@ export class Scene3D {
                 });
                 break;
             }
-            case 'observation': {
-                groupFix(() => {
-                    // Original Observation Room, after the printed tile: one great round dome viewport on
-                    // the back wall, a single observer's chair at the console beneath it, flanking scope
-                    // desks, and the translucent blue holo-table in front. The printed tile has a
-                    // Computer, carried by the monitoring wall panel.
-                    const blue = M('#4aa3df', 0.9), pale = M('#9fd7ff', 0.6), red = M('#e05252', 0.8);
-                    fix(() => {
-                        wall([Math.PI, -2.5, 2.5, 0.9], 3.6, (p, fr) => {
-                            bx(3.6, 2.7, 0.14, p.x, 1.65, p.z, M('#2b333d'), p.ry);
-                            discZ(2.3, 0.14, fr.at(0, 0.14)[0], 1.68, fr.at(0, 0.14)[1], metal, p.ry, 18);
-                            discZ(2.04, 0.06, fr.at(0, 0.22)[0], 1.68, fr.at(0, 0.22)[1], blue, p.ry, 18);
-                            discZ(1.55, 0.03, fr.at(0, 0.26)[0], 1.68, fr.at(0, 0.26)[1], pale, p.ry, 18);
-                            for (let k = 0; k < 8; k++) {
-                                const a = k * Math.PI / 4;
-                                bx(0.1, 0.12, 0.7, fr.at(Math.sin(a) * 1.08, 0.3)[0], 1.68 + Math.cos(a) * 1.08, fr.at(Math.sin(a) * 1.08, 0.3)[1], metal, p.ry, a);
-                            }
-                            bx(3.4, 0.1, 0.16, fr.at(0, 0.2)[0], 0.5, fr.at(0, 0.2)[1], M('#4a5a6e'), p.ry);
-                            for (let k = 0; k < 8; k++) {
-                                const u = -1.5 + k * 0.43;
-                                discZ(0.09, 0.04, fr.at(u, 0.24)[0], 2.62, fr.at(u, 0.24)[1], k % 3 ? metal : pale, p.ry, 8);
-                            }
-                        });
-                        wall([1.5, -1.5, 2.9, -2.9], 2.4, (p, fr) => {
-                            bx(2.4, 1.6, 0.14, p.x, 1.8, p.z, M('#2b333d'), p.ry);
-                            bx(2.2, 1.4, 0.04, fr.at(0, 0.12)[0], 1.8, fr.at(0, 0.12)[1], M('#1e252c'), p.ry);
-                            for (let k = 0; k < 6; k++) {
-                                const u = -0.9 + (k % 3) * 0.9, v = 1.95 - Math.floor(k / 3) * 0.5;
-                                bx(0.66, 0.34, 0.03, fr.at(u, 0.16)[0], v, fr.at(u, 0.16)[1], k % 3 === 1 ? red : blue, p.ry);
-                            }
-                            cpu_(fr.at(0, 0.7)[0], fr.at(0, 0.7)[1], p.ry);
-                        });
-                    });
-                    // the central observing station: desk and tilted screen under the dome, one chair
-                    bx(1.5, 0.85, 0.65, 0, 0.43, -0.85, M('#3a4450'));
-                    bx(1.56, 0.07, 0.72, 0, 0.89, -0.85, metal);
-                    bx(1.15, 0.7, 0.06, 0, 1.32, -1.02, M('#1e252c'), 0, -0.3);
-                    bx(1.0, 0.56, 0.03, 0, 1.34, -0.99, blue, 0, -0.3);
-                    for (let k = 0; k < 3; k++) bx(0.8, 0.03, 0.02, 0, 1.46 - k * 0.14, -0.96, M('#dff0ff', 0.5), 0, -0.3);
-                    bx(1.1, 0.05, 0.36, 0, 0.95, -0.62, dark);
-                    cy(0.24, 0.24, 0.5, -0.2, 1.0, -0.55, M('#59697b'), 8);
-                    discZ(0.18, 0.05, 0.2, 1.0, -0.55, pale, 0, 10);
-                    chair(0, 0.05, Math.PI, M('#2b333d'));
-                    // flanking scope desks angled toward the dome
-                    for (const sd of [-1, 1]) {
-                        const x = sd * 1.3, z = 0.3, ry = -sd * 0.55;
-                        pat(1.15, 0.7, 0.55, x, z, ry, 0, 0, 0.35, M('#3a4450'));
-                        pat(1.2, 0.06, 0.6, x, z, ry, 0, 0, 0.73, metal);
-                        pat(0.85, 0.55, 0.05, x, z, ry, 0, -0.18, 1.08, blue, -0.3);
-                        pat(0.7, 0.42, 0.03, x, z, ry, 0, -0.15, 1.1, sd < 0 ? pale : M('#1e252c'), -0.3);
-                        cy(0.2, 0.2, 0.45, LX(x, z, ry, -0.25, 0.05), 0.95, LZ(x, z, ry, -0.25, 0.05), M('#59697b'), 8);
-                        discZ(0.15, 0.05, LX(x, z, ry, 0.25, 0.05), 0.95, LZ(x, z, ry, 0.25, 0.05), pale, ry, 10);
-                    }
-                    // the holo-table: a translucent hexagonal platform with its projector at the front
-                    cy(2.15, 2.25, 0.2, 0, 0.1, 1.95, M('#2b333d'), 6);
-                    cy(2.0, 2.0, 0.07, 0, 0.24, 1.95, M('#4aa3df', 0.4, { alpha: 0.32 }), 6);
-                    cy(0.16, 0.3, 0.26, 0, 0.36, 1.95, metal, 8);
-                    cy(0.55, 0.2, 0.45, 0, 0.72, 1.95, M('#9fd7ff', 0.3, { alpha: 0.22 }), 8);
-                    for (let k = 0; k < 6; k++) {
-                        const a = k * Math.PI / 3 + 0.26;
-                        bx(0.42, 0.03, 0.09, Math.sin(a) * 0.82, 0.29, 1.95 + Math.cos(a) * 0.82, pale, a);
-                    }
-                    for (const [x, z] of [[-2.0, 0.9], [2.0, 0.9]]) {
-                        bx(0.6, 1.3, 0.4, x, 0.65, z, M('#3a4450'));
-                        bx(0.64, 0.08, 0.44, x, 1.34, z, metal);
-                        discZ(0.14, 0.05, x, 1.0, z + 0.22, blue, 0, 8);
-                    }
-                });
-                break;
-            }
-            case 'radioRoom': {
-                groupFix(() => {
-                    // Original Radio Shack: twin valve transceivers, a scope desk with a gooseneck
-                    // microphone, a mast threaded through the ceiling and reels of cable on the deck.
-                    const amber = M('#f1c40f', 0.85), cyan = M('#4aa3df', 0.85), green = M('#4fcf7a', 0.8);
-                    fix(() => {
-                        wall([Math.PI, -2.4, 2.4, 0.8], 3.4, (p, fr) => {
-                            bx(3.4, 1.7, 0.16, p.x, 1.75, p.z, M('#2b333d'), p.ry);
-                            for (const u of [-0.85, 0.85]) {
-                                bx(1.5, 1.4, 0.4, fr.at(u, 0.3)[0], 1.75, fr.at(u, 0.3)[1], M('#46505c'), p.ry);
-                                bx(1.38, 0.72, 0.04, fr.at(u, 0.52)[0], 2.02, fr.at(u, 0.52)[1], M('#1e252c'), p.ry);
-                                for (let k = 0; k < 4; k++) bx(1.16, 0.035, 0.02, fr.at(u, 0.55)[0], 2.28 - k * 0.16, fr.at(u, 0.55)[1], k % 2 ? cyan : green, p.ry);
-                                for (let k = 0; k < 3; k++) discZ(0.24, 0.08, fr.at(u - 0.45 + k * 0.45, 0.56)[0], 1.38, fr.at(u - 0.45 + k * 0.45, 0.56)[1], k === 1 ? amber : metal, p.ry, 10);
-                                for (let k = 0; k < 4; k++) cy(0.16, 0.16, 0.32, fr.at(u - 0.5 + k * 0.33, 0.54)[0], 0.92, fr.at(u - 0.5 + k * 0.33, 0.54)[1], M('#d4b02a', 0.4), 8);
-                            }
-                            bx(3.2, 0.1, 0.12, fr.at(0, 0.2)[0], 2.66, fr.at(0, 0.2)[1], metal, p.ry);
-                            cpu_(fr.at(0, 0.75)[0], fr.at(0, 0.75)[1], p.ry);
-                        });
-                        wall([1.35, -1.35, 2.8, -2.8], 1.6, (p, fr) => {
-                            bx(1.6, 1.8, 0.14, p.x, 1.75, p.z, M('#2b333d'), p.ry);
-                            cy(0.14, 0.18, 1.5, fr.at(0, 0.2)[0], 2.1, fr.at(0, 0.2)[1], metal, 8);
-                            for (let k = 0; k < 5; k++) {
-                                const u = -0.55 + k * 0.28;
-                                bx(0.05, 0.34, 0.05, fr.at(u, 0.22)[0], 2.55, fr.at(u, 0.22)[1], metal, p.ry);
-                            }
-                            for (const sd of [-1, 1]) discZ(0.22, 0.06, fr.at(sd * 0.42, 0.24)[0], 1.25, fr.at(sd * 0.42, 0.24)[1], amber, p.ry, 8);
-                            for (let k = 0; k < 4; k++) bx(1.4, 0.04, 0.03, fr.at(0, 0.2)[0], 2.4 - k * 0.3, fr.at(0, 0.2)[1], M('#59697b'), p.ry);
-                        });
-                    });
-                    // the operating desk: a scope, a tape deck with two reels and a gooseneck microphone
-                    bx(1.9, 0.1, 0.85, 0, 0.92, 0.2, M('#6b5338'));
-                    for (const x of [-0.78, 0.78]) for (const z of [-0.1, 0.5]) bx(0.1, 0.9, 0.1, x, 0.45, z, dark);
-                    bx(0.9, 0.62, 0.06, -0.42, 1.28, 0.0, M('#1e252c'), 0, -0.25);
-                    bx(0.76, 0.48, 0.03, -0.42, 1.3, 0.04, cyan, 0, -0.25);
-                    for (let k = 0; k < 4; k++) bx(0.6, 0.03, 0.02, -0.42, 1.42 - k * 0.12, 0.07, M('#dff0ff', 0.5), 0, -0.25);
-                    bx(0.8, 0.12, 0.5, 0.55, 1.03, 0.2, M('#3a4450'));
-                    for (const x of [0.32, 0.78]) {
-                        cy(0.38, 0.38, 0.05, x, 1.13, 0.2, metal, 10);
-                        cy(0.14, 0.14, 0.07, x, 1.17, 0.2, dark, 8);
-                    }
-                    cy(0.08, 0.1, 0.06, 0.1, 1.02, 0.55, dark, 8);
-                    cy(0.05, 0.05, 0.62, 0.1, 1.34, 0.55, metal, 6);
-                    ball(0.22, 0.1, 1.68, 0.55, M('#59697b'));
-                    chair(1.35, 0.85, -0.6, M('#3a4450'));
-                    coil(-1.45, 1.1, 0.72, M('#20262c'));
-                    coil(1.5, -1.05, 0.6, M('#20262c'));
-                    for (let k = 0; k < 8; k++) bx(0.06, 0.06, 0.06, -1.5 + k * 0.42, 0.18, 1.05, k % 2 ? metal : amber);
-                    for (let k = 0; k < 5; k++) bx(0.5, 0.02, 0.1, -1.0 + k * 0.5, 0.02, 1.45, k % 2 ? amber : dark, Math.PI / 4);
-                });
-                break;
-            }
             case 'originalServer': {
                 groupFix(() => {
                     // The original Server Room art (Aftermath's fourth new tile) is not the Redux sphere
@@ -4245,132 +4044,6 @@ export class Scene3D {
                     floorZone(0, 0.1, 2.0, 2.6, 0, hazard);
                     for (let k = 0; k < 6; k++) bx(0.42, 0.02, 0.1, -0.9 + k * 0.36, 0.018, 1.36, k % 2 ? oxide : dark, 0.5);
                     cy(1.0, 1.0, 0.02, -1.15, 0.02, -1.15, M('#6b4a2c', 0.35), 10);
-                });
-                break;
-            }
-            case 'alarmControl': {
-                groupFix(() => {
-                    // Aftermath's Alarm System room: a horseshoe of three dial stations under a red beacon,
-                    // with the ship-wide alert board on the wall. The printed tile has a Computer icon, so
-                    // the board carries the clickable spot.
-                    const red = M('#e05252', 1.0), amber = M('#f1c40f', 0.8), green = M('#4fcf7a', 0.75);
-                    const lamps = [red, green, amber];
-                    for (let k = 0; k < 5; k++) {
-                        const a = -1.0 + k * 0.5, x = Math.sin(a) * 1.12, z = Math.cos(a) * 1.12, ry = a;
-                        pat(0.82, 0.88, 0.5, x, z, ry, 0, 0, 0.44, dark);
-                        pat(0.88, 0.07, 0.56, x, z, ry, 0, 0, 0.9, metal);
-                        pat(0.68, 0.5, 0.05, x, z, ry, 0, -0.18, 1.2, M('#1e252c'), -0.32);
-                        pat(0.56, 0.38, 0.03, x, z, ry, 0, -0.16, 1.22, k % 2 ? M('#4aa3df', 0.6) : M('#4fcf7a', 0.5), -0.32);
-                        discZ(0.3, 0.07, LX(x, z, ry, -0.22, 0.02), 1.0, LZ(x, z, ry, -0.22, 0.02), lamps[k % 3], ry, 10);
-                        discZ(0.26, 0.05, LX(x, z, ry, 0.2, 0.02), 1.0, LZ(x, z, ry, 0.2, 0.02), M('#59697b'), ry, 10);
-                        for (let s = 0; s < 3; s++) pat(0.1, 0.05, 0.08, x, z, ry, -0.16 + s * 0.16, 0.16, 0.96, s === 1 ? amber : metal);
-                        for (const sd of [-1, 1]) pat(0.07, 0.44, 0.07, x, z, ry, sd * 0.34, 0.18, 0.22, metal);
-                    }
-                    // beacon: a mast, a ring of struts and a large faceted red lens above the console
-                    cy(0.28, 0.34, 0.18, 0, 0.09, 0, dark, 10);
-                    cy(0.12, 0.14, 2.1, 0, 1.15, 0, metal, 8);
-                    cy(0.42, 0.46, 0.5, 0, 2.26, 0, dark, 10);
-                    cy(0.64, 0.5, 0.42, 0, 2.55, 0, red, 10);
-                    cy(0.72, 0.72, 0.07, 0, 2.34, 0, metal, 10);
-                    cy(0.72, 0.72, 0.07, 0, 2.78, 0, metal, 10);
-                    cy(0.3, 0.3, 0.1, 0, 2.85, 0, amber, 8);
-                    for (let k = 0; k < 4; k++) {
-                        const a = k * Math.PI / 2;
-                        bx(0.07, 0.74, 0.07, Math.sin(a) * 0.3, 2.56, Math.cos(a) * 0.3, metal, a);
-                    }
-                    chair(1.45, 0.95, -0.5, M('#2f6b3a'));
-                    fix(() => {
-                        wall([Math.PI, -2.4, 2.4, 0.8], 3.2, (p, fr) => {
-                            bx(3.2, 2.0, 0.16, p.x, 1.6, p.z, M('#1b2820'), p.ry);
-                            bx(3.05, 1.82, 0.04, fr.at(0, 0.12)[0], 1.6, fr.at(0, 0.12)[1], M('#244431'), p.ry);
-                            for (let k = 0; k < 3; k++) bx(2.7, 0.09, 0.03, fr.at(0, 0.16)[0], 2.2 - k * 0.34, fr.at(0, 0.16)[1], k === 0 ? red : amber, p.ry);
-                            // a small hex-cell ship plan: six lit rooms around a central hub
-                            discZ(0.36, 0.05, fr.at(0, 0.18)[0], 1.35, fr.at(0, 0.18)[1], M('#4fcf7a', 0.8), p.ry, 6);
-                            for (let k = 0; k < 6; k++) {
-                                const a = k * Math.PI / 3;
-                                bx(0.26, 0.26, 0.04, fr.at(Math.sin(a) * 0.72, 0.2)[0], 1.35 + Math.cos(a) * 0.52, fr.at(Math.sin(a) * 0.72, 0.2)[1], k % 2 ? M('#4aa3df', 0.7) : red, p.ry);
-                            }
-                            cpu_(fr.at(0, 0.72)[0], fr.at(0, 0.72)[1], p.ry);
-                        });
-                        wall([1.35, -1.35, 2.8, -2.8], 1.4, (p, fr) => {
-                            bx(1.4, 0.9, 0.14, p.x, 2.3, p.z, M('#2f3a33'), p.ry);
-                            bx(1.2, 0.5, 0.04, fr.at(0, 0.12)[0], 2.3, fr.at(0, 0.12)[1], dark, p.ry);
-                            for (let k = 0; k < 5; k++) bx(1.0, 0.045, 0.03, fr.at(0, 0.16)[0], 2.5 - k * 0.1, fr.at(0, 0.16)[1], metal, p.ry);
-                            cy(0.42, 0.28, 0.22, fr.at(0, 0.34)[0], 2.28, fr.at(0, 0.34)[1], red, 8, Math.PI / 2);
-                        });
-                        wall([-0.8, 0.8, -2.2, 2.2], 1.6, (p, fr) => {
-                            bx(1.6, 1.5, 0.16, p.x, 1.45, p.z, M('#2f3a33'), p.ry);
-                            for (let k = 0; k < 4; k++) {
-                                bx(1.45, 0.05, 0.04, fr.at(0, 0.12)[0], 1.95 - k * 0.28, fr.at(0, 0.12)[1], k === 0 ? red : M('#59697b'), p.ry);
-                                for (let s = 0; s < 5; s++) bx(0.04, 0.05, 0.03, fr.at(-0.6 + s * 0.3, 0.14)[0], 1.85 - k * 0.28, fr.at(-0.6 + s * 0.3, 0.14)[1], dark, p.ry);
-                            }
-                        });
-                    });
-                    // alarm chevrons painted on the deck, pointing at the console
-                    for (let k = 0; k < 7; k++) bx(1.0, 0.02, 0.12, -0.9 + k * 0.3, 0.02, 1.45, k % 2 ? red : hazard, Math.PI / 4);
-                    for (let k = 0; k < 3; k++) discZ(0.7, 0.02, 0, 0.03, 0, k === 1 ? M('#e05252', 0.25) : M('#1a1a1a', 0.3), 0, 12);
-                });
-                break;
-            }
-            case 'workshop': {
-                groupFix(() => {
-                    // The printed Workshop: a long cyan fabrication machine at the centre, two green vent
-                    // bulkheads left and right, two glowing emitter discs by the entry and a grated panel
-                    // in front. The old bench/crane arrangement was inventing furniture the tile hasn't got.
-                    const cyan = M('#4aa3df', 0.9), green = M('#4fcf7a', 0.7), amber = M('#f1c40f', 0.8),
-                        rust = M('#8b5a2b'), darkGreen = M('#1d3324');
-                    // --- central fabrication rig: four lit tubes, end caps and two round gauges ----------
-                    bx(2.9, 0.9, 1.5, 0, 0.45, 0, M('#1b2a24'));
-                    bx(3.0, 0.1, 1.6, 0, 0.94, 0, M('#39424e'));
-                    for (const sd of [-1, 1]) {
-                        bx(0.18, 1.0, 1.6, sd * 1.45, 0.5, 0, M('#46505c'));
-                        for (let k = 0; k < 3; k++) discZ(0.14, 0.05, sd * 1.56, 0.35 + k * 0.28, 0, k === 1 ? green : amber, sd > 0 ? Math.PI / 2 : -Math.PI / 2, 8);
-                    }
-                    for (const z of [-0.42, 0.42]) {
-                        cy(0.46, 0.46, 2.5, 0, 0.62, z, M('#2b333d'), 10, Math.PI / 2);
-                        cy(0.28, 0.28, 2.58, 0, 0.62, z, cyan, 10, Math.PI / 2);
-                        for (const sd of [-1, 1]) cy(0.52, 0.52, 0.1, sd * 1.1, 0.62, z, metal, 10);
-                    }
-                    for (const z of [-0.85, 0.85]) {
-                        cy(0.6, 0.6, 0.08, 0, 1.02, z, metal, 12);
-                        cy(0.48, 0.48, 0.04, 0, 1.07, z, M('#1a2a24'), 12);
-                        cy(0.26, 0.26, 0.03, 0, 1.1, z, green, 12);
-                        for (let k = 0; k < 4; k++) bx(0.08, 0.03, 0.08, Math.cos(k * Math.PI / 2) * 0.38, 1.11, z + Math.sin(k * Math.PI / 2) * 0.38, amber, k * Math.PI / 2);
-                    }
-                    for (let k = 0; k < 6; k++) bx(0.14, 0.05, 0.14, -1.05 + k * 0.42, 0.98, -0.7, k % 2 ? amber : green);
-                    // --- green vent bulkheads, one on each side, with red edging -------------------------
-                    const vent = (cands) => fix(() => wall(cands, 2.6, (p, fr) => {
-                        bx(2.6, 2.0, 0.16, p.x, 1.5, p.z, darkGreen, p.ry);
-                        bx(2.7, 0.08, 0.2, p.x, 2.55, p.z, rust, p.ry);
-                        bx(2.7, 0.08, 0.2, p.x, 0.46, p.z, rust, p.ry);
-                        for (let k = 0; k < 8; k++) {
-                            const u = -1.1 + k * 0.31;
-                            bx(0.22, 1.7, 0.04, fr.at(u, 0.12)[0], 1.5, fr.at(u, 0.12)[1], k % 2 ? M('#2f5a35') : M('#3f7040'), p.ry);
-                            for (let s = 0; s < 3; s++) bx(0.16, 0.04, 0.03, fr.at(u, 0.16)[0], 1.0 + s * 0.5, fr.at(u, 0.16)[1], darkGreen, p.ry);
-                        }
-                    }, 5.55));
-                    vent([1.55, 2.1, 1.0, -1.55]);
-                    vent([-1.55, -2.1, -1.0, 1.55]);
-                    // --- two emitter discs by the entry: concentric rings and a lit core ----------------
-                    const emitter = (x, z, ry) => {
-                        bx(1.2, 0.12, 0.9, x, 0.1, z, M('#2b333d'), ry);
-                        cy(0.9, 0.9, 0.08, x, 0.2, z, M('#3a4450'), 12);
-                        cy(0.72, 0.72, 0.06, x, 0.26, z, green, 12);
-                        cy(0.5, 0.5, 0.05, x, 0.3, z, M('#dff0ff', 0.7), 12);
-                        cy(0.26, 0.26, 0.08, x, 0.35, z, cyan, 12);
-                        for (let k = 0; k < 8; k++) {
-                            const a = k * Math.PI / 4;
-                            bx(0.1, 0.04, 0.1, x + Math.sin(a) * 0.42, 0.28, z + Math.cos(a) * 0.42, k % 2 ? amber : metal, a);
-                        }
-                        bx(0.16, 0.4, 0.16, x, 0.2, z + 0.5, rust, ry);
-                    };
-                    emitter(-1.85, 1.7, 0.4);
-                    emitter(1.85, 1.7, -0.4);
-                    // --- grated panel and red guide lines on the deck -----------------------------------
-                    bx(1.6, 0.08, 1.0, 0, 0.14, 2.15, M('#1d3324'));
-                    for (let k = 0; k < 7; k++) bx(0.09, 0.04, 0.9, -0.6 + k * 0.2, 0.2, 2.15, k % 2 ? M('#3f7040') : darkGreen);
-                    for (const sd of [-1, 1]) bx(1.65, 0.04, 0.07, 0, 0.22, 2.15 + sd * 0.5, M('#8b3a2a'));
-                    for (let k = 0; k < 6; k++) bx(0.6, 0.02, 0.09, -1.6 + k * 0.64, 0.02, -1.65, k % 2 ? M('#8b3a2a') : darkGreen);
                 });
                 break;
             }
@@ -5106,11 +4779,9 @@ export class Scene3D {
      *  that model is used; the alarm and workshop rooms are gallery-only until their actions land. */
     visualTile(view, tile) {
         if (!view || view.rules !== 'original') return tile;
-        // Original base game deals the 2018 pool: the Radio Room reuses the Redux key `comms`, so it
-        // swaps in its printed model. The Server, Slime-covered and Decon rooms use the Redux models
-        // (the Decon Room is drawn as the original Shower with cabins), and the Door Lock System
-        // borrows the Redux Containment rig.
-        if (tile === 'comms') return 'radioRoom';
+        // Original base game deals the 2018 pool. The Server, Radio, Slime-covered and Decon rooms use
+        // the Redux models (the Decon Room is drawn as the original Shower with cabins), and the Door Lock
+        // System borrows the Redux Containment rig.
         if (tile === 'decon') return 'shower';
         if (tile === 'doorLock') return 'containment';
         return tile;

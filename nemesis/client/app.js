@@ -15,7 +15,7 @@ import { TableFX } from './fx.js';
 import { itemDeckBadge, knowledgeTrack, larvaBadge, slimeBadge } from './status-display.mjs';
 import * as Snd from './sound.js';
 import { cardArt, cardHtml, computerArt, describeCard, esc, setCardRules, butcherArt, itemArtHtml, itemLabel, itemTitle, objectiveArt, roomActionText, woundName, woundShort, eventArt, attackArt, panicArt, queenArt, itemArt } from './cards.js';
-import { ROOM_TILES, BASIC_TILES, ADDITIONAL_TILES, galleryShip, tileKeyedEdits, tileName } from '/shared/ship.mjs';
+import { ROOM_TILES, BASIC_TILES, ADDITIONAL_TILES, VISUAL_TILES, galleryShip, tileKeyedEdits, tileName } from '/shared/ship.mjs';
 import { ITEMS, INTRUDER_NAMES, COMPUTER_CARDS, OBJECTIVES, DESTINATION_NAMES, COORDINATE_CARDS, CHARACTERS, ADAPTATIONS, WEAKNESSES, FEATS, CHARACTER_TRAITS, objectiveTextOf,
     EVENT_CARDS, ATTACK_CARDS, QUEEN_CARDS, WOUNDS, DECK_NAMES } from '/shared/data/cards.mjs';
 import { adaptationSlots, toughnessText, attackDisplayText } from './carnomorph-ui.mjs';
@@ -598,16 +598,19 @@ const GALLERY_GROUPS = [
     ['Особые комнаты', ['cockpit', 'hibernatorium', 'engine']],
     ['Базовые тайлы · слот 1', BASIC_TILES],
     ['Дополнительные тайлы · слот 2', ADDITIONAL_TILES],
+    ['Печатные комнаты оригинала · без слота', VISUAL_TILES],
 ];
 
 /** A view-shaped object for Scene3D: all rooms known and explored, no players or intruders. */
+let galleryRules = 'redux';   // the gallery can show the rooms as the original rules print them
+
 function galleryView(ship) {
     const roomState = {};
     for (const r of Object.values(ship.rooms)) {
         roomState[r.id] = { tile: ship.galleryTiles[r.id], explored: true, fire: false, malfunction: false, objects: [], token: null };
     }
     return {
-        ship, roomState, players: [], intruders: {}, fx: [], pods: galleryPods(), podsUnlocked: true,
+        ship, roomState, players: [], intruders: {}, fx: [], pods: galleryPods(), podsUnlocked: true, rules: galleryRules,
         nestEggs: 5, time: 15, selfDestruct: 0, destination: 'B', current: null, phase: 'gallery', lastShot: null,
     };
 }
@@ -693,6 +696,12 @@ $('nameInput').onchange = () => { localStorage.setItem('nemesis.name', $('nameIn
 $('readyBtn').onclick = () => net.send({ t: 'lobby', ready: !app.ready });
 $('galleryBtn').onclick = () => openGallery();
 $('galleryClose').onclick = () => closeGallery();
+$('galleryRules').onclick = () => {
+    galleryRules = galleryRules === 'redux' ? 'original' : 'redux';
+    $('galleryRules').textContent = galleryRules === 'redux' ? 'Правила: Redux' : 'Правила: оригинал';
+    if (galleryScene) galleryScene.rebuild(galleryView(galleryShip()), ROOM_TILES, INTRUDER_NAMES, []);
+    Snd.play('click');
+};
 $('startBtn').onclick = () => net.send({ t: 'start' });
 $('testFinalBtn').onclick = () => net.send({ t: 'testFinal' });
 const sendSettings = () => net.send({ t: 'lobby', settings: {
