@@ -16,7 +16,7 @@ import path from 'node:path';
 import url from 'node:url';
 import os from 'node:os';
 import crypto from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { createGame, apply, options, actingSeats } from './shared/engine/core.mjs';
 import { viewFor } from './shared/view.mjs';
 import { planStateOf, applyPlanStep, replayPlan } from './shared/plan.mjs';
@@ -64,6 +64,20 @@ function buildStamp() {
     return h.digest('hex').slice(0, 10);
 }
 const BUILD = buildStamp();
+
+// The relief in play is the sculpt file on this machine, and an edit that was never committed outlives
+// every update. Say it once to the whole table: the map they see may not be the one that shipped.
+function sculptNote() {
+    try {
+        const shipped = execFileSync('git', ['show', 'HEAD:witcher/client/assets/terrain-sculpt.json'],
+            { cwd: REPO, maxBuffer: 32 << 20, timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'] });
+        const local = fs.readFileSync(path.join(HERE, 'client', 'assets', 'terrain-sculpt.json'));
+        if (Buffer.compare(shipped, local) === 0) return null;
+        console.warn('  Рельеф: локальный terrain-sculpt.json не совпадает с версией из git — игра показывает его.');
+        return 'Рельеф карты: файл terrain-sculpt.json на этом компьютере изменён — в игре он, а не версия из обновления.';
+    } catch { return null; }   // no git, no such file: nothing to compare against
+}
+const RELIEF_NOTE = sculptNote();
 
 // ---------------------------------------------------------------------------------------------
 // Models: OBJ -> decimated JSON mesh (memory cache)
@@ -237,7 +251,7 @@ function broadcastLobby() {
         // browser's seat index along with the room view so it cannot act as the wrong player.
         if (room.phase === 'lobby') {
             const seat = seatOf(c);
-            c.send({ t: 'welcome', token: seat >= 0 ? room.seats[seat].token : null, seat, build: BUILD });
+            c.send({ t: 'welcome', token: seat >= 0 ? room.seats[seat].token : null, seat, build: BUILD, relief: RELIEF_NOTE });
         }
         c.send(lobby);
     }
@@ -397,7 +411,7 @@ function onMessage(sock, m) {
                 room.seats.push({ token: crypto.randomBytes(12).toString('hex'), name: cleanName(m.name) || 'Ведьмак ' + (room.seats.length + 1), school: freeSchool(), bot: 0, socket: sock });
                 idx = room.seats.length - 1;
             }
-            sock.send({ t: 'welcome', token: idx >= 0 ? room.seats[idx].token : null, seat: idx, build: BUILD });
+            sock.send({ t: 'welcome', token: idx >= 0 ? room.seats[idx].token : null, seat: idx, build: BUILD, relief: RELIEF_NOTE });
             broadcastLobby();
             if (room.state) sendState(sock);
             if (idx >= 0) notice(room.seats[idx].name + ' подключился');
@@ -460,7 +474,7 @@ function onMessage(sock, m) {
             if (room.seats.length !== 1 || room.seats.some(s => s.bot)) { sock.send({ t: 'error', err: 'Для обучающей миссии начните одиночный стол без ботов.' }); return; }
             room.seats = [room.seats[hostSeat]];
             room.seats[0].school = 'wolf';
-            for (const c of clients) { const i = seatOf(c); c.send({ t: 'welcome', token: i === 0 ? room.seats[0].token : null, seat: i === 0 ? 0 : -1, build: BUILD }); }
+            for (const c of clients) { const i = seatOf(c); c.send({ t: 'welcome', token: i === 0 ? room.seats[0].token : null, seat: i === 0 ? 0 : -1, build: BUILD, relief: RELIEF_NOTE }); }
             room.state = createTutorialGame(room.seats[0].name);
             room.settings.exp = room.state.exp.slice();
             room.phase = 'playing'; room.undo = []; room.plans.clear();
@@ -502,7 +516,7 @@ function onMessage(sock, m) {
             // neither they nor the other player can issue the turn command.
             for (const c of clients) {
                 const idx = seatOf(c);
-                c.send({ t: 'welcome', token: idx >= 0 ? room.seats[idx].token : null, seat: idx, build: BUILD });
+                c.send({ t: 'welcome', token: idx >= 0 ? room.seats[idx].token : null, seat: idx, build: BUILD, relief: RELIEF_NOTE });
             }
             room.state = createGame({ seed, players: room.seats.map(s => ({ name: s.name, school: s.school, bot: s.bot })), mode: startMode, rules: startRules, exp: room.settings.exp, balance: room.settings.balance });
             room.phase = 'playing'; room.undo = []; room.plans.clear();
@@ -605,7 +619,7 @@ function onMessage(sock, m) {
                 if (/^Песочница/.test(m.name) && room.state) {
                     Object.assign(room.state, normalizeRules(room.settings.mode, room.settings.rules), { balance: normalizeBalance(room.settings.balance), exp: normalizeLobbyExp([...(room.state.exp || []), ...(room.settings.exp || [])], room.settings.mode) });
                 }
-                notice('Загружена партия: ' + m.name); for (const c of clients) { const i = seatOf(c); c.send({ t: 'welcome', token: i >= 0 ? room.seats[i].token : null, seat: i, build: BUILD }); } broadcastLobby(); broadcastState(); scheduleBots();
+                notice('Загружена партия: ' + m.name); for (const c of clients) { const i = seatOf(c); c.send({ t: 'welcome', token: i >= 0 ? room.seats[i].token : null, seat: i, build: BUILD, relief: RELIEF_NOTE }); } broadcastLobby(); broadcastState(); scheduleBots();
             }
             break;
         }

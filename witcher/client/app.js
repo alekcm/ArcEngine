@@ -96,6 +96,7 @@ function ensureBoard() {
 // Connection
 // ---------------------------------------------------------------------------------------------
 let retry = 0;
+let reliefNoteShown = false;   // the warning about a hand-edited relief is shown once per page
 function connect() {
     const ws = S.ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
     ws.onopen = () => { retry = 0; send({ t: 'join', token: S.token, name: S.name }); };
@@ -113,6 +114,9 @@ function onMessage(m) {
         case 'welcome':
             if (m.build && window.__BUILD && m.build !== window.__BUILD) { location.reload(); return; }
             S.you = m.seat; if (m.token) { S.token = m.token; Store.set('token', m.token); }
+            // The relief is the sculpt file of the host's machine: a hand edit that was never
+            // committed survives every update, and the table is told once what it is looking at.
+            if (m.relief && !reliefNoteShown) { reliefNoteShown = true; toast(m.relief, 'info'); }
             break;
         case 'lobby':
             S.lobby = m;

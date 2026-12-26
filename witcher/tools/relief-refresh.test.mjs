@@ -62,6 +62,16 @@ test('every lobby entry wipes the local relief and reloads the sculpt shipped wi
     assert.match(src('app.js'), /if \(m\.phase === 'lobby'\) ensureBoard\(\)\.refreshRelief\(\)/, 'the lobby entry is the trigger');
 });
 
+test('a relief edited by hand on the host machine is announced, not silently overridden', () => {
+    const server = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8');
+    assert.match(server, /function sculptNote\(\)/, 'the working copy is compared with the committed one');
+    assert.match(server, /'git', \['show', 'HEAD:witcher\/client\/assets\/terrain-sculpt\.json'\]/, 'the comparison is against git, not a copy in the tree');
+    assert.match(server, /const RELIEF_NOTE = sculptNote\(\);/, 'the note is computed once at startup');
+    assert.equal(server.match(/relief: RELIEF_NOTE/g)?.length, 5, 'every welcome carries it');
+    const app = src('app.js');
+    assert.match(app, /if \(m\.relief && !reliefNoteShown\) \{ reliefNoteShown = true; toast\(m\.relief, 'info'\); \}/, 'the table is told once per page');
+});
+
 test('the server stamps the relief and never lets it be cached', async () => {
     const server = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8');
     assert.match(server, /const RELIEF_INPUTS = new Set\(\['terrain-sculpt\.json', 'continent\.jpg'\]\);/);
