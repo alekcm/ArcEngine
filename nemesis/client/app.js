@@ -1520,6 +1520,8 @@ function renderPrompt() {
             const outcome = found
                 ? '☣ Заражённых карт: ' + found + ' из ' + total + ' — ' +
                     (carno ? 'выдаётся карта мутации.' : v.enemySet === 'chytrids' ? 'поставлена спора хитрида.' : 'поставлена личинка.')
+                : carno ? '✔ Заражённых карт нет — карты мутации не будет.'
+                : v.enemySet === 'chytrids' ? '✔ Заражённых карт нет — споры нет.'
                 : '✔ Заражённых карт нет — личинки нет, проверка вылупления не грозит.';
             html = '<div class="final-stage scan-stage">' +
                 '<div class="final-eyebrow">☣ Финал игры</div>' +
@@ -1529,8 +1531,9 @@ function renderPrompt() {
                 (found
                     ? '<div class="final-alarm-banner">' + esc(outcome) + '</div>'
                     : '<div class="final-calm-banner">' + esc(outcome) + '</div>');
-            if (pr.mine) html += '<div class="prompt-buttons"><button class="btn primary big" data-opt="continue">Продолжить</button></div>';
-            else html += '<div class="final-waiting">⏳ Ждём следующего<span class="waiting-dots"></span></div>';
+            if (pr.mine) html += '<div class="prompt-buttons"><button class="btn primary big" data-opt="continue">' +
+                (found ? 'Продолжить' : '✔ Вы выжили') + '</button></div>';
+            else html += '<div class="final-waiting">⏳ ' + (pr.lastInFinale ? 'Ждём итогов' : 'Ждём следующего') + '<span class="waiting-dots"></span></div>';
             html += '</div>';
             break;
         }
@@ -1554,6 +1557,15 @@ function renderPrompt() {
             const cards = pr.revealed || [];
             const total = pr.count || cards.length;
             const contamCount = cards.filter(c => c.contam).length;
+            // Sound on the draw itself: a newly revealed contamination card gets the contam
+            // sting, an ordinary card the soft flip — once per card, never on re-renders.
+            const drawKey = pr.player + '|' + total;
+            if (app.finalDrawSeenKey !== drawKey) { app.finalDrawSeenKey = drawKey; app.finalDrawSeen = cards.length; }
+            if (cards.length > app.finalDrawSeen) {
+                const fresh = cards.slice(app.finalDrawSeen);
+                Snd.play(fresh.some(c => c.contam) ? 'contam' : 'flip');
+                app.finalDrawSeen = cards.length;
+            }
             const isReveal = pr.kind === 'finalReveal';
             const par = finalParasite(pr);
             const segments = Array.from({ length: total }, (_, i) =>

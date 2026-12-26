@@ -149,6 +149,7 @@ OPS['game.finalScanOne'] = (state, step) => {
     }
     sc.found = sc.revealed.filter(c => isInfected(state, c)).length;
     ask(state, { kind: 'finalScanResult', player: p.id, title: 'Проверка заражения завершена',
+        lastInFinale: !finaleContinuesAfter(state, sc.then),
         text: 'Заражённых карт: ' + sc.found + ' из ' + sc.revealed.length + '.', count: sc.revealed.length, found: sc.found },
         { op: 'game.finalScanDone', player: p.id, then: sc.then });
 };
@@ -295,7 +296,13 @@ OPS['game.finalBase'] = (state, step) => {
         }
         next(state, after); return;
     }
-    // Phase 'draw': the eclosion announcement now only reaches carriers of larva/spore.
+    // Phase 'draw': the eclosion announcement reaches only carriers of larva/spore — a player
+    // the scan left clean is already done, so no 'start the check' screen may follow their
+    // scan result (carnomorphs already skipped theirs the same way).
+    if (!baseHasParasite(state, p)) {
+        log(state, pname(p) + ': финальная проверка пройдена — ' + (state.enemySet === 'chytrids' ? 'споры нет' : 'личинки нет') + '.', 'good');
+        next(state, after); return;
+    }
     askFinalNotice(state, p, { op: 'game.finalBaseResolve', player: p.id, after });
 };
 OPS['game.finalBaseResolve'] = (state, step) => {

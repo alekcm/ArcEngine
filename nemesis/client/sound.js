@@ -86,7 +86,7 @@ const FX = {
     /** scan verdict: an infected card — eerie detuned chord over a low thud */
     scanBad(t) { tone(t, 0.7, { type: 'triangle', freq: 220, gain: 0.14, a: 0.06 }); tone(t, 0.7, { type: 'triangle', freq: 233, gain: 0.14, a: 0.06 }); tone(t, 0.35, { type: 'sine', freq: 120, to: 55, gain: 0.3 }); noise(t, 0.18, { type: 'lowpass', freq: 500, gain: 0.22 }); },
     /** contamination: eerie detuned chord */
-    contam(t) { tone(t, 0.9, { type: 'triangle', freq: 220, gain: 0.12, a: 0.1 }); tone(t, 0.9, { type: 'triangle', freq: 233, gain: 0.12, a: 0.1 }); tone(t + 0.1, 0.8, { type: 'sine', freq: 440, to: 300, gain: 0.08, a: 0.1 }); },
+    contam(t) { noise(t, 0.12, { freq: 900, q: 1, gain: 0.2, sweepTo: 250 }); tone(t, 0.9, { type: 'triangle', freq: 220, gain: 0.22, a: 0.08 }); tone(t, 0.9, { type: 'triangle', freq: 233, gain: 0.22, a: 0.08 }); tone(t + 0.1, 0.8, { type: 'sine', freq: 440, to: 300, gain: 0.14, a: 0.08 }); },
     /** rummaging in the intruder bag */
     bag(t) { for (let i = 0; i < 6; i++) noise(t + i * 0.07, 0.06, { freq: 1200 + (i % 3) * 400, q: 1.2, gain: 0.2 }); tone(t + 0.5, 0.08, { type: 'square', freq: 900, gain: 0.06 }); },
     /** room tile flipping over */

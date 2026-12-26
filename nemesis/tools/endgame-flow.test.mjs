@@ -54,8 +54,11 @@ test('table final check waits for the player and reveals selected contamination 
     assert.equal(answer(s, p.id, s.prompt.id, 'resolve'), true);
     assert.equal(p.status, 'dead', 'death is resolved only after all four cards have actually been pulled');
     assert.ok(s.log.some(l => /финальной проверке заражения/.test(l.text)));
-    assert.equal(s.prompt.kind, 'finalNotice', 'the next survivor gets their own turn to resolve the climax');
-    assert.equal(s.prompt.player, 1);
+    // Boris carries no larva and no contamination cards: his check is already over, the draw
+    // phase passes him silently — no 'start the check' notice may follow a finished check.
+    assert.ok(s.result, 'the clean second survivor finishes the finale without a second notice');
+    assert.equal(s.players[1].status, 'active', 'Boris survived his final check');
+    assert.ok(s.log.some(l => /финальная проверка пройдена — личинки нет/.test(l.text)), 'his silent pass is logged');
 });
 
 test('interactive finale reaches completion for each expansion creature set', () => {
@@ -262,4 +265,25 @@ test('scan cards may be checked in any order by naming the card', () => {
     assert.equal(v1.scanAll[turnedAt].infected, true);
     assert.equal(answer(s, 0, s.prompt.id, { flip: 'flip', card: 'contam#nope' }), false, 'an unknown card id is refused');
     assert.equal(answer(s, 0, s.prompt.id, 'flip'), true, 'a plain flip still turns the next pile card');
+});
+
+test('a clean scan ends the check: no larva placed, no eclosion notice afterwards', () => {
+    const s = createGame({ rules: 'original', enemySet: 'redux', seed: 'clean-scan-end', ui: { finalDraw: true },
+        players: [{ name: 'Анна', charId: 'soldier' }] });
+    s.queue = []; s.prompt = null; s.resume = null; s.result = null; s.shipDestroyed = true;
+    const p = s.players[0];
+    const normal = [...p.hand, ...p.deck].find(c => !c.startsWith('contam#'));
+    p.hand = []; p.discard = []; p.deck = [normal, 'contam#clean-x'];
+    p.larva = false;
+    p.objectives = [p.objectives[0]]; p.objective = p.objectives[0];
+    s.queue.push({ op: 'game.end' }); run(s);
+    assert.equal(s.prompt.kind, 'finalScan', 'her one contamination card is scanned publicly');
+    assert.equal(answer(s, 0, s.prompt.id, 'flip'), true);
+    assert.equal(s.prompt.kind, 'finalScanResult');
+    assert.equal(s.prompt.found, 0, 'the card is clean');
+    assert.equal(s.prompt.lastInFinale, true, 'nobody follows her in the finale');
+    assert.equal(answer(s, 0, s.prompt.id, 'continue'), true);
+    assert.ok(s.result, 'the finale ends right there — no eclosion notice for a clean player');
+    assert.equal(p.status, 'active');
+    assert.equal(p.larva, false);
 });
