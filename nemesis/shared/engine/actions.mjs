@@ -37,9 +37,9 @@ export function infectionProcedure(state, p, removeClean, source) {
     } else if (bad) infectLarva(state, p);
 }
 /** 20.3 Eclosion Procedure: draw 4 cards; any Contamination card in hand kills the character, otherwise discard the hand. */
-export function eclosionProcedure(state, p, { final = false } = {}) {
+export function eclosionProcedure(state, p, { final = false, drawnAlready = false } = {}) {
     const drawn = final && state.enemySet === 'chytrids' && state.chyWeaknesses.includes('parasitism') ? 3 : 4;
-    drawCards(state, p, drawn, true);
+    if (!drawnAlready) drawCards(state, p, drawn, true);
     const bad = p.hand.filter(isContam).length;
     if (!bad) {
         log(state, pname(p) + ': процедура вылупления — заражений в руке нет, персонаж выживает; рука сбрасывается.', 'good');

@@ -204,6 +204,9 @@ function validateAnswer(state, p, choice) {
         case 'info': return true;
         case 'dice': return true;
         case 'bag': return choice === 'draw';
+        case 'finalNotice': return choice === 'continue';
+        case 'finalDraw': return choice === 'draw';
+        case 'finalReveal': return choice === 'resolve';
         case 'ack': return choice === 'ok' || choice === 'all';
         case 'turn': return choice && typeof choice === 'object' && typeof choice.action === 'string';
         default: return true;
@@ -1127,7 +1130,7 @@ OPS['bag.ask'] = (state, step) => {
     const reason = step.reason || '';
     const interactive = state.ui && state.ui.bagClick && p && p.status === 'active' && state.bag.length > 0;
     if (!interactive) { next(state, Object.assign({}, step.then, { token: drawBagToken(state, { by: p ? p.id : null, reason }) })); return; }
-    ask(state, { kind: 'bag', player: p.id, title: 'Вытяните жетон из мешка', text: reason, count: state.bag.length },
+    ask(state, { kind: 'bag', player: p.id, title: 'Вытяните жетон', text: reason, count: state.bag.length, style: /Развитие мешка/i.test(reason) ? 'development' : 'danger' },
         { op: 'bag.drawn', player: p.id, reason, then: step.then });
 };
 OPS['bag.drawn'] = (state, step) => {

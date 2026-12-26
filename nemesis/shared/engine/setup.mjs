@@ -82,7 +82,7 @@ export function createGame(config) {
         weaknesses: [], weaknessMode: false,   // revealed Weakness keys; hidden ones live in secret.weaknesses
         // Table flow (the server turns it on): players pull Intruder Bag tokens themselves and the
         // Event card waits for everybody's "Ready". Tests and bots keep the engine-only defaults.
-        ui: { bagClick: !!(config.ui && config.ui.bagClick), eventAck: !!(config.ui && config.ui.eventAck) },
+        ui: { bagClick: !!(config.ui && config.ui.bagClick), eventAck: !!(config.ui && config.ui.eventAck), finalDraw: !!(config.ui && config.ui.finalDraw) },
         bagSeq: 0, bagLast: null, lastEvent: null, lastEventN: 0,
         // Original p. 27 «Игра за Чужого»: optional; the first dead Character's player takes the Intruders.
         intruderPlayerMode: rules === 'original' && (config.enemySet || 'redux') === 'redux' && !!config.intruderPlayer, intruderPlayer: null,

@@ -255,7 +255,8 @@ export class TableFX {
                 const tokenType = bagTokenType(f.token);
                 const el = this.track(document.createElement('div'));
                 el.className = 'bagfx';
-                el.innerHTML = '<div class="bag-pouch">🎒<small>мешок · ' + (f.left ?? '') + '</small></div><div class="bag-token tok-' + esc(tokenType) + '"><div class="bt-inner"><div class="bt-back">?</div><div class="bt-front"><b>' + esc(bagTokenIcon(f.token)) + '</b><span>' + esc(name) + '</span></div></div></div>';
+                const development = /Развитие мешка/i.test(f.reason || '');
+                el.innerHTML = '<div class="bag-pouch">' + (development ? '🎒<small>мешок · ' + (f.left ?? '') + '</small>' : '⚠️<small>ОПАСНОСТЬ</small>') + '</div><div class="bag-token tok-' + esc(tokenType) + '"><div class="bt-inner"><div class="bt-back">?</div><div class="bt-front"><b>' + esc(bagTokenIcon(f.token)) + '</b><span>' + esc(name) + '</span></div></div></div>';
                 this.layer.appendChild(el);
                 later(() => { el.classList.add('pulled'); }, 450);
                 later(() => { el.classList.add('shown'); Snd.play('flip'); if (tokenType !== 'blank') Snd.play('roar', 150); }, 1000);

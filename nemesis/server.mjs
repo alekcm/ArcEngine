@@ -18,7 +18,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { createGame } from './shared/engine/setup.mjs';
 import { playableEnemySet, validRulesMode, rulesModeOf, enemySetAllowed, lobbyEnemySetId } from './shared/dlc.mjs';
-import { answer, claimDestination } from './shared/engine/core.mjs';
+import { answer, claimDestination, run } from './shared/engine/core.mjs';
 import { viewFor } from './shared/view.mjs';
 import { CHARACTERS } from './shared/data/cards.mjs';
 import { characterPartSlots, characterParts } from './shared/appearance.mjs';
@@ -321,11 +321,54 @@ function onMessage(socket, m) {
                 carcassSupply: Number(game.settings.carcassSupply) || undefined,
                 adaptations: game.settings.adaptations, noiseVariant: game.settings.noiseVariant, weaknessMode: game.settings.alienMode === 'weaknesses', aftermathRooms: game.settings.aftermathRooms, intruderPlayer: !!game.settings.intruderPlayer,
                 players: seats.map(s => ({ name: s.name, charId: s.charId, colors: s.colors, parts: characterParts(s.charId, s.appearances[s.charId]) })),
-                ui: { bagClick: true, eventAck: true } });
+                ui: { bagClick: true, eventAck: true, finalDraw: true } });
             game.phase = 'playing'; game.undo = []; game.history = []; game.poses = {};
             for (const c of clients) c.logSeen = 0;
             broadcastLobby(); broadcastState(true);
             console.log('Game started:', seats.map(s => s.name + '/' + s.charId).join(', '), 'mode=' + game.settings.mode);
+            break;
+        }
+        case 'testFinal': {
+            if (!isHost(socket) || game.phase !== 'lobby') return;
+            const seats = game.seats.filter(s => s.socket);
+            if (!seats.length) return;
+            game.seats = seats;
+            const st = createGame({ rules: game.settings.rules, enemySet: game.settings.enemySet, seed: (game.settings.seed || 'final-test') + ':final-test',
+                mode: game.settings.mode, draft: false, lairTokenItems: String(game.settings.lairItems || '2/3/3').split('/').map(Number),
+                carcassSupply: Number(game.settings.carcassSupply) || undefined, adaptations: game.settings.adaptations,
+                noiseVariant: game.settings.noiseVariant, weaknessMode: game.settings.alienMode === 'weaknesses',
+                aftermathRooms: game.settings.aftermathRooms, intruderPlayer: !!game.settings.intruderPlayer,
+                players: seats.map(s => ({ name: s.name, charId: s.charId, colors: s.colors, parts: characterParts(s.charId, s.appearances[s.charId]) })),
+                ui: { bagClick: true, eventAck: true, finalDraw: true } });
+            st.queue = []; st.prompt = null; st.resume = null; st.result = null; st.phase = 'ending';
+            st.shipDestroyed = true; // Skip unrelated engine/destination hazards: this button tests only the finale.
+            st.feats = [];
+            for (const p of st.players) {
+                p.status = 'active'; p.larva = false; p.chySpore = false;
+                p.objective = p.objectives[0]; p.objectives = [p.objective];
+                const actionCards = [...p.hand, ...p.deck, ...p.discard].filter(c => !String(c).startsWith('contam#'));
+                p.hand = []; p.discard = []; p.deck = actionCards.slice(0, 3);
+                const nInfected = st.enemySet === 'voidseeders' ? 3 : st.rules === 'original' ? 1 : 2;
+                const contamCount = st.enemySet === 'voidseeders' ? 3 : 2;
+                for (let i = 0; i < contamCount; i++) {
+                    const id = 'contam#finaltest-' + p.id + '-' + i;
+                    st.secret.contamInfected[id] = i < nInfected;
+                    p.deck.push(id);
+                }
+                if (st.enemySet === 'chytrids') p.chySpore = true;
+                else if (st.enemySet === 'carnomorphs') {
+                    p.mutationCard = st.mutationDeck.shift() || 'shapeshift';
+                    p.mutationRedux = !!st.carnomorphRedux;
+                    p.mutationMarkers = 2;
+                } else if (st.enemySet === 'voidseeders') p.madness = 4;
+                else p.larva = true;
+            }
+            game.state = st; game.phase = 'playing'; game.undo = []; game.history = []; game.poses = {};
+            st.queue.push({ op: 'game.end' });
+            run(st);
+            for (const c of clients) c.logSeen = 0;
+            broadcastLobby(); broadcastState(true);
+            console.log('Final-check test started:', st.rules, st.enemySet, 'players=' + seats.length);
             break;
         }
         case 'act': {

@@ -10,7 +10,7 @@ import { ORIGINAL_CHARACTERS } from './data/original-characters.mjs';
 
 const PUBLIC_KEYS = ['lastRoll', 'lastShot', 'lastCombatAction', 'fx', 'version', 'rules', 'mode', 'round', 'phase', 'firstPlayer', 'current', 'actionsLeft', 'turnSeq', 'ship', 'roomState',
     'intruders', 'turrets', 'enemySet', 'carnomorphRedux', 'butcherHits', 'butcherDead', 'butcherDeck', 'butcherPlayed', 'chyGermSlots', 'chyQueenSlots', 'chyDeadStinkhorns', 'chyQueenDead', 'chySporesLeft', 'chyMyceliumLeft', 'chyWeaknesses', 'chyAnalyzed', 'chyOverrun', 'voidDespoilerDead', 'voidLairsDestroyed', 'voidWeaknesses', 'voidAnalyzed', 'carnomorphButcherDead', 'carnomorphAdaptations', 'carnomorphRemoved', 'fireLeft', 'malfLeft', 'time', 'selfDestruct', 'destination', 'shipDestroyed', 'podsUnlocked', 'pods', 'noiseVariant',
-    'claims', 'lastComputerAction', 'computerCard', 'queenHits', 'queenDead', 'nestEggs', 'nestDestroyed', 'nestDiscovered', 'analyzed', 'adaptations', 'adaptationsRemoved', 'weaknesses', 'weaknessMode', 'seating', 'feats', 'featsUsed', 'result', 'lastEvent'];
+    'claims', 'surpriseNotice', 'exploreNotice', 'lastComputerAction', 'computerCard', 'queenHits', 'queenDead', 'nestEggs', 'nestDestroyed', 'nestDiscovered', 'analyzed', 'adaptations', 'adaptationsRemoved', 'weaknesses', 'weaknessMode', 'seating', 'feats', 'featsUsed', 'result', 'lastEvent'];
 
 /**
  * @param {object} state full game state
@@ -70,6 +70,7 @@ export function viewFor(state, viewer, logFrom = 0) {
     v.lastEventN = state.lastEventN || 0;
     v.players = state.players.map(p => playerView(state, p, viewer === p.id));
     v.log = state.log.filter(l => l.n > logFrom);
+    v.finalDraw = state.finalDraw ? { player: state.finalDraw.player, count: state.finalDraw.count, revealed: state.finalDraw.revealed.map(id => ({ id, contam: id.startsWith('contam#'), ...describeCard(id, state.rules) })) } : null;
     v.prompt = promptView(state, viewer);
     return v;
 }
@@ -112,6 +113,13 @@ function promptView(state, viewer) {
     const pr = state.prompt;
     if (!pr) return null;
     // Table-wide "Ready" prompt: each player answers for themselves; everyone sees who is ready.
+    if (pr.kind === 'finalNotice' || pr.kind === 'finalDraw' || pr.kind === 'finalReveal') {
+        return Object.assign({}, pr, {
+            mine: pr.player === viewer,
+            waiting: pr.player !== viewer,
+            revealed: state.finalDraw ? state.finalDraw.revealed.map(id => ({ id, contam: id.startsWith('contam#'), ...describeCard(id, state.rules) })) : [],
+        });
+    }
     if (pr.kind === 'ack') {
         const inList = (pr.players || []).includes(viewer);
         const acked = pr.acked || [];
@@ -119,7 +127,7 @@ function promptView(state, viewer) {
     }
     const mine = pr.player === viewer || (pr.player === 'host' && viewer === 0);
     if (mine) return pr;
-    if (pr.kind === 'bag') return { id: pr.id, kind: pr.kind, player: pr.player, waiting: true, title: 'тянет жетон из мешка' };
+    if (pr.kind === 'bag') return { id: pr.id, kind: pr.kind, player: pr.player, waiting: true, title: 'тянет жетон', text: pr.text, style: pr.style };
     // Other players see who is thinking and about what, but not secret options, private texts
     // (engine/coordinates/objectives) or payment card lists.
     // `room` rides along so every screen can keep an unexplored room as "???" in the die title.

@@ -142,6 +142,7 @@ OPS['explore'] = (state, step) => {
     rs.tokenRevealed = true;
     const token = state.secret.tokens[step.room];
     rs.token = token;
+    if (token) state.exploreNotice = { n: (state.exploreNotice?.n || 0) + 1, player: step.player ?? null, room: step.room, token };
     const p = step.player !== undefined ? player(state, step.player) : null;
     const engineRoom = state.ship.rooms[step.room].kind === 'engine';
     if (token && typeof token === 'object' && rs.tile !== 'nest' && rs.tile !== 'contaminated' && !engineRoom) {

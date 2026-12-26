@@ -141,6 +141,23 @@ function onMessage(m) {
             }
             app.logEntries.push(...m.view.log);
             app.view = m.view; app.undoDepth = m.undoDepth; app.history = m.history; app.canUndo = !!m.canUndo; app.canRollBack = !!m.canRollBack;
+            if (m.full) {
+                app.surpriseNoticeSeen = m.view.surpriseNotice?.n || 0;
+                app.exploreNoticeSeen = m.view.exploreNotice?.n || 0;
+            } else {
+                const sn = m.view.surpriseNotice;
+                if (sn && sn.n > (app.surpriseNoticeSeen || 0)) {
+                    app.surpriseNoticeSeen = sn.n;
+                    const target = m.view.players[sn.player]?.name || 'персонаж';
+                    showCenterTurnBanner((sn.attack ? '⚠ ' : '✓ ') + sn.text + ' · ' + target);
+                    flashEdges(sn.attack ? 'danger' : 'safe');
+                }
+                const en = m.view.exploreNotice;
+                if (en && en.n > (app.exploreNoticeSeen || 0)) {
+                    app.exploreNoticeSeen = en.n;
+                    showCenterTurnBanner('Жетон исследования: ' + explorationTokenLabel(en.token));
+                }
+            }
             if (app.gallery) closeGallery();       // the table started while the gallery was open
             if (app.wp && (!app.view.prompt || app.view.prompt.id !== app.wp.prId)) closeWorldPop();
             renderGame();
@@ -246,6 +263,11 @@ function notice(text, kind) {
     setTimeout(() => el.remove(), kind === 'undo' || kind === 'error' ? 7000 : 3500);
 }
 
+function explorationTokenLabel(token) {
+    if (token && typeof token === 'object') return token.label || ('⚠ жетон ' + (token.value ?? token.effect ?? 'чужих'));
+    const labels = { danger: 'Опасность', silence: 'Тишина', slime: 'Слизь', fire: 'Огонь', malfunction: 'Поломка', corpse: 'Труп', turret: 'Турель', door: 'Дверь' };
+    return labels[token] || String(token || 'неизвестен');
+}
 function showCenterTurnBanner(text = 'Ваш ход') {
     let el = $('turnCenterBanner');
     if (!el) {
@@ -423,6 +445,7 @@ function renderLobby() {
     const online = L.seats.filter(s => s.online);
     $('startBtn').disabled = !app.host || online.length < 1 || online.some(s => !s.ready);
     $('startBtn').title = app.host ? 'Все подключённые игроки должны нажать «Готов»' : 'Начать может только ведущий';
+    if ($('testFinalBtn')) { $('testFinalBtn').disabled = !app.host || online.length < 1; $('testFinalBtn').title = app.host ? 'Тест финальной проверки с текущими правилами и выбранным набором чужих' : 'Запустить тест может только ведущий'; }
 }
 function updateSwatches(zone, color) {
     let isPreset = false;
@@ -656,6 +679,7 @@ $('readyBtn').onclick = () => net.send({ t: 'lobby', ready: !app.ready });
 $('galleryBtn').onclick = () => openGallery();
 $('galleryClose').onclick = () => closeGallery();
 $('startBtn').onclick = () => net.send({ t: 'start' });
+$('testFinalBtn').onclick = () => net.send({ t: 'testFinal' });
 const sendSettings = () => net.send({ t: 'lobby', settings: {
     rules: app.rules,
     mode: $('modeSelect').value,
@@ -1124,7 +1148,7 @@ function renderPrompt() {
     if (pr && pr.kind !== 'dice' && tableFx && tableFx.holding) {
         el.classList.add('hidden'); tg.classList.add('hidden'); app.promptDeferred = true; return;
     }
-    if (!pr || pr.kind === 'dice') { if ($('scannedCardModal')) $('scannedCardModal').classList.add('hidden'); el.classList.add('hidden'); tg.classList.add('hidden'); el.classList.remove('bagmode', 'eventmode'); closeItemPicker(); return; }   // dice prompts are shown by DiceUI
+    if (!pr || pr.kind === 'dice') { if ($('scannedCardModal')) $('scannedCardModal').classList.add('hidden'); el.classList.add('hidden'); tg.classList.add('hidden'); el.classList.remove('bagmode', 'eventmode', 'finalmode'); closeItemPicker(); return; }   // dice prompts are shown by DiceUI
     // A state update can land in the middle of the half-second the card takes to turn. Rewriting
     // #prompt then rebuilt the card — the turn restarted, or finished in a flash. The card is left
     // alone (with the ready ticks it carries) until the turn is over.
@@ -1173,14 +1197,16 @@ function renderPrompt() {
     // The event card and the token request are windows of the table centre — they appear where the
     // card/die landed, not in the bottom-left corner, and they never start folded.
     const eventMode = isAck && !!pr.event;
-    const bagMode = pr.kind === 'bag' && !pr.waiting;   // only the puller's own window moves to the centre
+    const finalMode = pr.kind === 'finalNotice' || pr.kind === 'finalDraw' || pr.kind === 'finalReveal';
+    const bagMode = pr.kind === 'bag';   // bag draws are a visible centre-stage moment for the whole table
     el.classList.toggle('bagmode', bagMode);
     el.classList.toggle('eventmode', eventMode);
-    tg.classList.toggle('hidden', bagMode || eventMode || (!mine && !pr.waiting));
+    el.classList.toggle('finalmode', finalMode);
+    tg.classList.toggle('hidden', bagMode || eventMode || finalMode || (!mine && !pr.waiting));
     tg.textContent = app.promptCollapsed ? '☰ ' + (pr.kind === 'turn' ? 'Действия' : 'Открыть окно') : '✕ Свернуть';
     tg.classList.toggle('attention', mine && app.promptCollapsed);
-    el.classList.toggle('hidden', app.promptCollapsed && !bagMode && !eventMode);
-    if (pr.waiting && !isAck) {
+    el.classList.toggle('hidden', app.promptCollapsed && !bagMode && !eventMode && !finalMode);
+    if (pr.waiting && !isAck && !finalMode && pr.kind !== 'bag') {
         el.classList.add('waiting');
         el.innerHTML = '<h4>' + esc(who) + ' <span class="waiting-dots">думает</span></h4><div class="ptext">' + esc(pr.title || '') + '</div>';
         return;
@@ -1331,13 +1357,29 @@ function renderPrompt() {
             if (app.host && flipped) html += '<div class="prompt-buttons"><button class="btn small" data-opt="all" title="Если кто-то отошёл">Готово за всех</button></div>';
             break;
         }
+        case 'finalNotice':
+            html += '<div class="final-parasite">' + esc(pr.text || '') + '</div>' +
+                '<div class="final-watch">' + (pr.mine ? 'Ваша очередь. Остальные игроки ждут и наблюдают.' : esc(who) + ' проводит проверку — дождитесь результата.') + '</div>';
+            if (pr.mine) html += '<div class="prompt-buttons"><button class="btn primary big" data-opt="continue">Начать проверку</button></div>';
+            break;
+        case 'finalDraw': case 'finalReveal': {
+            const cards = pr.revealed || [];
+            html += '<div class="final-watch">Карт открыто: ' + cards.length + ' из ' + (pr.count || cards.length) + ' · ' + (pr.kind === 'finalReveal' ? 'все карты уже открыты' : (pr.mine ? 'тяните следующую карту сами' : esc(who) + ' тянет карты')) + '</div>' +
+                '<div class="final-cards">' + cards.map(c => '<article class="final-card' + (c.contam ? ' contam' : '') + '"><b>' + esc(c.name || 'Карта') + '</b><p>' + esc(c.contam ? 'Карта заражения · статус пока не проверен' : (c.text || '')) + '</p></article>').join('') + '</div>';
+            if (pr.mine) html += pr.kind === 'finalReveal'
+                ? '<div class="prompt-buttons"><button class="btn primary big" data-opt="resolve">Проверить результат</button></div>'
+                : '<div class="prompt-buttons"><button class="btn primary big" data-opt="draw">Вытянуть следующую карту</button></div>';
+            break;
+        }
         case 'bag':
-            if (pr.waiting) {   // someone else is pulling the token — the host can help out
-                html += '<div class="ptext dim">' + esc(who) + ' тянет жетон из мешка…</div>';
+            if (pr.waiting) {   // the table sees the same Danger/bag prop while the active player reaches for it
+                const development = pr.style === 'development' || /Развитие мешка/i.test(pr.text || '');
+                html += '<div class="bag-box"><div class="bag-icon">' + (development ? '🎒' : '⚠️<small>ОПАСНОСТЬ</small>') + '</div><div><div class="bag-reason">' + esc(who) + ' тянет жетон' + (pr.text ? ' · ' + esc(pr.text) : '') + '</div></div></div>';
                 if (app.host) html += '<div class="prompt-buttons"><button class="btn small" data-opt="draw">Вытянуть за игрока</button></div>';
                 break;
             }
-            html += '<div class="bag-box"><div class="bag-icon">🎒</div><div>' +
+            const developmentDraw = /Развитие мешка/i.test(pr.text || '');
+            html += '<div class="bag-box"><div class="bag-icon">' + (developmentDraw ? '🎒' : '⚠️<small>ОПАСНОСТЬ</small>') + '</div><div>' +
                 '<div class="bag-count">Жетонов в мешке: ' + (pr.count ?? v.bagCount) + '</div>' +
                 '<div class="bag-reason">' + esc(pr.text || '') + '</div></div></div>' +
                 '<div class="prompt-buttons"><button class="btn primary big" data-opt="draw">Вытянуть жетон</button></div>' +
@@ -1368,10 +1410,10 @@ function renderPrompt() {
 
 /** A single soft yellow glow around the screen edges — the "the die said something happened" beat
  *  between the die landing and the token request. Fires once, then removes itself. */
-function flashEdges() {
+function flashEdges(result) {
     const layer = $('fxLayer') || document.body;
     const el = document.createElement('div');
-    el.className = 'edgeflash';
+    el.className = 'edgeflash' + (result === 'danger' ? ' danger' : result === 'safe' ? ' safe' : '');
     layer.appendChild(el);
     setTimeout(() => el.remove(), 900);
 }

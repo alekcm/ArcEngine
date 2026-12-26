@@ -25,6 +25,8 @@ export function surpriseAttack(state, it, p, threshold, opts = {}) {
     const cards = p.hand.length + (shapeshift ? 2 : 0);
     const name = INTRUDER_NAMES[it.type] || it.type;
     const shown = shapeshift ? p.hand.length + '+2' : String(cards);
+    state.surpriseNotice = { n: (state.surpriseNotice?.n || 0) + 1, attack: cards < value, player: p.id, name,
+        text: cards < value ? 'ВНЕЗАПНАЯ АТАКА' : 'ПРОНЕСЛО' };
     if (cards < value) {
         log(state, 'Внезапная атака: ' + name + ' нападает на ' + pname(p) + ' — карт в руке ' + shown + ' < ' + value + '.', 'combat');
         next(state, { op: 'attack', intruder: it.uid, player: p.id, context: 'surprise' });
