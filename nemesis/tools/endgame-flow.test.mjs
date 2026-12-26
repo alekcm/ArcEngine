@@ -249,12 +249,15 @@ test('scan cards may be checked in any order by naming the card', () => {
     s.queue.push({ op: 'game.end' }); run(s);
     assert.equal(s.prompt.kind, 'finalScan');
     const v0 = viewFor(s, 0).prompt;
+    const ids0 = v0.scanAll.map(c => c.id);
     const target = v0.scanAll.find(c => c.infected);
     assert.equal(target.id, 'contam#order-b', 'the infected card is somewhere in the pile');
     assert.equal(answer(s, 0, s.prompt.id, { flip: 'flip', card: target.id }), true, 'a named-card flip is accepted');
     const v1 = viewFor(s, 0).prompt;
     assert.deepEqual(v1.revealed.map(c => c.id), ['contam#order-b'], 'the named card turned first');
+    assert.deepEqual(v1.scanAll.map(c => c.id), ids0, 'scanAll keeps the original pile order — a turned card stays in its cell, never jumps to the front');
     const turnedAt = v1.scanAll.findIndex(c => c.turned);
+    assert.equal(turnedAt, ids0.indexOf('contam#order-b'), 'the turned flag sits at the card\'s original position');
     assert.equal(v1.scanAll[turnedAt].id, 'contam#order-b', 'the turned flag marks the flipped position');
     assert.equal(v1.scanAll[turnedAt].infected, true);
     assert.equal(answer(s, 0, s.prompt.id, { flip: 'flip', card: 'contam#nope' }), false, 'an unknown card id is refused');

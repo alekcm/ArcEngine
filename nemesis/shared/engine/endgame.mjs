@@ -125,7 +125,7 @@ function contamCardsOf(p) { return [...p.hand, ...p.deck, ...p.discard].filter(i
 // carry the parasite/mutation skip the scan entirely — their caller checks that before staging.
 function beginPublicScan(state, p, mode, then, title = 'Проверка заражения') {
     const pile = shuffle(state, contamCardsOf(p));
-    state.finalScan = { player: p.id, mode, pile, revealed: [], then };
+    state.finalScan = { player: p.id, mode, pile, revealed: [], then, order: [...pile] }; // order: view.mjs keeps scanAll in it, so a turned card never leaves its cell
     ask(state, { kind: 'finalScan', player: p.id, title, count: pile.length,
         text: 'Карты заражения переворачиваются по одной перед всем столом.' },
         { op: 'game.finalScanOne', player: p.id });

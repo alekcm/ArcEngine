@@ -119,10 +119,15 @@ function promptView(state, viewer) {
         // pile's results ride along too (scanAll) — the scan is public step by step, and sending
         // them ahead lets the holder's client show the verdict the instant the hold completes,
         // with no round-trip lag; unturned cards still render face down.
-        const scanAll = state.finalScan && state.finalScan.player === pr.player
-            ? [...state.finalScan.revealed, ...state.finalScan.pile].map(id => ({ id, infected: !!state.secret.contamInfected[id], turned: (state.finalScan.revealed || []).includes(id) }))
-            : [];
-        const scanned = scanAll.slice(0, state.finalScan && state.finalScan.player === pr.player ? state.finalScan.revealed.length : 0);
+        const sc = state.finalScan && state.finalScan.player === pr.player ? state.finalScan : null;
+        // scanAll follows the pile's ORIGINAL order for the whole scan, so a turned card stays
+        // in its grid cell (revealed-first ordering rebuilt the row on every flip and the
+        // just-checked card jumped to the front). `scanned` keeps flip order for the result.
+        const ordered = sc && sc.order && sc.order.length === sc.revealed.length + sc.pile.length
+            ? sc.order : (sc ? [...sc.revealed, ...sc.pile] : []);
+        const scanAll = ordered.map(id => ({ id, infected: !!state.secret.contamInfected[id], turned: sc.revealed.includes(id) }));
+        const byId = new Map(scanAll.map(e => [e.id, e]));
+        const scanned = sc ? sc.revealed.map(id => byId.get(id)).filter(Boolean) : [];
         return Object.assign({}, pr, {
             mine: pr.player === viewer,
             waiting: pr.player !== viewer,
