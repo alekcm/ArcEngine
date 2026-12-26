@@ -166,6 +166,8 @@ test('HUD-07: the final check is a stage — dimmed board, shrink-to-fit panel, 
     assert.match(app, /\.final-scan-card\.actionable/, 'every face-down card is holdable itself, no separate button');
     assert.doesNotMatch(app, /final-scan-cta/, 'no «удерживайте» badge on the cards');
     assert.doesNotMatch(css, /\.final-scan-card\.current/, 'no gold highlight on a current card — there is no required order');
+    assert.match(css, /\.final-scan-card\.actionable > \.card \{ opacity: 1; filter: none/, 'holdable face-down cards are NOT dimmed — dimmed reads as disabled');
+    assert.match(css, /\.final-scan-card\.actionable \{[^}]*animation: final-scan-pulse/, 'every holdable card shares one soft pulse — pressable at a glance, none singled out');
     assert.doesNotMatch(app, /id="finalHold"/, 'no separate hold button');
     assert.match(app, /cardHtml\(c\.id/, 'turned scan cards render through the shared card renderer — the card\'s own name and rules text');
     assert.doesNotMatch(app, /final-scan-stamp/, 'no invented INFECTED/clean stamps on contamination cards');
