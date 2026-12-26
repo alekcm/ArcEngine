@@ -28,8 +28,9 @@ export function htmlFiles() {
     for (const m of src.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)=["']([^"']+)["']/g)) {
         const ref = m[1];
         if (!ref || /^https?:|^data:|^#/.test(ref)) continue;
-        if (out.includes(ref)) continue;
-        out.push(ref);
+        const file = ref.split('?')[0];   // a cache-busting «?v=» is not part of the path
+        if (!file || out.includes(file)) continue;
+        out.push(file);
     }
     return out;
 }

@@ -2832,7 +2832,7 @@ const FSUI = {
         return (info.party || (info.teams ? 'teams' : 'ffa')) === 'coalition' ? FS_RULES_CONFIG.COALITION_TEAMS_MAX : 2;
     },
 
-    /** The mark of a team in the lobby and in the panel of the players: «А» or «Б». */
+    /** The mark of a team in the lobby and in the panel of the players: «α» or «β». */
     teamTag(team, long = true) {
         const tag = this.el('span', 'fs-team-tag ' + this.teamClass(team), long ? Teams.label(team) : Teams.letter(team));
         tag.title = Teams.label(team);

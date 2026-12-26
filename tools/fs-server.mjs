@@ -129,8 +129,8 @@ class Room {
         this.version = 0;
         // «2×2» and «Коалиция»: the host switched a team game on — ONE mode per party:
         // free-for-all, 2×2 or the coalition. Every seat then carries the team its player
-        // picked (`team`: 0 — А, 1 — Б, and in the coalition 2 — В, 3 — Г); the table is
-        // seated by the picks at the start (FSTeams.js: А, Б, А, Б — or А, Б, В, А, Б, В).
+        // picked (`team`: 0 — α, 1 — β, and in the coalition 2 — γ, 3 — ε); the table is
+        // seated by the picks at the start (FSTeams.js: α, β, α, β — or α, β, γ, α, β, γ).
         this.teams = false;
         // The coalition (docs/forbidden-stars/19-coalition.md): two to four teams of two,
         // and the map the host chose: 1 — three systems a team, 2 — four systems a team.
@@ -160,7 +160,7 @@ class Room {
         return this.coalition ? Math.max(FS_RULES.COALITION_TEAMS_MIN, Math.ceil(this.players.length / FS_RULES.COALITION_TEAM_SIZE)) : 2;
     }
 
-    /** How many seats picked each team: [А, Б] — [А, Б, В, Г] in the coalition. */
+    /** How many seats picked each team: [α, β] — [α, β, γ, ε] in the coalition. */
     teamSizes() {
         const sizes = new Array(this.teamLimit()).fill(0);
         for (const p of this.players) if (Number.isInteger(p.team) && p.team >= 0 && p.team < sizes.length) sizes[p.team]++;
@@ -197,17 +197,20 @@ class Room {
     }
 
     /**
-     * A seat without a pick takes the team that is short of players (А when
-     * the teams are equal): four friends who do not care get two and two
-     * at once, and every player can still change his team. The coalition seeds
-     * the teams the party needs (two to four), the shortest first.
+     * A seat without a pick joins the lowest team that still has room, so the
+     * seats fill the teams in pairs from the start: the first two seats to α,
+     * the next two to β, and so on — never one seat to every team first.
+     * Every player can still change his team; the coalition seeds the teams
+     * the party needs (two to four).
      */
     seedTeams() {
         if (!this.teams) return;
         for (const p of this.players) {
             if (this.validTeam(p.team)) continue;
             const sizes = this.teamSizes().slice(0, this.teamsNeeded());
-            p.team = sizes.indexOf(Math.min(...sizes));
+            let team = sizes.findIndex(n => n < FS_RULES.COALITION_TEAM_SIZE);
+            if (team < 0) team = sizes.indexOf(Math.min(...sizes));
+            p.team = team;
         }
     }
 
@@ -288,7 +291,7 @@ class Room {
         if (patch.team !== undefined) {
             if (!this.teams) return 'Командная игра не включена.';
             if (!Number.isInteger(patch.team) || patch.team < 0 || patch.team >= this.teamLimit()) {
-                return this.coalition ? 'Команд не больше четырёх: А, Б, В и Г.' : 'Команды две: А и Б.';
+                return this.coalition ? 'Команд не больше четырёх: α, β, γ и ε.' : 'Команды две: α и β.';
             }
             this.pickTeam(bot, patch.team);
         }
@@ -369,7 +372,7 @@ class Room {
             }
             if (!Teams.valid(this.players.map(p => p.team), this.players.length)) {
                 const sizes = this.teamSizes();
-                return { ok: false, msg: 'В каждой команде должно быть по два игрока: сейчас в «А» — ' + sizes[0] + ', в «Б» — ' + sizes[1] + '.' };
+                return { ok: false, msg: 'В каждой команде должно быть по два игрока: сейчас в «' + Teams.letter(0) + '» — ' + sizes[0] + ', в «' + Teams.letter(1) + '» — ' + sizes[1] + '.' };
             }
         }
         const host = this.host();
@@ -390,7 +393,7 @@ class Room {
         // is chosen by the server only when the game starts, and its identity
         // remains private for the entire game.
         const seed = (Date.now() % 100000) + 1;
-        // The team game seats the table А, Б, А, Б: the turn passes from one
+        // The team game seats the table α, β, α, β: the turn passes from one
         // team to the other. Everything below counts the seats from here.
         if (this.teams) {
             this.players = Teams.seatOrder(this.players.map(p => p.team), this.coalition).map(index => this.players[index]);
@@ -947,7 +950,7 @@ function handle(ws, msg) {
         if (room.started) { ws.send({ t: 'err', msg: 'Игра уже идёт.' }); return; }
         if (!room.teams) { ws.send({ t: 'err', msg: room.coalition ? 'Коалиция не включена.' : 'Командная игра не включена.' }); return; }
         if (!Number.isInteger(msg.team) || msg.team < 0 || msg.team >= room.teamLimit()) {
-            ws.send({ t: 'err', msg: room.coalition ? 'Команд не больше четырёх: А, Б, В и Г.' : 'Команды две: А и Б.' });
+            ws.send({ t: 'err', msg: room.coalition ? 'Команд не больше четырёх: α, β, γ и ε.' : 'Команды две: α и β.' });
             return;
         }
         room.pickTeam(player, msg.team);
