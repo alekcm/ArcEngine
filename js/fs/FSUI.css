@@ -117,7 +117,7 @@
 .fs-plaque-tok-kind{color:var(--gold-hi);font-weight:650;white-space:nowrap}
 .fs-plaque-tok-kind.is-hidden{color:var(--muted);letter-spacing:.08em}
 .fs-plaque-tok-icon{width:15px;height:15px;flex:none}
-.fs-plaque-tok-top{font-size:8px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+.fs-plaque-tok-cap{font-size:8px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);text-align:right;line-height:1;margin-bottom:1px}
 .fs-plaque-btn:hover{background:#ffffff1c}
 .fs-plaque-btn.is-primary{border-color:#e3c780aa;background:#d8b87328;color:#fbeecb;font-weight:650}
 .fs-plaque-btn.is-primary:hover{background:#d8b87344}

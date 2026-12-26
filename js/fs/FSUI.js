@@ -2040,6 +2040,8 @@ const FSUI = {
         // tokens by their kind, the rest as who laid them and «???».
         if (info.stack) {
             const list = this.el('div', 'fs-plaque-stack');
+            // «верх» sits on its own line above the top token, so no row shifts.
+            if (info.stack.length) list.append(this.el('div', 'fs-plaque-tok-cap', 'верх'));
             for (const row of info.stack) {
                 const line = this.el('div', 'fs-plaque-tok' + (row.top ? ' is-top' : ''));
                 const dot = this.el('span', 'fs-plaque-tok-dot');
@@ -2051,7 +2053,6 @@ const FSUI = {
                 } else {
                     line.append(this.el('span', 'fs-plaque-tok-kind is-hidden', '???'));
                 }
-                if (row.top) line.append(this.el('span', 'fs-plaque-tok-top', 'верх'));
                 list.append(line);
             }
             el.append(list);

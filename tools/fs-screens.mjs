@@ -2627,10 +2627,13 @@ screen('token-stack-1', 'окно стопки над жетоном: плашк
         const rows = nodesWithClass(root, 'fs-plaque-tok');
         if (rows.length !== 3) return 'в плашке стопки ' + rows.length + ' строк, ждали три';
         const texts = rows.map(r => textsOf(r).join(' '));
-        if (!texts[0].includes('Команда α') || !texts[0].includes(FSUI.orderLabel('dominate')) || !texts[0].includes('верх')) return 'верхняя строка не свой жетон целиком: ' + texts[0];
+        if (!texts[0].includes('Команда α') || !texts[0].includes(FSUI.orderLabel('dominate'))) return 'верхняя строка не свой жетон целиком: ' + texts[0];
         if (!texts[1].includes('Команда α') || !texts[1].includes(FSUI.orderLabel('deploy'))) return 'вторая строка не жетон союзника целиком: ' + texts[1];
         if (!texts[2].includes('Команда β') || !texts[2].includes('???')) return 'третья строка не чужой закрытый жетон: ' + texts[2];
         if (texts.some(x => x.includes(FSUI.orderLabel('advance')))) return 'тип чужого закрытого приказа раскрыт';
+        const cap = nodesWithClass(root, 'fs-plaque-tok-cap')[0];
+        if (!cap || !textsOf(cap).join(' ').includes('верх')) return 'над верхним жетоном нет подписи «верх»';
+        if (texts[0].includes('верх')) return 'подпись «верх» осталась в строке жетона и сдвигает её';
         if (nodesWithClass(root, 'fs-token-stack').length) return 'угловое окно стопки снова появляется';
         FSUI.setPlaque(null);
         return true;
