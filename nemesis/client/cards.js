@@ -161,6 +161,7 @@ export function panicArt(id) { return /^voidPanic(?:[1-9]|1[0-9]|20)$/.test(id) 
 export function butcherArt() { return 'art/carnomorph/redux/butcher.jpg'; }
 /** Shared illustrations: every Queen card uses one art, Computer cards one (Lock-down its red variant), objectives one per kind. */
 export function queenArt() { return 'art/misc/queen.jpg'; }
+export function contamArt() { return 'art/misc/contamination.jpg'; }
 export function computerArt(id) { return id === 'lockdown' ? 'art/misc/lockdown.jpg' : 'art/misc/computer.jpg'; }
 export function objectiveArt(kind) { return kind === 'corporate' ? 'art/misc/objectiveCorporate.jpg' : 'art/misc/objectivePersonal.jpg'; }
 export function cardArt(cardId) {

@@ -161,12 +161,15 @@ test('HUD-07: the final check is a stage — dimmed board, shrink-to-fit panel, 
     // The printed scan phase: cards turn one by one behind a half-second hold, result is public.
     assert.match(app, /pr\.kind === 'finalScan'/, 'the scan kinds join the final stage');
     assert.match(app, /finalScanTile\(/, 'turned scan cards render as infected/clean stamps');
-    assert.match(app, /id="finalHold"/, 'the scan flip is a hold button, not a click');
+    assert.match(app, /id="finalCardHold"/, 'the scan flip is held on the card itself, not a button');
+    assert.doesNotMatch(app, /id="finalHold"/, 'no separate hold button');
+    assert.match(css, /art\/misc\/contamination\.jpg/, 'scan cards are the printed contamination card, not a placeholder');
     assert.match(app, /addEventListener\('pointerdown', holdStart\)/, 'the hold starts on press');
     assert.match(app, /addEventListener\('pointerup', holdStop\)/, 'letting go early cancels the flip');
-    assert.match(app, /\}, 500\);/, 'the hold lasts half a second');
+    assert.match(app, /\}, 300\);/, 'the hold lasts 0.3 seconds');
     assert.match(app, /act\('flip'\)/, 'only a completed hold sends the flip');
-    assert.match(css, /\.final-hold\.holding \.final-hold-fill \{[^}]*transition: width \.5s linear/, 'the fill tracks the hold');
+    assert.match(css, /\.final-scan-card\.holding \.final-scan-holdfill \{[^}]*transition: height \.3s linear/, 'the fill tracks the hold up the card');
+    assert.match(css, /\.final-scan-card \{[^}]*aspect-ratio: 5 \/ 7/, 'scan cards are portrait cards, all of them in one grid');
     // A sealed draw outcome is announced as sealed, with the auto-turned pile called out.
     assert.match(app, /deathSealed/, 'the reveal stage computes whether death is already sealed');
     assert.match(app, /lastInFinale/, 'the reveal stage knows whether another finale player follows');
