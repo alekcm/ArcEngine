@@ -607,6 +607,7 @@ export function applyFrameMask(buf, shape) {
         if (shape === 'tri-down') return polySD(TRI_DOWN, x, y);
         if (shape === 'trap') return polySD(TRAP, x, y);
         if (shape === 'pent') return polySD(PENT, x, y);
+        if (shape === 'rect') return boxSD(x, y, R, 21); // the factory's wide banner
         if (shape === 'cross') return Math.min(boxSD(x, y, 26, R), boxSD(x, y, R, 26));
         return boxSD(x, y, R, R); // square
     };
@@ -793,6 +794,15 @@ export function portraitStart(spec, unitType, key) {
 }
 
 /** Every unit of every faction: key -> { src, img, portrait buffer }. */
+/** The structure portraits: one model per kind for every faction (the
+ * board's STRUCTURE_MODELS), framed whole — the city in a triangle, the
+ * factory in a wide rectangle, the bastion in a square. */
+export const STRUCTURE_PORTRAITS = {
+    city: { spec: ['Warhammer/', 'Город.obj'], shape: 'tri-up', yaw: 0 },
+    factory: { spec: ['Warhammer/', 'фабрика.obj'], shape: 'rect', yaw: 0 },
+    bastion: { spec: ['Warhammer/', 'Бастион.obj'], shape: 'square', yaw: 0 },
+};
+
 export function generateAll() {
     const models = factionUnitModels();
     const types = unitTypes();
@@ -811,6 +821,14 @@ export function generateAll() {
             out[factionId + '/' + unitId] = { src: spec[1], img: portraitFile(factionId, unitId).split(path.sep).join('/'), portrait };
         }
     }
+    for (const [type, sp] of Object.entries(STRUCTURE_PORTRAITS)) {
+        const key = 'structure/' + type;
+        let portrait = null;
+        try { portrait = unitPortrait(sp.spec, 'ground', sp.yaw || 0, 'full', 1, 1, 0); } catch (e) { portrait = null; }
+        if (portrait) portrait = applyFrameMask(portrait, sp.shape);
+        if (!portrait) { missing.push(key + ' (' + sp.spec[1] + ')'); continue; }
+        out[key] = { src: sp.spec[1], img: portraitFile('structure', type).split(path.sep).join('/'), portrait, frame: sp.shape };
+    }
     return { icons: out, missing, starts };
 }
 
@@ -826,6 +844,7 @@ function renderTuningModule(icons, types, starts) {
     lines.push('/** @satisfies {Record<string, any>} */');
     lines.push('const FS_ICON_TUNING_BASE = {');
     for (const key of Object.keys(icons).sort((a, b) => a.localeCompare(b, 'ru'))) {
+        if (key.startsWith('structure/')) continue; // structures have no tuner stance
         const p = basePortraitParams(key, types[key] || 'ground');
         const yawDeg = Math.round(p.yaw * 180 / Math.PI * 10) / 10;
         const st = (starts && starts[key]) || null;
@@ -851,7 +870,7 @@ function renderModule(icons) {
     lines.push('const FS_UNIT_ICON_DATA = {');
     for (const key of Object.keys(icons).sort((a, b) => a.localeCompare(b, 'ru'))) {
         const e = icons[key];
-        lines.push('    ' + JSON.stringify(key) + ': { src: ' + JSON.stringify(e.src) + ', img: ' + JSON.stringify(e.img) + ' },');
+        lines.push('    ' + JSON.stringify(key) + ': { src: ' + JSON.stringify(e.src) + ', img: ' + JSON.stringify(e.img) + (e.frame ? ', frame: ' + JSON.stringify(e.frame) : '') + ' },');
     }
     lines.push('};');
     lines.push('');

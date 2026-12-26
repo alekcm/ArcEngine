@@ -949,6 +949,34 @@ function fsUnitFrame(name) {
     return def.kl >= 3 ? 'cross' : def.kl === 2 ? 'hexagon' : def.kl === 1 ? 'square' : 'circle';
 }
 
+// A structure icon name ('struct.city' and kin): one painted portrait per
+// kind, the same model for every faction (FSView.STRUCTURE_MODELS).
+function fsStructType(name) {
+    const m = /^struct\.([a-z]+)$/.exec(String(name || ''));
+    return m && typeof FS_UNIT_ICON_DATA !== 'undefined' && FS_UNIT_ICON_DATA['structure/' + m[1]] ? m[1] : '';
+}
+
+function fsStructPortraitPath(name) {
+    const type = fsStructType(name);
+    if (!type) return '';
+    const entry = FS_UNIT_ICON_DATA['structure/' + type];
+    return (entry && entry.img) || '';
+}
+
+function fsStructShape(name) {
+    const type = fsStructType(name);
+    if (!type) return null;
+    const entry = FS_UNIT_ICON_DATA['structure/' + type];
+    return {
+        color: '#d8b873',
+        parts: [
+            { t: 'c', x: 16, y: 16, r: 15.2, fill: '#0b1117', alpha: .94 },
+            { t: 'c', x: 16, y: 16, r: 14.7, fill: 'none', ring: 1.25, stroke: 'main' },
+        ],
+        model: { src: entry.src, img: entry.img, frame: entry.frame || '' },
+    };
+}
+
 // The dark badge under every unit icon: the plate the portrait lies on, or
 // the frame of the hand-drawn glyph for a unit without a readable model.
 function fsUnitBadgeParts(spec) {
@@ -1065,7 +1093,8 @@ function ringPolygon(cx, cy, outer, inner, teeth) {
 const FSIcons = {
     color: FS_ICON_COLOR,
     shape(name) {
-        const make = FS_SHAPES[name] || (/^unit\./.test(String(name || '')) ? () => fsUnitShape(name) : null);
+        const make = FS_SHAPES[name] || (/^unit\./.test(String(name || '')) ? () => fsUnitShape(name) : null)
+            || (/^struct\./.test(String(name || '')) ? () => fsStructShape(name) : null);
         if (!make) return null;
         const s = make();
         if (!s) return null;
@@ -1214,7 +1243,8 @@ const FSIcons = {
     // A unit icon with a painted portrait is that portrait — a real image of
     // the miniature, the way strategy games show their units.
     url(name, opts) {
-        const img = /^unit\./.test(String(name || '')) ? fsUnitPortraitPath(name) : '';
+        const img = /^unit\./.test(String(name || '')) ? fsUnitPortraitPath(name)
+            : /^struct\./.test(String(name || '')) ? fsStructPortraitPath(name) : '';
         if (img) return 'url("' + img + '")';
         const svg = this.svg(name, opts);
         if (!svg) return 'none';
@@ -1223,13 +1253,26 @@ const FSIcons = {
 
     // Does this icon show a painted portrait (and want the dark badge under it)?
     hasPortrait(name) {
-        return !!(/^unit\./.test(String(name || '')) && fsUnitPortraitPath(name));
+        return !!(/^unit\./.test(String(name || '')) && fsUnitPortraitPath(name))
+            || !!(/^struct\./.test(String(name || '')) && fsStructPortraitPath(name));
+    },
+
+    // The icon name of a structure kind (city/factory/bastion), or the
+    // generic damage mark when the kind has no painted portrait.
+    structureIcon(type) {
+        return fsStructType('struct.' + type) ? 'struct.' + type : 'mark.damage';
     },
 
     // The tier frame baked into the portrait — what the DOM clip must keep,
     // or every portrait rounds back into a disc whatever its tier.
     portraitShape(name) {
-        return /^unit\./.test(String(name || '')) ? fsUnitFrame(name) : '';
+        if (/^unit\./.test(String(name || ''))) return fsUnitFrame(name);
+        if (/^struct\./.test(String(name || ''))) {
+            const type = fsStructType(name);
+            const entry = type && FS_UNIT_ICON_DATA['structure/' + type];
+            return (entry && entry.frame) || '';
+        }
+        return '';
     },
 
     // The icons a hand of cards may need: the cubes, the tokens and the dice.

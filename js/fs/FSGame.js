@@ -2334,7 +2334,7 @@ class FSGame {
             });
         }
         if (!first) for (const bastion of bastions) ctx.actions.push({
-            kind: 'chip', icon: 'mark.damage', label: 'Бастион', hint: 'принять удар',
+            kind: 'chip', icon: this.structureIcon('bastion'), label: 'Бастион', hint: 'принять удар',
             onClick: () => this.net.cmd({ type: 'strikeDamage', structure: bastion.id }),
         });
     }
@@ -3743,7 +3743,7 @@ class FSGame {
                     const unitRef = structure ? null : this.unitRef(target.faction || (s.players[target.seat] || {}).faction, def);
                     ctx.actions.push({
                         kind: 'pick', unit: unitRef,
-                        icon: structure ? 'mark.damage' : (unitRef ? this.unitIcon(unitRef.faction, def)
+                        icon: structure ? this.structureIcon(structure.type) : (unitRef ? this.unitIcon(unitRef.faction, def)
                             : (def && def.type === 'ship' ? 'mark.ship' : 'mark.ground')),
                         label,
                         selected: this.effectPick.indexOf(target.id) >= 0,
@@ -4101,6 +4101,10 @@ class FSGame {
 
     // The printed badge of a catalogue unit. Keep the generic silhouette as a
     // fallback for headless rules tests that do not load the vector icons.
+    structureIcon(type) {
+        return (typeof FSIcons !== 'undefined' && FSIcons.structureIcon) ? FSIcons.structureIcon(type) : 'mark.damage';
+    }
+
     unitIcon(factionId, def) {
         if (def && factionId && typeof FSIcons !== 'undefined' && FSIcons.unitIcon) {
             return FSIcons.unitIcon(factionId, def.id, def);

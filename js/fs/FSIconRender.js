@@ -219,6 +219,7 @@ function applyFrameMask(buf, shape) {
         if (shape === 'tri-down') return polySD(TRI_DOWN, x, y);
         if (shape === 'trap') return polySD(TRAP, x, y);
         if (shape === 'pent') return polySD(PENT, x, y);
+        if (shape === 'rect') return boxSD(x, y, R, 21);
         if (shape === 'cross') return Math.min(boxSD(x, y, 26, R), boxSD(x, y, R, 26));
         return boxSD(x, y, R, R); // square
     };

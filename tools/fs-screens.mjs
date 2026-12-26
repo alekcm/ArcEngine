@@ -6730,6 +6730,10 @@ screen('icon-tuner-1', 'режим «Иконки юнитов»: сцена о�
             if (cruIco.style.borderRadius !== '0' || !String(cruIco.style.clipPath || '').includes('98% 23%')) return 'иконка крейсера в панели не трапеция: ' + cruIco.style.clipPath;
             const ktanIco = FSUI_SCREEN.iconEl(vm.runInContext('FSIcons.unitIcon("некроны", "ктан")', ctx));
             if (ktanIco.style.borderRadius !== '0' || !String(ktanIco.style.clipPath || '').includes('77% 23%')) return 'клип креста срезает кромку запечённой рамки (рукава маски 23–77%): ' + ktanIco.style.clipPath;
+            const facIco = FSUI_SCREEN.iconEl(FSUI_SCREEN.unitIcon ? vm.runInContext('FSIcons.structureIcon("factory")', ctx) : 'struct.factory');
+            if (facIco.style.borderRadius !== '0' || !String(facIco.style.clipPath || '').includes('99% 27%')) return 'иконка фабрики в панели не широкий прямоугольник: ' + facIco.style.clipPath;
+            const citIco = FSUI_SCREEN.iconEl(vm.runInContext('FSIcons.structureIcon("city")', ctx));
+            if (citIco.style.borderRadius !== '0' || !String(citIco.style.clipPath || '').includes('50% 2%')) return 'иконка города в панели не треугольник: ' + citIco.style.clipPath;
             const grdIco = FSUI_SCREEN.iconEl(vm.runInContext('FSIcons.unitIcon("имперская-гвардия", "гвардейцы")', ctx));
             if (grdIco.style.borderRadius === '0') return 'иконка гвардейца потеряла круглую рамку Т0';
             // Free flight: orbit and pitch the camera, then any write must fold
@@ -8083,6 +8087,24 @@ screen('unit-icons-catalog-2', 'иконки отрядов — портреты
         const fresh = UNIT_ICON_GEN.encodePng(portrait, 96, 96);
         const onDisk = fs.readFileSync(path.join(ROOT, stored.img));
         if (!onDisk.equals(fresh)) return key + ': портрет устарел — модель на диске другая, перезапустите node tools/fs-unit-icons.mjs';
+    }
+    // Structures: one shared portrait per kind (the same model for every
+    // faction), framed per the owner's sketch — city in a triangle, factory
+    // in a wide rectangle, bastion in a square. The DOM clip must announce
+    // the same frame the PNG wears.
+    for (const [type, sp] of Object.entries(UNIT_ICON_GEN.STRUCTURE_PORTRAITS)) {
+        const name = FS_ICONS_SCREENS.structureIcon(type);
+        if (name !== 'struct.' + type) return 'structure/' + type + ': иконка не struct.*: ' + name;
+        const shaped = FS_ICONS_SCREENS.shape(name);
+        if (!shaped || !shaped.model || !shaped.model.img) return 'structure/' + type + ': у иконки нет портрета';
+        if (shaped.model.frame !== sp.shape) return 'structure/' + type + ': рамка портрета «' + shaped.model.frame + '», ожидалась «' + sp.shape + '»';
+        if (FS_ICONS_SCREENS.portraitShape(name) !== sp.shape) return 'structure/' + type + ': portraitShape не отдаёт «' + sp.shape + '»';
+        let portrait = UNIT_ICON_GEN.unitPortrait(sp.spec, 'ground', sp.yaw || 0, 'full', 1, 1, 0);
+        if (portrait) portrait = UNIT_ICON_GEN.applyFrameMask(portrait, sp.shape);
+        if (!portrait) return 'structure/' + type + ': модель не читается';
+        const fresh = UNIT_ICON_GEN.encodePng(portrait, 96, 96);
+        const onDisk = fs.readFileSync(path.join(ROOT, shaped.model.img));
+        if (!onDisk.equals(fresh)) return 'structure/' + type + ': портрет устарел — перезапустите node tools/fs-unit-icons.mjs';
     }
     return true;
 });

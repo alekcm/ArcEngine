@@ -150,6 +150,7 @@ const FSUI = {
             'tri-down': 'polygon(50% 98%, 98% 2%, 2% 2%)',
             trap: 'polygon(2% 23%, 98% 23%, 82% 76%, 17% 76%)',
             pent: 'polygon(2% 23%, 98% 23%, 98% 54%, 50% 76%, 2% 54%)',
+            rect: 'polygon(1% 27%, 99% 27%, 99% 73%, 1% 73%)',
         };
         return CLIPS[frame] || '';
     },
