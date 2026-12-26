@@ -431,6 +431,21 @@ function renderLobby() {
         if (document.activeElement !== $('carcassInput')) $('carcassInput').value = String(L.settings.carcassSupply === undefined ? 4 : L.settings.carcassSupply);
         $('carcassInput').disabled = !app.host || !available;
     }
+    // Finale-test dials: host-only, like every other lobby setting; applied when «Тест финала» runs.
+    if ($('tfContamInput')) {
+        const setNum = (id, v, dflt) => {
+            const el = $(id);
+            if (document.activeElement !== el) el.value = String(v === undefined || v === '' ? dflt : v);
+            el.disabled = !app.host;
+        };
+        setNum('tfContamInput', L.settings.testContam, 3);
+        setNum('tfInfectedInput', L.settings.testInfected, 1);
+        setNum('tfNormalsInput', L.settings.testNormals, 3);
+        setNum('tfMarkersInput', L.settings.testMarkers, 0);
+        setNum('tfMadnessInput', L.settings.testMadness, 0);
+        $('tfParasiteInput').checked = !!L.settings.testParasite;
+        $('tfParasiteInput').disabled = !app.host;
+    }
     if ($('adaptSelect')) $('adaptSelect').value = L.settings.adaptations !== undefined ? String(L.settings.adaptations) : '3';
     if ($('alienModeSelect')) $('alienModeSelect').value = L.settings.alienMode === 'weaknesses' ? 'weaknesses' : 'evolutions';
     if ($('noiseDieSelect')) $('noiseDieSelect').value = L.settings.noiseVariant ? 'safe' : 'standard';
@@ -694,6 +709,12 @@ const sendSettings = () => net.send({ t: 'lobby', settings: {
     intruderPlayer: $('intruderPlayerSelect') ? $('intruderPlayerSelect').value === '1' : false,
     lairItems: $('lairItemsInput') ? $('lairItemsInput').value : '2/3/3',
     carcassSupply: $('carcassInput') ? $('carcassInput').value : '4',
+    testContam: $('tfContamInput') ? $('tfContamInput').value : '3',
+    testInfected: $('tfInfectedInput') ? $('tfInfectedInput').value : '1',
+    testNormals: $('tfNormalsInput') ? $('tfNormalsInput').value : '3',
+    testParasite: $('tfParasiteInput') ? $('tfParasiteInput').checked : false,
+    testMarkers: $('tfMarkersInput') ? $('tfMarkersInput').value : '0',
+    testMadness: $('tfMadnessInput') ? $('tfMadnessInput').value : '0',
 } });
 for (const el of document.querySelectorAll('#rulesPick .rules-opt')) {
     el.onclick = () => {
@@ -715,6 +736,9 @@ if ($('intruderPlayerSelect')) $('intruderPlayerSelect').onchange = sendSettings
 if ($('undoAnyoneSelect')) $('undoAnyoneSelect').onchange = sendSettings;
 if ($('lairItemsInput')) $('lairItemsInput').onchange = sendSettings;
 if ($('carcassInput')) $('carcassInput').onchange = sendSettings;
+for (const id of ['tfContamInput', 'tfInfectedInput', 'tfNormalsInput', 'tfMarkersInput', 'tfMadnessInput', 'tfParasiteInput']) {
+    if ($(id)) $(id).onchange = sendSettings;
+}
 $('restartBtn').onclick = () => { if (app.host) net.send({ t: 'restart' }); else $('endOverlay').classList.add('hidden'); };
 
 // ---------------------------------------------------------------------------------------------
@@ -1518,7 +1542,7 @@ function renderPrompt() {
                     '<span class="final-card-num">' + (i + 1) + '</span>' +
                     (art ? '' : '<span class="final-card-ico">' + (c.contam ? '☣' : '🂠') + '</span>') +
                     '<b>' + esc(c.name || 'Карта') + '</b>' +
-                    '<p>' + esc(c.contam ? 'Карта заражения · результат ещё не разрешён' : (c.text || '')) + '</p></article>';
+                    (c.contam ? '' : '<p>' + esc(c.text || '') + '</p>') + '</article>';
             });
             for (let i = cards.length; i < total; i++) {
                 tiles.push('<article class="final-card facedown"><span class="final-card-num">' + (i + 1) +
@@ -1540,22 +1564,27 @@ function renderPrompt() {
                 (plF.mutationMarkers || 0) + contamCount >= 4);
             if (isReveal) {
                 html += deathSealed
-                    ? '<div class="final-alarm-banner">☣ Заражение среди вытянутых карт — персонаж погибает.' +
-                        (pr.autoRevealed ? ' Остальные карты открыты автоматически: исход уже был решён.' : '') + '</div>'
+                    ? '<div class="final-alarm-banner">☣ Заражение среди вытянутых карт — персонаж погибает.</div>'
                     : contamCount
                         ? '<div class="final-alarm-banner">☣ Среди открытых карт — заражение (' + contamCount + ').</div>'
                         : '<div class="final-calm-banner">✔ Среди открытых карт заражения нет.</div>';
             }
             html += '<p class="final-hint">' + esc(par.label) + ': ' + esc(par.value) + ' · ' +
                 (isReveal
-                    ? 'Все карты открыты — проверьте результат.'
+                    ? 'Все карты открыты.'
                     : pr.mine ? 'Тяните карты по одной и показывайте столу.' : esc(who) + ' тянет карты по одной…') +
                 (v.enemySet === 'carnomorphs'
                     ? ' Фишки мутации: ' + (plF.mutationMarkers || 0) + ' + ' + contamCount + ' открытого заражения (смерть при 4).'
                     : '') + '</p>';
+            // The resolve button leads onward: to the next survivor's check, or to the results
+            // when this draw was the last one in the finale (engine-computed; simple fallback
+            // for a reveal prompt minted before that field existed).
+            const lastInFinale = pr.lastInFinale !== undefined ? pr.lastInFinale
+                : !(v.players || []).some(x => x.id > pr.player && x.status !== 'dead' &&
+                    (v.enemySet !== 'carnomorphs' || x.mutationCard));
             if (pr.mine) html += '<div class="prompt-buttons"><button class="btn primary big" data-opt="' +
                 (isReveal ? 'resolve' : 'draw') + '">' +
-                (isReveal ? 'Проверить результат' : '🂠 Вытянуть следующую карту') + '</button></div>';
+                (isReveal ? (lastInFinale ? 'К результатам игры' : 'К следующему игроку') : '🂠 Вытянуть следующую карту') + '</button></div>';
             else html += '<div class="final-waiting">⏳ ' + esc(who) + (isReveal ? ' проверяет результат' : ' тянет карты') + '<span class="waiting-dots"></span></div>';
             html += '</div>';
             break;

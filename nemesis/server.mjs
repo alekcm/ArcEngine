@@ -170,7 +170,8 @@ function upgrade(req, sock) {
 const game = {
     phase: 'lobby',                   // 'lobby' | 'playing'
     seats: [],                        // [{token, name, charId, colors, appearances, ready, socket|null}]
-    settings: { rules: 'redux', enemySet: 'redux', mode: 'original', seed: '', draft: false, adaptations: '3', noiseVariant: true, alienMode: 'weaknesses', aftermathRooms: false, intruderPlayer: false, undoAnyone: false, lairItems: '2/3/3', carcassSupply: '4' }, poses: {},
+    settings: { rules: 'redux', enemySet: 'redux', mode: 'original', seed: '', draft: false, adaptations: '3', noiseVariant: true, alienMode: 'weaknesses', aftermathRooms: false, intruderPlayer: false, undoAnyone: false, lairItems: '2/3/3', carcassSupply: '4',
+        testContam: '3', testInfected: '1', testNormals: '3', testParasite: false, testMarkers: '0', testMadness: '0' }, poses: {},
     state: null,
     undo: [],                         // [{json, label}]
     history: [],                      // labels of accepted actions (for the undo list)
@@ -306,6 +307,11 @@ function onMessage(socket, m) {
                 // Numbers printed on components, not in a rulebook: the table sets them.
                 if (typeof m.settings.lairItems === 'string' && /^\d\/\d\/\d$/.test(m.settings.lairItems)) game.settings.lairItems = m.settings.lairItems;
                 if (typeof m.settings.carcassSupply === 'string' && /^\d{1,2}$/.test(m.settings.carcassSupply)) game.settings.carcassSupply = m.settings.carcassSupply;
+                // Finale-test dials (lobby only): how the staged test game is dealt.
+                for (const k of ['testContam', 'testInfected', 'testNormals', 'testMarkers', 'testMadness']) {
+                    if (typeof m.settings[k] === 'string' && /^\d{1,2}$/.test(m.settings[k])) game.settings[k] = m.settings[k];
+                }
+                if (typeof m.settings.testParasite === 'boolean') game.settings.testParasite = m.settings.testParasite;
             }
             if (m.kick !== undefined && isHost(socket)) { const k = game.seats[m.kick]; if (k && k !== seat) { if (k.socket) k.socket.close(); game.seats.splice(m.kick, 1); } }
             broadcastLobby();
@@ -343,25 +349,38 @@ function onMessage(socket, m) {
             st.queue = []; st.prompt = null; st.resume = null; st.result = null; st.phase = 'ending';
             st.shipDestroyed = true; // Skip unrelated engine/destination hazards: this button tests only the finale.
             st.feats = [];
+            // Lobby dials for the staged finale, clamped server-side: contamination cards in the
+            // deck, how many of them are secretly INFECTED, ordinary cards dealt, and whether the
+            // parasite/mutation is already carried at the start (off = the scan phase is playable).
+            const clampN = (v, dflt, lo, hi) => {
+                const n = Number.parseInt(v, 10);
+                return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
+            };
+            const tfContam = clampN(game.settings.testContam, 3, 0, 8);
+            const tfInfected = Math.min(tfContam, clampN(game.settings.testInfected, 1, 0, 8));
+            const tfNormals = clampN(game.settings.testNormals, 3, 0, 12);
+            const tfParasite = !!game.settings.testParasite;
+            const tfMarkers = clampN(game.settings.testMarkers, 0, 0, 3);
+            const tfMadness = clampN(game.settings.testMadness, 0, 0, 5);
             for (const p of st.players) {
                 p.status = 'active'; p.larva = false; p.chySpore = false;
                 p.objective = p.objectives[0]; p.objectives = [p.objective];
                 const actionCards = [...p.hand, ...p.deck, ...p.discard].filter(c => !String(c).startsWith('contam#'));
-                p.hand = []; p.discard = []; p.deck = actionCards.slice(0, 3);
-                const nInfected = st.enemySet === 'voidseeders' ? 3 : st.rules === 'original' ? 1 : 2;
-                const contamCount = st.enemySet === 'voidseeders' ? 3 : 2;
-                for (let i = 0; i < contamCount; i++) {
+                p.hand = []; p.discard = []; p.deck = actionCards.slice(0, tfNormals);
+                for (let i = 0; i < tfContam; i++) {
                     const id = 'contam#finaltest-' + p.id + '-' + i;
-                    st.secret.contamInfected[id] = i < nInfected;
+                    st.secret.contamInfected[id] = i < tfInfected;
                     p.deck.push(id);
                 }
-                if (st.enemySet === 'chytrids') p.chySpore = true;
+                if (st.enemySet === 'chytrids') { if (tfParasite) p.chySpore = true; }
                 else if (st.enemySet === 'carnomorphs') {
-                    p.mutationCard = st.mutationDeck.shift() || 'shapeshift';
-                    p.mutationRedux = !!st.carnomorphRedux;
-                    p.mutationMarkers = 2;
-                } else if (st.enemySet === 'voidseeders') p.madness = 4;
-                else p.larva = true;
+                    p.mutationMarkers = tfMarkers;
+                    if (tfParasite) {
+                        p.mutationCard = st.mutationDeck.shift() || 'shapeshift';
+                        p.mutationRedux = !!st.carnomorphRedux;
+                    }
+                } else if (st.enemySet === 'voidseeders') p.madness = tfMadness;
+                else if (tfParasite) p.larva = true;
             }
             game.state = st; game.phase = 'playing'; game.undo = []; game.history = []; game.poses = {};
             st.queue.push({ op: 'game.end' });

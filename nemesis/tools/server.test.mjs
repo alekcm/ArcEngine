@@ -480,6 +480,9 @@ test('LOBBY-COMP-01: Lair item counters and the carcass supply are table paramet
     const joined = await waitFor(client, m => m?.t === 'lobby' && m.seats.length === 1, 'joined');
     assert.equal(joined.settings.lairItems, '2/3/3', 'default Lair counters');
     assert.equal(joined.settings.carcassSupply, '4', 'default carcass supply');
+    assert.equal(joined.settings.testContam, '3', 'finale test deals 3 contamination cards by default');
+    assert.equal(joined.settings.testInfected, '1', 'one of them infected by default');
+    assert.equal(joined.settings.testParasite, false, 'no larva at the finale-test start by default (the scan phase is playable)');
     const set = async settings => {
         const from = client.messages.length;
         const reply = waitFor(client, m => client.messages.indexOf(m) >= from && m?.t === 'lobby', 'settings reply');
@@ -492,6 +495,14 @@ test('LOBBY-COMP-01: Lair item counters and the carcass supply are table paramet
         assert.equal((await set({ lairItems: bad })).settings.lairItems, '1/2/3', 'lairItems ' + JSON.stringify(bad));
     for (const bad of ['', 'x', '-1', '100'])
         assert.equal((await set({ carcassSupply: bad })).settings.carcassSupply, '2', 'carcassSupply ' + JSON.stringify(bad));
+    assert.equal((await set({ testContam: '5' })).settings.testContam, '5');
+    assert.equal((await set({ testInfected: '2' })).settings.testInfected, '2');
+    assert.equal((await set({ testParasite: true })).settings.testParasite, true);
+    for (const bad of ['', 'x', '-1', '100'])
+        assert.equal((await set({ testContam: bad })).settings.testContam, '5', 'testContam ' + JSON.stringify(bad));
+    assert.equal((await set({ testParasite: 'yes' })).settings.testParasite, true, 'testParasite takes booleans only');
+    assert.match(SRC, /const tfContam = clampN\(game\.settings\.testContam/, 'the finale-test dials reach the staged test game');
+    assert.match(SRC, /else if \(tfParasite\) p\.larva = true/, 'the larva toggle reaches the staged test game');
     // and the server hands exactly those numbers to the engine
     assert.match(SRC, /lairTokenItems: String\(game\.settings\.lairItems \|\| '2\/3\/3'\)\.split\('\/'\)\.map\(Number\)/,
         'lairItems reaches createGame as three numbers');

@@ -190,3 +190,30 @@ test('carnomorph scan without a mutation card grants the mutation, then the draw
     assert.ok(kinds.indexOf('finalScanResult') < kinds.indexOf('choice'), 'scan result precedes the mutation choice');
     assert.ok(kinds.indexOf('choice') < kinds.indexOf('finalDraw'), 'the marker draw runs only after the choice');
 });
+
+test('the reveal prompt knows whether another finale player follows', () => {
+    const solo = createGame({ rules: 'original', enemySet: 'redux', seed: 'last-in-finale', ui: { finalDraw: true },
+        players: [{ name: 'Анна', charId: 'soldier' }] });
+    solo.queue = []; solo.prompt = null; solo.resume = null; solo.result = null; solo.shipDestroyed = true;
+    const p = solo.players[0];
+    const normals = [...p.hand, ...p.deck].filter(c => !c.startsWith('contam#')).slice(0, 1);
+    p.hand = []; p.discard = []; p.deck = [...normals, 'contam#last-a'];
+    p.larva = true;
+    p.objectives = [p.objectives[0]]; p.objective = p.objectives[0];
+    solo.queue.push({ op: 'game.end' }); run(solo);
+    assert.equal(solo.prompt.kind, 'finalNotice', 'a larva carrier skips the scan');
+    driveFinale(solo);
+    assert.ok(solo.result);
+    // The reveal was passed inside driveFinale; replay the state check cheaply on a fresh solo run:
+    const s2 = createGame({ rules: 'original', enemySet: 'redux', seed: 'last-in-finale-2', ui: { finalDraw: true },
+        players: [{ name: 'Анна', charId: 'soldier' }] });
+    s2.queue = []; s2.prompt = null; s2.resume = null; s2.result = null; s2.shipDestroyed = true;
+    const q = s2.players[0];
+    q.hand = []; q.discard = []; q.deck = [...normals, 'contam#last-b'];
+    q.larva = true; q.objectives = [q.objectives[0]]; q.objective = q.objectives[0];
+    s2.queue.push({ op: 'game.end' }); run(s2);
+    assert.equal(answer(s2, 0, s2.prompt.id, 'continue'), true);
+    while (s2.prompt?.kind === 'finalDraw') assert.equal(answer(s2, 0, s2.prompt.id, 'draw'), true);
+    assert.equal(s2.prompt.kind, 'finalReveal');
+    assert.equal(s2.prompt.lastInFinale, true, 'the only player: the resolve button leads to the game results');
+});

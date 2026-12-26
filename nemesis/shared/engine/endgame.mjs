@@ -178,6 +178,23 @@ function scanFindsInfected(state, p) {
     return { total: cards.length, found: cards.filter(c => isInfected(state, c)).length };
 }
 
+/** Will any later finale prompt still happen after the current draw resolves? The client labels
+ *  its resolve button from this («next player» vs «to the results»): base/voidseeders announce a
+ *  notice to every later survivor, carnomorphs only to later mutation holders. */
+function finaleContinuesAfter(state, then) {
+    // The continuation step may sit behind a resolver step (base game: ...AfterDraw -> finalBase),
+    // so walk the after/then chain to the step that carries the next player index.
+    let step = then, idx = null;
+    for (let d = 0; step && d < 4 && idx === null; d++) {
+        if (typeof step.index === 'number') idx = step.index;
+        else step = step.after || step.then;
+    }
+    if (idx === null) return true;
+    const rest = state.players.slice(idx);
+    if (state.enemySet === 'carnomorphs') return rest.some(x => x.status !== 'dead' && x.mutationCard);
+    return rest.some(x => x.status !== 'dead');
+}
+
 function beginPublicDraw(state, p, count, then, title, resolveOp = 'game.finalDrawResolved', resolveData = {}, sealMode = null) {
     const all = shuffle(state, [...p.hand.splice(0), ...p.deck.splice(0), ...p.discard.splice(0)]);
     const selected = all.splice(0, count);
@@ -222,6 +239,7 @@ OPS['game.finalDrawOne'] = (state, step) => {
     }
     d.complete = true;
     ask(state, { kind: 'finalReveal', player: p.id, title: 'Все карты открыты', autoRevealed: !!d.autoRevealed,
+        lastInFinale: !finaleContinuesAfter(state, step.then),
         text: 'Теперь проверьте результат. Все карты остаются открыты перед итоговым разрешением.', count: d.count },
         { op: 'game.finalDrawFinish', player: p.id, then: step.then, resolveOp: d.resolveOp });
 };

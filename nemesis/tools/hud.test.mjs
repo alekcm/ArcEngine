@@ -169,5 +169,18 @@ test('HUD-07: the final check is a stage — dimmed board, shrink-to-fit panel, 
     assert.match(css, /\.final-hold\.holding \.final-hold-fill \{[^}]*transition: width \.5s linear/, 'the fill tracks the hold');
     // A sealed draw outcome is announced as sealed, with the auto-turned pile called out.
     assert.match(app, /deathSealed/, 'the reveal stage computes whether death is already sealed');
-    assert.match(app, /pr\.autoRevealed/, 'and says when the server turned the rest of the pile');
+    assert.match(app, /lastInFinale/, 'the reveal stage knows whether another finale player follows');
+});
+
+test('HUD-08: the finale reveal leads onward, dead phrases are gone, and the lobby deals the finale test', () => {
+    assert.match(app, /К следующему игроку/, 'the reveal button advances to the next player');
+    assert.match(app, /К результатам игры/, 'and to the results after the last player');
+    assert.doesNotMatch(app, /исход уже был решён/, 'the auto-reveal explainer sentence is removed');
+    assert.doesNotMatch(app, /результат ещё не разрешён/, 'contamination tiles no longer carry the unresolved-status text');
+    assert.doesNotMatch(app, /Проверить результат/, 'the old resolve label is gone');
+    for (const id of ['tfContamInput', 'tfInfectedInput', 'tfNormalsInput', 'tfMarkersInput', 'tfMadnessInput', 'tfParasiteInput'])
+        assert.match(html, new RegExp('id="' + id + '"'), 'lobby finale-test field ' + id);
+    assert.ok(app.includes("testContam: $('tfContamInput')"), 'the dials travel with the lobby settings');
+    assert.ok(app.includes("testParasite: $('tfParasiteInput')"), 'including the larva toggle');
+    assert.match(css, /\.test-final-box \{/, 'the dials box is styled in the lobby');
 });

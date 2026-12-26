@@ -161,6 +161,17 @@ h2, h3 { margin: 14px 0 8px; color: var(--acc); font-weight: 600; }
 .p2p-panel .btn { margin: 6px 5px 4px 0; }
 .p2p-panel .hint { display: block; line-height: 1.4; }
 .lobby-buttons { display: flex; gap: 10px; margin-top: 10px; }
+/* Finale-test dials in the lobby: dealt only into the staged test game, never a real one. */
+.test-final-box { margin-top: 12px; padding: 10px 12px 4px; border: 1px dashed #6e5a33; border-radius: 10px; background: #17120866; }
+.test-final-box .tf-head { font-weight: 700; color: #e5c98b; margin-bottom: 8px; }
+.test-final-box .tf-head span { font-weight: 400; font-size: 11px; color: var(--dim); }
+.test-final-box .tf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 14px; align-items: end; }
+.test-final-box .tf-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dim); }
+.test-final-box .tf-grid label small { font-size: 10px; color: #6d7f92; }
+.test-final-box .tf-grid input[type=number] { width: 84px; }
+.test-final-box .tf-grid .tf-check { flex-direction: row; align-items: flex-start; gap: 8px; grid-column: 1 / -1; color: var(--txt); cursor: pointer; }
+.test-final-box .tf-grid .tf-check input { margin-top: 2px; width: 16px; height: 16px; flex: none; }
+.test-final-box .tf-grid .tf-check small { display: block; }
 .hint { color: var(--dim); font-size: 12px; }
 
 /* ---------------- HUD ---------------- */
