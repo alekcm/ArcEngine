@@ -4312,7 +4312,8 @@ class FSGame {
             // the window. The two answers appear only when the top token is
             // the viewer's to open now.
             const me = Seat.of(s).me;
-            const canOpen = tok.seat === me && GamePhase.of(s).is(GamePhase.OPERATIONS)
+            const canOpen = (tok.seat === me || (teams.coalition && teams.sameTeam(tok.seat, me)))
+                && GamePhase.of(s).is(GamePhase.OPERATIONS)
                 && GamePhase.of(s).isTurn(me) && !s.order;
             /** @type {{label: string, icon: string, primary?: boolean, onClick: () => void}[]} */
             const actions = [];
@@ -4911,17 +4912,18 @@ class FSGame {
             return;
         }
         if (this.mode === 'order') {
-            // Another own token may be picked while the plaque of the first one
-            // still asks «вскрыть или в колоду». The prompt is not a lock: the
-            // choice of system belongs to the player until he answers.
+            // The pile window is not a lock: a click on another pile moves it
+            // there, a click away closes it — there is no cancel button.
             const top = meta && meta.system ? this.topOrderOf(s, meta.system) : null;
-            if (top && top.seat === me && GamePhase.of(s).is(GamePhase.OPERATIONS)
-                && GamePhase.of(s).isTurn(me) && !s.order) {
+            if (top) {
                 this.pending = { system: meta.system };
-                this.status = '';
-                this.refresh();
+            } else {
+                this.mode = 'idle';
+                this.pending = null;
             }
-            return;                            // the plaque and the buttons decide
+            this.status = '';
+            this.refresh();
+            return;
         }
         if (this.mode === 'storm') {
             return;                            // the plaque and the buttons decide

@@ -107,7 +107,12 @@ class OperationsRules {
         if (!sys.tokens.length) return { ok: false, error: 'В этой системе нет приказов.' };
         const top = this.engine.board(state).topOrder(sys.id);
         if (!top) return { ok: false, error: 'В этой системе нет приказов.' };
-        if (top.seat !== seat) return { ok: false, error: 'Это не ваш приказ.' };
+        // A coalition order is the team's: either of its two players may open
+        // the team's top token on his own turn and play it out.
+        if (top.seat !== seat) {
+            const teams = Teams.of(state);
+            if (!teams.coalition || !teams.sameTeam(top.seat, seat)) return { ok: false, error: 'Это не ваш приказ.' };
+        }
         // A refusal belongs to THIS attempted reveal: the same player may use
         // the still-in-play plan instead of his next order later in the round.
         const offerKey = OrderScheme.key(state, seat, sys.id, sys.tokens.length);

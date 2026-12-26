@@ -14184,6 +14184,24 @@ rule('coal-37', 'Приказ команды разыгрывает любой �
     eq(dom.order, null, 'доминирование закрыто');
 });
 
+rule('coal-38', 'Приказ команды вскрывает любой из двоих в свой ход: партнёр открывает жетон владельца на своём колечке операций, дальше приказ играют оба; в «2×2» вскрывает только владелец, чужой не вскрывает нигде', () => {
+    // Partner reveals the owner's top token on the partner's turn.
+    const st = coalEmpty(2, 1, 7);
+    const sys = st.systems[0];
+    sys.tokens.push({ seat: 0, order: 'advance', faceUp: false });
+    st.turn = 2;
+    eq(FS_RULES.apply(st, 1, { type: 'resolveOrder', system: sys.id }).ok, false, 'противник жетон команды не вскрывает');
+    eq(FS_RULES.apply(st, 2, { type: 'resolveOrder', system: sys.id }).ok, true, 'союзник вскрыл жетон владельца на своём ходу');
+    eq([st.order.seat, st.order.seats], [2, [0, 2]], 'приказ ведёт вскрыватель, играют оба своих места');
+    eq(FS_RULES.apply(st, 0, { type: 'endAdvance' }).ok, true, 'владелец жетона заканчивает шаг приказа, вскрытого союзником');
+    // In 2×2 the reveal stays the owner's.
+    const plain = teamEmpty();
+    const psys = plain.systems[0];
+    psys.tokens.push({ seat: 0, order: 'advance', faceUp: false });
+    plain.phase = 'operations'; plain.turn = 2; plain.order = null;
+    eq(FS_RULES.apply(plain, 2, { type: 'resolveOrder', system: psys.id }).ok, false, 'в «2×2» союзник жетон владельца не вскрывает');
+});
+
 // --- the limits of a march, the undo and the seats out of the game -----------
 const shipOf = (st, seat, system, pos) => unit(st, seat,
     FS_CATALOG.faction(st.players[seat].faction).units.find(u => u.type === 'ship' && u.kl === 0).id, system, pos);

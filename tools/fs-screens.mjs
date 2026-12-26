@@ -6290,6 +6290,21 @@ screen('coal-pile-plaque-1', 'окно стопки в коалиции: тол�
         const prow = plain.info.view.stack;
         if (prow[0].who !== 'команда α · И0') return 'в «2×2» верхняя строка без команды и игрока: ' + prow[0].who;
         if (prow[2].who !== 'команда β · И1' || prow[2].kind !== null) return 'в «2×2» чужая строка: ' + JSON.stringify(prow[2]);
+        // The partner opens the owner's token on his own turn (coalition only).
+        const mateState = (() => {
+            const st = FS_RULES.newReadyGame({ seed: 'coal-pile-mate', players, teams: [0, 1, 0, 1], coalition: { map: 1 } });
+            const sys2 = st.systems[0];
+            sys2.tokens = [{ seat: 0, order: 'dominate', faceUp: false }];
+            st.phase = 'operations'; st.turn = 2; st.order = null;
+            return { state: FS_RULES.view(st, 2), sys: sys2 };
+        })();
+        const mateGame = Object.create(FS_GAME.prototype);
+        Object.assign(mateGame, { app, view, state: mateState.state, mode: 'order', pending: { system: mateState.sys.id }, status: '', refresh: nothing, net: { cmd: c => sent.push(c) } });
+        const mateInfo = mateGame.plaqueInfo(mateState.state);
+        const mateLabels = mateInfo.view.actions.map(a => a.label);
+        if (mateLabels.join('|') !== 'Вскрыть|В колоду событий') return 'союзнику не показаны кнопки вскрытия чужого жетона: ' + mateLabels.join('|');
+        mateInfo.view.actions[0].onClick();
+        if (JSON.stringify(sent[sent.length - 1]) !== JSON.stringify({ type: 'resolveOrder', system: mateState.sys.id })) return 'вскрытие союзником не послало resolveOrder: ' + JSON.stringify(sent);
         return true;
     });
 });
