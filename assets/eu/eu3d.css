@@ -614,7 +614,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .help-content h2 { font: 600 30px var(--serif); margin: 7px 0 14px; }
 /* The realm window is sized to its three card columns, not to the screen. */
 #eu-card-dialog:has(.realm-window) { width: min(1720px, calc(100vw - 36px)); }
-#eu-card-dialog:has(.realm-dialog) { width: min(420px, calc(100vw - 36px)); }
+#eu-card-dialog:has(.realm-dialog) { width: min(840px, calc(100vw - 36px)); }
 .help-content.realm-window { max-width: none; padding: 22px 24px; }
 .realm-dialog { padding: 15px 17px; max-width: none; }
 .realm-window-cols { column-count: 3; column-gap: 12px; }
@@ -1128,6 +1128,8 @@ button.guide-step:hover:not(:disabled) { border-color: #c8b07480; background: #2
 .mini-link-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
 .mini-link-list button { display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 7px; font-size: 9.5px; border: 1px solid #8f9e8344; background: #162c31; border-radius: 2px; }
 .mini-link-list button:hover { border-color: var(--gold); }
+/* Read-only twin of the trade links: same look, nothing to click. */
+.mini-link-list .mini-link-static { display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 7px; font-size: 9.5px; border: 1px solid #8f9e8344; background: #162c31; border-radius: 2px; }
 
 /* Recruit, Catalog, War Confirm, and upgraded Help modals. */
 .recruit-dialog, .catalog-dialog { max-width: 740px; padding: 26px 28px; }

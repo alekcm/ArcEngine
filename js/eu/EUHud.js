@@ -63,6 +63,7 @@ const EUHud = {
                     <button type="button" data-open-tab="missions" data-term="mission" data-i18n-title="hud.tabs.missions" title="${esc(L('hud.tabs.missions'))}">${icon('flag')}<span><b data-realm-tool="missions"></b><small data-i18n="hud.tabs.missions">${esc(L('hud.tabs.missions'))}</small></span><i class="tab-ready-dot" data-realm-tool-dot="missions" hidden></i></button>
                     <button type="button" data-realm-open="religion" data-term="stateReligion" data-i18n-title="realm.religion" title="${esc(L('realm.religion'))}">${icon('shield')}<span><b data-realm-tool="religion"></b><small data-i18n="realm.religion">${esc(L('realm.religion'))}</small></span></button>
                     <button type="button" data-realm-open="court" data-i18n-title="realm.court" title="${esc(L('realm.court'))}">${icon('crown')}<span><b data-realm-tool="court"></b><small data-i18n="realm.court">${esc(L('realm.court'))}</small></span></button>
+                    <button type="button" data-realm-open="diplomacy" data-i18n-title="hud.tabs.diplo" title="${esc(L('hud.tabs.diplo'))}">${icon('coin')}<span><b data-realm-tool="diplomacy"></b><small data-i18n="hud.tabs.diplo">${esc(L('hud.tabs.diplo'))}</small></span></button>
                 </nav>
                 <div class="top-right-group">
                 <button type="button" class="save-game-button" data-view-act="save-game" hidden>Сохранить</button>
@@ -2324,30 +2325,17 @@ const EUHud = {
             ${copy.outerHTML}
         </div>`;
     },
-    /** The left-list realm click: the own Realm gets the full «Держава» cards
-     *  laid out in three columns; another Realm gets the short read-only set. */
+    /** The left-list realm click: EVERY Realm — the own one included — gets the
+     *  same short read-only cards. Opening «от чужого лица» and opening your
+     *  own dossier must be pixel for pixel identical, with nothing clickable
+     *  inside; every own action lives in the top rail and the diplomacy window. */
     openRealmWindow(id) {
         const view = this._view;
         if (!view || !id) return false;
         const P = EUPresentation;
         const seatRow = (view.seats || []).find(s => s.realm === id);
-        const mine = !!(seatRow && seatRow.you);
         const mat = seatRow && view.mats ? view.mats[seatRow.seat] : null;
-        let body;
-        if (mine) {
-            if (this._els.realmPanel && this._els.realmPanel.querySelector && !this._els.realmPanel.querySelector('[data-realm-card]')) this._renderRealmPanel(view);
-            const panel = this._els.realmPanel;
-            // Treasury, Stability and the Reserve live in the top rail now;
-            // the Court has its own button there too — the window keeps the rest.
-            const topCards = new Set(['treasury', 'stability', 'reserve', 'court']);
-            const cards = panel && panel.querySelectorAll ? [...panel.querySelectorAll('[data-realm-card]')].filter(c => !topCards.has(c.dataset.realmCard)) : [];
-            body = `<div class="realm-window-cols">${cards.map(card => {
-                const copy = card.cloneNode(true);
-                copy.querySelectorAll('details').forEach(d => { d.open = true; });
-                return copy.outerHTML;
-            }).join('')}</div>`;
-            if (!cards.length) body = '';
-        } else body = this._shortRealmCards(view, id, mat);
+        const body = this._shortRealmCards(view, id, mat);
         if (!body) return false;
         this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogRealmCard = null;
         this._els.dialogBody.innerHTML = `<div class="help-content realm-window" data-realm-window="${P.esc(id)}">
@@ -2394,9 +2382,8 @@ const EUHud = {
         const general = mat.general || null;
         const adopted = (mat.ideas || []).map(iid => {
             const faces = typeof EU_DATA !== 'undefined' ? [...(EU_DATA.ideas?.ideas || []), ...(EU_DATA.ideas?.ddIdeas || []), ...(EU_DATA.ideas?.governmentForms || [])] : [];
-            const face = faces.find(f => f.id === iid);
-            return face ? P.title(face.title) : iid;
-        });
+            return faces.find(f => f.id === iid) || null;
+        }).filter(Boolean);
         const faith = mat.religion ? P.religion(mat.religion).label : '—';
         return `<div class="realm-window-cols">
             <section class="realm-card"><div class="realm-card-head"><h4>${P.icon('coin')} ${P.esc(L('realm.treasury'))}</h4></div>
@@ -2415,7 +2402,7 @@ const EUHud = {
                 </div>
             </section>
             <section class="realm-card"><div class="realm-card-head"><h4>${P.icon('globe')} ${P.esc(L('realm.trade'))}</h4></div>
-                ${merchants.length ? `<ul class="mini-link-list">${merchants.map(m => `<li><button type="button" ${m.nodeId ? `data-trade-go="${P.esc(m.nodeId)}"` : 'disabled'}><span>${P.esc(nodeLabel(m))}</span><small>${P.esc(L(m.used ? 'trade.used' : 'trade.ready'))}</small></button></li>`).join('')}</ul>` : `<p class="muted small-note">${P.esc(L('realm.noMerchants'))}</p>`}
+                ${merchants.length ? `<ul class="mini-link-list">${merchants.map(m => `<li><span class="mini-link-static"><span>${P.esc(nodeLabel(m))}</span><small>${P.esc(L(m.used ? 'trade.used' : 'trade.ready'))}</small></span></li>`).join('')}</ul>` : `<p class="muted small-note">${P.esc(L('realm.noMerchants'))}</p>`}
             </section>
             
             <section class="realm-card"><div class="realm-card-head"><h4>${P.icon('crown')} ${P.esc(L('realm.court'))}</h4></div>
@@ -2424,7 +2411,7 @@ const EUHud = {
                 ${general ? `<div class="char-row-single"><span><b>${P.esc(P.characterName(general.name))}</b><small>${P.esc(L('hand.leader'))}</small></span></div>` : ''}
             </section>
             <section class="realm-card"><div class="realm-card-head"><h4>${P.icon('book')} ${P.esc(L('realm.ideas'))}</h4></div>
-                ${adopted.length ? `<ul class="idea-list">${adopted.map(title => `<li class="idea-item"><b>${P.esc(title)}</b></li>`).join('')}</ul>` : `<p class="muted small-note">Идей пока нет.</p>`}
+                ${adopted.length ? `<div class="idea-list">${adopted.map(face => `<article class="idea-item done"><div class="idea-head"><b>${P.esc(P.idea(face).title)}</b><span>${P.esc(L('realm.researched'))}</span></div>${P.ideaSectionsHtml(face)}</article>`).join('')}</div>` : `<p class="muted small-note">Идей пока нет.</p>`}
             </section>
             <section class="realm-card"><div class="realm-card-head"><h4>${P.icon('shield')} ${P.esc(L('realm.religion'))}</h4></div>
                 <div class="realm-kv"><span data-term="stateReligion">${P.esc(L('realm.stateFaith'))}</span><b${this._faithTermAttr(mat.religion)}>${P.esc(faith)}</b></div>
@@ -2556,6 +2543,7 @@ const EUHud = {
         set('ideas', `${affordable}/${open.length}`, active && affordable > 0);
         set('missions', '', false);
         set('religion', '', false);
+        set('diplomacy', '', false);
         const handCount = (chars.hand || []).filter(c => c && c.kind && c.name).length;
         set('court', handCount ? String(handCount) : '', false);
     },
