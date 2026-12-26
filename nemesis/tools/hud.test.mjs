@@ -154,4 +154,8 @@ test('HUD-07: the final check is a stage — dimmed board, shrink-to-fit panel, 
     assert.match(app, /final-segments/, 'the draw progress is a segmented bar');
     assert.match(app, /data-opt="continue"/, 'the notice still starts with the continue answer');
     assert.match(app, /isReveal \? 'resolve' : 'draw'/, 'draw/resolve answers are unchanged');
+    // Ordinary drawn cards show their printed illustration; contamination cards never get art.
+    assert.match(app, /const art = !c\.contam && c\.id \? cardArt\(c\.id\) : null;/, 'the tile art comes from the same cardArt as the hand');
+    assert.match(app, /final-card-art/, 'the illustration band is rendered on the tile');
+    assert.match(css, /\.final-card-art \{/, 'and styled flush with the tile top');
 });

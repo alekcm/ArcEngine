@@ -726,6 +726,13 @@ body:has(#prompt.finalmode:not(.hidden))::after { content: ''; position: fixed; 
     background: #0b111b; color: #ffd27f; border: 1px solid #a97e2f; font-size: 11px; font-weight: 800;
     display: inline-flex; align-items: center; justify-content: center; }
 .final-card-ico { font-size: 22px; margin-bottom: 5px; }
+/* Printed illustration of an ordinary drawn card, flush with the tile's top edge (negative
+   margins cancel the tile padding); the number badge stays above it. */
+.final-card-art { height: 76px; flex: none; margin: -26px -11px 10px; border-radius: 11px 11px 0 0;
+    background-size: cover; background-position: center 30%; border-bottom: 1px solid #0009;
+    box-shadow: inset 0 -24px 24px -18px #101821; }
+.final-card.with-art { overflow: hidden; }
+.final-card.with-art .final-card-num { z-index: 2; }
 .final-card b { color: #f0ce8d; font-size: 13px; line-height: 1.25; }
 .final-card p { font-size: 11.5px; line-height: 1.35; color: #c3cbd4; margin: 5px 0 0; }
 .final-card.contam { border-color: #c0564f; background: linear-gradient(160deg, #4c2226, #1c1114); box-shadow: 0 6px 20px #000a, inset 0 0 20px #e0525224; }
@@ -742,6 +749,7 @@ body:has(#prompt.finalmode:not(.hidden))::after { content: ''; position: fixed; 
 @media (max-width: 640px) {
     .final-stage { padding: 18px 14px 20px; }
     .final-cards { grid-template-columns: repeat(2, 1fr) !important; }
+    .final-card-art { height: 58px; }
     .final-title { font-size: 18px; }
 }
 #prompt.bagmode .btn.big { max-width: 320px; margin: 0 auto; }

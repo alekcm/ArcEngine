@@ -1445,12 +1445,17 @@ function renderPrompt() {
             const par = finalParasite(pr);
             const segments = Array.from({ length: total }, (_, i) =>
                 '<i class="seg ' + (i < cards.length ? (cards[i].contam ? 'bad' : 'ok') : 'todo') + '"></i>').join('');
-            const tiles = cards.map((c, i) =>
-                '<article class="final-card' + (c.contam ? ' contam' : '') + '">' +
-                '<span class="final-card-num">' + (i + 1) + '</span>' +
-                '<span class="final-card-ico">' + (c.contam ? '☣' : '🂠') + '</span>' +
-                '<b>' + esc(c.name || 'Карта') + '</b>' +
-                '<p>' + esc(c.contam ? 'Карта заражения · результат ещё не разрешён' : (c.text || '')) + '</p></article>');
+            // Ordinary cards carry their printed illustration (the same art as in hand); a
+            // contamination card has none and keeps the biohazard mark instead.
+            const tiles = cards.map((c, i) => {
+                const art = !c.contam && c.id ? cardArt(c.id) : null;
+                return '<article class="final-card' + (c.contam ? ' contam' : '') + (art ? ' with-art' : '') + '">' +
+                    (art ? '<span class="final-card-art" style="background-image:url(' + esc(art) + ')"></span>' : '') +
+                    '<span class="final-card-num">' + (i + 1) + '</span>' +
+                    (art ? '' : '<span class="final-card-ico">' + (c.contam ? '☣' : '🂠') + '</span>') +
+                    '<b>' + esc(c.name || 'Карта') + '</b>' +
+                    '<p>' + esc(c.contam ? 'Карта заражения · результат ещё не разрешён' : (c.text || '')) + '</p></article>';
+            });
             for (let i = cards.length; i < total; i++) {
                 tiles.push('<article class="final-card facedown"><span class="final-card-num">' + (i + 1) +
                     '</span><span class="final-card-q">?</span><small>ещё не открыта</small></article>');
