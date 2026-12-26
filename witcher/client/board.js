@@ -7,6 +7,7 @@ import { toonMaterial } from './toon.js';
 import { markerArtwork } from './markers.mjs';
 import { markerOffset, shipOffset, specDecal } from './marker-positions.mjs';
 import { Relief, BOARD_TOON, REGIONS } from './relief.js';
+import { SEA_LEVEL } from './relief-height.mjs';
 import { boardScaling, reliefStepForAdapter } from './render-performance.mjs';
 import { disposeOwned } from './scene-resources.mjs';
 import { TerrainEditor } from './terrain-editor.mjs';
@@ -33,8 +34,8 @@ const BANNER_RIGHT = new Set([0, 1, 5, 6, 9, 12, 13]);
 const DAGON_TRACK = [[2035, 1300], [2035, 1100], [2035, 905], [2035, 715], [2232, 430]];
 const pxWorld = ([x, y]) => new BABYLON.Vector3(((x - 2050) / 3375 - 0.5) * MAP_W, 0, (0.5 - (y - 270) / 2777) * MAP_H);
 const MAP_W = 16, MAP_H = 16 * 2777 / 3375;
-/** Height of the sea surface: the relief sea level (base 0.045 less 0.012). */
-const SEA_SURFACE_Y = 0.033;
+/** Height of the sea surface: the relief sea level, i.e. the printed board itself (SEA_LEVEL). */
+const SEA_SURFACE_Y = SEA_LEVEL;
 /** How far north (+z: the image's top is +z) a legendary monster stands when it shares a location with a regular monster. */
 const NORTH_STEP = 0.9;
 export const dagonSpot = track => {

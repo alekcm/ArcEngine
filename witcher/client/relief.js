@@ -13,7 +13,7 @@
 // The first region is Kaer Morhen (location 3) with Ban Ard (4) and the valley between them;
 // more regions are entries of REGIONS. Pure presentation: no rule reads anything from here.
 /* global BABYLON */
-import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllipses, ridgeField } from './relief-height.mjs';
+import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllipses, ridgeField, seaMask, SEA_LEVEL, waterWeight } from './relief-height.mjs';
 import { toonMaterial } from './toon.js';
 import { axisSamples } from './relief-grid.mjs';
 import { SHIELD_OFFSETS } from './marker-positions.mjs';
@@ -441,7 +441,36 @@ export class Relief {
     /** Terrain height at an image pixel, including the hand-painted sparse offset layer. */
     heightPx(ix, iy) {
         const p = this.partAt(ix, iy);
-        return p ? levelPlates(ix, iy, sample(p.field, p.w, p.h, ix - p.reg.px[0], iy - p.reg.px[1]) + this.sculptDeltaAt(ix, iy)) : 0;
+        if (!p) return 0;
+        const lx = ix - p.reg.px[0], ly = iy - p.reg.px[1];
+        const k = this.waterAt(p, lx, ly);
+        const land = levelPlates(ix, iy, sample(p.field, p.w, p.h, lx, ly) + this.sculptDeltaAt(ix, iy) * (1 - k));
+        return land * (1 - k) + SEA_LEVEL * k;
+    }
+
+    /**
+     * Height of a mesh vertex of `part` at the local pixel (lx, ly): the field read from the
+     * painting plus the hand sculpt — except on the painted water. The sea lies on the printed
+     * board (SEA_LEVEL) and keeps out of the sculpt: a brush stroke over the water pushed one side
+     * of it through the board and the other above it, which showed as a straight cliff across the
+     * waves. Both parts of the map water the same way, so their border has no step either.
+     */
+    vertexHeight(p, lx, ly) {
+        const k = this.waterAt(p, lx, ly);
+        const x = p.reg.px[0] + lx, y = p.reg.px[1] + ly;
+        const land = levelPlates(x, y, p.field[ly * p.w + lx] + this.sculptDeltaAt(x, y) * (1 - k));
+        return land * (1 - k) + SEA_LEVEL * k;
+    }
+
+    /** The painted water at a local pixel of a part, bilinear (0 = land, 1 = open sea). */
+    waterAt(p, lx, ly) {
+        if (!p.sea) return 0;
+        const x = Math.max(0, Math.min(p.w - 1, lx)), y = Math.max(0, Math.min(p.h - 1, ly));
+        const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(p.w - 1, x0 + 1), y1 = Math.min(p.h - 1, y0 + 1);
+        const fx = x - x0, fy = y - y0, at = (xx, yy) => p.sea[yy * p.w + xx] / 255;
+        const a = at(x0, y0) * (1 - fx) + at(x1, y0) * fx;
+        const b = at(x0, y1) * (1 - fx) + at(x1, y1) * fx;
+        return a * (1 - fy) + b * fy;
     }
 
     /** The procedural height before manual sculpting. */
@@ -534,8 +563,8 @@ export class Relief {
             for (let j = j0; j < j1; j++) {
                 const row = j * gw;
                 for (let i = i0; i < i1; i++) {
-                    const x = x0 + p.xs[i], y = y0 + p.ys[j], k = row + i;
-                    p.positions[k * 3 + 1] = levelPlates(x, y, p.field[p.ys[j] * p.w + p.xs[i]] + this.sculptDeltaAt(x, y));
+                    const k = row + i;
+                    p.positions[k * 3 + 1] = this.vertexHeight(p, p.xs[i], p.ys[j]);
                 }
                 if (direct) {
                     const k = (row + i0) * 3;
@@ -761,7 +790,18 @@ export class Relief {
         const field = new Float32Array(w * h);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) field[y * w + x] = pfield[(y + y0 - py0) * pw + x + x0 - px0];
         if (reg.blendLeft) this.blendRidges(REGIONS.find(r => r.id === reg.blendLeft), field, img, reg);
-        return { reg, field, rgba, px: await paintJob, holes };
+        return { reg, field, rgba, px: await paintJob, holes, sea: this.seaOf(reg) };
+    }
+
+    /** The painted water of a region (0..255, 1 = open sea, region-local), the same mask the water
+     *  is levelled with — the sculpt is held off it (see vertexHeight). */
+    seaOf(reg) {
+        const [x0, y0, w, h] = reg.px;
+        const local = (polys) => (polys || []).map(poly => poly.map(([x, y]) => [x - x0, y - y0]));
+        const soft = seaMask(w, h, REGIONS.flatMap(r => local(r.sea)), REGIONS.flatMap(r => local(r.land)));
+        const out = new Uint8Array(w * h);
+        for (let i = 0; i < out.length; i++) out[i] = Math.round(255 * waterWeight(soft[i]));
+        return out;
     }
 
     /** Over the first pixels of a region's west side the hand-drawn ridges of the neighbour
@@ -783,11 +823,11 @@ export class Relief {
     }
 
     /** Builds a prepared region (on the main thread, in order: the seams follow the ones before). */
-    buildRegion({ reg, field, rgba, px, holes }) {
+    buildRegion({ reg, field, rgba, px, holes, sea }) {
         const S = this.scene;
         const [x0, y0, w, h] = reg.px;
         this.stitch(reg, field, w, h);
-        const part = { reg, field, w, h, positions: null, indices: null, mesh: null };
+        const part = { reg, field, w, h, sea, positions: null, indices: null, mesh: null };
         this.parts.push(part);
         const tcv = document.createElement('canvas');
         tcv.width = w; tcv.height = h;
@@ -801,7 +841,7 @@ export class Relief {
         const pos = new Float32Array(gw * gh * 3), uv = new Float32Array(gw * gh * 2);
         for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
             const lx = xs[i], ly = ys[j], k = j * gw + i;
-            const p = this.world(x0 + lx, y0 + ly, levelPlates(x0 + lx, y0 + ly, field[ly * w + lx] + this.sculptDeltaAt(x0 + lx, y0 + ly)));
+            const p = this.world(x0 + lx, y0 + ly, this.vertexHeight(part, lx, ly));
             pos[k * 3] = p.x; pos[k * 3 + 1] = p.y; pos[k * 3 + 2] = p.z;
             uv[k * 2] = lx / (w - 1); uv[k * 2 + 1] = 1 - ly / (h - 1);
         }

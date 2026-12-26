@@ -19,6 +19,16 @@
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
+/**
+ * Level of the painted water: the printed board itself. The sea carries no relief of its own, so
+ * no part of the map can show a step, a slope or a shading break in the water — a sea lifted above
+ * the board (it was 0.033, kept "a little under the land") had to be ramped back down to the board
+ * along every region border, and those ramps read as long straight creases across the waves.
+ */
+export const SEA_LEVEL = 0;
+/** How strongly the water claims a pixel: 1 = open sea, 0 = dry land, smooth across the shore. */
+export const waterWeight = (seaValue) => smooth(0, 0.6, seaValue);
+
 /** Separable box blur (two passes ≈ a soft gaussian). */
 export function blur(src, w, h, r) {
     if (r < 1) return src.slice();
@@ -177,8 +187,9 @@ export function limitSlope(f, w, h, s, keep = null) {
  *                 over the whole footprint r (cut into a slope, filled over a valley), standing on a
  *                 spur that falls by `mound` per pixel (default 0.0035) — no edge of a building hangs
  *                 in the air,
- *        sea: [[[x, y]…]] — outlines of the painted sea: level water a little under the land, never
- *             rock (the sea is wide and blue-grey: the colour tests alone took its waves for mountains),
+ *        sea: [[[x, y]…]] — outlines of the painted sea: dead level water on the printed board
+ *             (SEA_LEVEL), never rock (the sea is wide and blue-grey: the colour tests alone took
+ *             its waves for mountains),
  *        land: [[[x, y]…]] — islands cut out of the sea outlines,
  *        landLift: extra height (world units) added inside the land outlines (islands that would
  *             otherwise barely clear the water),
@@ -242,44 +253,12 @@ export function heightField(rgba, w, h, opt = {}) {
         v *= 1 - smooth(0.06, 0.22, plates[i]) * (1 - base / Math.max(base, v));   // plates: down to the base
         out[i] = v;
     }
-    // the sea: level, a little under the land, the coast softened over a few pixels
+    // the sea: dead level with the printed board (SEA_LEVEL), the coast softened over a few pixels
     let seaSoft = null, landSoft = null;
     if (opt.sea && opt.sea.length) {
-        const sea = new Uint8Array(n), landArr = new Uint8Array(n);
-        // scanline fill of an outline: the crossings of each row with it, filled pairwise
-        const fill = (poly, v) => {
-            const ys = poly.map(p => p[1]), ya = Math.max(0, Math.floor(Math.min(...ys))), yb = Math.min(h - 1, Math.ceil(Math.max(...ys)));
-            for (let y = ya; y <= yb; y++) {
-                const xs = [];
-                for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-                    const [xi, yi] = poly[i], [xj, yj] = poly[j];
-                    if ((yi > y) !== (yj > y)) xs.push(xi + (y - yi) * (xj - xi) / (yj - yi));
-                }
-                xs.sort((a, b) => a - b);
-                for (let q = 0; q + 1 < xs.length; q += 2) for (let x = Math.max(0, Math.ceil(xs[q])); x <= Math.min(w - 1, Math.floor(xs[q + 1])); x++) sea[y * w + x] = v;
-            }
-        };
-        for (const poly of opt.sea) fill(poly, 1);
-        for (const poly of opt.land || []) fill(poly, 0);   // islands in the sea
-        if (opt.land && opt.land.length) {
-            const fillLand = (poly) => {
-                const ys = poly.map(q => q[1]), ya = Math.max(0, Math.floor(Math.min(...ys))), yb = Math.min(h - 1, Math.ceil(Math.max(...ys)));
-                for (let y = ya; y <= yb; y++) {
-                    const xs = [];
-                    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-                        const [xi, yi] = poly[i], [xj, yj] = poly[j];
-                        if ((yi > y) !== (yj > y)) xs.push(xi + (y - yi) * (xj - xi) / (yj - yi));
-                    }
-                    xs.sort((a, b) => a - b);
-                    for (let q = 0; q + 1 < xs.length; q += 2) for (let x = Math.max(0, Math.ceil(xs[q])); x <= Math.min(w - 1, Math.floor(xs[q + 1])); x++) landArr[y * w + x] = 1;
-                }
-            };
-            for (const poly of opt.land) fillLand(poly);
-            landSoft = blur2(Float32Array.from(landArr), w, h, 6);
-        }
-        seaSoft = blur2(Float32Array.from(sea), w, h, 6);
-        const level = base - 0.012;
-        for (let i = 0; i < n; i++) if (seaSoft[i] > 0) out[i] = out[i] + (level - out[i]) * smooth(0, 0.6, seaSoft[i]);
+        seaSoft = seaMask(w, h, opt.sea, opt.land || []);
+        if (opt.land && opt.land.length) landSoft = blur2(Float32Array.from(fillPolygons(new Uint8Array(n), w, h, opt.land, 1)), w, h, 6);
+        for (let i = 0; i < n; i++) if (seaSoft[i] > 0) out[i] = out[i] + (SEA_LEVEL - out[i]) * waterWeight(seaSoft[i]);
         // islands stand a little higher than the bare sea level (a painted island is land, not a wave)
         if (opt.landLift && landSoft) for (let i = 0; i < n; i++) if (landSoft[i] > 0) out[i] += opt.landLift * smooth(0, 0.6, landSoft[i]);
     }
@@ -329,16 +308,45 @@ export function heightField(rgba, w, h, opt = {}) {
     // Terraces and flat zones are constructed after the first sea pass. Reapply the water mask
     // so their slopes cannot raise the ocean, while retaining the soft shoreline and islands.
     if (seaSoft) for (let i = 0; i < n; i++) {
-        const k = smooth(0, 0.6, seaSoft[i]);
-        if (k) out[i] += (base - 0.012 - out[i]) * k;
+        const k = waterWeight(seaSoft[i]);
+        if (k) out[i] += (SEA_LEVEL - out[i]) * k;
     }
     // region border: the relief sinks into the flat board (and sooner at the printed frame)
     const open = opt.open || {}, none = opt.none || {};
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const d = (side, dist) => (none[side] ? 1 : open[side] ? smooth(14, 64, dist) : smooth(0, edge, dist));
-        out[y * w + x] = Math.max(0, out[y * w + x] * d('left', x) * d('right', w - 1 - x) * d('top', y) * d('bottom', h - 1 - y));
+        out[y * w + x] = Math.max(SEA_LEVEL, out[y * w + x] * d('left', x) * d('right', w - 1 - x) * d('top', y) * d('bottom', h - 1 - y));
     }
     return out;
+}
+
+/** Scanline fill of outlines: the crossings of each row with a polygon, filled pairwise. */
+export function fillPolygons(map, w, h, polys, v = 1) {
+    for (const poly of polys) {
+        const ys = poly.map(p => p[1]), ya = Math.max(0, Math.floor(Math.min(...ys))), yb = Math.min(h - 1, Math.ceil(Math.max(...ys)));
+        for (let y = ya; y <= yb; y++) {
+            const xs = [];
+            for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+                const [xi, yi] = poly[i], [xj, yj] = poly[j];
+                if ((yi > y) !== (yj > y)) xs.push(xi + (y - yi) * (xj - xi) / (yj - yi));
+            }
+            xs.sort((a, b) => a - b);
+            for (let q = 0; q + 1 < xs.length; q += 2) for (let x = Math.max(0, Math.ceil(xs[q])); x <= Math.min(w - 1, Math.floor(xs[q + 1])); x++) map[y * w + x] = v;
+        }
+    }
+    return map;
+}
+
+/**
+ * The painted sea as a 0..1 map (1 = open water, islands cut out), softened over the shore — the
+ * very mask the water is levelled with. The client keeps the hand sculpt off the water with it: a
+ * brush stroke over the sea used to leave a straight cliff in the waves.
+ */
+export function seaMask(w, h, sea = [], land = []) {
+    const arr = new Uint8Array(w * h);
+    fillPolygons(arr, w, h, sea, 1);
+    fillPolygons(arr, w, h, land, 0);
+    return blur2(Float32Array.from(arr), w, h, 6);
 }
 
 /** Height at a fractional pixel of a field (bilinear). */

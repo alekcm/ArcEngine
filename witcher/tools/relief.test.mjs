@@ -1,7 +1,7 @@
 // Relief of the board (client/relief-height.mjs): the height field read from the painting.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { heightField, sample, inpaint, isForest, riverMask, limitSlope, rockDetail, classify, ridgeField } from '../client/relief-height.mjs';
+import { heightField, sample, inpaint, isForest, riverMask, limitSlope, rockDetail, classify, ridgeField, seaMask, SEA_LEVEL, waterWeight } from '../client/relief-height.mjs';
 import { PLATES, MEDALLIONS, levelPlates, onPlate } from '../client/plates.mjs';
 import { axisSamples } from '../client/relief-grid.mjs';
 
@@ -137,7 +137,7 @@ test('water stays level even where a nearby building terrace extends into the se
     const sea = [[[20, 20], [130, 20], [130, 140], [20, 140]]];
     const island = [[[85, 45], [115, 45], [115, 115], [85, 115]]];
     const f = heightField(painting(), W, H, { edge: 5, sea, land: island, plateau: [{ x: 100, y: 80, r: 12, h: 0.2, mound: 0.002 }] });
-    assert.ok(Math.abs(sample(f, W, H, 60, 80) - (BASE - 0.012)) < 0.002);
+    assert.ok(Math.abs(sample(f, W, H, 60, 80) - SEA_LEVEL) < 1e-6, 'the water lies on the printed board');
     assert.ok(sample(f, W, H, 100, 80) > 0.18, 'the island and its building remain raised');
 });
 
@@ -196,7 +196,7 @@ test('рельеф: landLift приподнимает остров над уро
     const sea = { sea: [[[10, 10], [230, 10], [230, 150], [10, 150]]], land: [[[90, 50], [150, 50], [150, 110], [90, 110]]] };
     const flat = heightField(painting(), W, H, { maxH: 0.3, edge: 30, ...sea });
     const lifted = heightField(painting(), W, H, { maxH: 0.3, edge: 30, ...sea, landLift: 0.05 });
-    const open = Math.abs(sample(flat, W, H, 200, 80) - (BASE - 0.012)) < 0.004;
+    const open = Math.abs(sample(flat, W, H, 200, 80) - SEA_LEVEL) < 1e-6;
     assert.ok(open, `open sea is level: ${sample(flat, W, H, 200, 80)}`);
     const d = sample(lifted, W, H, 120, 80) - sample(flat, W, H, 120, 80);
     assert.ok(Math.abs(d - 0.05) < 0.01, `island lifted by landLift: +${d}`);
@@ -245,6 +245,41 @@ test('manual sculpt layer interpolates across the edit grid and moves only touch
     assert.ok(Math.abs(positions[1] - 0.2) < 1e-6, 'first vertex receives the offset');
     assert.equal(positions[4], 0, 'vertices outside the brush bounds are not touched');
     assert.equal(calls.length, 1, 'only the intersecting mesh row is uploaded');
+});
+
+test('the water mask marks the open sea, cuts the islands out and softens the shore', () => {
+    const sea = [[[10, 10], [190, 10], [190, 90], [10, 90]]];
+    const island = [[[60, 30], [120, 30], [120, 70], [60, 70]]];
+    const m = seaMask(200, 120, sea, island);
+    assert.equal(m[50 * 200 + 30], 1, 'open water is fully sea');
+    assert.equal(m[50 * 200 + 90], 0, 'an island cut out of the sea is land');
+    assert.equal(m[110 * 200 + 30], 0, 'outside the outline is not sea');
+    const shore = m[8 * 200 + 170];
+    assert.ok(shore > 0 && shore < 1, `the shore fades instead of cutting: ${shore}`);
+    assert.equal(waterWeight(1), 1);
+    assert.equal(waterWeight(0), 0);
+});
+
+test('the painted water stays dead level on the board and the hand sculpt keeps out of it', async () => {
+    globalThis.BABYLON ||= { MaterialPluginBase: class {} };
+    const { Relief } = await import('../client/relief.js');
+    // Two neighbouring parts of the map that share a border in the open sea, each with a big brush
+    // stroke over the water — the shipped sculpt has both a dug-down sea and a raised one. Neither
+    // may show: the water lies on the printed board, equally on both sides of the seam.
+    const relief = Object.create(Relief.prototype);
+    relief.o = { mapW: 16, mapH: 16 }; relief.imgW = 24; relief.imgH = 24;
+    relief.sculptStep = 6; relief.sculptGridW = 4; relief.sculptGridH = 4;
+    relief.sculptEdits = new Map([[0, -0.5], [1, 0.5], [4, -0.5], [5, 0.5]]);
+    const water = new Uint8Array(6 * 12).fill(255);
+    const part = (x0) => ({ reg: { px: [x0, 0, 6, 12] }, field: new Float32Array(6 * 12).fill(SEA_LEVEL), sea: water, w: 6, h: 12 });
+    relief.parts = [part(0), part(6)];
+    for (const [lx, ly] of [[0, 0], [2, 5], [5, 11]]) {
+        for (const p of relief.parts) assert.equal(relief.vertexHeight(p, lx, ly), SEA_LEVEL, 'no sculpt on the water');
+    }
+    for (const [x, y] of [[0, 0], [2, 5], [5, 11], [6, 5], [11, 11]]) assert.equal(relief.heightPx(x, y), SEA_LEVEL, 'water queries see the board level');
+    // the same stroke on dry land still shapes the ground
+    const dry = { ...part(0), sea: new Uint8Array(6 * 12) };
+    assert.ok(Math.abs(relief.vertexHeight(dry, 0, 0) - (SEA_LEVEL - 0.5)) < 1e-6, 'on land the sculpt digs as before');
 });
 
 test('manual height layer survives an export and import, and nothing is stored in the browser', async () => {
