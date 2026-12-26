@@ -150,6 +150,11 @@ export function eventArt(id) {
 }
 /** Attack cards share one illustration per name: claws1..3 -> claws, fury1/2 -> fury, scratch1..4 -> scratch, tail1/2 -> tail. */
 const ART_ATTACK = ['bite', 'bloodSense', 'claws', 'fury', 'infecting', 'miss', 'scratch', 'tail'];
+/** Redux Carnomorph attack effects reuse the ordinary Carnomorph illustration of the same
+ *  printed painting (BASH = Powerful, REGURGITATE = Vomit, SLASH = Scratch, SPAWN = Multiply,
+ *  WHIPLASH = Lash; BITE and DEVOUR keep their names): the first ordinary card of each effect
+ *  is the shared illustration. MISS has no ordinary counterpart and keeps its Redux artwork. */
+const RX_CARNO_ATTACK_ART = { bash: 'carnoAttack3', bite: 'carnoAttack9', devour: 'carnoAttack5', regurgitate: 'carnoAttack1', slash: 'carnoAttack18', spawn: 'carnoAttack7', whiplash: 'carnoAttack13' };
 export function attackArt(id) {
     const originalNumber = /^origAtk(\d+)$/.exec(String(id));
     if (originalNumber && ORIGINAL_ATTACK_ART[Number(originalNumber[1])]) return 'art/attack/' + ORIGINAL_ATTACK_ART[Number(originalNumber[1])] + '.jpg';
@@ -157,7 +162,10 @@ export function attackArt(id) {
     if (/^voidAttack(?:[1-9]|1[0-9]|20)$/.test(id)) return 'art/voidseeders/attack/' + id + '.jpg';
     if (/^carnoAttack(?:[1-9]|1[0-9]|20)$/.test(id)) return 'art/carnomorph/attack/' + id + '.jpg';
     const reduxAttack = /^rxAtk-([a-zA-Z]+)-\d+$/.exec(String(id));
-    if (reduxAttack) return 'art/carnomorph/redux/attack/' + reduxAttack[1] + '.jpg';
+    if (reduxAttack) {
+        const shared = RX_CARNO_ATTACK_ART[reduxAttack[1]];
+        return shared ? 'art/carnomorph/attack/' + shared + '.jpg' : 'art/carnomorph/redux/attack/' + reduxAttack[1] + '.jpg';
+    }
     const k = String(id).replace(/\d+$/, ''); return ART_ATTACK.includes(k) ? 'art/attack/' + k + '.jpg' : null;
 }
 export function panicArt(id) { return /^voidPanic(?:[1-9]|1[0-9]|20)$/.test(id) ? 'art/voidseeders/panic/' + id + '.jpg' : null; }

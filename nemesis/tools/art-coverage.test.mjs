@@ -1,4 +1,4 @@
-// ART-01..04 — every card and item resolves to an existing illustration in client/art.
+// ART-01..05 — every card and item resolves to an existing illustration in client/art.
 // The resolvers below mirror client/cards.js (lists and aliases are parsed out of its source,
 // so the test follows the wiring the client actually ships).
 import test from 'node:test';
@@ -16,6 +16,7 @@ const ART_DECKS = grabObj('ART_DECKS'), ART_FIELD = grabArr('ART_FIELD'), ART_IT
 const ART_EVENTS = grabArr('ART_EVENTS'), ART_ATTACK = grabArr('ART_ATTACK');
 const ORIGINAL_EVENT_ART = grabArr('ORIGINAL_EVENT_ART'), ORIGINAL_ATTACK_ART = grabArr('ORIGINAL_ATTACK_ART');
 const CHY_EVENT_ART_ALIAS = grabObj('CHY_EVENT_ART_ALIAS'), CHY_ATTACK_ART_ALIAS = grabObj('CHY_ATTACK_ART_ALIAS');
+const RX_CARNO_ATTACK_ART = grabObj('RX_CARNO_ATTACK_ART');
 const ART_ITEM_ALIAS = grabObj('ART_ITEM_ALIAS');
 const artExists = rel => existsSync(fileURLToPath(new URL('../client/art/' + rel, import.meta.url)));
 
@@ -51,7 +52,10 @@ function attackArt(id) {
     if (/^voidAttack(?:[1-9]|1[0-9]|20)$/.test(id)) return 'voidseeders/attack/' + id + '.jpg';
     if (/^carnoAttack(?:[1-9]|1[0-9]|20)$/.test(id)) return 'carnomorph/attack/' + id + '.jpg';
     const rx = /^rxAtk-([a-zA-Z]+)-\d+$/.exec(String(id));
-    if (rx) return 'carnomorph/redux/attack/' + rx[1] + '.jpg';
+    if (rx) {
+        const shared = RX_CARNO_ATTACK_ART[rx[1]];
+        return shared ? 'carnomorph/attack/' + shared + '.jpg' : 'carnomorph/redux/attack/' + rx[1] + '.jpg';
+    }
     const k = String(id).replace(/\d+$/, '');
     return ART_ATTACK.includes(k) ? 'attack/' + k + '.jpg' : null;
 }
@@ -88,6 +92,20 @@ test('ART-03 every numbered event/attack/panic deck resolves to an existing illu
         check('rxAtk-' + e, attackArt('rxAtk-' + e + '-0'));
     for (const k of Object.keys(FIELD_DATA)) check('field:' + k, cardArt('redux', 'field.' + k));
     assert.deepEqual(missing, []);
+});
+
+test('ART-05 Redux Carnomorph attacks reuse the ordinary illustrations of the same printed paintings', () => {
+    assert.deepEqual(RX_CARNO_ATTACK_ART, {
+        bash: 'carnoAttack3', bite: 'carnoAttack9', devour: 'carnoAttack5',
+        regurgitate: 'carnoAttack1', slash: 'carnoAttack18', spawn: 'carnoAttack7', whiplash: 'carnoAttack13',
+    });
+    // «Укус» Redux and «Укус» of the ordinary Carnomorphs are the same card on the printed sheets: one art.
+    assert.equal(attackArt('rxAtk-bite-0'), attackArt('carnoAttack9'));
+    assert.equal(attackArt('rxAtk-bite-3'), 'carnomorph/attack/carnoAttack9.jpg');
+    for (const [effect, ordinary] of Object.entries(RX_CARNO_ATTACK_ART))
+        assert.equal(attackArt('rxAtk-' + effect + '-0'), 'carnomorph/attack/' + ordinary + '.jpg', effect);
+    // MISS has no ordinary counterpart on the printed sheet and keeps its Redux illustration.
+    assert.equal(attackArt('rxAtk-miss-0'), 'carnomorph/redux/attack/miss.jpg');
 });
 
 test('ART-04 the formerly blank cards borrow their already-painted illustrations', () => {
