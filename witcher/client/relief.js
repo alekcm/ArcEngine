@@ -13,7 +13,7 @@
 // The first region is Kaer Morhen (location 3) with Ban Ard (4) and the valley between them;
 // more regions are entries of REGIONS. Pure presentation: no rule reads anything from here.
 /* global BABYLON */
-import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllipses, ridgeField, seaMask, SEA_LEVEL, waterWeight, boardFloor, dug } from './relief-height.mjs';
+import { heightField, sample, isForest, inpaint, rockDetail, classify, markEllipses, ridgeField, seaMask, SEA_LEVEL, waterWeight } from './relief-height.mjs';
 import { toonMaterial } from './toon.js';
 import { axisSamples } from './relief-grid.mjs';
 import { SHIELD_OFFSETS } from './marker-positions.mjs';
@@ -240,7 +240,7 @@ export const REGIONS = [{
     // ---- Skellige: Ard Skellig (19), the Isle of Mists (20), Eyna (21) — islands in the sea ----
     id: 'skellige',
     px: [150, 1520, 820, 1460],
-    landLift: 0.02,    // the islands barely cleared the painted water
+    landLift: 0.045,   // the islands barely cleared the painted water
     boost: [
         { x: 690, y: 2760, rx: 85, ry: 95, angle: 0, k: 0.45 },         // Eyina cliff, north part (lower)
         { x: 700, y: 2890, rx: 85, ry: 110, angle: 0, k: 0.85 },        // Eyina cliff, south part (higher: «чем южнее, тем выше утёс»)
@@ -444,7 +444,7 @@ export class Relief {
         if (!p) return 0;
         const lx = ix - p.reg.px[0], ly = iy - p.reg.px[1];
         const k = this.waterAt(p, lx, ly);
-        const land = levelPlates(ix, iy, boardFloor(dug(sample(p.field, p.w, p.h, lx, ly), this.sculptDeltaAt(ix, iy) * (1 - k))));
+        const land = levelPlates(ix, iy, sample(p.field, p.w, p.h, lx, ly) + this.sculptDeltaAt(ix, iy) * (1 - k));
         return land * (1 - k) + SEA_LEVEL * k;
     }
 
@@ -458,7 +458,7 @@ export class Relief {
     vertexHeight(p, lx, ly) {
         const k = this.waterAt(p, lx, ly);
         const x = p.reg.px[0] + lx, y = p.reg.px[1] + ly;
-        const land = levelPlates(x, y, boardFloor(dug(p.field[ly * p.w + lx], this.sculptDeltaAt(x, y) * (1 - k))));
+        const land = levelPlates(x, y, p.field[ly * p.w + lx] + this.sculptDeltaAt(x, y) * (1 - k));
         return land * (1 - k) + SEA_LEVEL * k;
     }
 

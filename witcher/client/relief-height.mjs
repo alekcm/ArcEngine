@@ -26,13 +26,6 @@ export const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); retur
  * along every region border, and those ramps read as long straight creases across the waves.
  */
 export const SEA_LEVEL = 0;
-/**
- * Height of the open plain above the printed board: only as tall as the painted rivers are deep.
- * The plain, the shores and the printed plates lie almost on the board, so a coastline or the edge
- * of a plate is a couple of painted pixels tall — at 0.045 every coast, plate and badge read as a
- * table standing on the water, with a hard ledge all the way round it.
- */
-export const PLAIN = 0.014;
 /** How strongly the water claims a pixel: 1 = open sea, 0 = dry land, smooth across the shore. */
 export const waterWeight = (seaValue) => smooth(0, 0.6, seaValue);
 
@@ -209,8 +202,8 @@ export function limitSlope(f, w, h, s, keep = null) {
  *        none: sides with no falloff at all (another region continues there) }
  */
 export function heightField(rgba, w, h, opt = {}) {
-    const maxH = opt.maxH ?? 0.3, edge = opt.edge ?? 70, base = opt.base ?? PLAIN;
-    const hillsH = opt.hills ?? 0.008, depth = opt.riverDepth ?? PLAIN, slopeMax = opt.slope ?? 0.0065;
+    const maxH = opt.maxH ?? 0.3, edge = opt.edge ?? 70, base = opt.base ?? 0.045;
+    const hillsH = opt.hills ?? 0.028, depth = opt.riverDepth ?? 0.04, slopeMax = opt.slope ?? 0.0065;
     const n = w * h;
     const { rock, plate, lum } = classify(rgba, w, h);
     // hand-authored rock zones (see the opt doc): ellipses in field pixels, soft falloff at the rim
@@ -324,34 +317,7 @@ export function heightField(rgba, w, h, opt = {}) {
         const d = (side, dist) => (none[side] ? 1 : open[side] ? smooth(14, 64, dist) : smooth(0, edge, dist));
         out[y * w + x] = Math.max(SEA_LEVEL, out[y * w + x] * d('left', x) * d('right', w - 1 - x) * d('top', y) * d('bottom', h - 1 - y));
     }
-    for (let i = 0; i < n; i++) out[i] = boardFloor(out[i]);
     return out;
-}
-
-/**
- * A hand stroke over the painted ground. Raising is free; a dig may bite off at most half of the
- * ground under it: a stroke can still cut a pit, a bank or a harbour, but it can never wipe the
- * relief out and leave one flat level on the printed board. The shipped sculpt still carries whole
- * "sink this water down to the board" strokes from the days when the sea stood lifted above it; where
- * the painted water is read as land today (the ice shelves, the band along the coast) those strokes
- * used to flatten hills into a level shelf with a rim all the way round it — the flat slice itself.
- */
-export const DIG = 0.5;
-export function dug(field, delta) {
-    return delta < 0 && delta < -DIG * field ? field * (1 - DIG) : field + delta;
-}
-
-/**
- * A floor at the printed board: the relief never dips under the board it lies on. Where it did, the
- * terrain vanished under the board and the contour where it crossed read as a hard line (a dug-down
- * patch in the snow by Kaer Seren, in the island lakes, along the coast). The floor is C1, so the
- * ground eases into it instead of ending on a crease.
- */
-export function boardFloor(h, e = 0.006) {
-    if (h <= 0) return 0;
-    if (h >= e) return h;
-    const t = h / e;
-    return h * t * t * (3 - 2 * t);
 }
 
 /** Scanline fill of outlines: the crossings of each row with a polygon, filled pairwise. */
