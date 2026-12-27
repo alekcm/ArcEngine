@@ -1264,6 +1264,8 @@ body.in-fight #players, body.in-fight #tools, body.in-fight #monsters { display:
 /* align-self: без него колонка растягивает рамку на всю ширину (flex-item с auto-шириной и
    align-items: stretch) и полосы по бокам возвращаются. */
 #fight .mon .fart.fart-mon, #fight .fart.fart-mon { flex: 0 0 auto; width: auto; height: auto; min-height: 0; align-self: center; background-image: none; }
-/* Высота та же, что у моей рамки (минус её 2 px рамки с каждой стороны — box-sizing: border-box),
-   ширина идёт от пропорций картинки: по ней и облегает портрет монстра. */
-#fight .fart .fart-art { display: block; height: calc(var(--fart-h, clamp(160px, 28vh, 300px)) - 4px); width: auto; max-width: 100%; object-fit: contain; object-position: center; }
+/* Обе стороны рамки идут от пропорций картинки: высота не задана жёстко, а ограничена той же
+   --fart-h, что у моей рамки (минус её 2 px с каждой стороны, box-sizing: border-box). Поэтому
+   в обычной колонке портреты одной высоты, а в узкой картинка ужимается целиком — рамка всё
+   равно облегает арт, без полос и без обрезки. */
+#fight .fart .fart-art { display: block; height: auto; width: auto; max-width: 100%; max-height: calc(var(--fart-h, clamp(160px, 28vh, 300px)) - 4px); object-fit: contain; object-position: center; }
