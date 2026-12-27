@@ -655,3 +655,41 @@ test('альт: партия ботов доходит до конца на ал
     assert.equal(state.balance, 'alt');
     assert.equal(state.stage, 'over', 'партия доходит до конца (не «дошла бы до конца, если бы»)');
 });
+
+// ---------------------------------------------------------------------------------------------
+// Alternative balance: «Кладбищенская баба» — два эликсира из трёх просмотренных.
+// ---------------------------------------------------------------------------------------------
+test('альт. баланс: трофей Кладбищенской бабы берёт 2 эликсира из 3, остальные уходят под низ колоды', () => {
+    for (const [balance, take] of [['classic', 1], ['alt', 2]]) {
+        const st = createGame({ seed: 7, balance, players: [{ name: 'Я', school: 'wolf' }] });
+        run(st);
+        const p = st.players[0];
+        p.trophies.push({ kind: 'monster', id: 'MON-25' });
+        const shown = st.elixirDeck.slice(0, 3);
+        const before = p.elixirs.length;
+        push(st, { op: 'gainElixir', seat: 0, n: 1 });
+        run(st);
+        const pr = st.prompt;
+        assert.ok(pr && pr.op === 'elixirLook3Done', `${balance}: трофей смотрит 3 эликсира`);
+        assert.equal(pr.min, take, `${balance}: берут ${take} из трёх`);
+        assert.deepEqual(pr.ids.slice().sort(), shown.slice().sort());
+        apply(st, 0, { t: 'answer', ids: pr.ids.slice(0, take) });
+        run(st);
+        assert.equal(p.elixirs.length, before + take, `${balance}: взято ${take}`);
+        const rest = shown.filter(e => !pr.ids.slice(0, take).includes(e));
+        assert.deepEqual(st.elixirDeck.slice(-rest.length).sort(), rest.slice().sort(), `${balance}: остальные — под низ колоды`);
+    }
+});
+
+test('альт. баланс: у Кошки нет кнопки «Прыть» — муллиган идёт сам в начале битвы', () => {
+    // specError is the only thing that makes the specialization button clickable: in the alternative
+    // balance the Cat's ability is the automatic mulligan, so the button never becomes available.
+    const cat = { seat: 0, school: 'cat', skills: { spec: 2, combat: 1 }, deck: ['W-A-01'], hand: [], elixirs: [] };
+    const fight = (balance) => ({ balance, solo: true, players: [cat], fight: { stage: 'witcher', seat: 0, wTurns: 1, once: {} } });
+    assert.match(String(specError(fight('alt'), cat) || ''), /муллиган/i, 'кнопка объясняет, что способность срабатывает сама');
+    assert.equal(specError(fight('classic'), cat), null, 'в обычном балансе «Прыть» остаётся кнопкой');
+    const used = fight('alt');
+    used.fight.once.spec = true;             // the mulligan already fired at the start of the fight
+    assert.match(String(specError(used, cat) || ''), /муллиган/i, 'и после срабатывания — то же объяснение');
+});
+

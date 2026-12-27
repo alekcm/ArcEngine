@@ -869,12 +869,12 @@ function manticoreCharges(state, p) {
 export function specError(state, p) {
     const f = state.fight;
     if (!f || f.stage !== 'witcher' || f.seat !== p.seat) return 'Только на этапе 1 своего хода битвы';
+    // The alternative balance replaces «Прыть» with the sequential mulligan, and that one starts
+    // by itself at the beginning of the fight (altStart) — there is no button to press at all.
+    if (p.school === 'cat' && altOn(state)) return 'Муллиган Кошки срабатывает сам в начале битвы';
     if (f.once.spec) return 'Специализация уже использована в этой битве';
     // Skills start at 1, but a corrupted save must not crash `options()` (the tables index by level).
     if (!(p.skills.spec > 0)) return 'Специализация не изучена';
-    // The alternative balance replaces «Прыть» with the sequential mulligan, and that one starts
-    // by itself at the beginning of the fight (altStart) — there is no button to press.
-    if (p.school === 'cat' && altOn(state)) return 'Муллиган Кошки срабатывает сам в начале битвы';
     if (p.school === 'cat') { if (f.wTurns !== 1) return 'Прыть — только в первый ход битвы'; if (!p.deck.length) return 'Колода пуста'; return handRoom(p) ? null : HAND_FULL; }
     if (p.school === 'griffin') { if (!p.discard.length) return 'Сброс пуст'; return handRoom(p) ? null : HAND_FULL; }
     if (p.school === 'wolf') return 'Владение мечом срабатывает само после комбинации из 3+ карт';
