@@ -267,7 +267,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 /* The trophy's name is one line with an ellipsis and its text starts below the name's band, so a
    long name never runs into the trophy text. */
 .card.trophy-card .name { top: 44%; font-size: 14px; -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; }
-.card.trophy-card .txt.trophy { top: 55%; bottom: 6px; left: 8px; right: 8px; z-index: 2; max-height: 40%; overflow: auto; text-align: center; padding: 3px 5px; border-radius: 5px; background: #090705c9; color: #f1cf7a; font-size: 8.5px; line-height: 1.12; }
+.card.trophy-card .txt.trophy { top: 55%; bottom: auto; left: 8px; right: 8px; z-index: 2; max-height: 39%; overflow: auto; text-align: center; padding: 3px 5px; border-radius: 5px; background: #090705c9; color: #f1cf7a; font-size: 8.5px; line-height: 1.12; }
 .card.elixir { --cw: 112px; --ch: 210px; border-color: #2e6b5c; }
 /* Potions, bombs, mutagens and skill trophies: the illustration takes whatever height the text
    leaves free and melts into the dark panel below — the card background is exactly the colour
