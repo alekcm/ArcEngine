@@ -1246,13 +1246,17 @@ const EUGame3D = {
             // to disambiguate. Never guess which game token the user meant.
             return { key: c.key, options: Object.fromEntries([...grouped].filter(([, ids]) => ids.length === 1).map(([name, ids]) => [name, ids[0]])) };
         }).filter(t => Object.keys(t.options).length);
-        const names = [...new Set(targets.flatMap(t => Object.keys(t.options)))];
+        // Stability relief is an explicit choice per province (plus decline),
+        // not a select field. Keep the buttons and expose those same map picks.
+        const relief = command === 'answerEvent' && decision?.kind === 'stabilityRelief';
+        const names = relief ? variants.map(v => v.id).filter(id => id !== 'decline' && this.map.provinceByName[id])
+            : [...new Set(targets.flatMap(t => Object.keys(t.options)))];
         if (this.hud.setMapTargetFields) this.hud.setMapTargetFields(targets.map(t => t.key));
         const key = names.length ? JSON.stringify([view.eventResolution.id, command, decision.token, names, targets]) : '';
         if (key === this._eventMapKey) return;
         if (this._eventMapKey && this.world.showMoveTargets) this.world.showMoveTargets([]);
         this._eventMapKey = key;
-        this._eventMapTargets = key ? { names: new Set(names), decision: decision.token, targets, command } : null;
+        this._eventMapTargets = key ? { names: new Set(names), decision: decision.token, targets, command, reliefEvent: relief ? pending.id : null } : null;
         if (key && this.world.showMoveTargets) {
             this.world.showMoveTargets(names, null, { provinceTargets: true });
             this.hud.toast?.('Выберите подсвеченный город на карте или в списке события.');
@@ -1490,7 +1494,10 @@ const EUGame3D = {
         if (this._eventMapTargets && ['eventProvince', 'province'].includes(meta.kind) && this._eventMapTargets.names.has(meta.name)) {
             const cityName = EUPresentation.city(meta.name);
             const ask = EUI18n.lang === 'en' ? `Confirm: ${cityName}` : `Подтвердите: ${cityName}`;
+            const source = this._eventMapTargets;
             this._mapConfirm(meta.name, ask, () => {
+                if (source !== this._eventMapTargets) return;
+                if (source.reliefEvent) { this._order({t:'answerEvent', event:source.reliefEvent, decision:source.decision, reward:meta.name}); return; }
                 if (this.hud.pickEventProvince?.(meta.name, this._eventMapTargets.decision, this._eventMapTargets.targets, this._eventMapTargets.command)) this.hud.toast('Отмечено: ' + cityName);
                 else this.hud.toast('Выберите подходящий вариант события перед выбором города.');
             });

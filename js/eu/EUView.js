@@ -284,6 +284,7 @@ const EUView = {
                         ...(p.kind === 'vassal' ? { vassal: true, vassalRealm: subjects.get(p.name) || null } : {}),
                         size: p.size, capital: p.capital,
                         occupiedBy: p.occupiedBy ? p.occupiedBy.realm : null,
+                        ...(p.occupiedBy ? { occupationUnrest: state.mats[p.occupiedBy.seat]?.occupied?.find(t => t.name === p.name)?.unrest !== false } : {}),
                         occupiedByMe: !!(p.occupiedBy && p.occupiedBy.realm === mat.id),
                         mine: p.owner === mat.id })),
                     areas,

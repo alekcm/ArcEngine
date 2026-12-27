@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=printing-press, election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations, diplomatic-trades or relation-losses
+// dependencies or screenshots are committed. EU_BROWSER_CASE=peace-stability, printing-press, election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations, diplomatic-trades or relation-losses
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,6 +49,55 @@ function dipFixture() {
     return P;
 }
 try {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'peace-stability') {
+        for (const choice of ['Paris', 'decline']) {
+            const P = contentTable(['france', 'austria']), me = P.s.mats[0];
+            me.stability = 2; me.eventsTaken = 1; me.autoIncome = false;
+            me.towns.find(t => t.name === 'Paris').unrest = true;
+            P.s.mats[1].hasPassed = true; P.s.mats[1].bot = true;
+            const host = await open(); await load(host, P);
+            await intent(host, () => host.locator('[data-act=pass]').click());
+            const panel = host.locator('#eu-decision');
+            await panel.locator('[data-content-pick="Paris"]').waitFor({ timeout: 8000 });
+            assert.equal(await panel.locator('[data-content-pick="decline"]').isVisible(), true);
+            if (choice === 'Paris') {
+                // Move only the camera programmatically. Select the city and
+                // confirm it with actual pointer clicks, not a socket command.
+                const point = await host.evaluate(() => {
+                    const w = EUWorld3D, p = EUMap.provinceByName.Paris;
+                    w.jumpTo(p.x, p.z, 800, .18);
+                    const ring = w._moveMarks.find(m => m.metadata?.kind === 'eventProvince' && m.metadata.name === 'Paris');
+                    const xy = w.project(ring.position.x + 37, ring.position.z, ring.position.y);
+                    const rect = w.engine.getRenderingCanvas().getBoundingClientRect();
+                    return {x: rect.left + xy.x, y: rect.top + xy.y};
+                });
+                await host.mouse.click(point.x, point.y);
+                await intent(host, () => host.locator('.eu-map-confirm .emc-go').click({ timeout: 8000 }));
+            } else await intent(host, () => panel.locator('[data-content-pick="decline"]').click());
+            const h = await host.evaluate(() => EUGame3D.view.log.find(l => l.kind === 'peaceStep' && l.data.step === 'H').data);
+            assert.equal(h.done.some(s => s.remove && s.province === 'Paris'), choice === 'Paris');
+            await host.close();
+        }
+        // At H in an ongoing war the occupier's exposed Town counts, the
+        // lawful owner's disc beneath it does not. There are no free French
+        // Towns to gain more Unrest from the war before the stability choice.
+        const Q = contentTable(['france', 'austria']);
+        const [fr, at] = [Q.s.mats[0], Q.s.mats[1]];
+        fr.towns = fr.towns.filter(t => t.name === 'Paris'); fr.vassals = []; fr.stability = 2;
+        fr.autoIncome = false; at.bot = true; Q.s.turn.phase = 'peace'; Q.s.turn.step = 'H';
+        Q.s.wars = [{ id:'war', attacker:'france', defender:'austria' }];
+        for (const [seat, city] of [[1,'Paris'],[0,'Wien']]) {
+            assert.ok(Q.get('occupyProvince')(Q.s, Q.s.mats[seat], seat, Q.get('EUSiege').province(Q.s, city)));
+        }
+        const page = await open(); await load(page, Q); await pause(page);
+        await intent(page, () => page.locator('[data-act=phase]').click());
+        const form = page.locator('#eu-decision [data-content-form=answerEvent]');
+        assert.equal(await form.locator('[data-content-pick="Paris"]').count(), 0);
+        await intent(page, () => form.locator('[data-content-pick="Wien"]').click({ timeout: 8000 }));
+        assert.equal(await page.evaluate(() => EUGame3D.view.sieges.provinces.find(p => p.name === 'Wien').occupationUnrest), false);
+        await page.close();
+        note('PEACE-STABILITY', { passToPeace: true, removedByClick: true, declinedByClick: true, occupiedTownByClick: true });
+    }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'printing-press') {
         for (const choice of ['A', 'B']) {
             const P = contentTable(['austria', 'france']);
@@ -71,7 +120,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

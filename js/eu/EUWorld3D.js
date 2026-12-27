@@ -3300,7 +3300,7 @@ const EUWorld3D = {
                     nprManpower: Math.max(0, Number(view.nprManpower?.[label.province]) || 0),
                     war: !!(owner && !prRealms.has(owner) && enemyRealms.has(owner)),
                     occupiedBy: (row && row.occupiedBy) || (tw && tw.occupiedBy) || null,
-                    unrest: !!((row && row.unrest) || (tw && tw.unrest) || (owner && nprUnrestSet.has(owner + '|' + label.province.toLowerCase()))),
+                    unrest: row?.occupationUnrest ?? !!((row && row.unrest) || (tw && tw.unrest) || (owner && nprUnrestSet.has(owner + '|' + label.province.toLowerCase()))),
                     rebel: !!((row && row.rebel) || (tw && tw.rebel)),
                     overlord,
                     vassalRealm,

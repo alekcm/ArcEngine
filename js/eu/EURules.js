@@ -19294,7 +19294,7 @@ function scriptView(state, seat) {
             : q.kind === 'legacy' ? [{ id: 'resolve', label, choices: q.targets }]
                 : scriptSpecialView(state, q);
     const group = String(q.task?.scope || '').match(/^(.*\/\d+)-\d+$/)?.[1];
-    return { ...out, decision: { token: q.token, text, variants, ...(effectSource ? {effectSource} : {}), ...(group ? { group } : {}), ...(q.task.step.op === 'battleCasualties' ? { kind: 'battleCasualties', remaining: q.task.step.hits } : {}) } };
+    return { ...out, decision: { token: q.token, text, variants, ...(p.phaseStep === 'H' && q.task.step.op === 'phaseUnrest' && q.task.step.remove && q.task.step.optional ? {kind:'stabilityRelief'} : {}), ...(effectSource ? {effectSource} : {}), ...(group ? { group } : {}), ...(q.task.step.op === 'battleCasualties' ? { kind: 'battleCasualties', remaining: q.task.step.hits } : {}) } };
 }
 function diplomaticDealLog(offer) {
     if (offer.contract !== 1) return offer;
@@ -27039,12 +27039,17 @@ function scriptPhaseProcedure(state, task) {
     if (!['phase3', 'phaseUnrest', 'rebelRoll', 'rebelResult', 'rebelSiegeArea', 'rebelMoveArea', 'nprInvasionFlow', 'phaseBattle'].includes(s.op)) return false;
     const q = steps => scriptQueue(state, steps, task);
     if (s.op === 'phaseUnrest') {
-        const rows = phase3Rows(state, mat, s.area, s.kind, s.remove).map(r => ({ id: r.name, label: r.name + ' · ' + r.area, row: r }));
+        // The occupying Town, not the covered owner's disc, also rolls a Rebel
+        // Die in step I. Offer the same exposed tokens for stability relief in H.
+        const relief = s.remove && s.optional && p.phaseStep === 'H';
+        const candidates = relief ? rebelUnrestRows(state, mat) : phase3Rows(state, mat, s.area, s.kind, s.remove);
+        const rows = candidates.map(r => ({ id: r.name, label: r.name + ' · ' + r.area, row: r }));
         if (!s.left || !rows.length) return true;
         if (s.optional) rows.push({ id: 'decline', label: 'Не снимать беспокойство', row: null });
-        const selected = ruleChoice(state, task, rows, s.remove ? 'Снять беспокойство' : 'Добавить беспокойство' + (s.area ? ' · ' + s.area : '')); if (!selected) return true;
+        const selected = ruleChoice(state, task, rows, relief ? 'Стабильность +' + mat.stability + ': снимите беспокойство в одной провинции или откажитесь.' : s.remove ? 'Снять беспокойство' : 'Добавить беспокойство' + (s.area ? ' · ' + s.area : '')); if (!selected) return true;
         if (selected.id === 'decline') return true;
-        for (const r of scriptTownRows(state).filter(r => r.owner === mat.id && r.name === selected.id)) r.token.unrest = !s.remove;
+        if (selected.row.kind === 'occupied') selected.row.token.unrest = false;
+        else for (const r of scriptTownRows(state).filter(r => r.owner === mat.id && r.name === selected.id)) r.token.unrest = !s.remove;
         p.steps.push({ op: s.op, who: mat.id, province: selected.id, remove: !!s.remove });
         q([{ ...s, pick: null, left: s.left - 1 }]); return true;
     }

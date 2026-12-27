@@ -248,6 +248,22 @@ test('шаг H: при +2 или выше можно снять беспокой
     }
 });
 
+test('шаг H: верхний оккупационный город снимает своё беспокойство, а не беспокойство под ним', () => {
+    const P = contentTable(['france', 'austria']);
+    const m = P.s.mats[0], owner = P.s.mats[1], occupied = owner.towns[0];
+    m.stability = 2; P.s.turn.phase = 'peace'; P.s.turn.step = 'H';
+    assert.ok(P.get('occupyProvince')(P.s, m, 0, P.get('EUSiege').province(P.s, occupied.name)));
+    success(P.run({ t: 'peaceStep' }));
+    const decision = P.R.pendingEventView(P.s, 0).decision;
+    assert.equal(decision.kind, 'stabilityRelief');
+    assert.ok(decision.variants.some(v => v.id === occupied.name));
+    success(answer(P, occupied.name));
+    assert.equal(m.occupied.find(t => t.name === occupied.name).unrest, false);
+    assert.equal(occupied.unrest, true, 'нижний диск не переворачивается');
+    const row = P.View.build(P.s, 0).sieges.provinces.find(p => p.name === occupied.name);
+    assert.equal(row.occupationUnrest, false);
+});
+
 test('мятежи: шаг I бросает кубики за все области стола', () => {
     const P = page();
     const state = party(P);
