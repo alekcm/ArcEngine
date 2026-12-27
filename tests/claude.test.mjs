@@ -39,9 +39,9 @@ test('документация ведёт к скиллам в claude/skills/, �
   }
 });
 
-test('claude/launch.json: game и editor запускают серверы набора на своём порту без браузера', () => {
+test('claude/launch.json: game запускает EU-сервер, editor — редактор набора, оба на своём порту без браузера', () => {
   const { configurations } = JSON.parse(read('claude/launch.json'));
-  for (const [name, server] of [['game', 'tools/dev-server.mjs'], ['editor', '_utils/editor/server.mjs']]) {
+  for (const [name, server] of [['game', 'tools/eu-server.mjs'], ['editor', '_utils/editor/server.mjs']]) {
     const cfg = configurations.find(c => c.name === name);
     assert.ok(cfg, 'нет конфигурации ' + name);
     assert.ok(fs.existsSync(path.join(ROOT, server)), server);

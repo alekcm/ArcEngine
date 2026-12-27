@@ -1,0 +1,147 @@
+# S3-08: The 30 Years' War (6 players)
+
+**Источник:** `EU4/Scenarios book 3.pdf`, физ. 17–18 (печат. 16–17). Верх физ. 17: «With contributions by Aaron Isley». Optional Rule 13 «Join us or die» (p. 12) — `scenarios-iii-optional-rules.md`. Иконки: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, E = Imperial Authority, D = Ducats, m = Manpower, N = Trade Node, F = Core, G = Claim, A = Alliance, M = Royal Marriage, § = Battleground Area; «d» (текст. слой) = Monarch Power (щит-корона); [Interest token] = стопка монет со стрелкой вниз; «(u)» = [Religion token]; «Imperial [Influence]» = Influence-глиф (куб со стрелками). Числа страниц — как напечатано.
+
+## Key Information
+
+- Time Period: 1618-1721 (Age III)
+- Number of Players: 6
+- Player Realms (in clockwise order): ›Netherlands, ›Denmark, ›Sweden, ›Austria, ›Spain II (Aragon), ›France
+- 1st Player Round 1: ›Netherlands
+- Number of Rounds: 4
+- Edition: Deluxe Edition / Fate of Empires
+
+## Introduction
+
+This scenario is designed for players who want an action-packed and intense scenario with plenty of interaction and conflict. It features asymmetric powers. Spain starts out as the biggest power, but is spread out and suffers from weak Rulers. France benefits from a more cohesive realm that is easier to defend, but needs to go on the offensive. Austria seeks to maintain its hold over the Holy Roman Empire, while Denmark and Sweden will lay claim to the Empire's northern shores to defend the Protestant cause. The Netherlands seeks to consolidate and strengthen its position through its wealth.
+
+## Historical Background
+
+*Religious conflicts had been simmering in the Holy Roman Empire for a century, and in 1618 full out war erupted. The Kingdom of Bohemia, hereditary to the Emperor, abandoned Austria over religious disputes. This prompted the historical 30 Years' War in which Austria attempted to reestablish Catholic hegemony in the Empire. Catholic France would subsidize the war efforts of Protestant Denmark and later Sweden, seeking to weaken the Austro-Spanish Habsburg coalition, before eventually entering the war directly. Spain would fight to support their fellow Habsburgs in Austria, while also attempting to reconquer the Netherlands.*
+
+## Setup Instructions
+
+Set up the game as described on page 6 of the main rules, with the following additions.
+
+### Boards and Areas in play
+
+Use the 1618 setup side of the Western Europe map board. Some Areas are off limits, as shown by the shaded parts of the map image below.
+
+**Схема и цветные круги (PDF, физ. 17).** Используется Western Europe 1618; наличие на иллюстрации миниатюр других полей не включает их в игру.
+
+- **LOMBARDY и ARAGON — в игре; VENETIA, CENTRAL ITALY, NAPLES и SICILY — вне игры.**
+- Британские острова, запад Франции, PORTUGAL, CASTILE и юг Италии затенены. Обычная раскраска держав видна под тенью.
+- **8 жёлтых кругов, Thirty Years' War:** FLANDERS & WALLONIA, WESTPHALIA, RHINELAND, SAXONY, BRANDENBURG, BOHEMIA, BAVARIA & SWABIA, POMERANIA.
+- **8 оранжевых кругов, Great Northern War и Italian Wars:** JUTLAND, GÖTALAND & SKÅNE, POMERANIA, PRUSSIA, FLANDERS & WALLONIA, RHINELAND, BURGUNDY, LOMBARDY.
+
+Область может присутствовать в обоих цветовых списках. Эта цветовая легенда не применяется к кругам S3-03 или портовым точкам S3-06. Круги наложены поверх растровой карты в PDF; на отдельно извлечённой подложке их нет. Сроки активации и подсчёта сохранены в разделе Power Struggles ниже. Отдельная схема — `EU4/Карты/S3-08.PNG` (880 × 815).
+
+### Trade deck
+
+Remove all cards that are marked with a † or *, as well as T07-1, T12-1, T15-1, T20-1, T21-1, T22-1, T26-2, from the game.
+
+### Action Card discard piles
+
+Take out the following cards from their decks to form 3 discard piles:
+
+- Admin.: ADM-01-1, ADM-02-3, ADM-05-1, ADM-06-1, ADM-07-5
+- Diplomatic: DIP-01-1, DIP-03-4, DIP-04-3, DIP-05-1, DIP-05-3
+- Military: MIL-04-1, MIL-05-2, MIL-06-2, MIL-08-3, MIL-09-2
+
+### Missions and Milestones
+
+No Missions are used for this scenario.
+
+Remove all Expansion Milestones, as well as Gold Fever (Eco.), Religious Diversity (Pol.), and Seize Colonies (War.), then draw 1 random Milestone of each type except Expansion.
+
+### Emperor and HRE
+
+›Austria is the Emperor of the HRE (starting at +2 [Imperial Authority]), and thus has +2 [Manpower] and +2 Tax Income.
+
+Place [Not HRE] in Switzerland and Lombardy. (Глиф = орёл с косой чертой, как в S3-02/S3-04/S3-05.)
+
+### Papal Curia setup
+
+›Spain II controls [Cardinal] #1, ›Austria [Cardinal] #2, and ›France [Cardinal] #3.
+
+### Monarch Power and extra resources
+
+All PRs start with [Monarch Power] (of each type) matching their Starting Ruler's Skills, plus 3 [Monarch Power] of their choice (maximum 2 [Monarch Power] extra of each type).
+
+›Netherlands starts with two +1 [Manpower] tokens and 10 [Ducats] extra in their Treasury, while ›Sweden starts with three +1 [Manpower] and 5 [Ducats] extra, ›Denmark with 5 [Ducats] extra, and ›France with two +1 [Manpower] tokens.
+
+### Events starting on display
+
+The Events, 353B, 301-1, and 309-1, start face-up in the Event display. The rest of the first half deck is shuffled as normal, and then random face-down cards are drawn to complete the display.
+
+### Ideas on display (Researched by) – 4 x 3 grid
+
+- Admin.: "Tolerance" (none), "Inquisition" (›Spain II), "National Bank" (›Netherlands), "Bureaucracy" (›Denmark, ›Sweden)
+- Diplomatic: "Cabinet" (›Austria), "Mercantilism" (›Denmark, ›France), "Free Trade" (›Netherlands), "Efficient Spies" (›France)
+- Military: "Cannons" (all PRs), "Tercios/Janissaries" (›Spain II), "Line Infantry" (›Netherlands, ›Sweden), "Military Drill" (none)
+
+### Power Struggles
+
+*Thirty Years' War* ([Battleground Areas] marked with [Battleground Area token + yellow circle] on the map below) will be scored in Round 2, Phase 4E, and *Great Northern War* and *Italian Wars* (both [Battleground Areas] marked with [orange circle]) will both be scored in Round 4.
+
+*Thirty Years' War* is considered as an Upcoming Power Struggle from the start of the scenario, and the other two as Upcoming Power Struggles from Round 2. Ignore the [Power Struggle symbol] on Events.
+
+## Scenario Specific Rules
+
+Optional Rule 13, 'Join us or die' (p. 12) suits this scenario well. Also, see 'Power Struggles' above, and the following rules below. (Правило 13 — в `scenarios-iii-optional-rules.md`.)
+
+### Extra Tax Income
+
+To represent income from areas that are off-limits in this scenario, during Phase 4, Step B, some PRs will get extra Base Tax Income (on top of the income from their [Town]/[Vassal] on the board) as listed below:
+
+- ›Netherlands: +10 [Ducats]
+- ›Spain II: +15 [Ducats]*
+- ›Sweden: +7 [Ducats]
+- ›France: +10 [Ducats]
+
+\* Spain II gains 1 [Interest token] if this exceeds their income from their [Town]/[Vassal].
+
+### Military Access and Neutral Areas in the HRE
+
+All PRs have free Military Access in all HRE Areas that have at least one Province Owned by an NPR who is not Allied to another PR.
+
+PRs do not need to end their Movement when entering a Neutral Area within the HRE, only when entering a Hostile Area.
+
+### Final Battle
+
+All Truces are removed at the start of Round 4.
+
+## Victory Conditions
+
+The winner is the player with the most [Prestige] at the end of Age III. At the end of Round 2 and Round 4, PRs score [Prestige] according to the active Power Struggle terms.
+
+No Final Scoring will be take [sic; печатно «take» вместо «taken»] place in this scenario.
+
+## Player Realm Setups
+
+| Realm | Provinces (t/v) | Influence (I) | Z/A/M/G | Merchants | Military |
+|---|---|---|---|---|---|
+| ›Netherlands (Setup Card 011-2) | t: All in Netherlands | Jutland (1), Westphalia(1) [как напечатано — без пробела], Lower Saxony (1), Rhineland (1) | State Religion: Protestant; F: Flanders & Wall. | Eng. Ch. [Trade Node], North Sea [Trade Node], Champ. [Trade Node] | Netherlands (Army 1: 2 Infantry, 1 Cavalry, 1 Artillery), North Sea (L. Ship), English Ch. (2 L. Ships) |
+| ›Denmark (Setup card 008-2) | t: København (L), Lund (L), Gotland, Slesvig, Vestjylland, Østjylland, Akershus, Borgarsysla, Bergenhus, Trondheim; v: Holstein | Lower Saxony (2), Jutland (1), Saxony (1), Pomerania (1) | State Religion: Protestant; A: ›Bremen, ›Brunswick | Lübeck [Trade Node], North Sea [Trade Node] | Sjæll. & Fyn (Army 1: 2 Infantry, 1 Cavalry, 1 Artillery), Skagerrak (2 L. Ships), North Sea (L. Ship), Norwegian Sea (L. Ship) |
+| ›Sweden (Setup card 009-2) | t: Stockholm (L), Bergslagen, Hälsingland, Östergötland | Lower Saxony (1), Saxony (1), Pomerania (1) | State Religion: Protestant; G: Pomerania | Lübeck [Trade Node], Saxony [Trade Node] | Svealand (Army 1: 2 Infantry, 1 Cavalry, 1 Artillery), Baltic Sea (2 L. Ships), Skagerrak (L. Ship) |
+| ›Austria (Setup Card 001-2) | t: All in Austria, Tirol, Bohemia, Royal Hungary, plus Sundgau, Silesia | Westph. (1), Bav. & Swab. (1), Lombardy (1), Imperial [Influence]: Bav. & Swab. (1), Rhineland (1) | State Religion: Counter-Reformed; Emperor of HRE, +2 [Imperial Authority]; A: ›Bavaria; M: ›Spain II | Wien [Trade Node], Saxony [Trade Node] | Austria (Army 1: 2 Infantry, 1 Cavalry, 1 Artillery) |
+| ›Spain II (Aragon) (Setup Card 018-2) | t: All in Aragon, plus Milano (L), Cremona, Franche-Comte, Artois, Namur, Luxembourg, Brugge (u), Gent (u), Antwerpen (u) | Lombardy (1), Burgundy (1), Rhineland (1) | State Religion: Counter-Reformed; M: ›Austria, ›France | Genoa [Trade Node], Champ. [Trade Node] | Aragon (Army 1: 2 Infantry, 1 Cavalry, 1 Artillery), Gulf of Lion (2 L. Ships) |
+| ›France (Setup Card 004-2) | t: Paris (L), Champagne (L), Provence (L), Lyon (L), Bourgogne (L), Toulouse, Montpellier, Picardie | Lombardy (1), Rhineland (1) | State Religion: Counter-Reformed; M: ›Spain II; G: Burgundy, Seine | Champ. [Trade Node], Genoa [Trade Node] | Seine (Army 1: 2 Infantry, 1 Cavalry, 1 Artillery), Gulf of Lion (L. Ship), English Ch. (L. Ship) |
+
+Realm setups differ significantly from the Setup Cards, so these cards should merely be used for the starting Rulers of each Realm.
+
+Примечания к таблице:
+- «(u)» у Brugge/Gent/Antwerpen = [Religion token].
+- «Imperial [Influence]:» — Influence-глиф (куб со стрелками) после слова «Imperial».
+- ›Netherlands Influence: «Westphalia(1)» — без пробела печатно.
+- Заголовок 4-й колонки — иконки (крест/мечи/корона/щит-клетка), как в S3-03…S3-07; ячейки содержат State Religion / Alliance (A) / Royal Marriage (M) / Core (F) / Claims (G).
+
+## Event Decks
+
+| Age | 1st half | 2nd half |
+|---|---|---|
+| Age III | 31A-1, 32A-1, 33A-1, 34A-1; 353B\*, 355B, 359B, 360B, 361B; 301-1\*, 304-1, 308-1, 309-1\*, 311-1 | 31A-2, 32A-2, 33A-2, 34A-2; 351B, 356B, 358B, 362B; 301-2, 302-2, 304-2, 308-2, 309-2, 311-2 |
+
+\* These Events are placed face-up in the Event display upon setup, while the rest are shuffled as normal, and face-down cards are drawn at random.
+
+Note: Event 302-2 counts as Realm-specific Event for Spain II.

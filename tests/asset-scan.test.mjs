@@ -54,6 +54,23 @@ test('libs/, tools/, _utils/ и файлы вне .js/.html/.css ссылкам�
   assert.deepEqual(scan.unused, ['assets/a.png']);
 });
 
+test('локальные url в CSS внутри assets разрешаются относительно таблицы стилей', async () => {
+  const root = project({
+    'index.html': '<link rel="stylesheet" href="assets/game/ui.css">',
+    'assets/game/ui.css': `
+      @font-face { src: url('./fonts/body.woff2?v=1'); }
+      .card { background: url(../card.png); }
+      .external { background: url(https://example.com/ignore.png); }
+      .inline { background: url('data:image/svg+xml;base64,AAA'); }
+    `,
+    'assets/game/fonts/body.woff2': 'font',
+    'assets/card.png': 'image',
+  });
+  const scan = await collectRefs(root);
+  assert.deepEqual(scan.refs, ['assets/card.png', 'assets/game/fonts/body.woff2', 'assets/game/ui.css']);
+  assert.deepEqual(scan.missing, []);
+});
+
 test('в проекте нет ссылок на пропавшие ассеты', async () => {
   const scan = await collectRefs(ROOT);
   assert.deepEqual(scan.missing, []);

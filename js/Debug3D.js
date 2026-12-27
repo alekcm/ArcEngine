@@ -16,14 +16,15 @@
 // from the back; one light too many silently drops the LAST light of the scene, which is the
 // sun; a shader one uniform block over the WebGL2 limit fails to link and the mesh vanishes.
 //
-// WINDING RULE (measured on Babylon's own primitives and on glTF imports, the same in a
-// left- and a right-handed scene). Take the triangle normal as cross(b - a, c - a):
+// WINDING RULE (measured on Babylon's own primitives and on glTF imports in a
+// right-handed scene). Take the triangle normal as cross(b - a, c - a):
 //   - it points AGAINST the vertex normals for ClockWiseSideOrientation (0, Babylon's default:
 //     MeshBuilder, Terrain3D, Model3D),
 //   - and ALONG them for CounterClockWiseSideOrientation (1: glTF and most ported generators).
 // The side is material.sideOrientation when set, else mesh.sideOrientation; a mirrored world
-// matrix (negative determinant) flips it. A mesh that disagrees needs the other sideOrientation,
-// not a rewrite of its indices.
+// matrix (negative determinant) flips it. A left-handed view swaps the effective side
+// because its view/projection transform reverses winding. A mesh that disagrees needs
+// the other sideOrientation, not a rewrite of its indices.
 
 /** @satisfies {Record<string, any>} */
 const Debug3D = {
@@ -69,8 +70,8 @@ const Debug3D = {
     // mirrored — negative world determinant. Returns the share of triangles facing the wrong
     // way and the verdict: 'ok', 'mixed' (double-sided cards are fine, a half-flipped hull is
     // not) or 'inverted'.
-    sideVerdict(against, side, mirrored) {
-        const ccw = (side === 1) !== !!mirrored;
+    sideVerdict(against, side, mirrored, rightHanded = true) {
+        const ccw = ((side === 1) !== !!mirrored) !== !rightHanded;
         const wrong = ccw ? against : 1 - against;
         return { wrong, verdict: wrong >= 0.9 ? 'inverted' : wrong >= 0.25 ? 'mixed' : 'ok' };
     },
@@ -215,7 +216,7 @@ const Debug3D = {
         if (!w.total) return;
         const mats = this._materialsOf(mesh);
         const own = mats.length === 1 && mats[0].sideOrientation != null ? mats[0].sideOrientation : mesh.sideOrientation;
-        const v = this.sideVerdict(w.against, own, mesh.getWorldMatrix().determinant() < 0);
+        const v = this.sideVerdict(w.against, own, mesh.getWorldMatrix().determinant() < 0, mesh.getScene().useRightHandedSystem);
         if (v.verdict === 'ok') return;
         const culled = mats.length === 0 || mats.some(m => m.backFaceCulling);
         const want = own === 1 ? 'ClockWiseSideOrientation' : 'CounterClockWiseSideOrientation';

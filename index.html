@@ -2,90 +2,51 @@
 <html lang="ru">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>ArcEngine</title>
-    <script src="libs/simplex-noise.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#10242b">
+    <title>Europa Universalis — The Price of Power</title>
+    <link rel="stylesheet" href="assets/eu/eu3d.css">
     <script src="libs/babylon.js"></script>
     <script src="libs/babylonjs.loaders.min.js"></script>
-    <style>
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background: #222;
-            -webkit-touch-callout: none;
-            -webkit-user-select: none;
-            user-select: none;
-        }
-        #world3d {
-            position: fixed;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            display: block;
-            outline: none;
-            touch-action: none;
-        }
-        #loading-screen {
-            position: fixed;
-            inset: 0;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            gap: 16px;
-            background: #222;
-            z-index: 1000;
-        }
-        .loading-text {
-            font: 14px system-ui, sans-serif;
-            color: #c8d0d8;
-            text-align: center;
-            min-height: 1em;
-        }
-        .loading-bar {
-            width: min(220px, 70vw);
-            height: 10px;
-            background: #444;
-            border-radius: 5px;
-            overflow: hidden;
-        }
-        .loading-progress {
-            height: 100%;
-            width: 0%;
-            background: #7cc0c7;
-            transition: width 0.3s ease;
-        }
-    </style>
 </head>
 <body>
-    <canvas id="world3d"></canvas>
-    <div id="loading-screen">
-        <div class="loading-bar"><div class="loading-progress"></div></div>
-        <div class="loading-text"></div>
+    <canvas id="world3d" aria-label="Объёмный стратегический атлас Европы" tabindex="0"></canvas>
+    <div id="eu-loading">
+        <div class="title">EUROPA UNIVERSALIS</div>
+        <div class="sub">Разворачиваем атлас. Готовим место за столом…</div>
+        <div class="bar"><div></div></div>
     </div>
 
-    <!-- Order matters: Constants.js first (the others read its globals), main.js last -->
+    <!-- Native tooltips are banned; must run before any UI is built. -->
+    <script src="js/eu/EUNativeTooltips.js"></script>
+    <!-- Immutable board geography and display layout; all campaign state comes from the server. -->
     <script src="js/Constants.js"></script>
-    <script src="js/Objects.js"></script>
-    <script src="js/UILayout.js"></script>
+    <script src="js/eu/EUData.js"></script>
+    <script src="js/eu/EUQaScenarios.js"></script>
+    <script src="js/eu/EUGeography.js"></script>
+    <script src="js/eu/EUI18n.js"></script>
+    <script>if (typeof EUI18n !== 'undefined') EUI18n.init();</script>
+    <script src="js/eu/EUAtlasData.js"></script>
+    <script src="js/eu/EUCardArt.js"></script>
+    <script src="js/eu/EULocaleRu.js"></script>
+    <script src="js/eu/EULocaleRuEvents.js"></script>
+    <script src="js/eu/EUGlossary.js"></script>
+    <script src="js/eu/EUIcons.js"></script>
+    <script src="js/eu/EUPresentation.js"></script>
+    <script src="js/eu/EUMap.js"></script>
+    <script src="js/eu/EUBoardLabels.js"></script>
     <script src="js/Sound3D.js"></script>
-    <script src="js/World3D.js"></script>
-    <script src="js/Terrain3D.js"></script>
-    <script src="js/CameraControl.js"></script>
-    <script src="js/Model3D.js"></script>
-    <script src="js/Gltf3D.js"></script>
-    <script src="js/Instances3D.js"></script>
-    <script src="js/Location3D.js"></script>
-    <script src="js/Debug3D.js"></script>
-    <script src="js/UI.js"></script>
-    <script src="js/Game.js"></script>
-    <script src="js/main.js"></script>
-    <script>
-        // A long tap and RMB must not open the browser menu.
-        document.addEventListener('contextmenu', e => e.preventDefault());
-    </script>
+    <script src="js/eu/EUWorld3D.js"></script>
+    <script src="js/eu/EUContentUI.js"></script>
+    <script src="js/eu/EUPlanning.js"></script>
+    <script src="js/eu/EURulesData.js"></script>
+    <script src="js/eu/EUPlayers.js"></script>
+    <script src="js/eu/EURules.js"></script>
+    <script src="js/eu/EUHud.js"></script>
+    <script src="js/eu/EUNet.js"></script>
+    <script src="js/eu/EUClient.js"></script>
+    <script src="js/eu/EUGame3D.js"></script>
+    <script src="js/eu/main_eu3d.js"></script>
+    <script>document.addEventListener('contextmenu', e => e.preventDefault());</script>
 </body>
 </html>

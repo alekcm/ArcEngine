@@ -25,6 +25,10 @@ Take the triangle normal as `cross(b - a, c - a)`:
 | Babylon's own: `MeshBuilder`, `Terrain3D`, `Model3D` (FBX triangles are written reversed) | AGAINST the vertex normals | default `sideOrientation` (`ClockWiseSideOrientation`, 0) |
 | glTF, three.js ports, most generators written "by the book" (counter-clockwise from outside) | ALONG the vertex normals | `mesh.sideOrientation = BABYLON.Material.CounterClockWiseSideOrientation` (the glTF loader sets it itself) |
 
+- These flags describe the kit's right-handed scene. A left-handed view (the EU
+  atlas) uses the opposite effective flag because its view/projection transform
+  reverses winding. `Debug3D.lint` accounts for `scene.useRightHandedSystem`; compare
+  with a Babylon primitive in that same scene before changing a flag.
 - Fix the flag, not the indices: rewriting the order also flips what `ComputeNormals` returns.
 - `material.sideOrientation`, when set, overrides the mesh; a negative scale (mirrored world
   matrix) flips the side once more — Babylon accounts for it, and so does the lint.

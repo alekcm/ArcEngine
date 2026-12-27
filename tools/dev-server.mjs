@@ -23,6 +23,11 @@ const argPort = process.argv.find(a => /^--port=\d+$/.test(a));
 const envPort = /^\d+$/.test(process.env.PORT || '') ? Number(process.env.PORT) : null;
 const PORT_BASE = argPort ? Number(argPort.split('=')[1]) : (envPort ?? 8080);
 const NO_OPEN = process.argv.includes('--no-open');
+// Bind address: --host=0.0.0.0 makes the server reachable from outside the
+// machine (a sandbox preview pane needs that); plain local play stays on the
+// loopback so nothing is exposed by accident.
+const argHost = process.argv.find(a => /^--host=/.test(a));
+const HOST = argHost ? argHost.split('=')[1] : (process.env.HOST || '127.0.0.1');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -146,7 +151,7 @@ function listen(port, attempt = 0) {
     console.error(`${C.red}Не удалось поднять сервер: ${err.message}${C.r}`);
     process.exit(1);
   });
-  server.listen(port, '127.0.0.1', async () => {
+  server.listen(port, HOST, async () => {
     const addr = `http://localhost:${port}/`;
     console.log(`\n${C.cyn}${C.b}  ArcEngine${C.r} ${C.dim}— dev server${C.r}`);
     console.log(`${C.dim}  ${'-'.repeat(46)}${C.r}`);

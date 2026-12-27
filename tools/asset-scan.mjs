@@ -23,6 +23,11 @@ export const EXTRA_REFS = [];
 export const CODE_FILES = [
   'index.html',
   'js/Constants.js', 'js/Objects.js', 'js/UILayout.js', 'js/Sound3D.js', 'js/World3D.js', 'js/Terrain3D.js', 'js/CameraControl.js', 'js/Model3D.js', 'js/Gltf3D.js', 'js/Instances3D.js', 'js/Location3D.js', 'js/Debug3D.js', 'js/UI.js', 'js/Game.js', 'js/main.js',
+  'js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EUI18n.js', 'js/eu/EUIcons.js',
+  'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js', 'js/eu/EUColonies.js',
+  'js/eu/EUState.js', 'js/eu/EUBotTarget.js', 'js/eu/EUBotDiplo.js', 'js/eu/EUBotCuria.js', 'js/eu/EUBotNaval.js', 'js/eu/EUBotAdmin.js', 'js/eu/EUBot.js', 'js/eu/EURules.js', 'js/eu/EUView.js',
+  'js/eu/EUAtlasData.js', 'js/eu/EUCardArt.js', 'js/eu/EULocaleRu.js', 'js/eu/EULocaleRuEvents.js', 'js/eu/EUGlossary.js', 'js/eu/EUPresentation.js',
+  'js/eu/EUPlanning.js', 'js/eu/EUMap.js', 'js/eu/EUBoardLabels.js', 'js/eu/EUWorld3D.js', 'js/eu/EUHud.js', 'js/eu/EUContentUI.js', 'js/eu/EUNet.js', 'js/eu/EUClient.js', 'js/eu/EUGame3D.js', 'js/eu/main_eu3d.js',
   'libs/simplex-noise.js', 'libs/babylon.js', 'libs/babylonjs.loaders.min.js',
 ];
 
@@ -63,6 +68,17 @@ export async function collectRefs(root) {
     const text = await fsp.readFile(path.join(root, rel), 'utf8');
     for (const m of text.matchAll(rx)) {
       refs.add(m[1].split('?')[0].split('#')[0]);
+    }
+    // A stylesheet inside assets/ uses paths relative to itself (e.g. local
+    // fonts). Resolve these without injecting this game's files into fixtures
+    // or depending on a particular deployment root.
+    if (rel.startsWith('assets/') && rel.endsWith('.css')) {
+      const cssUrls = /url\(\s*['"]?([^'"\s)]+)['"]?\s*\)/g;
+      for (const m of text.matchAll(cssUrls)) {
+        if (/^(?:data:|https?:|\/\/|#)/i.test(m[1])) continue;
+        const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(rel), m[1].split('?')[0].split('#')[0]));
+        if (resolved.startsWith('assets/')) refs.add(resolved);
+      }
     }
   }
 
