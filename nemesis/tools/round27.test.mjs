@@ -35,18 +35,28 @@ test('Original Search uses item counters, draws two matching cards, and Scavengi
     assert.equal(s.itemDecks.green.length, before - 4);
 });
 
-test('Original Search lets the player choose among the room icon colors', () => {
+test('Original Search takes its colour from the printed name band of the Room', () => {
     const s = originalGame(), p = s.players[0], r = '002'; p.room = r;
-    s.roomState[r].tile = 'airlock'; s.roomState[r].itemsLeft = 2;
-    const redBefore = s.itemDecks.red.length, greenBefore = s.itemDecks.green.length;
+    // Радиорубка is a YELLOW Room in the original game (Redux prints both a red and a yellow icon):
+    // no question is asked, the cards come from the yellow deck alone.
+    s.roomState[r].tile = 'comms'; s.roomState[r].itemsLeft = 2;
+    const redBefore = s.itemDecks.red.length, yellowBefore = s.itemDecks.yellow.length;
     searchRoom(s, p, { op: 'noop' }, r);
-    assert.equal(s.prompt.title, 'Поиск: выберите цвет колоды предметов');
-    assert.deepEqual(s.prompt.options.map(o => o.id), ['green', 'red']);
-    assert.equal(s.roomState[r].itemsLeft, 2);
+    assert.equal(s.prompt.title, 'Выберите 1 предмет (остальные — под низ колод)');
+    assert.equal(s.prompt.options.every(o => o.tag === 'Жёлтые (техника)'), true);
+    assert.equal(s.roomState[r].itemsLeft, 1);
+    s.prompt = null;
+    assert.equal(s.itemDecks.red.length, redBefore, 'the red deck is untouched in a yellow Room');
+    assert.equal(s.itemDecks.yellow.length, yellowBefore - 2);
 
+    // Каюты is a WHITE Room: the player picks the deck.
+    s.roomState[r].tile = 'cabins'; s.roomState[r].itemsLeft = 2; s.prompt = null;
+    searchRoom(s, p, { op: 'noop' }, r);
+    assert.match(s.prompt.title, /выберите цвет колоды/);
+    assert.deepEqual(s.prompt.options.map(o => o.id), ['red', 'green', 'yellow'], 'a white Room allows any deck');
+    assert.equal(s.roomState[r].itemsLeft, 2);
     OPS['search.originalColor'](s, { player: p.id, then: { op: 'noop' }, roomId: r, answer: 'red' });
     assert.equal(s.itemDecks.red.length, redBefore - 2);
-    assert.equal(s.itemDecks.green.length, greenBefore);
     assert.equal(s.roomState[r].itemsLeft, 1);
 });
 
@@ -191,7 +201,9 @@ test('Every Original Event effect has a focused state-level regression', () => {
     {
         const s = originalGame(); s.players[0].larva = true;
         OPS['event.effect'](s, { id: 'origEv11' });
-        assert.deepEqual(s.queue.map(x => x.op), ['event.origHatch', 'event.origInfect4']);
+        // Hatched Larvae and the Infection pass are independent effects: the printed card does not order
+        // them, so only the set is asserted (the seeded shuffle decides who is asked first).
+        assert.deepEqual(s.queue.map(x => x.op).sort(), ['event.origHatch', 'event.origInfect4']);
     }
     {
         const s = originalGame(); s.players[0].room = Object.keys(s.ship.rooms).find(id => s.ship.rooms[id].tech);
@@ -532,28 +544,31 @@ test('Time advances once in the phase assigned to each Original, Redux and DLC r
     }
 });
 
-test('The Aftermath option guarantees the Defense Room only in Original base games', () => {
+test('The Aftermath Defense Room is always dealt in Original base games, never in Redux', () => {
     const players = [{ name: 'P0', charId: 'soldier' }, { name: 'P1', charId: 'scout' }];
-    const plain = createGame({ rules: 'original', enemySet: 'redux', seed: 'aftermath-room-option', players });
-    const withDefense = createGame({ rules: 'original', enemySet: 'redux', seed: 'aftermath-room-option', players, aftermathRooms: true });
-    assert.equal(plain.aftermathRooms, false);
-    assert.ok(!Object.values(plain.secret.tiles).includes('defense'));
-    assert.equal(withDefense.aftermathRooms, true);
-    assert.equal(Object.values(withDefense.secret.tiles).filter(tile => tile === 'defense').length, 1);
+    // No lobby switch any more: every expansion is in play, so the original board always holds it.
+    const original = createGame({ rules: 'original', enemySet: 'redux', seed: 'aftermath-room-option', players });
+    assert.equal(original.aftermathRooms, true);
+    assert.equal(Object.values(original.secret.tiles).filter(tile => tile === 'defense').length, 1);
+    const ignoredFlag = createGame({ rules: 'original', enemySet: 'redux', seed: 'aftermath-room-option', players, aftermathRooms: true });
+    assert.deepEqual(ignoredFlag.secret.tiles, original.secret.tiles, 'the old flag changes nothing');
 
-    const reduxOn = createGame({ rules: 'redux', enemySet: 'redux', seed: 'aftermath-room-option', players, aftermathRooms: true });
-    const reduxOff = createGame({ rules: 'redux', enemySet: 'redux', seed: 'aftermath-room-option', players });
-    assert.equal(reduxOn.aftermathRooms, false);
-    assert.deepEqual(reduxOn.secret.tiles, reduxOff.secret.tiles);
-    assert.equal(reduxOn.rng, reduxOff.rng);
+    const redux = createGame({ rules: 'redux', enemySet: 'redux', seed: 'aftermath-room-option', players });
+    assert.equal(redux.aftermathRooms, false);
+    assert.ok(!Object.values(redux.secret.tiles).includes('defense'));
 });
 
 test('Original Aftermath Turret statuses are independently randomized per miniature', () => {
-    const s = createGame({ rules: 'original', enemySet: 'redux', seed: 'turret-seed-4', players: [
-        { name: 'A', charId: 'soldier' }, { name: 'B', charId: 'scout' },
-    ] });
-    assert.equal(s.secret.turretStatuses.length, 3);
-    assert.ok(new Set(s.secret.turretStatuses).size < 3, 'fixed seed demonstrates duplicates are allowed; statuses are not dealt from a shared one-each pool');
+    const players = [{ name: 'A', charId: 'soldier' }, { name: 'B', charId: 'scout' }];
+    // Each miniature draws its own Status, so duplicates must be reachable. Which seed produces one is
+    // not part of the rule (the tile shuffle moves the stream), so search a few instead of pinning one.
+    let duplicates = false;
+    for (let i = 0; i < 20 && !duplicates; i++) {
+        const s = createGame({ rules: 'original', enemySet: 'redux', seed: 'turret-seed-' + i, players });
+        assert.equal(s.secret.turretStatuses.length, 3);
+        duplicates = new Set(s.secret.turretStatuses).size < 3;
+    }
+    assert.ok(duplicates, 'duplicates are allowed; statuses are not dealt from a shared one-each pool');
 });
 
 test('A real character move reveals a Target: All Turret; its Light Wound resolves in the Fire Damage step', () => {

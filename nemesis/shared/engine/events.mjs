@@ -6,26 +6,22 @@ import { OPS, ask, askAck, next, log, player, pname, intrudersIn, playersInRoom,
     findRoomsByTile, HIBERNATION_TIME, SELF_DESTRUCT_LENGTH, destroyShip, discardCard, fx, cardDef, payCost, payableCards, infectLarva, killPlayer,
     roll, noiseDieFor, fmtRoll, canDestroyDoor, recordTurretEntry, orderIndex, roomCanMalfunction } from './core.mjs';
 import { shuffle, randInt } from '../rng.mjs';
-import { EVENT_CARDS, INTRUDER_NAMES, ITEMS } from '../data/cards.mjs';
+import { INTRUDER_NAMES, ITEMS } from '../data/cards.mjs';
 import { ORIGINAL_EVENT_BY_ID } from '../data/original-cards.mjs';
+import { EVENT_CARD_BY_ID } from '../data/deck-cards.mjs';
 import { ROOM_TILES, roomOfKind } from '../ship.mjs';
-import { CARNOMORPH_EVENT_BY_ID } from '../data/carnomorph-events.mjs';
-import { RX_CARNOMORPH_EVENT_BY_ID } from '../data/carnomorphs-redux.mjs';
 import { isReduxCarnomorphs } from '../dlc.mjs';
-import { CHYTRID_EVENT_BY_ID } from '../data/chytrids.mjs';
-import { VOID_EVENT_BY_ID } from '../data/voidseeders.mjs';
 import { eventTextFor } from '../data/event-text.mjs';
 import { moveIntrudersByCorridor, moveIntrudersToClosest, bagDevelopment, checkNest, hyperAttackStep } from './intruders.mjs';
 import { countAvailable } from './movement.mjs';
 import { surpriseAttack } from './surprise.mjs';
-import { isOriginal, originalDrawPhase } from './original.mjs';
+import { isOriginal, originalDrawPhase, origPowerSourceCheck } from './original.mjs';
 import { infectionProcedure, eclosionProcedure } from './actions.mjs';
 
-const EVENT_BY_ID = Object.fromEntries(EVENT_CARDS.map(e => [e.id, e]));
-const eventById = (state, id) => state.enemySet === 'carnomorphs'
-    ? (isReduxCarnomorphs(state) ? RX_CARNOMORPH_EVENT_BY_ID[id] : CARNOMORPH_EVENT_BY_ID[id])
-    : state.enemySet === 'voidseeders' ? VOID_EVENT_BY_ID[id]
-        : state.enemySet === 'chytrids' ? CHYTRID_EVENT_BY_ID[id] : (ORIGINAL_EVENT_BY_ID[id] || EVENT_BY_ID[id]);
+// Every Event card of every deck in the box, by id: the id itself says which printing a card comes
+// from (origEv… — the 2018 deck, carnoEvent…/rxEvent… — the two Carnomorph decks, and so on), so the
+// resolution never borrows a Redux base card for an original or an expansion table.
+const eventById = (state, id) => EVENT_CARD_BY_ID[id];
 
 function eventEncounterChain(state, p, encounter) {
     let chain = encounter;
@@ -645,6 +641,7 @@ OPS['phase.cleanup'] = (state) => {
     // (and Chytrids under it) advance it at the start of the Intruder Phase.
     if (!isOriginal(state) && state.enemySet !== 'carnomorphs' && state.enemySet !== 'voidseeders') {
         state.time--;
+        origPowerSourceCheck(state);
         log(state, '⏱ Время: ' + state.time + (state.time <= HIBERNATION_TIME ? ' (гибернация доступна)' : '') + '.', 'info');
         if (state.selfDestruct > 0) {
             state.selfDestruct++;

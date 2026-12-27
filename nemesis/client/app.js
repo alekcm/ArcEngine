@@ -15,8 +15,9 @@ import { DiceUI } from './dice.js';
 import { TableFX } from './fx.js';
 import { itemDeckBadge, knowledgeTrack, larvaBadge, slimeBadge } from './status-display.mjs';
 import * as Snd from './sound.js';
-import { cardArt, cardHtml, computerArt, describeCard, esc, setCardRules, butcherArt, itemArtHtml, itemLabel, itemTitle, objectiveArt, roomActionText, woundName, woundShort, eventArt, attackArt, panicArt, queenArt, itemArt } from './cards.js';
-import { ROOM_TILES, BASIC_TILES, ADDITIONAL_TILES, VISUAL_TILES, galleryShip, tileKeyedEdits, tileName } from '/shared/ship.mjs';
+import { cardArt, cardHtml, computerArt, describeCard, esc, setCardRules, butcherArt, itemArtHtml, itemLabel, itemTitle, objectiveArt, roomActionText, woundName, woundShort, woundText, weaknessCard, eventArt, attackArt, panicArt, queenArt, itemArt } from './cards.js';
+import { ROOM_TILES, BASIC_TILES, ADDITIONAL_TILES, VISUAL_TILES, ORIGINAL_ROOM_INFO, galleryShip, tileKeyedEdits, tileName, searchDecks } from '/shared/ship.mjs';
+import { ORIGINAL_CHARACTERS } from '/shared/data/original-characters.mjs';
 import { ITEMS, INTRUDER_NAMES, COMPUTER_CARDS, OBJECTIVES, DESTINATION_NAMES, COORDINATE_CARDS, CHARACTERS, ADAPTATIONS, WEAKNESSES, FEATS, CHARACTER_TRAITS, objectiveTextOf,
     EVENT_CARDS, ATTACK_CARDS, QUEEN_CARDS, WOUNDS, DECK_NAMES } from '/shared/data/cards.mjs';
 import { adaptationSlots, toughnessText, attackDisplayText } from './carnomorph-ui.mjs';
@@ -326,10 +327,13 @@ function renderLobby() {
         $('labSlotCount').textContent = '/ ' + String(characterPartSlots(app.charId).length).padStart(2, '0');
     }
     if (app.labWorkshop && (!labAvailable || app.charId !== previousCharId)) closeLabWorkshop(false);
-    // characters
-    $('charList').innerHTML = Object.entries(L.characters).map(([id, c]) => {
+    // characters — the original game has its own twelve; the rest of the crew is Redux-only
+    const rulesNow = L.settings.rules || 'redux';
+    $('charList').innerHTML = Object.entries(L.characters).filter(([, c]) => rulesNow !== 'original' || c.original).map(([id, c]) => {
         const taken = L.seats.some(s => s.charId === id && s.id !== app.me);
-        return '<div class="char-card ' + (id === app.charId ? 'sel' : '') + (taken ? ' taken' : '') + '" data-char="' + id + '" style="border-left:5px solid ' + c.color + '"><b>' + esc(c.name) + '</b><small>' + esc((CHARACTERS[id] ? CHARACTERS[id].startItems : []).map(si => ITEMS[si.item].name).join(', ')) + '</small></div>';
+        const origGear = rulesNow === 'original' && ORIGINAL_CHARACTERS[id] ? ORIGINAL_CHARACTERS[id].items : null;
+        const gear = (origGear && origGear.startItems) || (CHARACTERS[id] ? CHARACTERS[id].startItems : []) || [];
+        return '<div class="char-card ' + (id === app.charId ? 'sel' : '') + (taken ? ' taken' : '') + '" data-char="' + id + '" style="border-left:5px solid ' + c.color + '"><b>' + esc(c.name) + '</b><small>' + esc(gear.map(si => (ITEMS[si.item] || {}).name || si.item).join(', ')) + '</small></div>';
     }).join('');
     for (const el of $('charList').querySelectorAll('.char-card')) el.onclick = () => { if (el.classList.contains('taken')) return; net.send({ t: 'lobby', charId: el.dataset.char }); };
     // paint zones
@@ -419,33 +423,6 @@ function renderLobby() {
                 ? 'Redux-вариант карноморфов: глодатель, падальщик, мясной зверь и мясник. Правила не описаны на картах — берутся из Redux.'
                 : 'Дополнение играет по своему печатному правилнику.';
     }
-    if ($('aftermathRoomsRow')) {
-        const available = rules === 'original' && (!pick || pick.value === 'redux');
-        $('aftermathRoomsRow').classList.toggle('hidden', !available);
-        $('aftermathRoomsSelect').value = L.settings.aftermathRooms ? '1' : '0';
-        $('aftermathRoomsSelect').disabled = !app.host || !available;
-    }
-    if ($('intruderPlayerRow')) {
-        const available = rules === 'original' && (!pick || pick.value === 'redux');
-        $('intruderPlayerRow').classList.toggle('hidden', !available);
-        $('intruderPlayerSelect').value = L.settings.intruderPlayer ? '1' : '0';
-        $('intruderPlayerSelect').disabled = !app.host || !available;
-    }
-    // Two numbers that are printed on components rather than in a rulebook stay party parameters:
-    // the Lair item counters (Voidseeders) and the carcass supply (Carnomorphs).
-    if ($('lairItemsRow')) {
-        const available = !!pick && (pick.value === 'voidseeders' || pick.value === 'voidseedersRedux');
-        $('lairItemsRow').classList.toggle('hidden', !available);
-        const v = Array.isArray(L.settings.lairItems) ? L.settings.lairItems.join('/') : (L.settings.lairItems || '2/3/3');
-        if (document.activeElement !== $('lairItemsInput')) $('lairItemsInput').value = String(v);
-        $('lairItemsInput').disabled = !app.host || !available;
-    }
-    if ($('carcassRow')) {
-        const available = !!pick && (pick.value === 'carnomorphs' || pick.value === 'carnomorphsRedux');
-        $('carcassRow').classList.toggle('hidden', !available);
-        if (document.activeElement !== $('carcassInput')) $('carcassInput').value = String(L.settings.carcassSupply === undefined ? 4 : L.settings.carcassSupply);
-        $('carcassInput').disabled = !app.host || !available;
-    }
     // Finale-test dials: host-only, like every other lobby setting; applied when «Тест финала» runs.
     if ($('tfContamInput')) {
         const setNum = (id, v, dflt) => {
@@ -463,12 +440,10 @@ function renderLobby() {
     }
     if ($('adaptSelect')) $('adaptSelect').value = L.settings.adaptations !== undefined ? String(L.settings.adaptations) : '3';
     if ($('alienModeSelect')) $('alienModeSelect').value = L.settings.alienMode === 'weaknesses' ? 'weaknesses' : 'evolutions';
-    if ($('noiseDieSelect')) $('noiseDieSelect').value = L.settings.noiseVariant ? 'safe' : 'standard';
     if ($('undoAnyoneSelect')) { $('undoAnyoneSelect').value = L.settings.undoAnyone ? 'all' : 'host'; $('undoAnyoneSelect').disabled = !app.host; }
     $('modeSelect').disabled = !app.host; $('seedInput').disabled = !app.host;
     if ($('adaptSelect')) $('adaptSelect').disabled = !app.host || L.settings.alienMode === 'weaknesses';
     if ($('alienModeSelect')) $('alienModeSelect').disabled = !app.host;
-    if ($('noiseDieSelect')) $('noiseDieSelect').disabled = !app.host;
     $('lanAddr').textContent = L.addresses.length ? L.addresses.map(a => 'http://' + a + ':' + L.port).join('   ') : location.origin;
     $('readyBtn').textContent = app.ready ? 'Не готов' : 'Готов';
     $('readyBtn').disabled = app.spectator;
@@ -1014,11 +989,6 @@ const sendSettings = () => net.send({ t: 'lobby', settings: {
     adaptations: $('adaptSelect') ? $('adaptSelect').value : '3',
     alienMode: $('alienModeSelect') ? $('alienModeSelect').value : 'evolutions',
     undoAnyone: $('undoAnyoneSelect') ? $('undoAnyoneSelect').value === 'all' : false,
-    noiseVariant: $('noiseDieSelect') ? $('noiseDieSelect').value === 'safe' : false,
-    aftermathRooms: $('aftermathRoomsSelect') ? $('aftermathRoomsSelect').value === '1' : false,
-    intruderPlayer: $('intruderPlayerSelect') ? $('intruderPlayerSelect').value === '1' : false,
-    lairItems: $('lairItemsInput') ? $('lairItemsInput').value : '2/3/3',
-    carcassSupply: $('carcassInput') ? $('carcassInput').value : '4',
     testContam: $('tfContamInput') ? $('tfContamInput').value : '3',
     testInfected: $('tfInfectedInput') ? $('tfInfectedInput').value : '1',
     testNormals: $('tfNormalsInput') ? $('tfNormalsInput').value : '3',
@@ -1040,12 +1010,7 @@ $('seedInput').onchange = sendSettings;
 $('draftSelect').onchange = sendSettings;
 if ($('adaptSelect')) $('adaptSelect').onchange = sendSettings;
 if ($('alienModeSelect')) $('alienModeSelect').onchange = sendSettings;
-if ($('noiseDieSelect')) $('noiseDieSelect').onchange = sendSettings;
-if ($('aftermathRoomsSelect')) $('aftermathRoomsSelect').onchange = sendSettings;
-if ($('intruderPlayerSelect')) $('intruderPlayerSelect').onchange = sendSettings;
 if ($('undoAnyoneSelect')) $('undoAnyoneSelect').onchange = sendSettings;
-if ($('lairItemsInput')) $('lairItemsInput').onchange = sendSettings;
-if ($('carcassInput')) $('carcassInput').onchange = sendSettings;
 for (const id of ['tfContamInput', 'tfInfectedInput', 'tfNormalsInput', 'tfMarkersInput', 'tfMadnessInput', 'tfParasiteInput']) {
     if ($(id)) $(id).onchange = sendSettings;
 }
@@ -1243,7 +1208,7 @@ function renderTopbar() {
         $('tbAdapt').classList.add('weak');
         const wk = v.weaknesses || [];
         const hidden = [['corpse', 'труп'], ['carcass', 'туша'], ['egg', 'яйцо']].filter(([t]) => !(v.analyzed && v.analyzed[t])).map(([, n]) => n);
-        $('tbAdapt').innerHTML = (wk.length ? wk.map(k => '<span class="itag adapt">' + esc(WEAKNESSES[k].name) + '<span class="ipop"><b>🔬 ' + esc(WEAKNESSES[k].name) + '</b><span>' + esc(WEAKNESSES[k].text) + '</span></span></span>').join('<span class="sep"> · </span>') : 'пока скрыты')
+        $('tbAdapt').innerHTML = (wk.length ? wk.map(k => { const c = weaknessCard(k); return '<span class="itag adapt">' + esc(c.name) + '<span class="ipop"><b>🔬 ' + esc(c.name) + '</b><span>' + esc(c.text) + '</span></span></span>'; }).join('<span class="sep"> · </span>') : 'пока скрыты')
             + (hidden.length ? ' <span class="sep">·</span> скрыто: ' + hidden.join(', ') : ' <span class="sep">·</span> все открыты');
     } else {
         $('tbAdaptLbl').textContent = 'Адаптации чужих';
@@ -1279,19 +1244,22 @@ function hpCell(p, si, n) {
 }
 /** The skull closes the track at the right, exactly as on the board: 10 on the left, death on the right. */
 function hpSkull(p) { return '<span class="hp-skull' + (p.health <= 1 ? ' near' : '') + '">☠</span>'; }
-/** Original (2018) wound panel: a two-slot Light Wound counter and up to three Serious Wound cards
- *  (a dressed card is shown face down — its effect is off, but it still counts). */
+/** Original (2018) wound panel, drawn as the printed Dashboard: the two-square Light Wound counter
+ *  on the LEFT, then the three Serious Wound plates. An untouched place is GREEN (the Character is
+ *  fine there), a Light Wound square turns red, a Serious Wound plate turns red with its card name,
+ *  and a dressed card stays on the plate but is shown face down / greyed. Two Light Wounds become one
+ *  Serious Wound, so the squares only ever fill from the left. */
 function origWoundBar(p) {
-    const light = [1, 2].map(n => '<i class="' + (p.light >= n ? 'on heavy' : '') + '" title="Лёгкая травма ' + n + '"></i>').join('');
+    const light = [1, 2].map(n => '<i class="ow-light' + (p.light >= n ? ' on' : '') + '" title="Лёгкая травма ' + n + '/2"></i>').join('');
     const cards = [];
-    for (const w of p.wounds || []) cards.push('<span class="ow-card" data-wound="' + esc(w) + '" title="' + esc(woundText(w)) + '">' + esc(woundShort(w)) + '</span>');
-    for (const w of p.dressed || []) cards.push('<span class="ow-card dressed" data-wound="' + esc(w) + '" title="Обработана: ' + esc(woundText(w)) + '">' + esc(woundShort(w)) + ' ✚</span>');
-    while (cards.length < 3) cards.push('<span class="ow-card empty"></span>');
+    for (const w of p.wounds || []) cards.push('<span class="ow-card" data-wound="' + esc(w) + '" title="' + esc(woundTip(w)) + '">' + esc(woundShort(w)) + '</span>');
+    for (const w of p.dressed || []) cards.push('<span class="ow-card dressed" data-wound="' + esc(w) + '" title="Обработана: ' + esc(woundTip(w)) + '">' + esc(woundShort(w)) + ' ✚</span>');
+    while (cards.length < 3) cards.push('<span class="ow-card empty" title="Тяжёлой травмы нет"></span>');
     const total = (p.wounds || []).length + (p.dressed || []).length;
     return '<div class="hp ow" title="Лёгкие травмы: ' + (p.light || 0) + '/2 · Тяжёлые: ' + total + '/3">' +
-        '<span class="hp-sec">' + light + '</span>' + cards.join('') + '<span class="hp-skull' + (total >= 3 ? ' near' : '') + '">☠</span></div>';
+        '<span class="ow-light-pair">' + light + '</span>' + cards.join('') + '<span class="hp-skull' + (total >= 3 ? ' near' : '') + '">☠</span></div>';
 }
-function woundText(w) { return WOUNDS[w] ? WOUNDS[w].name + ' — ' + WOUNDS[w].text : w; }
+function woundTip(w) { return WOUNDS[w] ? woundName(w) + ' — ' + woundText(w) : w; }
 function hpBar(p) {
     if (p.origWounds) return origWoundBar(p);
     const groups = HP_SECTIONS.map((sec, si) => '<span class="hp-sec">' + sec.map(n => hpCell(p, si, n)).join('') + '</span>').join('');
@@ -1361,7 +1329,7 @@ function showHudPop(tag) {
     let html = '', armor = false;
     const w = tag.dataset.wound;
     if (w) {
-        html = '<b>🩸 ' + esc(WOUNDS[w] ? WOUNDS[w].name : w) + '</b><span>' + esc(WOUNDS[w] ? WOUNDS[w].text : '') + '</span>';
+        html = '<b>🩸 ' + esc(woundName(w)) + '</b><span>' + esc(woundText(w)) + '</span>';
     } else if (tag.dataset.armor && me && me.armor) {
         const art = itemArt(me.armor.item);
         armor = true;
@@ -1463,7 +1431,9 @@ function renderHistory() { $('history').innerHTML = (app.history || []).map(h =>
  *  intruders share an id with the original five, so the ruleset picks the picture. */
 // The picture of each enemy set: the game's own artwork, one 16:9 image per set (client/art/enemy-sets/).
 function enemySetArt(id) {
-    const file = { redux: 'redux', carnomorphs: 'carnomorphs', carnomorphsRedux: 'carnomorphsRedux', voidseeders: 'voidseeders', chytrids: 'chytrids' }[id];
+    // The Redux Carnomorph pack is a Redux reprint of the same creatures, so its button carries the
+    // classic Carnomorph picture rather than the angular Redux one.
+    const file = { redux: 'redux', carnomorphs: 'carnomorphs', carnomorphsRedux: 'carnomorphs', voidseeders: 'voidseeders', chytrids: 'chytrids' }[id];
     return file ? "'/client/art/enemy-sets/" + file + ".jpg'" : "''";
 }
 // Button caption: the enemy name only, without the rules edition.
@@ -1551,7 +1521,23 @@ function finalQueueHtml(pr, v) {
         '</div>';
 }
 
-function renderPrompt() {
+/** The «Свернуть» handle belongs to the action window, not to the corner of the screen: while the
+ *  window is open the handle is glued to its right edge, and only a collapsed window (nothing to be
+ *  attached to) leaves it standing at the window's own berth in the corner. */
+function placeMenuToggle() {
+    const tg = $('menuToggle'), el = $('prompt');
+    if (!tg) return;
+    const open = el && !el.classList.contains('hidden');
+    tg.classList.toggle('attached', !!open);
+    if (!open) { tg.style.left = ''; tg.style.top = ''; return; }
+    const r = el.getBoundingClientRect();
+    tg.style.left = Math.round(r.right - 1) + 'px';
+    tg.style.top = Math.round(Math.max(8, Math.min(r.bottom - 52, r.top + 10))) + 'px';
+}
+window.addEventListener('resize', placeMenuToggle);
+
+function renderPrompt() { renderPromptBox(); placeMenuToggle(); }   // the handle follows the window it belongs to
+function renderPromptBox() {
     const v = app.view; const pr = v.prompt; const el = $('prompt'); const tg = $('menuToggle');
     app.selectedCards.clear();
     // The token pull and the attack card own the middle of the table while they play: a question that
@@ -1622,7 +1608,8 @@ function renderPrompt() {
     el.classList.toggle('final-alarm', (pr.kind === 'finalReveal' && (pr.revealed || []).some(c => c.contam)) ||
         (pr.kind === 'finalScanResult' && (pr.found || 0) > 0));
     tg.classList.toggle('hidden', bagMode || eventMode || finalMode || (!mine && !pr.waiting));
-    tg.textContent = app.promptCollapsed ? '☰ ' + (pr.kind === 'turn' ? 'Действия' : 'Открыть окно') : '✕ Свернуть';
+    tg.textContent = app.promptCollapsed ? '☰ ' + (pr.kind === 'turn' ? 'Действия' : 'Открыть окно') : '✕';
+    tg.title = app.promptCollapsed ? 'Открыть окно действий' : 'Свернуть окно действий';
     tg.classList.toggle('attention', mine && app.promptCollapsed);
     el.classList.toggle('hidden', app.promptCollapsed && !bagMode && !eventMode && !finalMode);
     if (pr.waiting && !isAck && !finalMode && pr.kind !== 'bag') {
@@ -2169,6 +2156,22 @@ function roomTileOf(v, id) {
     if (!rs || !r) return null;
     return rs.tile || (r.kind === 'cockpit' ? 'cockpit' : r.kind === 'hibernatorium' ? 'hibernatorium' : r.kind === 'engine' ? 'engine' : null);
 }
+/** What a Search can find here, worded by the ruleset: Redux prints one item icon per card, the
+ *  original game prints ONE colour per Room (the colour of its name band) and a Search counter. */
+function roomSearchLine(tile, v, rs) {
+    const deckName = { red: '🔴 красная', yellow: '🟡 жёлтая', green: '🟢 зелёная' };
+    if (v.rules === 'original') {
+        const info = ORIGINAL_ROOM_INFO[tile];
+        const decks = searchDecks(tile, 'original');
+        if (!info || !decks.length) return '<div class="dim">Поиск невозможен</div>';
+        const colour = { red: 'красная', yellow: 'жёлтая', green: 'зелёная', white: 'белая', dark: 'тёмная' }[info.color] || info.color;
+        const left = typeof rs.itemsLeft === 'number' ? ' · предметов: ' + rs.itemsLeft : '';
+        const decksText = info.color === 'white' ? 'любая колода' : decks.map(d => deckName[d] || d).join(', ');
+        return '<div class="dim">Комната ' + esc(colour) + ': ' + decksText + esc(left) + '</div>';
+    }
+    const items = ROOM_TILES[tile].items;
+    return '<div class="dim">Предметы: ' + (items.map(c => ({ green: '🟢', red: '🔴', yellow: '🟡' })[c]).join('') || '—') + '</div>';
+}
 function onRoomHover(id, x, y) {
     const el = $('roomInfo');
     if (!id || !app.view) { el.classList.add('hidden'); return; }
@@ -2176,7 +2179,7 @@ function onRoomHover(id, x, y) {
     const me = v.players.find(p => p.id === app.me);
     const tile = rs.tile || (r.kind === 'cockpit' ? 'cockpit' : r.kind === 'hibernatorium' ? 'hibernatorium' : r.kind === 'engine' ? 'engine' : null);
     let html = '<b>' + esc(roomLabel(id)) + '</b>';
-    if (tile) html += '<div>' + esc(roomActionText(tile, v.enemySet)) + '</div><div class="dim">Предметы: ' + (ROOM_TILES[tile].items.map(c => ({ green: '🟢', red: '🔴', yellow: '🟡' })[c]).join('') || '—') + (ROOM_TILES[tile].computer ? ' · 💻 компьютер' : '') + '</div>';
+    if (tile) html += '<div>' + esc(roomActionText(tile, v.enemySet)) + '</div>' + roomSearchLine(tile, v, rs) + (ROOM_TILES[tile].computer ? '<div class="dim">💻 компьютер</div>' : '');
     else if (me && me.knownTiles && me.knownTiles[id]) html += '<div class="dim">Вам известно: ' + esc(tileName(me.knownTiles[id], v.rules)) + '</div>';
     else html += '<div class="dim">??? — не разведана</div>';
     const flags = [];
@@ -2189,7 +2192,6 @@ function onRoomHover(id, x, y) {
     const objs = rs.objects.map(o => ({ corpse: 'труп', charCorpse: 'труп персонажа', carcass: 'туша', egg: 'яйцо' })[o.type]);
     if (objs.length) flags.push('📦 ' + objs.join(', '));
     if (tile === 'nest') flags.push('🥚 яиц: ' + v.nestEggs);
-    if (v.rules === 'original' && typeof rs.itemsLeft === 'number') flags.push('🔎 предметов для поиска: ' + rs.itemsLeft);
     const ppl = v.players.filter(p => p.room === id && (p.status === 'active' || p.status === 'hibernating') && !p.pod).map(p => p.name);
     if (ppl.length) flags.push('🧑 ' + ppl.join(', '));
     // Escape pods of this section: how many there are, whether they are open and who sits inside.
@@ -2802,6 +2804,9 @@ $('topbar').addEventListener('scroll', hideTbPop, { passive: true });
 // Character sheet (my backpack, weapons, quest item, wounds, suit, objectives, cards)
 // ---------------------------------------------------------------------------------------------
 function healthCells(p) {
+    // Original (2018) Characters own no Health track at all: two Light Wound squares and three
+    // Serious Wound plates stand where the Redux ten-cell row would be.
+    if (p.origWounds) return '<div class="sheet-hp ow-sheet">' + origWoundBar(p) + '</div>';
     const groups = HP_SECTIONS.map((sec, si) => '<span class="hp-sec">' + sec.map(n => hpCell(p, si, n)).join('') + '</span>').join('');
     return '<div class="sheet-hp">' + groups + '<span class="hp-sec hp-last">' + LAST_CELL(p) + '</span>' + hpSkull(p) + '</div>';
 }
@@ -2957,8 +2962,8 @@ function openSheet(quiet, targetPlayerId) {
     const armor = me.armor ? sheetItemHtml(me.armor, picks, picks.has('item:' + me.armor.uid) ? null : actForItem(me.armor)) : '';
     const weapons = items.filter(i => ITEMS[i.item] && ITEMS[i.item].weapon);
     const gear = items.filter(i => !(ITEMS[i.item] && (ITEMS[i.item].quest || ITEMS[i.item].weapon)));
-    const wounds = (me.wounds || []).map(w => '<div class="sheet-wound"><b>' + esc(WOUNDS[w] ? WOUNDS[w].name : w) + '</b><small>' + esc(WOUNDS[w] ? WOUNDS[w].text : '') + '</small></div>').join('')
-        + (me.dressed || []).map(w => '<div class="sheet-wound dressed"><b>' + esc(WOUNDS[w] ? WOUNDS[w].name : w) + ' (обработана)</b><small>Эффект снят; карта считается до излечения.</small></div>').join('');
+    const wounds = (me.wounds || []).map(w => '<div class="sheet-wound"><b>' + esc(woundName(w)) + '</b><small>' + esc(woundText(w)) + '</small></div>').join('')
+        + (me.dressed || []).map(w => '<div class="sheet-wound dressed"><b>' + esc(woundName(w)) + ' (обработана)</b><small>Эффект снят; карта считается до излечения.</small></div>').join('');
     const objs = isMine
         ? ((me.objectives || []).map(o => '<div class="sheet-goal" style="background-image:url(' + objectiveArt(o.kind) + ')"><b>🎯 ' + esc(OBJECTIVES[o.kind][o.id].name) + ' · ' + (o.kind === 'corporate' ? 'корпоративная' : 'личная') + '</b><span>' + esc(objectiveTextOf(OBJECTIVES[o.kind][o.id], v.players, v.enemySet)) + '</span></div>').join('') || '<div class="empty">Цель ещё не выбрана — выберите бесплатным действием.</div>')
         : '<div class="empty">🔒 Карты целей скрыты.</div>';
@@ -3197,7 +3202,7 @@ function deckList(kind, v, me) {
         list.push({ name: a.name, text: a.text + (a.targets ? ' Цели: ' + a.targets.map(t => INTRUDER_NAMES[t]).join(', ') + '. ' + (!a.id.startsWith('chyAttack') && a.toughness !== undefined ? 'Стойкость: ' + (a.toughness === 'retreat' ? 'отступление' : a.toughness) + '.' : (a.id.startsWith('chyAttack') ? 'Стойкость проверяется кубиком Redux.' : toughnessText(a))) : ''), tag: 'атака', art: attackArt(a.id), state: 'spent' });
     }
     if (kind === 'panic') for (const id of (piles.panic || [])) { const c = PANIC_BY_ID[id]; if (c) list.push({ name: c.name, text: c.text + ' (уровень ' + c.level + '+)', tag: 'паника', art: panicArt(id), state: 'spent' }); }
-    if (kind === 'wound') for (const w of (piles.wound || [])) list.push({ name: WOUNDS[w] ? WOUNDS[w].name : w, text: WOUNDS[w] ? WOUNDS[w].text : '', tag: 'травма', state: 'spent' });
+    if (kind === 'wound') for (const w of (piles.wound || [])) list.push({ name: woundName(w), text: woundText(w), tag: 'травма', state: 'spent' });
     return { note: '', cards: list };
 }
 /**

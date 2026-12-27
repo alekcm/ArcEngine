@@ -1,15 +1,15 @@
 // setup.mjs — createGame(): builds the initial state from the lobby configuration.
 
 import { seedFromString, shuffle, randInt, pick } from '../rng.mjs';
-import { playableEnemySet, enemySetAllowed, rulesModeOf, normalizeEnemySet } from '../dlc.mjs';
+import { playableEnemySet, enemySetAllowed, rulesModeOf, normalizeEnemySet, VOIDSEEDER_LAIR_ITEMS } from '../dlc.mjs';
 import { bindAttackCards } from './original.mjs';
 import { CARCASS_SUPPLY, syncOrigHealth, buildContamDeck } from './core.mjs';
 import { initCarnomorphPack } from './carnomorph-setup.mjs';
 import { initVoidseeders } from './voidseeders.mjs';
 import { characterParts } from '../appearance.mjs';
-import { originalShip, randomShip, BASIC_TILES, ADDITIONAL_TILES, ORIGINAL_BASIC_TILES, ORIGINAL_ADDITIONAL_TILES, ADDITIONAL_IN_PLAY, EXPLORATION_TOKENS, ORIGINAL_EXPLORATION_TOKENS, roomOfKind } from '../ship.mjs';
-import { ATTACK_CARDS, EVENT_CARDS, WOUNDS, ITEMS, CHARACTERS, FIELD_DATA, COMPUTER_CARDS, OBJECTIVES, COORDINATE_CARDS, QUEEN_CARDS, FEATS, ADAPTATIONS, WEAKNESSES, COMMON_CARDS, CHARACTER_TRAITS } from '../data/cards.mjs';
-import { ORIGINAL_ATTACK_CARDS, ORIGINAL_EVENT_CARDS } from '../data/original-cards.mjs';
+import { originalShip, randomShip, BASIC_TILES, ADDITIONAL_TILES, ORIGINAL_BASIC_TILES, ORIGINAL_ADDITIONAL_TILES, ADDITIONAL_IN_PLAY, AFTERMATH_PLAYABLE_TILES, EXPLORATION_TOKENS, ORIGINAL_EXPLORATION_TOKENS, roomOfKind } from '../ship.mjs';
+import { ATTACK_CARDS, WOUNDS, ITEMS, CHARACTERS, FIELD_DATA, COMPUTER_CARDS, OBJECTIVES, objectivesFor, COORDINATE_CARDS, QUEEN_CARDS, FEATS, ADAPTATIONS, WEAKNESSES, COMMON_CARDS, CHARACTER_TRAITS } from '../data/cards.mjs';
+import { eventDeckFor, attackDeckFor } from '../data/deck-cards.mjs';
 import { OPS, ask, log, next, run, pname, fx } from './core.mjs';
 import './turn.mjs';
 import './movement.mjs';
@@ -78,14 +78,15 @@ export function createGame(config) {
         nestEggs: 5, nestDestroyed: false, nestDiscovered: false,
         analyzed: { corpse: false, carcass: false, egg: false },
         adaptations: [], adaptationsRemoved: 0, finishOrder: [], carcassCount: 0,
-        carcassSupply: config.carcassSupply || CARCASS_SUPPLY, carcassesLost: 0,
+        carcassSupply: CARCASS_SUPPLY, carcassesLost: 0,
         weaknesses: [], weaknessMode: false,   // revealed Weakness keys; hidden ones live in secret.weaknesses
         // Table flow (the server turns it on): players pull Intruder Bag tokens themselves and the
         // Event card waits for everybody's "Ready". Tests and bots keep the engine-only defaults.
         ui: { bagClick: !!(config.ui && config.ui.bagClick), eventAck: !!(config.ui && config.ui.eventAck), finalDraw: !!(config.ui && config.ui.finalDraw) },
         bagSeq: 0, bagLast: null, lastEvent: null, lastEventN: 0,
-        // Original p. 27 «Игра за Чужого»: optional; the first dead Character's player takes the Intruders.
-        intruderPlayerMode: rules === 'original' && (config.enemySet || 'redux') === 'redux' && !!config.intruderPlayer, intruderPlayer: null,
+        // Original p. 27 «Игра за Чужого»: the first dead Character is offered the Intruders, and only
+        // they decide (see engine/intruder-player.mjs). The mode exists in every original base game.
+        intruderPlayerMode: rules === 'original' && (config.enemySet || 'redux') === 'redux', intruderPlayer: null,
         result: null,
     };
 
@@ -95,29 +96,33 @@ export function createGame(config) {
     const origRooms = rules === 'original';
     // Original pp. 24–25: the 2018 tile set (11 Basic + 5 of 9 Additional); Redux tables deal the Redux pool.
     const basic = shuffle(state, [...(origRooms ? ORIGINAL_BASIC_TILES : BASIC_TILES)]);
-    const aftermathRooms = origRooms && !!config.aftermathRooms;
+    // Every expansion module is always in play, so the Aftermath 'Отсек обороны' (the Defense bay with
+    // its turrets) is dealt in every original game instead of being a lobby switch.
+    const aftermathRooms = origRooms;
     state.aftermathRooms = aftermathRooms;
-    const additional = shuffle(state, [...(origRooms ? ORIGINAL_ADDITIONAL_TILES : ADDITIONAL_TILES)]).slice(0, aftermathRooms ? ADDITIONAL_IN_PLAY - 1 : ADDITIONAL_IN_PLAY);
-    if (aftermathRooms) additional.push('defense');
+    // Aftermath p. 5: the expansion's new '2' Rooms join the «Отсеки под номером 2» pool, so the
+    // Alarm System can be dealt in any original game. The Defense bay is the one room every game
+    // keeps (its turrets are in play with the module), so it takes the last slot as before.
+    const pool = [...(origRooms ? ORIGINAL_ADDITIONAL_TILES : ADDITIONAL_TILES), ...(origRooms ? AFTERMATH_PLAYABLE_TILES : [])];
+    const additional = shuffle(state, pool).slice(0, aftermathRooms ? ADDITIONAL_IN_PLAY - 1 : ADDITIONAL_IN_PLAY);
+    if (aftermathRooms && !additional.includes('defense')) additional.push('defense');
     let tokenPool = [...(rules === 'original' ? ORIGINAL_EXPLORATION_TOKENS : EXPLORATION_TOKENS)];
     if (rules === 'original' && state.enemySet === 'voidseeders') {
         // Voidseeders p. 4, step 4: remove 2 «Slime» and 2 «Silence» tokens from the supply and add
         // the 3 «Lair» tokens. A Lair sets the Room's Search counter to the number printed on the
-        // token itself («установите значение счётчика предметов на число, указанное на этом жетоне»),
-        // and that number exists only on the physical token — the pack in this repository has no
-        // legible scan of it. The numbers are therefore a table parameter (`createGame({ lairTokenItems })`,
-        // default 2/3/3) instead of a hidden constant: a table holding the real tokens passes its own.
+        // token itself («установите значение счётчика предметов на число, указанное на этом жетоне»);
+        // the numbers sit in VOIDSEEDER_LAIR_ITEMS, the printed component table, and are not a lobby
+        // setting: every expansion module is always in play with its own printed components.
         const drop = { slime: 2, silence: 2 };
         tokenPool = tokenPool.filter(t => { if (drop[t.effect] > 0) { drop[t.effect]--; return false; } return true; });
-        const lairItems = Array.isArray(config.lairTokenItems) && config.lairTokenItems.length === 3 ? config.lairTokenItems : [2, 3, 3];
-        tokenPool.push(...lairItems.map(items => ({ effect: 'lair', items, label: 'Логово (' + items + ' предм.)' })));
+        tokenPool.push(...VOIDSEEDER_LAIR_ITEMS.map(items => ({ effect: 'lair', items, label: 'Логово (' + items + ' предм.)' })));
     }
     const tokens = shuffle(state, tokenPool);
     // The pool is larger than the board: keep the three Lairs among the dealt tokens (the pack's
     // objectives count on all three being on the ship) — `pop()` deals from the end.
     for (let i = tokens.length - 1; i >= 0; i--) if (tokens[i] && tokens[i].effect === 'lair') tokens.push(...tokens.splice(i, 1));
     if (rules === 'original') {
-        buildContamDeck(state);   // p. 20: one finite Contamination deck (25 cards, 5 INFECTED)
+        buildContamDeck(state);   // one finite Contamination deck: 27 cards, 7 of them INFECTED
         // Each physical Turret has its own stack containing one of each Status; the top token is
         // therefore an independent random choice, not a shared pool assigning one of each to the 3 Turrets.
         state.secret.turretStatuses = Array.from({ length: 3 }, () => shuffle(state, ['inactive', 'all', 'intruders'])[0]);
@@ -142,22 +147,26 @@ export function createGame(config) {
     state.secret.engines = [1, 2, 3].map(n => ({ no: n, working: randInt(state, 2) === 0 }));
     state.secret.coordinates = pick(state, COORDINATE_CARDS).id;
 
-    // Decks
-    if (rules === 'original') {
-        for (const c of ORIGINAL_ATTACK_CARDS) state.attackDeck.push(c.id);
-    } else {
-        for (const c of ATTACK_CARDS) for (let i = 0; i < c.count; i++) state.attackDeck.push(c.id);
-    }
+    // Decks: the printing of the table's own rulebook (`deck-cards.mjs` is the one table of which
+    // set plays which Event and Attack deck; the enemy packs install their own decks instead).
+    for (const c of attackDeckFor(rules, enemySet)) for (let i = 0; i < (c.count || 1); i++) state.attackDeck.push(c.id);
     shuffle(state, state.attackDeck);
-    state.eventDeck = shuffle(state, (rules === 'original' ? ORIGINAL_EVENT_CARDS : EVENT_CARDS).map(e => e.id));
+    state.eventDeck = shuffle(state, eventDeckFor(rules, enemySet).map(e => e.id));
     // Original Serious Wound deck (Nemesis_Injuries sheet): Arm, Leg, Multiple Injuries («body»),
     // Bleeding, Hand — the Eyes / Guts / Knee cards are Redux additions.
     const woundKinds = rules === 'original' ? ['arm', 'leg', 'body', 'bleeding', 'hand'] : Object.keys(WOUNDS);
     for (const w of woundKinds) for (let i = 0; i < 3; i++) state.woundDeck.push(w);
     shuffle(state, state.woundDeck);
+    // The three Search decks and the blue Craft deck are composed per ruleset: `origDecks` is the
+    // printed 2018 make-up (green 30 / yellow 30 / red 30 / blue 12, per-card copies on the card
+    // list), `deck`+`count` is the Redux one. A card with no `origDecks` is not in the original game.
     for (const [key, it] of Object.entries(ITEMS)) {
-        if (!state.itemDecks[it.deck]) continue;
-        for (let i = 0; i < it.count; i++) state.itemDecks[it.deck].push(key);
+        const plan = rules === 'original' ? (it.origDecks || null) : (state.itemDecks[it.deck] ? { [it.deck]: it.count } : null);
+        if (!plan) continue;
+        for (const [deck, n] of Object.entries(plan)) {
+            if (!state.itemDecks[deck]) continue;
+            for (let i = 0; i < n; i++) state.itemDecks[deck].push(key);
+        }
     }
     // The blue (Craftable) deck is never drawn from the top: «Создание предмета» takes the named
     // card out of the deck or its discard pile, so shuffling it would only consume RNG steps and
@@ -176,9 +185,6 @@ export function createGame(config) {
     // Feats are a Redux addition; the original game has no feat pool at all.
     state.feats = rules === 'redux' ? shuffle(state, Object.keys(FEATS)).slice(0, 6) : [];
     state.featsUsed = [];   // taken from the pool (played or discarded) — shown in the deck viewer
-    // The original game owns one Noise die (twelve faces). The ten-face variant is a Redux option.
-    // Under Redux the noise die is always the d10 (no Encounter faces); the lobby no longer chooses it.
-    state.noiseVariant = rules !== 'original';
 
     // Adaptations are a Redux device. The original game always plays its eight Weakness cards.
     const adaptCfg = rules === 'original' ? '0' : (config.adaptations !== undefined ? String(config.adaptations) : '3');
@@ -254,9 +260,10 @@ export function createGame(config) {
 }
 
 /** Short character summary for the draft prompt: starting gear + unique action cards. */
-function draftDesc(c) {
+function draftDesc(c, rules) {
     const ch = CHARACTERS[c];
-    const gear = (ch.startItems || []).map(s => ITEMS[s.item] ? ITEMS[s.item].name : s.item).join(', ');
+    const orig = rules === 'original' && ORIGINAL_CHARACTERS[c] ? ORIGINAL_CHARACTERS[c].items : null;
+    const gear = ((orig && orig.startItems) || ch.startItems || []).map(s => ITEMS[s.item] ? ITEMS[s.item].name : s.item).join(', ');
     const own = Object.values(ch.cards || {}).filter(d => !Object.values(COMMON_CARDS).includes(d)).map(d => d.name);
     return (gear ? 'Снаряжение: ' + gear + '. ' : '') + (own.length ? 'Карты: ' + own.join(', ') + '.' : '');
 }
@@ -267,7 +274,7 @@ OPS['draft.next'] = (state) => {
     // Original p. 8, step 17: each player reveals 2 Character Draft cards; Redux 2.4 deals 3.
     const perPick = state.rules === 'original' ? 2 : 3;
     const hand = d.pool.splice(0, perPick);
-    ask(state, { kind: 'choice', player: p.id, title: 'Драфт персонажей (Игрок ' + p.number + '): выберите 1 из ' + perPick, options: hand.map(c => ({ id: c, label: CHARACTERS[c].name, desc: draftDesc(c) })) },
+    ask(state, { kind: 'choice', player: p.id, title: 'Драфт персонажей (Игрок ' + p.number + '): выберите 1 из ' + perPick, options: hand.map(c => ({ id: c, label: CHARACTERS[c].name, desc: draftDesc(c, state.rules) })) },
         { op: 'draft.pick', player: p.id, hand });
 };
 OPS['draft.pick'] = (state, step) => {
@@ -297,7 +304,13 @@ function assignCharacter(state, p, charId) {
     // Original rules: the 2018 Action deck of the character (ten cards, the CEO's thirteen).
     const deckCards = state.rules === 'original' && ORIGINAL_CHARACTERS[charId] ? ORIGINAL_CHARACTERS[charId].cards : ch.cards;
     for (const key of Object.keys(deckCards)) p.deck.push(charId + '.' + key + '#0');
-    for (const s of ch.startItems) {
+    // The printed original gear differs for some characters (the Android's built-in weapon and its
+    // two Quest Items, and the Quest Item pairs of the five transcribed characters): the original
+    // lists replace the Redux ones instead of being added to them.
+    const origGear = state.rules === 'original' && ORIGINAL_CHARACTERS[charId] ? ORIGINAL_CHARACTERS[charId].items : null;
+    const startItems = (origGear && origGear.startItems) || ch.startItems;
+    const questItems = (origGear && origGear.questItems) || ch.questItems || [];
+    for (const s of startItems) {
         const def = ITEMS[s.item];
         const inst = { uid: 'it' + (++state.itemSeq), item: s.item, ammo: def.weapon ? (s.ammo !== undefined ? Math.min(s.ammo, def.weapon.max) : def.weapon.max) : undefined, broken: false, charge: def.markers, start: true };
         if (def.kind === 'armor') p.armor = inst; else p.items.push(inst);
@@ -306,7 +319,7 @@ function assignCharacter(state, p, charId) {
     // Quest items are not starting gear: the card lies closed on the character's sheet and is
     // flipped open by an Action (stand in the room printed on it and discard 1 marker, or let the
     // Tools card do it anywhere).
-    for (const key of ch.questItems || []) {
+    for (const key of questItems) {
         const def = ITEMS[key];
         const inst = { uid: 'it' + (++state.itemSeq), item: key, ammo: def.weapon ? def.weapon.max : undefined,
             broken: false, charge: def.markers, start: true, quest: true };
@@ -319,8 +332,10 @@ OPS['setup.finish'] = (state) => {
     // Redux 2.4 step 22: «Remove Objective cards intended for more players than are taking part.»
     // Solo/co-op uses its own Objective deck (a different component this engine does not model),
     // so with a single player the multiplayer deck is used unfiltered instead of being emptied.
+    // The 2018 deck and the Redux deck are different components: each table draws only its own, and
+    // the printed minimum-player mark still removes the cards meant for a larger crew.
     const fits = kind => {
-        const keys = Object.keys(OBJECTIVES[kind]);
+        const keys = objectivesFor(state.rules, kind);
         return n <= 1 ? keys : keys.filter(k => (OBJECTIVES[kind][k].minPlayers || 1) <= n);
     };
     const personal = shuffle(state, fits('personal'));
@@ -345,8 +360,7 @@ OPS['setup.finish'] = (state) => {
     else if (state.enemySet === 'chytrids') log(state, '🔬 Уязвимости хитридов закрыты до исследования соответствующих объектов.', 'event');
     else if (state.weaknessMode) log(state, '🔬 Слабости чужих: 3 скрытые карты — человеческий труп, туша чужого и яйцо чужого хранят по одной. Анализируйте объекты в Лаборатории, чтобы открыть их.', 'event');
     else log(state, 'Активные адаптации чужих: ' + (state.adaptations.length ? state.adaptations.map(k => '«' + ADAPTATIONS[k].name + '»').join(', ') : 'отключены') + '.', 'event');
-    if (state.noiseVariant) log(state, 'Кубик шума: d10 без граней «Встреча» (когти — Опасность, ✕ — Тишина).', 'event');
-    else log(state, 'Кубик шума: 12 граней (2 встречи, 1 опасность, 1 тишина).', 'event');
+    log(state, 'Кубик шума: d10 (когти — Опасность, ✕ — Тишина).', 'event');
     if (state.feats.length) log(state, 'Доступные подвиги: ' + state.feats.map(k => '«' + FEATS[k].name + '»').join(', ') + '.', 'info');
     next(state, { op: 'phase.player' });
 };

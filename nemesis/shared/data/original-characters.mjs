@@ -37,6 +37,10 @@ const suppressingFire = { name: 'Огонь на подавление', cost: 1,
 const aimedShot = { name: 'Прицельный огонь', cost: 1, effect: 'origAimedShot', art: 'forcingFire',
     text: 'В бою. Выполните действие «Стрельба», используя ваше энергооружие. Вы можете один раз перебросить кубик атаки.' };
 
+// `items` is the printed gear of the original character: the Android carries «Встроенное оружие»
+// and the two Quest Items that replaced the Redux UPS, and the five characters whose Quest Item
+// shirts are transcribed in docs/texts/CARDS_ORIGINAL_CHAR_ITEMS_TRAITS_RU.md carry their own two
+// cards. The other characters keep the Redux Quest Item card (no printed transcription for it yet).
 export const ORIGINAL_CHARACTERS = {
     captain: { cards: {
         motivation: { name: 'Мотивация', cost: 1, effect: 'origMotivation', art: 'motivation', text: 'Все персонажи в вашей комнате (включая вас) берут по 1 карте действий.' },
@@ -75,7 +79,7 @@ export const ORIGINAL_CHARACTERS = {
         burstFire: { name: 'Стрельба очередью', cost: 1, effect: 'origBurstFire', art: 'myLittleFriend', text: 'В бою. Сбросьте весь боезапас боевой винтовки, чтобы выполнить действие стрельбы. Вы наносите 1 доп. рану за каждые 2 потраченные ед. боезапаса, даже если промахнулись.' },
         basicRepairs, search, search2, rest, demolition, belay,
     } },
-    ceo: { cards: {
+    ceo: { items: { questItems: ['evacCodes', 'navCodes'] }, cards: {
         // The CEO's base deck really has 13 cards: 1 Search, 2 Protect, 2 Robot Attack and 8 others.
         search,
         protect: { name: 'Защита', cost: 1, removeAfter: true, effect: 'protect', text: 'Уберите карту из игры: переместитесь в соседнюю комнату, не вызывая атаки чужих.' },
@@ -88,7 +92,7 @@ export const ORIGINAL_CHARACTERS = {
         stopIt: { name: 'Останови его!', cost: 0, reaction: true, removeAfter: true, effect: 'stopIt', text: 'Реакция: уберите карту из игры, чтобы проигнорировать эффекты атаки чужого.' },
         authority: { name: 'Авторитет', cost: 1, effect: 'origAuthority', art: 'command', text: 'Выберите другого персонажа в вашей комнате: он берёт 1 карту действий и перемещается в соседнюю комнату по вашему выбору.' },
     } },
-    android: { cards: {
+    android: { items: { startItems: [{ item: 'origArmWeapon', ammo: 3 }, { item: 'synthetic' }], questItems: ['powerSource', 'deactivationModule'] }, cards: {
         search, search2,
         selfRecovery: { name: 'Самовосстановление', cost: 1, noCombat: true, effect: 'origSelfRecovery', art: 'selfRepair', text: 'Сбросьте изоленту или инструменты, чтобы перевязать 1 свою тяжёлую рану или вылечить все лёгкие раны. ИЛИ Сбросьте маркер неисправности из вашей комнаты.' },
         demolition, belay, repairs, computerSkills,
@@ -96,13 +100,13 @@ export const ORIGINAL_CHARACTERS = {
         builtInTerminal: { name: 'Встроенный терминал', cost: 2, noCombat: true, effect: 'origBuiltInTerminal', art: 'alwaysPrepared', text: 'В комнате с компьютером: проверьте координаты. ИЛИ Проверьте состояние 1 любого двигателя.' },
         efficiency: { name: 'Эффективность', cost: 1, noCombat: true, effect: 'origEfficiency', art: 'powerUp', text: 'Выполните действие комнаты бесплатно. ИЛИ Сбросьте любое число карт действий с руки и возьмите столько же.' },
     } },
-    psych: { cards: {
+    psych: { items: { questItems: ['spyDrone', 'emotionScanner'] }, cards: {
         search, search2, rest, demolition, belay, basicRepairs, computerSkills,
         wouldYouKindly: { name: 'Будь так любезен…', cost: 1, effect: 'wouldYouKindly', text: 'Выберите другого персонажа в вашей комнате: он немедленно выполняет базовое перемещение или стрельбу (действие и направление/цель выбираете вы) без доплаты картами.' },
         offerHelp: { name: 'Предложить помощь', cost: 1, noCombat: true, effect: 'lendAHand', art: 'lendAHand', text: 'Выберите 1 персонажа в вашей комнате: он берёт 2 карты действий, все остальные в комнате — по 1. Затем все персонажи в комнате сбрасывают по 1 карте.' },
         dontPanic: { name: 'Без паники', cost: 1, reaction: true, effect: 'dontPanic', text: 'Реакция: сбросьте во время внезапной атаки на вас или другого персонажа в вашей комнате, чтобы игнорировать её эффект.' },
     } },
-    convict: { cards: {
+    convict: { items: { questItems: ['origPipe', 'cyberProsthetic'] }, cards: {
         search, search2, rest, demolition, repairs,
         iNeedThis: { name: 'Мне это нужно', cost: 1, reaction: true, effect: 'interruption', art: 'interruption', text: 'Реакция: сбросьте, чтобы отменить действие другого игрока в вашей комнате (он платит цену); это нельзя отменить «Отставить». ИЛИ Сбросьте сразу после «Поиска» другого персонажа в вашей комнате, чтобы взять сброшенную им карту предмета.' },
         shortTemper: { name: 'Вспыльчивость', cost: 1, noCombat: true, effect: 'origShortTemper', art: 'shortTemper', text: 'Выполните действие комнаты бесплатно, даже если в ней неисправность. Затем бросьте кубик шума.' },
@@ -110,13 +114,13 @@ export const ORIGINAL_CHARACTERS = {
         coldCalculation: { name: 'Холодный расчёт', cost: 2, effect: 'origColdCalculation', art: 'duckAndCover', text: 'Если вы в комнате с другим персонажем — переместитесь в соседнюю комнату, не вызывая атаки чужих. Закройте дверь в коридоре, через который прошли.' },
         bash: { name: 'Бах!', cost: 1, effect: 'origBash', art: 'bash', text: 'Выполните базовое действие ближнего боя. Нанесите +1 рану, даже если промахнулись.' },
     } },
-    bounty: { cards: {
+    bounty: { items: { questItems: ['searchMode', 'attackMode'] }, cards: {
         search, search2, rest, demolition, belay, repairs, aimedShot,
         tacticalRetreat: { name: 'Тактический отход', cost: 1, effect: 'tacticalMove', art: 'tacticalMove', text: 'Уменьшите боезапас любого вашего оружия на 1: переместите себя и 1 любого чужого из вашей комнаты в соседнюю без броска шума; атаки чужих не происходят.' },
         goGirl: { name: 'Вперёд!', cost: 1, effect: 'goGirl', text: 'Переместите Лайку в соседнюю комнату или верните её на планшет персонажа.' },
         protector: { name: 'Защитница', cost: 1, reaction: true, effect: 'sentinel', art: 'sentinel', text: 'Реакция, только если Лайка на планшете: сбросьте во время внезапной атаки, чтобы игнорировать её. ИЛИ Когда атака чужого убила бы вас — сбросьте Лайку (карту и фигурку) и игнорируйте атаку.' },
     } },
-    medic: { cards: {
+    medic: { items: { questItems: ['origSurgeonKit', 'origStimulants'] }, cards: {
         intervention: { name: 'Вмешательство', cost: 1, reaction: true, effect: 'interruption', art: 'interruption', text: 'Реакция: сбросьте, чтобы отменить действие другого игрока в вашей комнате (он оплачивает цену). ИЛИ Отмените «Отставить» другого игрока.' },
         injection: { name: 'Инъекция', cost: 1, effect: 'origInjection', art: 'neurotoxicGas', text: 'Сбросьте боеприпас инъектора: персонаж в вашей комнате сбрасывает 1 карту с руки и получает 1 заражение ИЛИ берёт 3 карты действий.' },
         healer: { name: 'Лекарь', cost: 1, noCombat: true, effect: 'origHealer', art: 'fieldSurgery', text: 'Вылечите 1 перевязанную тяжёлую рану персонажу в вашей комнате; если комната зелёная — он берёт 1 карту. ИЛИ Перевяжите 1 тяжёлую рану любому в комнате; если комната зелёная — он берёт 1 карту.' },

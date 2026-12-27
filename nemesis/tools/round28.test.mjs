@@ -95,11 +95,14 @@ import { ORIGINAL_BASIC_TILES, ORIGINAL_ADDITIONAL_TILES, tileName } from '../sh
 import { originalDrawPhase } from '../shared/engine/original.mjs';
 import { roomActionAvailable } from '../shared/engine/rooms.mjs';
 
-test('Original: the 2018 tile pool is dealt (11 Basic, 5 of 9 Additional); Redux keeps its pool', () => {
+test('Original: the 2018 tile pool is dealt (11 Basic, 4 of 9 Additional + the Aftermath Defense bay); Redux keeps its pool', () => {
     const s = originalGame();
     const dealt = Object.values(s.secret.tiles);
     const basic = dealt.filter(t => ORIGINAL_BASIC_TILES.includes(t)), add = dealt.filter(t => ORIGINAL_ADDITIONAL_TILES.includes(t));
-    assert.equal(basic.length, 11); assert.equal(new Set(basic).size, 11); assert.equal(add.length, 5);
+    assert.equal(basic.length, 11); assert.equal(new Set(basic).size, 11);
+    // Every expansion is always in play, so the fifth «2» slot is the Aftermath Defense bay.
+    assert.equal(add.length, 4);
+    assert.equal(dealt.filter(t => t === 'defense').length, 1, 'the Defense bay always fills the last slot');
     assert.ok(!dealt.some(t => ['archives', 'repository', 'containment', 'decon', 'server'].includes(t)), 'no Redux-only rooms');
     assert.equal(tileName('comms', 'original'), 'Радиорубка'); assert.equal(tileName('comms', 'redux'), 'Пункт связи');
     assert.equal(tileName('contaminated', 'original'), 'Комната, покрытая слизью');
@@ -168,20 +171,35 @@ import { killPlayer, answer, orderIndex } from '../shared/engine/core.mjs';
 import { ORIGINAL_INTRUDER_ACTION_BY_ID } from '../shared/data/original-cards.mjs';
 
 function ipGame() {
-    const s = createGame({ rules: 'original', enemySet: 'redux', seed: 'round28-ip', intruderPlayer: true,
+    // No lobby switch: the mode is part of every original base game, and the dead player decides.
+    const s = createGame({ rules: 'original', enemySet: 'redux', seed: 'round28-ip',
         players: [{ name: 'A', charId: 'soldier' }, { name: 'B', charId: 'scout' }, { name: 'C', charId: 'mechanic' }] });
     s.queue = []; s.prompt = null; s.resume = null; s.firstContact = true;
     return s;
 }
 function ipHand(s, ...ids) { s.intruderPlayer.hand = ids; }
+/** Kill a Character and let its player accept the Intruders. */
+function acceptIp(s, p) {
+    killPlayer(s, p, 'тест');
+    assert.ok(s.prompt && s.prompt.player === p.id, 'the dying player is asked');
+    answer(s, p.id, s.prompt.id, 'yes');
+    s.queue = []; s.prompt = null; s.resume = null;
+}
 
-test('Intruder player: the first dead Character owner takes the Intruders from the next Player Phase', () => {
+test('Intruder player: the first dead Character is asked and takes the Intruders from the next Player Phase', () => {
     const s = ipGame(), a = s.players[0], b = s.players[1];
     assert.equal(s.intruderPlayerMode, true); assert.equal(s.intruderPlayer, null);
     killPlayer(s, a, 'тест');
+    assert.equal(s.prompt.kind, 'choice');
+    assert.equal(s.prompt.player, a.id, 'only the player who lost the Character decides');
+    assert.match(s.prompt.title, /Возглавить Чужих/);
+    assert.ok(s.prompt.options.some(o => o.id === 'no'), 'declining is a real option');
+    answer(s, a.id, s.prompt.id, 'yes');
     assert.equal(s.intruderPlayer.id, a.id); assert.equal(s.intruderPlayer.active, false, 'the current round finishes normally');
     assert.equal(s.intruderPlayer.deck.length, 10);
+    s.prompt = null; s.queue = [];
     killPlayer(s, b, 'тест');
+    assert.equal(s.prompt, null, 'the second death asks nobody');
     assert.equal(s.intruderPlayer.id, a.id, 'only one Intruder player');
     s.round = 2;
     OPS['phase.player'](s);
@@ -191,9 +209,20 @@ test('Intruder player: the first dead Character owner takes the Intruders from t
     const r = reduxGame(); assert.equal(r.intruderPlayerMode, false);
 });
 
+test('Intruder player: refusing closes the mode for the whole game', () => {
+    const s = ipGame(), a = s.players[0], b = s.players[1];
+    killPlayer(s, a, 'тест');
+    answer(s, a.id, s.prompt.id, 'no');
+    assert.equal(s.intruderPlayer, null, 'no Intruder player after a refusal');
+    assert.equal(s.intruderPlayerDeclined, true);
+    s.queue = []; s.prompt = null;
+    killPlayer(s, b, 'тест');
+    assert.equal(s.prompt, null, 'the next death is not offered the mode again');
+});
+
 test('Intruder player: one action per turn — Move an Intruder through the printed corridor, then Pass keeping one card', () => {
     const s = ipGame(), a = s.players[0], c = s.players[2];
-    killPlayer(s, a, 'тест'); s.intruderPlayer.active = true;
+    acceptIp(s, a); s.intruderPlayer.active = true;
     const it = spawnIntruder(s, 'adult', '002'); s.queue = [];
     const exit = s.ship.rooms['002'].exits[0];
     const num = (exit.nums || [exit.num])[0];
@@ -220,7 +249,7 @@ test('Intruder player: one action per turn — Move an Intruder through the prin
 
 test('Intruder player: Attack draws N Attack cards, plays the chosen one, the rest go under the deck', () => {
     const s = ipGame(), a = s.players[0], b = s.players[1];
-    killPlayer(s, a, 'тест'); s.intruderPlayer.active = true;
+    acceptIp(s, a); s.intruderPlayer.active = true;
     b.room = '002'; const it = spawnIntruder(s, 'adult', '002'); s.queue = []; s.prompt = null;
     ipHand(s, 'ia1');   // Chase: draw 3 Attack cards
     s.attackDeck = ['origAtk1', 'origAtk5', 'origAtk8', 'origAtk14']; s.attackDiscard = [];
@@ -236,7 +265,7 @@ test('Intruder player: Attack draws N Attack cards, plays the chosen one, the re
 
 test('Intruder player: Special effects — Regenerate, Chase, Pack Hunt, Metamorphosis', () => {
     const s = ipGame(), a = s.players[0], b = s.players[1], c = s.players[2];
-    killPlayer(s, a, 'тест'); s.intruderPlayer.active = true; s.current = a.id; s.phase = 'player';
+    acceptIp(s, a); s.intruderPlayer.active = true; s.current = a.id; s.phase = 'player';
     const it = spawnIntruder(s, 'adult', '002'); s.queue = []; s.prompt = null; it.hits = 3;
     ipHand(s, 'ia10'); OPS['ip.turn'](s); answer(s, a.id, s.prompt.id, 'fx:ia10'); answer(s, a.id, s.prompt.id, it.uid);
     assert.equal(it.hits, 1, 'Regenerate removes 2 Injuries');
@@ -264,7 +293,7 @@ test('Intruder player: Special effects — Regenerate, Chase, Pack Hunt, Metamor
 
 test('Intruder player: the Event Phase keeps only Time and Fire Damage', () => {
     const s = ipGame(), a = s.players[0], b = s.players[1];
-    killPlayer(s, a, 'тест'); s.intruderPlayer.active = true;
+    acceptIp(s, a); s.intruderPlayer.active = true;
     b.room = '002'; const it = spawnIntruder(s, 'adult', '002'); s.queue = []; s.prompt = null;
     s.roomState['003'].fire = true; const burning = spawnIntruder(s, 'adult', '003'); s.queue = [];
     const time = s.time, evDeck = s.eventDeck.length, bag = s.bag.length;

@@ -44,8 +44,15 @@ globalThis.window = {
 
 const { Scene3D } = await import('../client/scene3d.js');
 
-// The method only needs the material cache, the shadow list and a merger; everything else is geometry.
-const host = { scene: {}, shadows: { addShadowCaster() {} }, M: (hex, e) => material(hex, e), mergeStatic: (list) => list };
+// The method only needs the material cache, the shadow list, a merger and the two colour lookups;
+// everything else is geometry. `accentFor`/`styleFor` read the ruleset off the view, so the host
+// reports a Redux table (no view) here and the original one where a test asks for it.
+const host = {
+    scene: {}, shadows: { addShadowCaster() {} }, M: (hex, e) => material(hex, e), mergeStatic: (list) => list,
+    origRules() { return false; },   // a Redux table unless a test flips it
+    accentFor(tile) { return Scene3D.prototype.accentFor.call(this, tile); },
+    styleFor(tile) { return Scene3D.prototype.styleFor.call(this, tile); },
+};
 const TILES = ['archives', 'comms', 'emergency', 'evacA', 'evacB', 'fireControl', 'generator', 'laboratory', 'nest',
     'surgery', 'repository', 'airlock', 'armory', 'cafeteria', 'commandCenter', 'containment', 'contaminated', 'decon',
     'engineRoom', 'hatchControl', 'server', 'storage', 'defense', 'originalServer', 'alarmControl', 'workshop',
@@ -384,4 +391,29 @@ test('PR-11 a fully pierced ring builds cleanly, and the ring-full path is reall
         }
     }
     assert.ok(skips > 0, 'some wall piece must have been dropped on a ring this crowded');
+});
+
+test('PR-20 an original Room is painted in its printed name-band colour, not the Redux accent', () => {
+    const accentOf = (tile, original) => {
+        host.origRules = () => original;
+        const { accentFor } = Scene3D.prototype;
+        return accentFor.call(host, tile);
+    };
+    // Радиорубка/Comms: the printed original band is yellow, the Redux tile accent is blue.
+    assert.equal(accentOf('comms', true), '#f1c40f', 'the original Radio Room is a yellow Room');
+    assert.equal(accentOf('comms', false), '#4aa3df', 'Redux keeps its own accent');
+    // Оружейная: red in both games — the panels must agree where the print agrees.
+    assert.equal(accentOf('armory', true), '#e05252');
+    // White Rooms have no colour of their own and are painted as bare steel.
+    assert.equal(accentOf('cabins', true), '#dfe6ee');
+    assert.equal(accentOf('cabins', false), '#4aa3df');
+    // Улей and the slime Room cannot be searched, so they carry no item colour at all.
+    assert.equal(accentOf('nest', true), '#b26bd6');
+    // The wall palette follows the same band: a medical green Room is not a bridge.
+    host.origRules = () => true;
+    assert.equal(Scene3D.prototype.styleFor.call(host, 'cafeteria'), 'medical');
+    assert.equal(Scene3D.prototype.styleFor.call(host, 'generator'), 'tech');
+    assert.equal(Scene3D.prototype.styleFor.call(host, 'observation'), 'military');
+    assert.equal(Scene3D.prototype.styleFor.call(host, 'cabins'), 'steel');
+    host.origRules = () => false;
 });

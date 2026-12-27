@@ -56,14 +56,20 @@ export const ROOM_TILES = {
     defense:      { name: 'Отсек обороны',             slot: '2', items: [], computer: false, aftermathOnly: true,
                     action: 'Измените статус любой турели на поле.' },
 
-    // Visual-only rooms printed for the original rules: Aftermath's four new tiles plus the base-game
-    // rooms that have no Redux counterpart. They are never dealt by the engine (it still uses the
-    // Redux tile pool) — the gallery and the prop test build them, and original games swap in the
-    // server version. Actions are kept so a gallery room shows its printed icons and Computer mark.
-    alarmControl: { name: 'Система оповещения',        slot: 'visual', items: ['green', 'red'], computer: true, visualOnly: true,
-                    action: 'Включите аварийное оповещение.' },
+    // Aftermath p. 5 «Отсек оповещения»: a real '2' Room of the expansion (printed cost 1, green name
+    // band, one green item icon and a Computer mark). Its action is «Создать шум» — a Noise roll in
+    // another Room that holds no Character; a spawned Intruder never gets a Surprise Attack.
+    alarmControl: { name: 'Управление системой оповещения', slot: '2', items: ['green'], computer: true,
+                    aftermathOnly: true, roomCost: 1,
+                    action: 'Создайте шум: выберите любой другой отсек без персонажей и проведите в нём бросок шума. Если в нём появится чужой, внезапной атаки не будет.' },
+
+    // Visual-only rooms printed for the original rules: the Aftermath rooms whose actions are not
+    // wired yet plus the base-game rooms that have no Redux counterpart. They are never dealt by the
+    // engine (it still uses the Redux tile pool) — the gallery and the prop test build them, and
+    // original games swap in the server version. Actions are kept so a gallery room shows its printed
+    // icons and Computer mark.
     workshop:     { name: 'Мастерская',                slot: 'visual', items: ['red', 'yellow', 'green'], computer: false, visualOnly: true,
-                    action: 'Создайте предмет.' },
+                    roomCost: 1, action: 'Создайте особый предмет.' },
     originalServer:{ name: 'Серверная',     slot: 'visual', items: ['yellow', 'yellow', 'yellow'], computer: true, visualOnly: true,
                     action: 'Используйте действие любой другой разведанной комнаты с компьютером.' },
     shower:       { name: 'Душевая',                  slot: 'visual', items: ['yellow', 'green'], computer: false, visualOnly: true,
@@ -91,6 +97,9 @@ export const BASIC_TILES = Object.keys(ROOM_TILES).filter(k => ROOM_TILES[k].slo
 export const ADDITIONAL_TILES = Object.keys(ROOM_TILES).filter(k => ROOM_TILES[k].slot === '2' && !ROOM_TILES[k].aftermathOnly);
 export const AFTERMATH_ADDITIONAL_TILES = [...ADDITIONAL_TILES, ...Object.keys(ROOM_TILES).filter(k => ROOM_TILES[k].slot === '2' && ROOM_TILES[k].aftermathOnly)];
 export const ADDITIONAL_IN_PLAY = 5;
+/** Aftermath p. 5 adds four new '2' Rooms to the pool. Only the Alarm System is wired into play so
+ *  far: the Workshop's special crafting and the Aftermath Server are still gallery tiles. */
+export const AFTERMATH_PLAYABLE_TILES = ['alarmControl'];
 // Original (2018) rulebook, pp. 24–25: 11 Basic Rooms «1» (all in play) and 9 Additional Rooms «2»
 // (5 dealt). Tiles that share a Redux counterpart reuse its key (Radio Room = `comms`, Slime-covered
 // Room = `contaminated`); the others are original-only tiles. Names/texts come from ORIGINAL_ROOM_TEXT.
@@ -118,6 +127,54 @@ export const ORIGINAL_ROOM_TEXT = {
     contaminated: { name: 'Комната, покрытая слизью', action: 'Вы вляпались в слизь! Входя сюда, получаете маркер Слизи. Поиск невозможен.' },
     shower:       { name: 'Душевая', action: 'Примите душ: сбросьте маркер Слизи. Также можно просканировать заражения в руке: чистые удаляются, инфекция — личинка (вторая личинка — смерть).' },
 };
+// Original (2018) rooms, read off the printed tiles: the colour of the NAME BAND (that colour is the
+// room's colour — «Цвет Комнаты — это цвет фона с названием этой Комнаты», base rulebook p. 23) and
+// the item icons in the corner. A white Room has no colour, so a Search there takes cards from any
+// of the three decks; the Nest and the slime-covered Room cannot be searched at all.
+// `accent` is the same colour as a hex for the 3D room, `style` the wall palette it implies.
+// `Command Center` has no tile scan in this repository (`docs/texts/TILES_ORIGINAL_ROOMS_RU.md`), so
+// it keeps the gameplay tile's data and is marked as unverified.
+export const ORIGINAL_ROOM_INFO = {
+    armory:       { color: 'red',    accent: '#e05252', style: 'military', items: ['red'] },
+    comms:        { color: 'yellow', accent: '#f1c40f', style: 'tech',     items: ['yellow'] },
+    emergency:    { color: 'green',  accent: '#4fcf7a', style: 'medical',  items: ['green'] },
+    evacA:        { color: 'white',  accent: '#dfe6ee', style: 'steel',    items: ['red', 'yellow', 'green'] },
+    evacB:        { color: 'white',  accent: '#dfe6ee', style: 'steel',    items: ['red', 'yellow', 'green'] },
+    fireControl:  { color: 'yellow', accent: '#f1c40f', style: 'tech',     items: ['yellow'] },
+    generator:    { color: 'yellow', accent: '#f1c40f', style: 'tech',     items: ['yellow'] },
+    laboratory:   { color: 'green',  accent: '#4fcf7a', style: 'medical',  items: ['green'] },
+    nest:         { color: 'dark',   accent: '#b26bd6', style: 'nest',     items: [] },
+    storage:      { color: 'red',    accent: '#e05252', style: 'military', items: ['red'] },
+    surgery:      { color: 'green',  accent: '#4fcf7a', style: 'medical',  items: ['green'] },
+    airlock:      { color: 'yellow', accent: '#f1c40f', style: 'tech',     items: ['yellow'] },
+    cabins:       { color: 'white',  accent: '#dfe6ee', style: 'steel',    items: ['red', 'yellow', 'green'] },
+    cafeteria:    { color: 'green',  accent: '#4fcf7a', style: 'medical',  items: ['green'] },
+    engineRoom:   { color: 'yellow', accent: '#f1c40f', style: 'tech',     items: ['yellow'] },
+    hatchControl: { color: 'white',  accent: '#dfe6ee', style: 'steel',    items: ['red', 'yellow', 'green'] },
+    observation:  { color: 'red',    accent: '#e05252', style: 'military', items: ['red'] },
+    contaminated: { color: 'dark',   accent: '#9cff3b', style: 'toxic',    items: [] },
+    shower:       { color: 'white',  accent: '#dfe6ee', style: 'steel',    items: ['red', 'yellow', 'green'] },
+    // no tile scan: keep the Redux gameplay tile's numbers until one is found
+    commandCenter:{ color: 'red',    accent: '#f1c40f', style: 'bridge',   items: ['red', 'yellow'], unverified: true },
+    // Aftermath '2' Rooms (rulebook p. 5 + the tiles in Оригинальная игра/Комнаты): the Defense bay
+    // has a red band and no item icon, the Alarm System a green band and one green icon.
+    defense:      { color: 'red',    accent: '#e05252', style: 'military', items: [], aftermath: true },
+    alarmControl: { color: 'green',  accent: '#4fcf7a', style: 'medical',  items: ['green'], aftermath: true },
+};
+/** The printed room description for the given ruleset (falls back to the Redux tile data). */
+export function roomInfo(tile, rules) {
+    if (rules === 'original' && ORIGINAL_ROOM_INFO[tile]) return ORIGINAL_ROOM_INFO[tile];
+    const t = ROOM_TILES[tile];
+    return t ? { color: null, accent: null, style: null, items: t.items, printed: true } : null;
+}
+/** Decks a Search may draw from in this room: one deck per printed icon, or all three in a white Room. */
+export function searchDecks(tile, rules) {
+    if (rules !== 'original') return (ROOM_TILES[tile] ? ROOM_TILES[tile].items : []);
+    const info = ORIGINAL_ROOM_INFO[tile];
+    if (!info || info.color === 'dark') return [];
+    return info.color === 'white' ? ['red', 'green', 'yellow'] : info.items;
+}
+
 /** Printed name of a tile under the given ruleset. */
 export function tileName(tile, rules) {
     const o = rules === 'original' && ORIGINAL_ROOM_TEXT[tile];

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../shared/engine/setup.mjs';
-import { spawnIntruder, OPS, syncOrigHealth } from '../shared/engine/core.mjs';
+import { spawnIntruder, OPS, syncOrigHealth, answer } from '../shared/engine/core.mjs';
 import { dealHits } from '../shared/engine/combat.mjs';
 import { spawnCarnomorph } from '../shared/engine/carnomorphs.mjs';
 import { spawnChytrid } from '../shared/engine/chytrids.mjs';
@@ -160,7 +160,12 @@ test('Original Fury kills characters with two serious wounds and wounds every ot
   assert.equal(healthy.wounds.length, 1, 'uninjured characters receive one serious wound too');
   assert.ok(s.log.some((entry) => entry.text.includes('ярость чужого')),
     'the log identifies Fury as the cause of death');
-  assert.equal(s.prompt, null, 'the attack resolves across all characters without an intermediate choice');
+  // The attack itself resolves across all characters without stopping. The one prompt it leaves is
+  // the Intruder-player offer to the dead Character's owner (original p. 27), which nobody else sees.
+  assert.ok(s.prompt && s.prompt.player === doomed.id, 'only the death prompt remains');
+  assert.match(s.prompt.title, /Возглавить Чужих/);
+  assert.equal(answer(s, doomed.id, s.prompt.id, 'no'), true);
+  assert.ok(!s.prompt || !/Возглавить Чужих/.test(s.prompt.title || ''), 'declining ends the offer');
 });
 
 test('Carnomorph agility turns only the Small face into a miss, not every Original die face', () => {

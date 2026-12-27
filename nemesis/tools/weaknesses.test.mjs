@@ -1,10 +1,10 @@
-// weaknesses.test.mjs — Intruder Weaknesses variant (the alternative to Adaptations) and the
-// alternative noise die (a d10 without Encounter faces).
+// weaknesses.test.mjs — Intruder Weaknesses variant (the alternative to Adaptations) and the single
+// ten-face noise die every ruleset rolls.
 // Run: node --test nemesis/tools/weaknesses.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../shared/engine/setup.mjs';
-import { OPS, next, run, NOISE_DIE, NOISE_DIE_SAFE } from '../shared/engine/core.mjs';
+import { OPS, next, run, NOISE_DIE } from '../shared/engine/core.mjs';
 import { analyzeAdaptation } from '../shared/engine/rooms.mjs';
 import { dealHits, phosphateWound } from '../shared/engine/combat.mjs';
 import { repelIntruder, moveOneToward } from '../shared/engine/intruders.mjs';
@@ -61,7 +61,7 @@ test('WK-02: analyzing an object in the Lab reveals its bound weakness exactly o
     assert.equal(s.analyzed.carcass, false);
 });
 
-test('WK-03: interactive noise rolls use the d10 (no encounters) under Redux', () => {
+test('WK-03: interactive noise rolls use the d10 (no encounters) under every ruleset', () => {
     const rollFaces = (state, n) => {
         const seen = new Set();
         for (let i = 0; i < n; i++) {
@@ -71,14 +71,14 @@ test('WK-03: interactive noise rolls use the d10 (no encounters) under Redux', (
         }
         return seen;
     };
-    const safe = rollFaces(fresh({ noiseVariant: true }), 400);
-    assert.ok(!safe.has('encounter'), 'the variant die never rolls an encounter');
-    for (const v of safe) assert.ok(NOISE_DIE_SAFE.includes(v), 'face comes from the d10: ' + v);
+    const safe = rollFaces(fresh(), 400);
+    assert.ok(!safe.has('encounter'), 'the die never rolls an encounter');
+    for (const v of safe) assert.ok(NOISE_DIE.includes(v), 'face comes from the d10: ' + v);
     assert.ok(safe.has('danger') && safe.has('silence'), 'claw marks (danger) and ✕ (silence) both occur');
-    // Under Redux the d10 is the only noise die now, even when the flag is not set.
-    const plain = rollFaces(fresh(), 400);
-    assert.ok(!plain.has('encounter'), 'Redux always plays the d10: no encounter faces');
-    for (const v of plain) assert.ok(NOISE_DIE_SAFE.includes(v), 'face comes from the d10: ' + v);
+    const original = fresh({ rules: 'original' });
+    const orig = rollFaces(original, 400);
+    assert.ok(!orig.has('encounter'), 'the original game plays the same d10: no encounter faces');
+    for (const v of orig) assert.ok(NOISE_DIE.includes(v), 'face comes from the d10: ' + v);
 });
 
 test('WK-04: Reaction to Danger lowers the surprise-attack threshold by 1 (min 1)', () => {

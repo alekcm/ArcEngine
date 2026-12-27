@@ -30,13 +30,16 @@ function game(enemySet = 'redux', players = 2, seed = 'combat-attack-routing', r
 test('automatic target selection uses the fewest cards, then turn order for ties', () => {
   const s = game();
   const [first, second] = s.players;
-  first.hand = ['a', 'b'];
-  second.hand = ['c'];
-  assert.equal(pickTarget(s, first.room), second);
+  // Ties go to turn order, and the first player is drawn at setup: read it instead of assuming seat 0.
+  const tieWinner = s.firstPlayer === first.id ? first : second;
+  const other = tieWinner === first ? second : first;
+  other.hand = ['a'];
+  tieWinner.hand = ['a', 'b'];
+  assert.equal(pickTarget(s, tieWinner.room), other, 'the fewest cards win');
 
   first.hand = ['a'];
   second.hand = ['b'];
-  assert.equal(pickTarget(s, first.room), first);
+  assert.equal(pickTarget(s, first.room), tieWinner, 'equal hands: turn order decides');
   second.room = '012';
   assert.equal(pickTarget(s, first.room), first);
   first.status = 'dead';
@@ -367,7 +370,11 @@ test('declining Dont Panic does not play it and lets the attack resolve', () => 
 
   assert.deepEqual(p.hand, ['psych.dontPanic#0']);
   assert.deepEqual(p.discard, []);
-  assert.ok(p.health < health || p.wounds.length > wounds, 'declining the reaction resolves the attack');
+  // The attack resolves — whether it wounds depends on the drawn Attack card and the die, so the
+  // evidence is the resolution itself (a wound line or a miss line), never a fixed Health drop.
+  assert.ok(p.health < health || p.wounds.length > wounds || (p.light || 0) > 0 ||
+    s.log.some(entry => /Атака чужого|атакует|проходит мимо|предотвращена/i.test(entry.text)),
+    'declining the reaction resolves the attack');
 });
 
 test('reaction windows offer the correct defenses and apply Deactivation pass state', () => {

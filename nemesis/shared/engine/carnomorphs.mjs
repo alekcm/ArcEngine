@@ -1,14 +1,15 @@
 // Carnomorph mechanics. The pack remains unavailable until decks and the rest of its rules
 // are integrated; these functions operate on the normal, JSON-serializable game state.
 import { randInt, shuffle } from '../rng.mjs';
-import { CARNOMORPH_ATTACK_CARDS, CARNOMORPH_ATTACK_BY_ID, CARNOMORPH_ADAPTATIONS, CARNOMORPH_MUTATIONS } from '../data/carnomorphs.mjs';
-import { RX_CARNOMORPH_ATTACK_CARDS, RX_CARNOMORPH_ATTACK_BY_ID, RX_CARNOMORPH_ADAPTATIONS, RX_CARNOMORPH_MUTATIONS, RX_MUTATION_ART, RX_CARNOMORPH_NEXT, RX_CARNOMORPH_LIMIT, RX_CARNOMORPH_BUTCHER_CARDS } from '../data/carnomorphs-redux.mjs';
+import { CARNOMORPH_ATTACK_BY_ID, CARNOMORPH_ADAPTATIONS, CARNOMORPH_MUTATIONS } from '../data/carnomorphs.mjs';
+import { attackDeckFor, ATTACK_CARD_BY_ID } from '../data/deck-cards.mjs';
+import { RX_CARNOMORPH_ATTACK_BY_ID, RX_CARNOMORPH_ADAPTATIONS, RX_CARNOMORPH_MUTATIONS, RX_MUTATION_ART, RX_CARNOMORPH_NEXT, RX_CARNOMORPH_LIMIT, RX_CARNOMORPH_BUTCHER_CARDS } from '../data/carnomorphs-redux.mjs';
 import { repelIntruder, moveOneToward } from './intruders.mjs';
 import { surpriseAttack, encounterLine } from './surprise.mjs';
 import { initialExpansionBag, isReduxCarnomorphs } from '../dlc.mjs';
 import { INTRUDER_NAMES } from '../data/cards.mjs';
 import { roomOfKind } from '../ship.mjs';
-import { faceValue } from './original.mjs';
+import { faceValue, origPowerSourceCheck } from './original.mjs';
 import { woundTotal, isOriginal } from './core.mjs';
 import { OPS, ask, log, next, intrudersIn, playersInRoom, room, roomName, tileOf, spawnIntruder, removeIntruder, loseAttackHealth, gainContamination, killPlayer, turnOrder, corridorsOf, placeNoise, cardDef, HIBERNATION_TIME, SELF_DESTRUCT_LENGTH, destroyShip, fx } from './core.mjs';
 
@@ -211,7 +212,7 @@ export function analyzeCarnomorphAdaptation(state, type) {
 /** Install the twenty printed physical attack cards. This is deliberately separate from init,
  *  so a partially wired pack can never silently replace a live Redux deck. */
 export function initCarnomorphAttackDeck(state) {
-    const deck = isReduxCarnomorphs(state) ? RX_CARNOMORPH_ATTACK_CARDS : CARNOMORPH_ATTACK_CARDS;
+    const deck = attackDeckFor(state.rules, 'carnomorphs', isReduxCarnomorphs(state));
     state.attackDeck = shuffle(state, deck.map(c => c.id));
     state.attackDiscard = [];
 }
@@ -222,7 +223,8 @@ export function carnPowerCheck(state, it, hits) {
     if (!Number.isInteger(hits) || hits < 1) throw new RangeError('Damage must be a positive integer');
     if (!state.attackDeck.length) state.attackDeck = shuffle(state, state.attackDiscard.splice(0));
     const id = state.attackDeck.shift();
-    const card = CARNOMORPH_ATTACK_BY_ID[id];
+    // Both Carnomorph attack decks are in the box: the id says which printing was drawn.
+    const card = CARNOMORPH_ATTACK_BY_ID[id] || ATTACK_CARD_BY_ID[id];
     if (!card) throw new Error('Missing Carnomorph attack card: ' + id);
     state.attackDiscard.push(id);
     it.hits += hits;
@@ -562,6 +564,7 @@ OPS['carnomorph.metagorgerAttack'] = (state, step) => {
 /** The expansion advances the tracks before its attack/feed step, not during Redux cleanup. */
 OPS['carnomorph.phaseStart'] = (state) => {
     state.time--;
+    origPowerSourceCheck(state);
     log(state, '⏱ Время: ' + state.time + (state.time <= HIBERNATION_TIME ? ' (гибернация доступна)' : '') + '.', 'info');
     if (state.selfDestruct > 0) {
         state.selfDestruct++;

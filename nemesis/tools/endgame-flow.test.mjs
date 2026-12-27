@@ -54,6 +54,11 @@ test('table final check waits for the player and reveals selected contamination 
     assert.equal(answer(s, p.id, s.prompt.id, 'resolve'), true);
     assert.equal(p.status, 'dead', 'death is resolved only after all four cards have actually been pulled');
     assert.ok(s.log.some(l => /финальной проверке заражения/.test(l.text)));
+    // A dead Character is offered the Intruders (original p. 27): decline so the finale can finish.
+    if (s.prompt && s.prompt.player === p.id) {
+        assert.match(s.prompt.title, /Возглавить Чужих/);
+        assert.equal(answer(s, p.id, s.prompt.id, 'no'), true);
+    }
     // Boris carries no larva and no contamination cards: his check is already over, the draw
     // phase passes him silently — no 'start the check' notice may follow a finished check.
     assert.ok(s.result, 'the clean second survivor finishes the finale without a second notice');
@@ -234,10 +239,12 @@ test('scan results for the whole pile ride along with the scan prompt', () => {
     assert.equal(s.prompt.kind, 'finalScan');
     const v0 = viewFor(s, 0).prompt;
     assert.equal(v0.revealed.length, 0, 'nothing is turned yet');
-    assert.deepEqual(v0.scanAll.map(c => c.infected), [false, true], 'both verdicts were sent ahead — pile top first (deck top is the pile end)');
+    // Both verdicts ride along, in the pile's own (shuffled) order — the order itself is not a rule.
+    assert.deepEqual([...v0.scanAll].sort((a, b) => (a.id < b.id ? -1 : 1)).map(c => [c.id, c.infected]),
+        [['contam#ahead-a', true], ['contam#ahead-b', false]], 'both verdicts were sent ahead with the prompt');
     assert.equal(answer(s, 0, s.prompt.id, 'flip'), true);
     const v1 = viewFor(s, 0).prompt;
-    assert.deepEqual(v1.revealed.map(c => c.infected), [false], 'after one flip only the first card is revealed');
+    assert.deepEqual(v1.revealed.map(c => c.infected), [v0.scanAll[0].infected], 'after one flip only the first card of the pile is revealed');
     assert.equal(v1.scanAll.length, 2, 'the full pile still rides along');
 });
 

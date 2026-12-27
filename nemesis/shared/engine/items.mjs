@@ -1,5 +1,5 @@
 import { removeChySpore, killChytrid } from './chytrids.mjs';
-import { isAdultEquivalent, hasAttackTarget, taserTargets, origWounds } from './core.mjs';
+import { isAdultEquivalent, hasAttackTarget, taserTargets, origWounds, isOriginal } from './core.mjs';
 import { killCarnomorph, removeCarnomorphMutation } from './carnomorphs.mjs';
 import { killVoid } from './voidseeders.mjs';
 // items.mjs — item actions, searching, the support deck.
@@ -7,9 +7,9 @@ import { killVoid } from './voidseeders.mjs';
 import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, tileOf, restoreHealth, removeWound,
     removeFire, removeMalfunction, placeFire, placeMalfunction, drawCards, discardCard, isContam, gainContamination,
     loseHealth, handLimit, heavyCount, findRoomsByTile, intruderLabel, dropHeavy, corridorsOf, needDice, computerHere, HIBERNATION_TIME, removeIntruder,
-    askEngineKnown, removeSlime, isInfected, removeCardFromGame } from './core.mjs';
+    askEngineKnown, removeSlime, isInfected, removeCardFromGame, woundChoiceOptions, applyWoundChoice } from './core.mjs';
 import { ITEMS, WOUNDS, DECK_NAMES, canLoadWith, INTRUDER_NAMES, CRAFT_RECIPES, COMPONENT_NAMES, wildcardComponent } from '../data/cards.mjs';
-import { ROOM_TILES } from '../ship.mjs';
+import { ROOM_TILES, ORIGINAL_ROOM_INFO, searchDecks } from '../ship.mjs';
 import { shuffle } from '../rng.mjs';
 import { isReduxCarnomorphs } from '../dlc.mjs';
 import { repelIntruder, checkNest } from './intruders.mjs';
@@ -22,6 +22,8 @@ import { dealHits, phosphateWound, applyHitsNoRoll } from './combat.mjs';
 // The shelf is the blue deck: four Craftable Items, each printing two Component symbols. An Item
 // whose own corner carries the blue twin of a symbol is discarded as that component.
 // -------------------------------------------------------------------------------------------------
+const neighboursOf = (state, roomId) => state.ship.rooms[roomId].exits.map(e => e.to);
+
 /** Copies of one Craftable Item left in the blue deck and its discard pile. */
 export function craftStock(state, itemKey) {
     const deck = state.itemDecks.blue || [];
@@ -199,7 +201,13 @@ OPS['item.freeUse'] = (state, step) => {
     next(state, step.then);
 };
 
-/** Search: one item per icon in the room, keep one. */
+/** Search: one item per icon in the room, keep one.
+ *
+ *  The two rulesets read the room colour differently. Redux prints one item icon per card that may be
+ *  drawn. The original (2018) game takes its colour from the NAME BAND of the tile («Цвет Комнаты —
+ *  это цвет фона с названием этой Комнаты», p. 23): a green/orange/yellow/red Room draws from that one
+ *  deck, a WHITE Room lets the player pick any of the three, and the Nest and the slime-covered Room
+ *  cannot be searched at all. Nothing here may fall back to the Redux icons in an original game. */
 export function searchRoom(state, p, then, roomId = p.room, { scavenging = false, color } = {}) {
     const tile = tileOf(state, roomId);
     const icons = tile ? ROOM_TILES[tile].items : [];
@@ -207,29 +215,32 @@ export function searchRoom(state, p, then, roomId = p.room, { scavenging = false
     const originalBase = state.rules === 'original';
     const rs = state.roomState[roomId];
     if (originalBase) {
-        if (!rs || !(rs.itemsLeft > 0) || tile === 'contaminated') {
+        const info = tile ? ORIGINAL_ROOM_INFO[tile] : null;
+        const decks = tile ? searchDecks(tile, 'original') : [];
+        if (!rs || !(rs.itemsLeft > 0) || !decks.length || (info && info.color === 'dark')) {
             log(state, 'В этой комнате больше нет доступных предметов для поиска.', 'minor');
             next(state, then);
             return;
         }
-        // Scout «Собиратель» (printed): in a white Room (no item icon) the Search takes one card
-        // from each of the three decks, keeps one and discards the other two.
-        if (p.charId === 'scout' && !icons.length && !color) {
+        const white = !!(info && info.color === 'white');
+        // Scout «Собиратель» (printed): in a white Room the Search takes one card from each of the
+        // three decks, keeps one and discards the other two.
+        if (p.charId === 'scout' && white && !color) {
             if (!scavenging) rs.itemsLeft--;
             const three = ['red', 'green', 'yellow'].map(d => drawItem(state, d, true)).filter(Boolean);
             log(state, pname(p) + ': «Собиратель» — по карте из красной, зелёной и жёлтой колод, остаётся одна.', 'action');
             keepOneOf(state, p, three, 'items', then, 1, false, { discardRest: true });
             return;
         }
-        const colors = [...new Set(icons)];
+        const colors = [...new Set(decks)];
         if (!color && colors.length > 1) {
-            ask(state, { kind: 'choice', player: p.id, title: 'Поиск: выберите цвет колоды предметов',
+            ask(state, { kind: 'choice', player: p.id, title: 'Поиск: выберите цвет колоды предметов (белая комната — любая колода)',
                 options: colors.map(c => ({ id: c, label: DECK_NAMES[c] || c })) },
                 { op: 'search.originalColor', player: p.id, then, roomId, scavenging });
             return;
         }
         if (!scavenging) rs.itemsLeft--;
-        // Original Search draws two cards from one item deck matching an icon in the room, keeping one.
+        // Original Search draws two cards from the Room's own deck, keeping one.
         const deck = color || colors[0];
         if (deck && colors.includes(deck)) for (let i = 0; i < 2; i++) { const c = drawItem(state, deck, true); if (c) drawn.push(c); }
     } else {
@@ -280,7 +291,111 @@ OPS['item.use'] = (state, step) => {
         next(state, back); return;
     }
     switch (def.use) {
+        // ---- printed 2018 cards (no Redux twin) -------------------------------------------------
+        case 'origBandages':
+            // «Обработайте 1 Тяжёлую Травму ИЛИ вылечите все Лёгкие Травмы» — `healChoice` with hp 2
+            // under the original wound model offers exactly those two options.
+            consume(); healChoice(state, p, 2, back, 1); return;
+        case 'origAlcohol': {
+            consume();
+            const contam = p.hand.filter(isContam);
+            if (!contam.length) { log(state, 'В руке нет карт Заражения, сканировать нечего.', 'minor'); next(state, back); return; }
+            ask(state, { kind: 'cards', secret: true, player: p.id, title: 'Алкоголь: какую карту Заражения просканировать?',
+                cards: contam, min: 1, max: 1 }, { op: 'item.origAlcohol', player: p.id, then: back });
+            return;
+        }
+        case 'origClothing': {
+            consume();
+            const opts = [];
+            if (p.slime) opts.push({ id: 'slime', label: 'Сбросить маркер Слизи' });
+            opts.push(...woundChoiceOptions(state, p, 'w:'));
+            if (!opts.length) { log(state, 'Одежда: ни слизи, ни тяжёлых травм.', 'minor'); next(state, back); return; }
+            choose(def.name, opts, 'item.origClothing');
+            return;
+        }
+        case 'origMilitaryDrugs': {
+            consume();
+            ask(state, { kind: 'cards', player: p.id, title: 'Военные препараты: сколько карт сбросить? (берёте на 1 больше)',
+                cards: [...p.hand], min: 0, max: p.hand.length }, { op: 'item.origDrugsDrawn', player: p.id, then: back });
+            return;
+        }
+        case 'origDecoy': {
+            consume();
+            ask(state, { kind: 'room', player: p.id, title: 'Приманка: в какую соседнюю Комнату сманить Чужих?',
+                rooms: neighboursOf(state, p.room) }, { op: 'item.origDecoy', player: p.id, then: back });
+            return;
+        }
+        case 'origReconDrone': {
+            consume();
+            const un = Object.keys(state.ship.rooms).filter(r => !room(state, r).explored);
+            if (!un.length) { log(state, 'Неразведанных Комнат нет.', 'minor'); next(state, back); return; }
+            ask(state, { kind: 'room', player: p.id, title: 'Дрон-разведчик: какую неразведанную Комнату посмотреть?', rooms: un },
+                { op: 'item.origReconDrone', player: p.id, then: back });
+            return;
+        }
+        case 'origExtendedMag': {
+            const guns = [...p.items, p.armor].filter(i => i && ITEMS[i.item].weapon && ITEMS[i.item].weapon.energy);
+            if (!guns.length) { log(state, 'Увеличенный магазин: нет энергооружия.', 'minor'); next(state, back); return; }
+            if (guns.length === 1) { next(state, { op: 'item.origExtendedMag', player: p.id, answer: guns[0].uid, itemUid: inst.uid, then: back }); return; }
+            ask(state, { kind: 'choice', player: p.id, title: 'Увеличенный магазин: к какому энергооружию прикрепить?',
+                options: guns.map(g => ({ id: g.uid, label: ITEMS[g.item].name })) },
+                { op: 'item.origExtendedMag', player: p.id, itemUid: inst.uid, then: back });
+            return;
+        }
+        case 'origSmokeGrenade': {
+            consume();
+            for (const o of playersInRoom(state, p.room)) {
+                if (o.id === p.id || o.status !== 'active') continue;
+                const pick = o.hand.find(c => !isContam(c));
+                if (pick) discardCard(state, o, pick);
+            }
+            log(state, pname(p) + ' бросает дымовую гранату и уходит: Чужие не атакуют.', 'action');
+            next(state, { op: 'move.start', player: p.id, noAttacks: true, then: back });
+            return;
+        }
+        case 'origCommKey': {
+            if (!computerHere(state, p)) { log(state, 'Ключ связи работает только в Комнате с Компьютером.', 'minor'); next(state, back); return; }
+            const marked = state.players.filter(o => o.id !== p.id && o.status === 'active' && o.signal);
+            if (!marked.length) { log(state, 'Ключ связи: нет Персонажа с маркером Сигнала.', 'minor'); next(state, back); return; }
+            consume();
+            ask(state, { kind: 'choice', player: p.id, title: 'Ключ связи: чью карту Цели посмотреть?',
+                options: marked.map(o => ({ id: String(o.id), label: pname(o) })) }, { op: 'item.origCommKey', player: p.id, then: back });
+            return;
+        }
+        case 'origChemicals': {
+            consume();
+            const flamer = [...p.items, p.armor].find(i => i && i.item === 'craftFlamethrower');
+            if (!flamer) { log(state, 'Химикаты: у вас нет Огнемёта.', 'minor'); next(state, back); return; }
+            flamer.ammo = ITEMS.craftFlamethrower.weapon.max;
+            log(state, pname(p) + ': «Огнемёт» заряжен полностью.', 'good');
+            next(state, back); return;
+        }
+        case 'origSpaceSuit': {
+            const here = tileOf(state, p.room);
+            const yellow = r => { const t = tileOf(state, r); return !!(t && ORIGINAL_ROOM_INFO[t] && ORIGINAL_ROOM_INFO[t].color === 'yellow'); };
+            if (!here || !yellow(p.room)) { log(state, 'Скафандр работает только в Жёлтой Комнате.', 'minor'); next(state, back); return; }
+            const targets = Object.keys(state.ship.rooms).filter(r => r !== p.room && yellow(r));
+            if (!targets.length) { log(state, 'Скафандр: другой Жёлтой Комнаты нет.', 'minor'); next(state, back); return; }
+            consume();
+            ask(state, { kind: 'room', player: p.id, title: 'Скафандр: в какую Жёлтую Комнату?', rooms: targets },
+                { op: 'item.origSpaceSuit', player: p.id, then: back });
+            return;
+        }
+        case 'deactivationModule': {
+            // Printed: the card is a REACTION in the Event Phase, not a turn action. Using it from the
+            // item menu therefore only tells the table where it fires — the Intruder Attack window in
+            // the Event Phase offers it (see engine/combat.mjs).
+            log(state, '«' + def.name + '» — реакция: он предлагается в окне атаки чужого в Фазе Событий (БОЕЗАПАС: ' + (inst.charge || 0) + ').', 'minor');
+            next(state, back); return;
+        }
         case 'repelAdult': {
+            // Printed original «Синтетическая еда»: 「Возьмите 2 карты Действия из своей колоды」.
+            // The Redux card of the same name repels an Adult — the two are not the same card.
+            if (isOriginal(state) && inst.item === 'synthFood') {
+                consume(); drawCards(state, p, 2);
+                log(state, pname(p) + ': «Синтетическая еда» — взято 2 карты Действия.', 'minor');
+                next(state, back); return;
+            }
             const adults = intrudersIn(state, p.room).filter(i => isAdultEquivalent(state, i));
             consume();
             if (!adults.length) { log(state, 'Взрослых чужих нет.', 'minor'); next(state, back); return; }
@@ -314,10 +429,37 @@ OPS['item.use'] = (state, step) => {
             if (inst.item === 'stapler') removeSlime(state, p);
             healChoice(state, p, 2, back); return;
         case 'removeContam1': consume(); removeOneContam(state, p); next(state, back); return;
-        case 'adrenaline': consume(); drawCards(state, p, 2); p.adrenalineTurn = true; log(state, pname(p) + ': любое число действий в этом ходу!', 'good'); next(state, back); return;
+        case 'adrenaline':
+            // Printed original «Инъекция адреналина» draws 1 card; the Redux card draws 2.
+            consume(); drawCards(state, p, isOriginal(state) ? 1 : 2); p.adrenalineTurn = true;
+            log(state, pname(p) + ': любое число действий в этом ходу!', 'good');
+            next(state, back); return;
         case 'supportCrate': consume(); keepOneOf(state, p, drawSupport(state, 3), 'support', back); return;
-        case 'toggleSelfDestruct': consume(); if (state.selfDestruct > 0) stopSelfDestruct(state); else startSelfDestruct(state); next(state, back); return;
+        case 'toggleSelfDestruct': {
+            // Printed original: 「Если вы находитесь в Комнате с Компьютером…」 — the Redux card also
+            // requires the computer to be free of a Malfunction marker. The yellow division of the
+            // counter already blocks stopping it (`stopSelfDestruct`).
+            if (!computerHere(state, p) || (!isOriginal(state) && room(state, p.room).malfunction)) {
+                log(state, '«Ключ самоуничтожения» работает только в Комнате с Компьютером'
+                    + (isOriginal(state) ? '.' : ' без поломки.'), 'minor');
+                next(state, back); return;
+            }
+            consume(); if (state.selfDestruct > 0) stopSelfDestruct(state); else startSelfDestruct(state); next(state, back); return;
+        }
         case 'grenade': {
+            // Printed original «Граната»: one Intruder in your or a neighbouring Room takes 2 Wounds,
+            // and everybody sharing his Room (you included) takes 1 Wound/Serious Wound. No eggs, no
+            // 3 Health for the thrower's Room — that is the Redux card.
+            if (isOriginal(state)) {
+                const opts = [];
+                for (const r of [p.room, ...state.ship.rooms[p.room].exits.map(e => e.to)]) {
+                    for (const it of intrudersIn(state, r)) opts.push({ id: it.uid, label: intruderLabel(state, it) + ' — ' + roomName(state, r) });
+                }
+                if (!opts.length) { log(state, 'Граната: поблизости нет Чужого.', 'minor'); next(state, back); return; }
+                consume();
+                choose('Граната: по кому? (2 Раны ему, 1 всем в его Комнате)', opts, 'item.grenadeOrig');
+                return;
+            }
             const launcher = p.items.find(i => ITEMS[i.item].weapon && ITEMS[i.item].weapon.grenadeOnly && i.ammo < ITEMS[i.item].weapon.max);
             if (launcher && !step.thrown) {
                 choose('Граната', [{ id: 'throw', label: 'Бросить' }, { id: 'load', label: 'Зарядить гранатомёт' }], 'item.grenadeLoad', { launcher: launcher.uid });
@@ -333,6 +475,19 @@ OPS['item.use'] = (state, step) => {
         case 'energyCharge': {
             consume();
             const opts = [];
+            if (isOriginal(state)) {
+                // Printed original «Энергозаряд»: fully reload one ENERGY Weapon, or open/close a Door
+                // in a corridor leading to YOUR Room.
+                for (const w of [...p.items, p.armor].filter(i => i && ITEMS[i.item].weapon && ITEMS[i.item].weapon.energy && i.ammo < (ITEMS[i.item].weapon.max + (i.ammoMaxBonus || 0)))) {
+                    opts.push({ id: 'w:' + w.uid, label: 'Зарядить полностью: ' + ITEMS[w.item].name });
+                }
+                for (const c of corridorsOf(state, p.room)) {
+                    if (c.id !== 'tech' && state.ship.corridors[c.id].door !== 'destroyed') opts.push({ id: 'door:' + c.id, label: 'Открыть/закрыть дверь ' + c.id });
+                }
+                if (!opts.length) { log(state, 'Нет энергооружия или двери у вашей Комнаты.', 'minor'); next(state, back); return; }
+                choose('Энергозаряд', opts, 'item.energyOrig');
+                return;
+            }
             if (Object.values(state.ship.corridors).some(c => c.door !== 'destroyed')) opts.push({ id: 'door', label: 'Открыть/закрыть дверь' });
             for (const w of p.items.filter(i => ITEMS[i.item].weapon && i.ammo < ITEMS[i.item].weapon.max && !ITEMS[i.item].weapon.grenadeOnly && canLoadWith(i.item, 'energyCharge'))) opts.push({ id: 'w:' + w.uid, label: 'Зарядить (+3): ' + ITEMS[w.item].name });
             for (const w of [...p.items, p.armor].filter(i => i && ITEMS[i.item].ammoMax && i.ammo < ITEMS[i.item].ammoMax)) opts.push({ id: 'w:' + w.uid, label: 'Зарядить (+3): ' + ITEMS[w.item].name });
@@ -420,8 +575,16 @@ OPS['item.use'] = (state, step) => {
             if (def.use === 'ductTape' && heavyCount(p) >= 2) {
                 opts.push({ id: 'tape', label: 'Склеить 2 тяжёлых предмета (+1 к вместимости рук)' });
             }
-            // Printed on Tools: "you may activate your Quest Item ignoring its activation requirement".
-            if (def.use === 'tools') {
+            // Printed on the Redux Tools card: "you may activate your Quest Item ignoring its
+            // activation requirement". The original Tools card prints no such thing.
+            // Printed original «Инструменты» (Docs: CARDS_ORIGINAL_ITEMS_RU.md): the third option is a
+            // Door of any corridor leading to YOUR Room.
+            if (isOriginal(state)) {
+                for (const c of corridorsOf(state, p.room)) {
+                    if (c.id !== 'tech' && state.ship.corridors[c.id].door !== 'destroyed') { opts.push({ id: 'door:' + c.id, label: 'Открыть/закрыть дверь ' + c.id }); }
+                }
+            }
+            if (def.use === 'tools' && state.rules !== 'original') {
                 const quest = (p.quests || []).find(q => !q.open);
                 if (quest) opts.push({ id: 'quest', label: 'Активировать квестовый предмет: «' + ITEMS[quest.item].name + '» (игнорируя требование)' });
             }
@@ -619,6 +782,132 @@ OPS['item.grenade'] = (state, step) => {
     // The Nest noise roll must happen before control returns to the player (queue is LIFO).
     next(state, nestNoise, step.then);
 };
+OPS['item.origAlcohol'] = (state, step) => {
+    const p = player(state, step.player);
+    const id = Array.isArray(step.answer) ? step.answer[0] : step.answer;
+    const infected = !!state.secret.contamInfected[id];
+    p.hand = p.hand.filter(c => c !== id);
+    p.discard = p.discard.filter(c => c !== id);
+    delete state.secret.contamInfected[id];
+    if (infected) {
+        log(state, 'Алкоголь: карта была с ИНФЕКЦИЕЙ — удалена, но вы берёте 1 карту Заражения.', 'bad');
+        gainContamination(state, p, 1);
+    } else log(state, 'Алкоголь: карта чистая — удалена из игры.', 'good');
+    next(state, step.then);
+};
+OPS['item.origClothing'] = (state, step) => {
+    const p = player(state, step.player);
+    if (step.answer === 'slime') { removeSlime(state, p); next(state, step.then); return; }
+    applyWoundChoice(state, p, String(step.answer).slice(2));
+    log(state, pname(p) + ': «Одежда» обработала Тяжёлую Травму.', 'good');
+    next(state, step.then);
+};
+OPS['item.origDrugsDrawn'] = (state, step) => {
+    const p = player(state, step.player);
+    const picked = Array.isArray(step.answer) ? step.answer : (step.answer ? [step.answer] : []);
+    for (const c of picked) { p.hand = p.hand.filter(x => x !== c); p.discard.push(c); }
+    drawCards(state, p, picked.length + 1);
+    log(state, pname(p) + ': «Военные препараты» — сброшено ' + picked.length + ', взято ' + (picked.length + 1) + '.', 'good');
+    next(state, step.then);
+};
+// «Приманка»: every Intruder in a Room next to yours moves into the chosen Room; one that was in
+// combat attacks once before it goes.
+OPS['item.origDecoy'] = (state, step) => {
+    const p = player(state, step.player);
+    const dest = step.answer;
+    const from = neighboursOf(state, p.room).filter(r => r !== dest);
+    const movers = [];
+    for (const r of from) for (const it of intrudersIn(state, r)) movers.push(it);
+    if (!movers.length) { log(state, 'Приманка: в соседних Комнатах нет Чужих.', 'minor'); next(state, step.then); return; }
+    log(state, pname(p) + ' использует «Приманку»: Чужие идут в ' + roomName(state, dest) + '.', 'action');
+    const steps = [];
+    for (const it of movers) {
+        const victim = pickTargetForDecoy(state, it.room);
+        if (victim) steps.push({ op: 'attack', player: victim.id, intruder: it.uid, context: 'decoy' });
+    }
+    // «Каждый Чужой, находившийся в Бою, проводит 1 Атаку перед перемещением» — the attacks are
+    // queued ahead of the move, and `next` keeps the order of the list.
+    steps.push({ op: 'item.origDecoyMove', player: p.id, uids: movers.map(m => m.uid), dest, then: step.then });
+    next(state, ...steps);
+};
+OPS['item.origDecoyMove'] = (state, step) => {
+    for (const uid of step.uids) { const it = state.intruders[uid]; if (!it) continue; it.room = step.dest; log(state, intruderLabel(state, it) + ' перемещён в ' + roomName(state, step.dest) + '.', 'minor'); }
+    next(state, step.then);
+};
+/** The active Character sharing the Intruder's Room, if any (the target of a Decoy attack). */
+function pickTargetForDecoy(state, roomId) {
+    return state.players.find(o => o.status === 'active' && !o.pod && o.room === roomId) || null;
+}
+OPS['item.origReconDrone'] = (state, step) => {
+    const p = player(state, step.player);
+    const r = step.answer;
+    const tile = state.secret.tiles[r];
+    const token = state.secret.tokens[r];
+    p.knownTiles = p.knownTiles || {};
+    p.knownTiles[r] = tile;
+    p.knownTokens = p.knownTokens || {};
+    p.knownTokens[r] = token;
+    const tokenText = !token ? 'нет' : (token.effect === 'items' ? 'Предметы: ' + token.items
+        : ({ danger: 'Опасность', silence: 'Тишина', slime: 'Слизь', lair: 'Логово (' + token.items + ' предм.)' }[token.effect] || token.effect));
+    ask(state, { kind: 'info', player: p.id, title: 'Дрон-разведчик (только вы это видите)',
+        text: 'Комната ' + r + ': ' + (ROOM_TILES[tile] ? ROOM_TILES[tile].name : tile) + '\nЖетон исследования: ' + tokenText },
+        { op: 'noop', then: step.then });
+};
+OPS['item.origExtendedMag'] = (state, step) => {
+    const p = player(state, step.player);
+    const w = [...p.items, p.armor].find(i => i && i.uid === step.answer);
+    const def = w && ITEMS[w.item];
+    if (!def || !def.weapon) { next(state, step.then); return; }
+    w.ammoMaxBonus = (w.ammoMaxBonus || 0) + 2;
+    w.ammo = Math.min((w.ammo || 0) + 2, def.weapon.max + w.ammoMaxBonus);
+    p.items = p.items.filter(i => i.uid !== step.itemUid);
+    log(state, pname(p) + ': «Увеличенный магазин» прикреплён к «' + def.name + '» (' + w.ammo + '/' + (def.weapon.max + w.ammoMaxBonus) + ').', 'good');
+    next(state, step.then);
+};
+OPS['item.origCommKey'] = (state, step) => {
+    const p = player(state, step.player);
+    const t = player(state, Number(step.answer));
+    // An undecided Character still holds both Objective cards; the one he kept is the only one left.
+    const cards = t.objective ? [t.objective] : (t.objectives || []);
+    const txt = cards.map(ob => OBJ(ob.kind, ob.id).name + ': ' + objectiveTextOf(OBJ(ob.kind, ob.id), state.players, state.enemySet)).join('\n');
+    ask(state, { kind: 'info', player: p.id, title: 'Ключ связи (только вы это видите)', text: pname(t) + '\n' + (txt || 'цель ещё не выбрана') }, { op: 'noop', then: step.then });
+};
+OPS['item.origSpaceSuit'] = (state, step) => {
+    const p = player(state, step.player);
+    for (const c of [...p.hand]) discardCard(state, p, c);
+    p.room = step.answer;
+    log(state, pname(p) + ' в скафандре перемещается в ' + roomName(state, p.room) + '.', 'action');
+    next(state, step.then);
+};
+// Printed original «Граната»: 2 Wounds to the chosen Intruder, 1 Wound/Serious Wound to everybody
+// who shares his Room (the thrower included, wherever he stands).
+OPS['item.grenadeOrig'] = (state, step) => {
+    const p = player(state, step.player);
+    const it = state.intruders[step.answer];
+    if (!it) { next(state, step.then); return; }
+    log(state, '💣 ' + pname(p) + ' бросает гранату в Чужого (' + roomName(state, it.room) + ').', 'combat');
+    const r = it.room;
+    applyHitsNoRoll(state, it, 2);
+    for (const o of playersInRoom(state, r)) loseHealth(state, o, 1, 'взрыв гранаты');
+    next(state, step.then);
+};
+// Printed original «Энергозаряд»: reload one Energy Weapon to its capacity, or toggle a Door of a
+// corridor that leads to your own Room.
+OPS['item.energyOrig'] = (state, step) => {
+    const p = player(state, step.player);
+    const a = String(step.answer);
+    if (a.startsWith('door:')) {
+        const c = state.ship.corridors[a.slice(5)];
+        if (c) { c.door = c.door === 'closed' ? 'open' : 'closed'; log(state, 'Дверь ' + c.id + ' теперь ' + (c.door === 'closed' ? 'закрыта' : 'открыта') + '.', 'event'); }
+        next(state, step.then); return;
+    }
+    const w = [...p.items, p.armor].find(i => i && 'w:' + i.uid === a);
+    if (w && ITEMS[w.item].weapon) {
+        w.ammo = ITEMS[w.item].weapon.max + (w.ammoMaxBonus || 0);
+        log(state, pname(p) + ': «' + ITEMS[w.item].name + '» заряжено полностью (' + w.ammo + ').', 'good');
+    }
+    next(state, step.then);
+};
 OPS['item.molotov'] = (state, step) => {
     const p = player(state, step.player);
     const r = step.answer;
@@ -704,6 +993,12 @@ OPS['item.cables'] = (state, step) => {
 };
 OPS['item.repair'] = (state, step) => {
     const p = player(state, step.player);
+    if (String(step.answer).startsWith('door:')) {
+        const c = state.ship.corridors[step.answer.slice(5)];
+        c.door = c.door === 'closed' ? 'open' : 'closed';
+        log(state, 'Дверь ' + c.id + ' теперь ' + (c.door === 'closed' ? 'закрыта' : 'открыта') + '.', 'event');
+        next(state, step.then); return;
+    }
     if (step.answer === 'malf') { removeMalfunction(state, p.room); next(state, step.then); return; }
     if (step.answer === 'tape') {
         p.ductTaped = (p.ductTaped || 0) + 1;
@@ -731,6 +1026,9 @@ OPS['quest.open'] = (state, step) => {
     const q = (p.quests || []).find(x => x.uid === step.uid && !x.open) || (p.quests || []).find(x => !x.open);
     if (!q) { log(state, 'Закрытых квестовых предметов нет.', 'minor'); next(state, back); return; }
     const def = ITEMS[q.item];
+    // Redux prints extra activation hoops that the 2018 cards do not have: a Room without Intruders
+    // and a marker paid off an item. An original table only owes the condition printed on the shirt.
+    const orig = isOriginal(state);
     if (!step.ignore) {
         const tile = tileOf(state, p.room);
         const where = def.questRoom;
@@ -739,7 +1037,12 @@ OPS['quest.open'] = (state, step) => {
             log(state, '«' + def.name + '» открывается только в комнате «' + ((ROOM_TILES[where] || {}).name || where) + '».', 'minor');
             next(state, back); return;
         }
-        if (intrudersIn(state, p.room).length) {
+        // «Источник питания» prints a Time division instead of a marker: «деление №5».
+        if (def.questTime && state.time !== def.questTime) {
+            log(state, '«' + def.name + '» открывается только на делении №' + def.questTime + ' Трека Времени.', 'minor');
+            next(state, back); return;
+        }
+        if (!orig && intrudersIn(state, p.room).length) {
             log(state, '«' + def.name + '» открывается только в комнате без чужих.', 'minor');
             next(state, back); return;
         }
@@ -750,6 +1053,20 @@ OPS['quest.open'] = (state, step) => {
         if (def.questBlue && state.time > HIBERNATION_TIME) {
             log(state, '«' + def.name + '» открывается только в синей зоне времени.', 'minor');
             next(state, back); return;
+        }
+        // Printed shirt conditions that name a discarded card instead of a Room («сбросьте Инструменты»,
+        // «сбросьте Аптечку», «сбросьте Энергозаряд»).
+        if (def.questDiscard) {
+            const idx = p.items.findIndex(i => i.item === def.questDiscard);
+            if (idx < 0) {
+                log(state, 'Чтобы открыть «' + def.name + '», нужен предмет «' + (ITEMS[def.questDiscard] || {}).name + '».', 'minor');
+                next(state, back); return;
+            }
+            const it = p.items.splice(idx, 1)[0];
+            const deck = (ITEMS[it.item] || {}).deck || 'yellow';
+            state.itemDiscard[deck] = state.itemDiscard[deck] || [];
+            state.itemDiscard[deck].push(it.item);
+            log(state, pname(p) + ' сбрасывает «' + ITEMS[it.item].name + '».', 'minor');
         }
         if (def.questGreen) {
             const greens = p.items.filter(i => ITEMS[i.item] && ITEMS[i.item].deck === 'green');

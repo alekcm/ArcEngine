@@ -537,6 +537,39 @@ export function checkObjective(state, p, def, destination) {
         case 'priceless': return p.knowledgeActive && !state.shipDestroyed;
         case 'priorityOne': return (arrived === 'earth' && !bossDead && !nestDestroyed) || onlySurvivor;
         case 'perfectSpecimen': return hasHeavy('egg') && (escaped || p.knowledgeActive);
+        // ---- the printed 2018 Objectives (sheet Objective2) ------------------------------------
+        case 'origKeepProperty': return arrived === 'earth' || onlySurvivor;
+        case 'origAliensOnBoard': return signal && (nestDestroyed || state.shipDestroyed);
+        case 'origSurviveWithOne': return alive(p) && othersAlive.length >= 1;
+        case 'origBigHunt': return signal && (state.shipDestroyed || bossDead);
+        case 'origPackrat': {
+            // «Неактивированные Квестовые Предметы не учитываются»: an unopened Quest item lives in
+            // `p.quests`, not in `p.items`, so the load-out alone is the count.
+            const held = p.items.length + (p.armor ? 1 : 0);
+            return escaped && held >= 7;
+        }
+        case 'origExplorer': return signal && Object.values(state.roomState).every(r => r.explored);
+        // The BLUE crew Corpse token has no `who`; a Character Corpse always does.
+        case 'origBurial': return signal && (escaped || hibernating) && p.heavy.some(h => h.type === 'charCorpse' && h.who == null);
+        case 'origUsOrThem': return nestDestroyed
+            && !state.players.some(o => (o.status === 'escaped' || o.status === 'hibernating') && (o.heavy || []).some(h => h.type === 'egg'));
+        case 'origInsanity': return state.players.some(o => /разгерметизация/i.test(o.deathReason || ''));
+        case 'origPreparation': {
+            const cockpit = Object.keys(state.ship.rooms).find(r => state.ship.rooms[r].kind === 'cockpit');
+            return state.secret.engines.every(e => e.working)
+                && !(cockpit && state.roomState[cockpit].malfunction)
+                && !state.secret.engines.some(e => e.malfunction);
+        }
+        case 'origReadyForWar': {
+            const guns = [...p.items, ...(p.armor ? [p.armor] : [])].filter(i => ITEMS[i.item] && ITEMS[i.item].weapon && !ITEMS[i.item].weapon.noAmmo);
+            return guns.length >= 2 && p.items.some(i => i.item === 'grenade');
+        }
+        case 'origMyPrecious': return signal && (escaped || hibernating) && hasHeavy('egg');
+        case 'origRivalSpy': return nestDestroyed && (escaped || hibernating) && hasHeavy('egg');
+        case 'origSpecimen': return hibernating && !!p.larva;
+        case 'origContainment': return !state.players.some(o => o.status === 'escaped');
+        case 'origSampling': return (escaped || hibernating) && hasHeavy('carcass') && !!p.slime;
+        case 'origSixFires': return fires >= 6;
     }
     return false;
 }

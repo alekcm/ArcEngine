@@ -21,6 +21,7 @@ import { playableEnemySet, validRulesMode, rulesModeOf, enemySetAllowed, lobbyEn
 import { answer, claimDestination, run } from './shared/engine/core.mjs';
 import { viewFor } from './shared/view.mjs';
 import { CHARACTERS } from './shared/data/cards.mjs';
+import { ORIGINAL_CHARACTERS } from './shared/data/original-characters.mjs';
 import { characterPartSlots, characterParts } from './shared/appearance.mjs';
 import { sanitizePaint } from './shared/paint.mjs';
 
@@ -171,7 +172,7 @@ function upgrade(req, sock) {
 const game = {
     phase: 'lobby',                   // 'lobby' | 'playing'
     seats: [],                        // [{token, name, charId, colors, appearances, ready, socket|null}]
-    settings: { rules: 'redux', enemySet: 'redux', mode: 'original', seed: '', draft: false, adaptations: '0', noiseVariant: true, alienMode: 'weaknesses', aftermathRooms: false, intruderPlayer: false, undoAnyone: false, lairItems: '2/3/3', carcassSupply: '4',
+    settings: { rules: 'redux', enemySet: 'redux', mode: 'original', seed: '', draft: false, adaptations: '0', alienMode: 'weaknesses', undoAnyone: false,
         testContam: '3', testInfected: '1', testNormals: '3', testParasite: false, testMarkers: '0', testMadness: '0' }, poses: {},
     state: null,
     undo: [],                         // [{json, label}]
@@ -186,12 +187,14 @@ function seatOf(socket) { return game.seats.find(s => s.socket === socket); }
 function hostSeat() { return game.seats.find(s => s.socket) || game.seats[0]; }
 /** Lobby settings the table no longer chooses. The lobby does not show these controls, so the server
  *  fixes them on every change and on every load: the original map, a random seed (no seed field), no
- *  character draft, the d10 noise die under Redux (the original game keeps its twelve-face die), and
- *  hidden Weaknesses for Redux aliens (Adaptations are replaced by Weakness mode, so they are off).
- *  The other packs (carnomorphs, chytrids, voidseeders) run their own hidden clues and ignore the two
- *  alien values, so the same defaults are harmless for them. */
+ *  character draft, and hidden Weaknesses for Redux aliens (Adaptations are replaced by Weakness
+ *  mode, so they are off). The other packs (carnomorphs, chytrids, voidseeders) run their own hidden
+ *  clues and ignore the two alien values, so the same defaults are harmless for them.
+ *  Every expansion module is always on: the Aftermath room, the Intruder player (chosen by the first
+ *  dead player at the table), the Lair item counters and the Carnomorph carcass supply are printed on
+ *  their components, so the table has nothing to dial in. */
 function fixLobbySettings(s) {
-    return { ...s, mode: 'original', seed: '', draft: false, adaptations: '0', alienMode: 'weaknesses', noiseVariant: s.rules !== 'original' };
+    return { ...s, mode: 'original', seed: '', draft: false, adaptations: '0', alienMode: 'weaknesses' };
 }
 function isHost(socket) { const s = seatOf(socket); return s && s === hostSeat(); }
 
@@ -210,7 +213,8 @@ function lobbyMsg() {
     return { t: 'lobby', phase: game.phase, settings: game.settings,
         seats: game.seats.map((s, i) => ({ id: i, name: s.name, charId: s.charId, colors: s.colors,
             parts: characterParts(s.charId, s.appearances[s.charId]), ready: s.ready, online: !!s.socket, host: s === hostSeat() })),
-        characters: Object.fromEntries(Object.entries(CHARACTERS).map(([k, c]) => [k, { name: c.name, color: c.color, health: c.health, zones: c.zones }])),
+        characters: Object.fromEntries(Object.entries(CHARACTERS).map(([k, c]) => [k, { name: c.name, color: c.color, health: c.health, zones: c.zones,
+            original: !!ORIGINAL_CHARACTERS[k] }])),
         addresses: lanAddresses(), port: PORT };
 }
 function broadcastLobby() { for (const c of clients) c.send(lobbyMsg()); }
@@ -277,7 +281,10 @@ function onMessage(socket, m) {
         case 'lobby': {
             const seat = seatOf(socket); if (!seat || game.phase !== 'lobby') return;
             if (typeof m.name === 'string') seat.name = cleanName(m.name) || seat.name;
-            if (typeof m.charId === 'string' && Object.hasOwn(CHARACTERS, m.charId) && !game.seats.some(s => s !== seat && s.charId === m.charId) && m.charId !== seat.charId) {
+            // The original ruleset deals the 2018 crew decks, so a character that exists only in Redux
+            // cannot be picked while the table plays the original game.
+            const charAllowed = (id) => Object.hasOwn(CHARACTERS, id) && (game.settings.rules !== 'original' || !!ORIGINAL_CHARACTERS[id]);
+            if (typeof m.charId === 'string' && charAllowed(m.charId) && !game.seats.some(s => s !== seat && s.charId === m.charId) && m.charId !== seat.charId) {
                 // Switching models restores that model's palette instead of leaking or erasing
                 // another character's colors. Explicit colors in the same message still override it.
                 seat.characterColors[seat.charId] = seat.colors;
@@ -310,18 +317,25 @@ function onMessage(socket, m) {
                 if (typeof m.settings.seed === 'string') game.settings.seed = m.settings.seed.slice(0, 32);
                 if (typeof m.settings.draft === 'boolean') game.settings.draft = m.settings.draft;
                 if (typeof m.settings.adaptations === 'string' && ['0', '1', '2', '3', 'all', 'none'].includes(m.settings.adaptations)) game.settings.adaptations = m.settings.adaptations;
-                if (typeof m.settings.noiseVariant === 'boolean') game.settings.noiseVariant = m.settings.noiseVariant;
                 if (m.settings.alienMode === 'evolutions' || m.settings.alienMode === 'weaknesses') game.settings.alienMode = m.settings.alienMode;
                 if (typeof m.settings.undoAnyone === 'boolean') game.settings.undoAnyone = m.settings.undoAnyone;
-                if (typeof m.settings.intruderPlayer === 'boolean') game.settings.intruderPlayer = m.settings.intruderPlayer;
-                // Numbers printed on components, not in a rulebook: the table sets them.
-                if (typeof m.settings.lairItems === 'string' && /^\d\/\d\/\d$/.test(m.settings.lairItems)) game.settings.lairItems = m.settings.lairItems;
-                if (typeof m.settings.carcassSupply === 'string' && /^\d{1,2}$/.test(m.settings.carcassSupply)) game.settings.carcassSupply = m.settings.carcassSupply;
                 // Finale-test dials (lobby only): how the staged test game is dealt.
                 for (const k of ['testContam', 'testInfected', 'testNormals', 'testMarkers', 'testMadness']) {
                     if (typeof m.settings[k] === 'string' && /^\d{1,2}$/.test(m.settings[k])) game.settings[k] = m.settings[k];
                 }
                 if (typeof m.settings.testParasite === 'boolean') game.settings.testParasite = m.settings.testParasite;
+            }
+            // A different ruleset changes the roster: a seat holding a character that exists only in
+            // Redux moves to the first free character that the chosen rules do print.
+            if (game.settings.rules === 'original') {
+                for (const s of game.seats) {
+                    if (!s.charId || ORIGINAL_CHARACTERS[s.charId]) continue;
+                    const before = s.charId;
+                    s.charId = null;
+                    s.characterColors[before] = s.colors;
+                    s.charId = freeChar();
+                    s.colors = s.characterColors[s.charId] || {};
+                }
             }
             game.settings = fixLobbySettings(game.settings);
             if (m.kick !== undefined && isHost(socket)) { const k = game.seats[m.kick]; if (k && k !== seat) { if (k.socket) k.socket.close(); game.seats.splice(m.kick, 1); } }
@@ -334,9 +348,7 @@ function onMessage(socket, m) {
             if (seats.length < 1) return;
             game.seats = seats;
             game.state = createGame({ rules: game.settings.rules, enemySet: game.settings.enemySet, seed: game.settings.seed || String(Date.now()), mode: game.settings.mode, draft: game.settings.draft,
-                lairTokenItems: String(game.settings.lairItems || '2/3/3').split('/').map(Number),
-                carcassSupply: Number(game.settings.carcassSupply) || undefined,
-                adaptations: game.settings.adaptations, noiseVariant: game.settings.noiseVariant, weaknessMode: game.settings.alienMode === 'weaknesses', aftermathRooms: game.settings.aftermathRooms, intruderPlayer: !!game.settings.intruderPlayer,
+                adaptations: game.settings.adaptations, weaknessMode: game.settings.alienMode === 'weaknesses',
                 players: seats.map(s => ({ name: s.name, charId: s.charId, colors: s.colors, parts: characterParts(s.charId, s.appearances[s.charId]) })),
                 ui: { bagClick: true, eventAck: true, finalDraw: true } });
             game.phase = 'playing'; game.undo = []; game.history = []; game.poses = {};
@@ -351,10 +363,8 @@ function onMessage(socket, m) {
             if (!seats.length) return;
             game.seats = seats;
             const st = createGame({ rules: game.settings.rules, enemySet: game.settings.enemySet, seed: (game.settings.seed || 'final-test') + ':final-test',
-                mode: game.settings.mode, draft: false, lairTokenItems: String(game.settings.lairItems || '2/3/3').split('/').map(Number),
-                carcassSupply: Number(game.settings.carcassSupply) || undefined, adaptations: game.settings.adaptations,
-                noiseVariant: game.settings.noiseVariant, weaknessMode: game.settings.alienMode === 'weaknesses',
-                aftermathRooms: game.settings.aftermathRooms, intruderPlayer: !!game.settings.intruderPlayer,
+                mode: game.settings.mode, draft: false, adaptations: game.settings.adaptations,
+                weaknessMode: game.settings.alienMode === 'weaknesses',
                 players: seats.map(s => ({ name: s.name, charId: s.charId, colors: s.colors, parts: characterParts(s.charId, s.appearances[s.charId]) })),
                 ui: { bagClick: true, eventAck: true, finalDraw: true } });
             st.queue = []; st.prompt = null; st.resume = null; st.result = null; st.phase = 'ending';
@@ -410,7 +420,7 @@ function onMessage(socket, m) {
             // (the host may answer for a prompt addressed to the host seat).
             const mayAnswer = pr.kind === 'ack'
                 ? ((pr.players || []).includes(pid) || isHost(socket))
-                : pr.kind === 'bag' ? (pr.player === pid || isHost(socket))
+                : (pr.kind === 'bag' || pr.hostMayAnswer) ? (pr.player === pid || isHost(socket))
                 : (pr.player === pid || (pr.player === 'host' && isHost(socket)));
             if (!mayAnswer) return;
             const snap = JSON.stringify(st);
@@ -671,7 +681,11 @@ function onMessage(socket, m) {
 }
 
 function cleanName(n) { return String(n || '').replace(/[^\p{L}\p{N} _\-\.]/gu, '').trim().slice(0, 20); }
-function freeChar() { return Object.keys(CHARACTERS).find(k => !game.seats.some(s => s.charId === k)) || Object.keys(CHARACTERS)[0]; }
+function freeChar() {
+    // Under the original rules only the twelve 2018 characters exist; Redux adds its own crew.
+    const pool = game.settings.rules === 'original' ? Object.keys(CHARACTERS).filter(k => ORIGINAL_CHARACTERS[k]) : Object.keys(CHARACTERS);
+    return pool.find(k => !game.seats.some(s => s.charId === k)) || pool[0] || Object.keys(CHARACTERS)[0];
+}
 function sanitizeColors(charId, colors) {
     const out = {};
     for (const z of CHARACTERS[charId].zones) { const v = colors[z.id]; if (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) out[z.id] = v.toLowerCase(); }

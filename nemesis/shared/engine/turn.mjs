@@ -119,25 +119,35 @@ export function buildMenu(state, p) {
     const closedQuest = (p.quests || []).find(q => !q.open);
     if (closedQuest) {
         const qd = ITEMS[closedQuest.item];
+        // `OPS['quest.open']` is the authority on the printed shirt; the menu only mirrors its gates.
+        // A Redux card prints extra hoops (a Room without Intruders, a marker paid off an item) that
+        // the 2018 cards do not have.
+        const orig = state.rules === 'original';
         const where = !qd.questRoom || qd.questRoom === 'any' ? null : qd.questRoom;
         const here = !where || (qd.questRoom === 'engine' ? (tile === 'engine' || tile === 'engineRoom') : where === tile);
         let ok = here, reason = !here ? 'Нужна комната «' + ((ROOM_TILES[where] || {}).name || where) + '»' : '';
-        if (ok && qd.questComputer && (!computerHere(state, p) || rs.malfunction)) {
+        if (ok && qd.questTime && state.time !== qd.questTime) {
+            ok = false; reason = 'Нужно деление №' + qd.questTime + ' Трека Времени';
+        }
+        if (ok && !orig && qd.questComputer && (!computerHere(state, p) || rs.malfunction)) {
             ok = false; reason = 'Нужен компьютер без поломки';
         }
-        if (ok && qd.questBlue && state.time > HIBERNATION_TIME) {
+        if (ok && !orig && qd.questBlue && state.time > HIBERNATION_TIME) {
             ok = false; reason = 'Маркер времени должен быть в синей зоне (≤ ' + HIBERNATION_TIME + ')';
         }
-        if (ok && qd.questGreen && !p.items.some(i => ITEMS[i.item] && ITEMS[i.item].deck === 'green')) {
+        if (ok && qd.questDiscard && !p.items.some(i => i.item === qd.questDiscard)) {
+            ok = false; reason = 'Нужен предмет «' + ((ITEMS[qd.questDiscard] || {}).name || qd.questDiscard) + '» для сброса';
+        }
+        if (ok && !orig && qd.questGreen && !p.items.some(i => ITEMS[i.item] && ITEMS[i.item].deck === 'green')) {
             ok = false; reason = 'Нужен зелёный предмет (медицина) для сброса';
         }
         if (ok && qd.questEnergy && !p.items.some(i => i.item === 'energyCharge')) {
             ok = false; reason = 'Нужен предмет «Заряд энергии»';
         }
-        if (ok && intrudersIn(state, p.room).length) {
+        if (ok && !orig && intrudersIn(state, p.room).length) {
             ok = false; reason = 'В комнате не должно быть чужих';
         }
-        add('quest', 'Открыть квестовый предмет: «' + qd.name + '»', 1, ok, reason);
+        add('quest', 'Открыть квестовый предмет: «' + ((state.rules === 'original' && qd.origName) || qd.name) + '»', 1, ok, reason);
     }
     if (state.enemySet === 'carnomorphs' && p.mutationCard) {
         const mutation = mutationActionAvailability(state, p);

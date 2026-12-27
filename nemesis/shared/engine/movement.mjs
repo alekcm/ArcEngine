@@ -5,7 +5,7 @@ import { isReduxCarnomorphs } from '../dlc.mjs';
 // movement.mjs — Move / Careful Move, exploration, noise rolls and encounters.
 
 import { payCost, OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, tileOf, placeNoise, corridorsOf,
-    NOISE_DIE, NOISE_DIE_SAFE, noiseDieFor, isOriginal, roll, fmtRoll, needDice, fx, drawBagToken, spawnIntruder, returnToken, placeFire, placeMalfunction, gainKnowledge,
+    NOISE_DIE, noiseDieFor, isOriginal, roll, fmtRoll, needDice, fx, drawBagToken, spawnIntruder, returnToken, placeFire, placeMalfunction, gainKnowledge,
     clearNoiseAround, HEAVY_NAMES, cardDef, discardCard, hasAdapt, hasWeak, canDestroyDoor, inCombat, isContam, giveSlime, recordTurretEntry } from './core.mjs';
 import { hyperAttackStep, ignoresIntruderDoor } from './intruders.mjs';
 import { applyHitsNoRoll, resolveFollows } from './combat.mjs';
@@ -128,6 +128,17 @@ OPS['move.go'] = (state, step) => {
     else next(state, after);
 };
 
+/** The exploration-token banner is held back until the noise die has been rolled: the table must not
+ *  read which token was turned over before the roll for that entry happens (the die prompt is the
+ *  roll, so the banner appears with its result). Every continuation of an `explore` step either
+ *  rolls noise, places a token instead of rolling, or ends the entry — each of those publishes. */
+export function publishExploreNotice(state) {
+    const q = state.pendingExploreNotices;
+    if (!q || !q.length) return;
+    state.exploreNotice = q.shift();
+    if (!q.length) delete state.pendingExploreNotices;
+}
+
 OPS['explore'] = (state, step) => {
     const rs = room(state, step.room);
     // An Engine Room is explored from setup: walking in only turns its exploration token over.
@@ -142,7 +153,11 @@ OPS['explore'] = (state, step) => {
     rs.tokenRevealed = true;
     const token = state.secret.tokens[step.room];
     rs.token = token;
-    if (token) state.exploreNotice = { n: (state.exploreNotice?.n || 0) + 1, player: step.player ?? null, room: step.room, token };
+    if (token) {
+        const n = (state.exploreNotice?.n || 0) + (state.pendingExploreNotices?.length || 0) + 1;
+        (state.pendingExploreNotices || (state.pendingExploreNotices = []))
+            .push({ n, player: step.player ?? null, room: step.room, token });
+    }
     const p = step.player !== undefined ? player(state, step.player) : null;
     const engineRoom = state.ship.rooms[step.room].kind === 'engine';
     if (token && typeof token === 'object' && rs.tile !== 'nest' && rs.tile !== 'contaminated' && !engineRoom) {
@@ -202,9 +217,9 @@ OPS['explore'] = (state, step) => {
 
 OPS['move.afterExplore'] = (state, step) => {
     const p = player(state, step.player);
-    if (p.status !== 'active') return;
+    if (p.status !== 'active') { publishExploreNotice(state); return; }
     turretOnCharacterEntry(state, p, p.room);
-    if (p.status !== 'active') return;
+    if (p.status !== 'active') { publishExploreNotice(state); return; }
     const rs = room(state, p.room);
     if (isOriginal(state) && ['redux', 'carnomorphs'].includes(state.enemySet) && rs.tile === 'contaminated') giveSlime(state, p);
     const others = playersInRoom(state, p.room).filter(o => o.id !== p.id);
@@ -212,22 +227,24 @@ OPS['move.afterExplore'] = (state, step) => {
     const then = step.then || { op: 'turn.choose' };
     if (rs.skipMoveNoise) {
         rs.skipMoveNoise = false;
+        publishExploreNotice(state);   // the token replaced the die
         next(state, then);
         return;
     }
     if (step.noNoise || others.length || intr.length) {
         if (!step.noNoise) log(state, 'Комната занята — бросок шума не делается.', 'minor');
+        publishExploreNotice(state);
         next(state, then);
         return;
     }
-    if (step.laikaOnArrival || state.players.some(o => o.status === 'active' && !o.pod && o.laika === p.room)) { log(state, '🐕 В комнате Лайка — бросок шума не делается.', 'minor'); next(state, then); return; }
+    if (step.laikaOnArrival || state.players.some(o => o.status === 'active' && !o.pod && o.laika === p.room)) { log(state, '🐕 В комнате Лайка — бросок шума не делается.', 'minor'); publishExploreNotice(state); next(state, then); return; }
     if (step.careful) {
         // Every corridor of this room is a legal choice — including the ones that already carry a
         // noise token. Walking into a token is exactly how a careful move into a noisy part of the
         // ship finds its encounter, so it must not be hidden from the list.
         const cors = corridorsOf(state, p.room);
         const noisy = c => !!(c.id === 'tech' ? state.ship.techNoise : state.ship.corridors[c.id].noise);
-        if (!cors.length) { log(state, 'Из комнаты нет коридоров — шум класть некуда.', 'minor'); next(state, then); return; }
+        if (!cors.length) { log(state, 'Из комнаты нет коридоров — шум класть некуда.', 'minor'); publishExploreNotice(state); next(state, then); return; }
         ask(state, { kind: 'choice', player: p.id, title: 'Осторожное перемещение: куда положить жетон шума?',
             options: cors.map(c => ({ id: c.id, label: (c.id === 'tech' ? 'Тех. коридоры' : 'Коридор ' + c.nums.join('/') + ' → ' + roomName(state, c.to)) + (noisy(c) ? ' · уже с шумом — встреча' : '') })) },
             { op: 'noise.place', player: p.id, room: p.room, then });
@@ -257,10 +274,12 @@ OPS['noise.place'] = (state, step) => {
     // crew walks into the encounter that token promised, exactly as a die roll on it would.
     if (!placeNoise(state, step.answer)) {
         log(state, 'В ' + label + ' уже был шум — ВСТРЕЧА!', 'combat');
+        publishExploreNotice(state);
         next(state, { op: 'encounter', room: roomId, player: p.id, reason: 'Встреча: шум в коридоре, где уже был жетон шума' }, step.then);
         return;
     }
     log(state, 'Жетон шума положен: ' + label + '.', 'noise');
+    publishExploreNotice(state);
     next(state, step.then);
 };
 
@@ -316,30 +335,35 @@ OPS['original.dangerMove'] = (state, step) => {
 
 OPS['noise.roll'] = (state, step) => {
     const p = player(state, step.player);
-    if (!p || p.status !== 'active' || p.pod) return;
+    if (!p || p.status !== 'active' || p.pod) { publishExploreNotice(state); return; }
     const roomId = step.room || p.room;
     if (inCombat(state, p) && !step.allowCombat) {
         log(state, pname(p) + ' в бою — бросок шума не делается.', 'minor');
+        publishExploreNotice(state);
         return;
     }
     if (step.mutationForced === undefined && step.forced === undefined && needDice(state, step, 'noise', p.id, 'Бросок шума — ' + (step.laika ? 'Лайка, ' : '') + roomName(state, roomId), { room: roomId })) return;
     const noiseDie = noiseDieFor(state);
     let r = step.mutationForced !== undefined ? step.mutationForced : step.forced !== undefined ? step.forced : roll(state, noiseDie);
     log(state, '🎲 Шум (' + (step.laika ? '🐕 Лайка' : pname(p)) + ', ' + roomName(state, roomId) + '): ' + fmtRoll(r) + '.', 'noise');
-    if (r === 'silence' && !step.laika && p.slime) {
+    publishExploreNotice(state);   // the die has been rolled: now the table sees the token
+    // Slime, mutations and the Motion Scanner all belong to the Character's OWN Noise roll: the Alarm
+    // System rolls in an empty Room (`remote`), where none of them can apply.
+    if (r === 'silence' && !step.laika && !step.remote && p.slime) {
         r = 'danger';
         log(state, '🟢 Слизь: «Тишина» превращается в «Опасность»!', 'bad');
     }
     // Redux «Обострённые чувства» is a PASSIVE: it costs nothing, so it is offered without a
     // Contamination in hand. The original pack's «Острые чувства» is an Action and still needs one.
     const sensesPassive = isReduxCarnomorphs(state) && p.mutationCard === 'sharpenedSenses' && step.source === 'movement';
-    if (state.enemySet === 'carnomorphs' && !step.laika && !step.mutationOffered && (sensesPassive || (p.mutationCard === 'senses' && p.hand.some(isContam)))) {
+    // A remote roll (the Aftermath Alarm System) offers no personal reactions: the Character is not there.
+    if (!step.remote && state.enemySet === 'carnomorphs' && !step.laika && !step.mutationOffered && (sensesPassive || (p.mutationCard === 'senses' && p.hand.some(isContam)))) {
         ask(state, { kind: 'choice', secret: !p.mutationRevealed, reaction: true, player: p.id,
             title: 'Использовать мутацию после броска шума?', options: [{ id: 'yes', label: 'Да' }, { id: 'no', label: 'Нет' }] },
             { op: 'mutation.offerSenses', player: p.id, trigger: p.mutationCard, first: r, noise: { ...step, room: roomId, mutationOffered: true } });
         return;
     }
-    if (!step.laika && state.enemySet === 'chytrids' && room(state, roomId).chyMycelium && hasChyWeakness(state, 'slowReaction') && !step.chyOffered) {
+    if (!step.remote && !step.laika && state.enemySet === 'chytrids' && room(state, roomId).chyMycelium && hasChyWeakness(state, 'slowReaction') && !step.chyOffered) {
         ask(state, { kind: 'choice', player: p.id, title: 'Медленная реакция: перебросить кубик шума? Второй результат окончателен.',
             options: [{ id: 'yes', label: 'Перебросить' }, { id: 'no', label: 'Оставить' }] },
             { op: 'noise.chyReroll', first: r, noise: { ...step, room: roomId, chyOffered: true } });
@@ -347,7 +371,7 @@ OPS['noise.roll'] = (state, step) => {
     }
     // Motion Scanner (printed): "Whenever you make a Noise roll you may discard 1 card to reroll that
     // roll. You must accept the second result."
-    const scanner = !step.laika && p.items.find(i => i.item === 'motionScanner');
+    const scanner = !step.remote && !step.laika && p.items.find(i => i.item === 'motionScanner');
     if (scanner && !step.rerolled && p.hand.length && r !== 'silence') {
         ask(state, { kind: 'choice', player: p.id, title: 'Сканер движения: сбросить 1 карту и перебросить бросок шума? (второй результат обязателен)',
             options: [{ id: 'yes', label: 'Перебросить' }, { id: 'no', label: 'Оставить' }] },
@@ -359,7 +383,7 @@ OPS['noise.roll'] = (state, step) => {
     // corridor. Saying otherwise sent the table looking for a corridor with a token that never
     // existed — the reason printed under the bag must name the real cause.
     if (r === 'encounter') {
-        next(state, { op: 'encounter', room: roomId, player: p.id, source: 'die',
+        next(state, { op: 'encounter', room: roomId, player: p.id, source: 'die', noSurprise: !!step.noSurprise,
             reason: 'Встреча: на кубе шума выпала грань «Встреча» — тянем жетон из мешка' });
         return;
     }

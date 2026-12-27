@@ -10,12 +10,15 @@ import { NOISE_DIE, COMBAT_DIE, BLUE_DIE, intruderLabel, log, next, roll, remove
     turnOrder, inCombat, playersInRoom, intrudersIn, drawCards, drawLimit, room, roomName, tileOf,
     gainWound, gainContamination, hasWeak, pname, woundTotal, spawnIntruder, canDestroyDoor, orderIndex,
     ORIGINAL_COMBAT_DIE, ORIGINAL_FACE_TEXT, ORIGINAL_BAG_MEANING, isOriginal, combatDieFor,
-    noiseDieFor, ORIGINAL_INTRUDERS, HIBERNATION_TIME, SELF_DESTRUCT_LENGTH, destroyShip, recordTurretEntry } from './core.mjs';
+    noiseDieFor, ORIGINAL_INTRUDERS, HIBERNATION_TIME, SELF_DESTRUCT_LENGTH, destroyShip, recordTurretEntry,
+    killPlayer } from './core.mjs';
 import { INTRUDER_NAMES, ITEMS, EVENT_CARDS } from '../data/cards.mjs';
+import { availableAmmo, spendAmmo } from './combat.mjs';
 import { burnChytrids } from './chytrids.mjs';
 import { VOID_LIMITS } from '../data/voidseeders.mjs';
 import { voidPowerCheck } from './voidseeders.mjs';
 import { ORIGINAL_ATTACK_BY_ID, ORIGINAL_EVENT_BY_ID } from '../data/original-cards.mjs';
+import { EVENT_CARD_BY_ID, ATTACK_CARD_BY_ID } from '../data/deck-cards.mjs';
 import { shuffle } from '../rng.mjs';
 
 export { ORIGINAL_COMBAT_DIE, ORIGINAL_FACE_TEXT, isOriginal, combatDieFor, noiseDieFor, ORIGINAL_INTRUDERS };
@@ -69,8 +72,10 @@ export function originalMeleeWounds(target, face) {
 let ATTACK_CARDS_BY_ID = null;
 export function bindAttackCards(list) { ATTACK_CARDS_BY_ID = Object.fromEntries(list.map(c => [c.id, c])); }
 
+/** An Attack card by id. The printed id decides the deck (origAtk… is the 2018 Attack deck), so the
+ *  lookup is table-wide and never substitutes a Redux card for an original one. */
 function lookupAttackCard(id) {
-    return ORIGINAL_ATTACK_BY_ID[id] || (ATTACK_CARDS_BY_ID && ATTACK_CARDS_BY_ID[id]) || null;
+    return ATTACK_CARD_BY_ID[id] || ORIGINAL_ATTACK_BY_ID[id] || (ATTACK_CARDS_BY_ID && ATTACK_CARDS_BY_ID[id]) || null;
 }
 
 function drawAttackCard(state) {
@@ -93,7 +98,7 @@ function drawEventCorridor(state) {
     const id = state.eventDeck.shift();
     if (!id) return null;
     state.eventDiscard.push(id);
-    const ev = ORIGINAL_EVENT_BY_ID[id] || REDUX_EVENT_BY_ID[id];
+    const ev = EVENT_CARD_BY_ID[id] || ORIGINAL_EVENT_BY_ID[id] || REDUX_EVENT_BY_ID[id];
     return ev && ev.move && ev.move.num ? { id, name: ev.name, num: ev.move.num } : { id, name: ev ? ev.name : id, num: 1 };
 }
 
@@ -204,6 +209,10 @@ export function originalDealHits(state, p, it, hits, mod, opts = {}) {
     }
     state.lastCombatNatural = natural;
     let face = opts.faceModifier ? opts.faceModifier(natural) : natural;
+    // «Встроенное оружие» (the Android's original weapon, printed): on the double-crosshair face it
+    // deals one extra Wound.
+    let doubleCrossBonus = 0;
+    if (shooting && opts.weapon.item === 'origArmWeapon' && face === 'two') doubleCrossBonus = 1;
     // Scientist's Pistol (p. 19 example): rolled 2 Wounds counts as 1 Wound.
     if (shooting && opts.weapon.item === 'scientistPistol' && face === 'two') {
         face = 'one';
@@ -218,6 +227,27 @@ export function originalDealHits(state, p, it, hits, mod, opts = {}) {
     if (opts.contamFaces && opts.contamFaces.includes(natural) && p) gainContamination(state, p, 1);
 
     let wounds = shooting ? originalShootWounds(it, face) : originalMeleeWounds(it, face);
+    // «Прототип: дробовик» (printed): always at least 1 Wound unless the red blank face, and one
+    // extra Wound on the single or double crosshair.
+    const wdef = shooting && opts.weapon ? (ITEMS[opts.weapon.item] || {}).weapon : null;
+    if (wdef && wdef.bonusAim && (face === 'one' || face === 'two')) {
+        wounds += wdef.bonusAim;
+        log(state, '🔫 «Прототип: дробовик»: прицел — 1 дополнительная рана.', 'combat');
+    }
+    if (wdef && wdef.minOne && face !== 'miss' && wounds === 0) {
+        wounds = 1;
+        log(state, '🔫 «Прототип: дробовик»: минимум 1 рана.', 'combat');
+    }
+    // «Прототип: винтовка» (printed): on the double crosshair one extra ammo buys one extra Wound.
+    if (wdef && wdef.ammoForWound && face === 'two' && p && wounds > 0 && availableAmmo(p, opts.weapon) > 0) {
+        spendAmmo(p, opts.weapon, 1);
+        wounds += 1;
+        log(state, '🔫 «Прототип: винтовка»: потрачена 1 доп. ед. боезапаса — 1 дополнительная рана.', 'combat');
+    }
+    if (wounds > 0 && doubleCrossBonus) {
+        wounds += doubleCrossBonus;
+        log(state, '🔫 «Встроенное оружие»: «два прицела» — 1 дополнительная рана.', 'combat');
+    }
     const bonus = Math.max(0, (hits || 1) - 1);
     if (wounds > 0) wounds += bonus;
     if (shooting && wounds >= 1 && ITEMS[opts.weapon.item] && ITEMS[opts.weapon.item].weapon && ITEMS[opts.weapon.item].weapon.energy && hasWeak(state, 'energyVuln')) {
@@ -401,9 +431,26 @@ export function originalDrawPhase(state) {
     }
 }
 
+/** «Источник питания» (Android Quest Item, printed): the card says the Android's game is over when
+ *  the Time marker reaches division №3. It only speaks once the card has been flipped open, so a
+ *  closed Quest Item never kills anybody. */
+export function origPowerSourceCheck(state) {
+    if (!isOriginal(state)) return;
+    for (const p of state.players) {
+        if (p.status !== 'active' || p.pod) continue;
+        // `origGameOverAt` is the printed division («деление №3»): the card sits in the pack only
+        // once it has been flipped open, so a closed Quest Item never ends anybody's game.
+        const src = (p.items || []).find(i => (ITEMS[i.item] || {}).origGameOverAt === state.time);
+        if (!src) continue;
+        log(state, '🔌 «' + ITEMS[src.item].name + '»: маркер Времени на делении №' + state.time + ' — игра ' + pname(p) + ' заканчивается.', 'death');
+        killPlayer(state, p, ITEMS[src.item].name + ': деление №' + state.time + ' Трека Времени');
+    }
+}
+
 /** The time counter of the original Event Phase (p. 10, step 4). Returns true when the game ended. */
 export function originalTimeStep(state) {
     state.time--;
+    origPowerSourceCheck(state);
     log(state, '⏱ Время: ' + state.time + (state.time <= HIBERNATION_TIME ? ' (гибернация доступна)' : '') + '.', 'info');
     if (state.selfDestruct > 0) {
         state.selfDestruct++;

@@ -155,10 +155,11 @@ export function answer(state, playerId, promptId, choice) {
     // A table-wide confirmation ("everyone press Ready") is answered by each player in turn,
     // not by the owner of a normal prompt.
     if (p.kind === 'ack') return answerAck(state, p, playerId, choice);
-    // "host" is the table host stepping in for an away player: allowed for the bag pull only
-    // (a bag prompt has no answer of its own, the token is drawn by whoever clicked).
-    const hostHelpsBag = playerId === 'host' && p.kind === 'bag';
-    if (p.player !== playerId && p.player !== 'host' && !hostHelpsBag) return false;
+    // "host" is the table host stepping in for an away player: allowed for the bag pull (its token
+    // is drawn by whoever clicked) and for prompts that explicitly opt in (`hostMayAnswer`), such as
+    // the dead Character deciding whether to take the Intruders — otherwise the table would freeze.
+    const hostHelps = playerId === 'host' && (p.kind === 'bag' || p.hostMayAnswer);
+    if (p.player !== playerId && p.player !== 'host' && !hostHelps) return false;
     if (!validateAnswer(state, p, choice)) return false;
     const resume = state.resume;
     state.prompt = null; state.resume = null;
@@ -229,12 +230,10 @@ export function log(state, text, kind = 'info') {
 // ---------------------------------------------------------------------------------------------
 // Lookups
 // ---------------------------------------------------------------------------------------------
-// The alternative noise die: twelve faces, two of them Encounters.
-export const NOISE_DIE = [1, 1, 2, 2, 3, 3, 4, 4, 'silence', 'danger', 'encounter', 'encounter'];
-// The noise die the table plays by default: a plain d10 with no Encounter faces — one Danger (claw
-// marks) and one Silence (✕). Selected with state.noiseVariant (lobby default); the interactive roll
-// in `dice.rolled` below must draw from it too, or the table keeps rolling the other die (the old bug).
-export const NOISE_DIE_SAFE = [1, 1, 2, 2, 3, 3, 4, 4, 'danger', 'silence'];
+// The one Noise die of this table: a plain d10 with no Encounter faces — four pairs of numbers, one
+// Danger (claw marks) and one Silence (✕). The twelve-face die printed for the Redux box is gone for
+// good: every ruleset rolls this die, and a face that says «Encounter» no longer exists.
+export const NOISE_DIE = [1, 1, 2, 2, 3, 3, 4, 4, 'danger', 'silence'];
 export const COMBAT_DIE = ['crit', 2, 3, 3, 4, 4, 5, 5, 5, 6];
 /** The Battle die of the ORIGINAL game (p. 18 & Dice_Combat(Rounded).png): six faces, five symbols.
  *  1× miss (blank), 2× small (1 Wound to Larva/Creeper), 1× adult (1 Wound to Larva/Creeper/Adult),
@@ -257,14 +256,14 @@ export function combatDieFor(state, p) {
     if (isOriginal(state)) return ORIGINAL_COMBAT_DIE;
     return p && p.armor && p.armor.item === 'battleSuit' ? BLUE_DIE : COMBAT_DIE;
 }
-/** The Noise die of the current ruleset (the original game only owns the twelve-face die). */
-export function noiseDieFor(state) { return isOriginal(state) ? NOISE_DIE : (state.noiseVariant ? NOISE_DIE_SAFE : NOISE_DIE); }
+/** The Noise die: the same ten-face die under every ruleset (there is no other one). */
+export function noiseDieFor(state) { return NOISE_DIE; }
 /** The Battle Suit's "special Blue Combat die", as printed on its own face sheet: two 2s, three 3s,
  *  two 4s, one 5, one 6 and one Critical. */
 export const BLUE_DIE = ['crit', 2, 2, 3, 3, 3, 4, 4, 5, 6];
 const DIE_BY_ID = { noise: NOISE_DIE, blue: BLUE_DIE, combat: COMBAT_DIE, combatOriginal: ORIGINAL_COMBAT_DIE };
 /** Prompt/log id of a die: 'noise', 'blue', 'combat' or 'combatOriginal'. */
-export function dieId(die) { return (die === NOISE_DIE || die === NOISE_DIE_SAFE) ? 'noise' : die === BLUE_DIE ? 'blue' : die === ORIGINAL_COMBAT_DIE ? 'combatOriginal' : 'combat'; }
+export function dieId(die) { return die === NOISE_DIE ? 'noise' : die === BLUE_DIE ? 'blue' : die === ORIGINAL_COMBAT_DIE ? 'combatOriginal' : 'combat'; }
 export const HIBERNATION_TIME = 8;
 export const SELF_DESTRUCT_LENGTH = 6;  // 1-3 stoppable, 4-5 yellow (pods unlock), 6 red = boom
 
@@ -581,12 +580,12 @@ export function infectLarva(state, p, quiet) {
     log(state, pname(p) + ' заражён личинкой!', 'bad');
     return true;
 }
-/** Original base game: one physical Contamination deck of 25 cards, ORIG_CONTAM_INFECTED of them
+/** Original base game: one physical Contamination deck of 27 cards, ORIG_CONTAM_INFECTED of them
  *  INFECTED (p. 20). The hidden flag of every card dealt is drawn from that finite deck, so the odds
  *  shift as cards leave it; when the deck runs out it is rebuilt (removed cards are gone from the
  *  game — the rulebook gives no other rule, so a fresh deck is the least surprising fallback). */
-export const ORIG_CONTAM_DECK = 25;
-export const ORIG_CONTAM_INFECTED = 5;
+export const ORIG_CONTAM_DECK = 27;
+export const ORIG_CONTAM_INFECTED = 7;
 export function buildContamDeck(state) {
     const deck = [];
     for (let i = 0; i < ORIG_CONTAM_DECK; i++) deck.push(i < ORIG_CONTAM_INFECTED);
@@ -685,6 +684,9 @@ export function gainWound(state, p, n = 1) {
         const woundLimit = seriousWoundLimit(p);
         if (woundTotal(p) >= woundLimit) { killPlayer(state, p, woundLimit === 4 ? 'пятая тяжёлая травма' : 'четвёртая тяжёлая травма'); return; }
         if (!state.woundDeck.length) state.woundDeck = shuffle(state, state.woundDiscard.splice(0));
+        // A long game can burn through the whole Serious Wound deck and its discard. There is no printed
+        // card to draw then, so say so instead of reading a name off `undefined`.
+        if (!state.woundDeck.length) { log(state, 'Колода тяжёлых травм пуста — травму взять неоткуда.', 'minor'); return; }
         const w = state.woundDeck.shift();
         // The Wheelchair (printed): a Leg or Knee Serious Wound is discarded, but its Health cost stays.
         if (p.armor && ITEMS[p.armor.item].legWoundFree && (w === 'leg' || w === 'knee')) {
@@ -732,12 +734,11 @@ export function heavyOptions(p) {
 export const HEAVY_NAMES = { corpse: 'Человеческий труп', charCorpse: 'Труп персонажа', carcass: 'Туша чужого', egg: 'Яйцо чужого' };
 
 /** Bug Hunt («Охота на жуков») is written against the physical number of Intruder Carcass tokens.
- *  No sheet in this repository prints that number, so the size of the carcass supply is a setup
- *  parameter (`createGame({ carcassSupply })`) with 4 as the default: a table holding the actual box
- *  can pass its own number and the Objective is then checked against its own components.
- *  Everything else about the Objective is literal: a Carcass counts when it lies on the Ship or is
- *  carried by a Character, and a Carcass that leaves the game in any other way (eaten by a Carnomorph,
- *  destroyed together with the Ship) breaks the condition. */
+ *  No sheet in this repository prints that number, so the carcass supply is the fixed component table
+ *  of the box: four Carcasses. It is not a lobby switch. Everything else about the Objective is
+ *  literal: a Carcass counts when it lies on the Ship or is carried by a Character, and a Carcass that
+ *  leaves the game in any other way (eaten by a Carnomorph, destroyed together with the Ship) breaks
+ *  the condition. */
 export const CARCASS_SUPPLY = 4;
 
 /** Intruder Carcasses that are currently on the Ship or carried by a Character. */
@@ -817,6 +818,8 @@ export function killPlayer(state, p, reason) {
     if (p.status === 'dead') return;
     p.status = 'dead';
     p.health = 0;
+    // «Помешательство» (printed Objective): the cause of death is part of the record.
+    p.deathReason = reason;
     log(state, '☠ ' + pname(p) + ' погибает (' + reason + ').', 'death');
     const rs = room(state, p.room);
     if (rs) {
@@ -1050,9 +1053,7 @@ export function needDice(state, step, die, playerId, title, extra) {
     return true;
 }
 OPS['dice.rolled'] = (state, step) => {
-    // The alternative noise die lives outside DIE_BY_ID (both dice report id 'noise'), so the
-    // variant must be picked here — otherwise interactive rolls silently use the standard die
-    // and Encounter faces keep appearing in the "no encounters" variant.
+    // There is exactly one Noise die (the ten-face one); combat rolls pick their printed face set.
     const die = step.die === 'noise' ? noiseDieFor(state) : (DIE_BY_ID[step.die] || COMBAT_DIE);
     state.pendingRoll = { die: step.die, value: die[randInt(state, die.length)] };
     state.pendingRollPlayer = step.player;

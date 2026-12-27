@@ -183,7 +183,10 @@ test('HUD-05 «Двигатели»: what I saw myself, what was announced, and 
     assert.match(HTML, /<span class="lbl">Двигатели<\/span><b id="tbEngines">/);
     assert.match(APP, /const seen = known\[n\] === undefined \? '\?\?\?' : \(known\[n\] \? 'исправен' : 'повреждён'\);/);
     assert.match(APP, /const said = announced\[n\] \? ' · объявлено: ' \+ \(announced\[n\]\.working \? 'исправен' : 'повреждён'\)/);
-    assert.match(APP, /\$\('tbEngines'\)\.innerHTML = \(knownCount \? knownWorking \+ '\/4' : '\?\/4'\)/);
+    // The board prints THREE Engines; the nine cells are Fire and Malfunction markers, not engines.
+    assert.match(APP, /const engineNos = \[1, 2, 3\];/);
+    assert.match(APP, /\$\('tbEngines'\)\.innerHTML = \(knownCount \? knownWorking \+ '\/3' : '\?\/3'\)/);
+    assert.match(APP, /<b>Двигатели · исправных ' \+ knownWorking \+ ' из 3<\/b>/);
 });
 
 test('CLAIM-01 an engine announcement is offered, is public, and is never checked against the truth', () => {
@@ -275,22 +278,25 @@ test('ACT-01 the played computer action is shown in the middle of the screen, wi
     assert.match(CSS, /#compAct \{ position: fixed; left: 50%; top: 42%; transform: translate\(-50%, -50%\);/);
 });
 
-test('LOBBY-02 the lobby hides map, seed, draft, alien mode, adaptations and noise die; the server fixes them', () => {
+test('LOBBY-02 the lobby hides map, seed, draft, alien mode and adaptations; the server fixes them', () => {
     // the controls stay in the DOM (the client code still reads them) but sit in hidden rows
-    for (const id of ['modeSelect', 'seedInput', 'draftSelect', 'alienModeSelect', 'adaptSelect', 'noiseDieSelect']) {
+    for (const id of ['modeSelect', 'seedInput', 'draftSelect', 'alienModeSelect', 'adaptSelect']) {
         const i = HTML.indexOf('id="' + id + '"');
         assert.ok(i > 0, id + ' exists');
         const row = HTML.lastIndexOf('<div class="row', i);
         assert.match(HTML.slice(row, i), /^<div class="row hidden">/, id + ' is in a hidden row');
     }
-    // the server decides them: map original, random seed, no draft, Redux aliens hide Weaknesses, d10 noise
+    // the server decides them: map original, random seed, no draft, Redux aliens hide Weaknesses
     assert.match(SERVER, /function fixLobbySettings\(s\)/);
-    assert.match(SERVER, /mode: 'original', seed: '', draft: false, adaptations: '0', alienMode: 'weaknesses', noiseVariant: s\.rules !== 'original'/);
+    assert.match(SERVER, /mode: 'original', seed: '', draft: false, adaptations: '0', alienMode: 'weaknesses'/);
     assert.match(SERVER, /game\.settings = fixLobbySettings\(game\.settings\);/, 'every lobby change is fixed');
     assert.match(SERVER, /game\.settings = fixLobbySettings\(\{ \.\.\.game\.settings, \.\.\.\(saveData\.settings/, 'a loaded save is fixed too');
-    const SETUP = read('shared', 'engine', 'setup.mjs');
-    assert.match(SETUP, /state\.noiseVariant = rules !== 'original';/, 'Redux always plays the d10');
-    assert.match(SETUP, /if \(state\.noiseVariant\) log\(state, 'Кубик шума: d10 без граней «Встреча»/);
+    // The settings the table used to dial are gone: one noise die, the Aftermath room always in, the
+    // Intruder player chosen by the first dead Character, the printed Lair counters and carcass supply.
+    for (const id of ['noiseDieSelect', 'aftermathRoomsSelect', 'intruderPlayerSelect', 'lairItemsInput', 'carcassInput']) {
+        assert.equal(HTML.includes('id="' + id + '"'), false, id + ' is not in the lobby any more');
+    }
+    assert.equal(/noiseVariant/.test(SERVER + read('shared', 'engine', 'setup.mjs')), false, 'no noise-die switch anywhere');
 });
 
 test('HUD-01 fire and malfunctions read out of nine, the top bar opens the bag and the coordinates', () => {

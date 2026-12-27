@@ -47,10 +47,6 @@
                             <option value="redux" selected>Чужие Redux</option>
                         </select></div>
                     <p id="enemySetHint" class="hint hidden"></p>
-                    <div id="aftermathRoomsRow" class="row hidden"><label for="aftermathRoomsSelect">Комнаты «Последствий»</label>
-                        <select id="aftermathRoomsSelect"><option value="0">Не добавлять новые комнаты</option><option value="1">Добавить комнату «Отсек обороны»</option></select></div>
-                    <div id="intruderPlayerRow" class="row hidden"><label for="intruderPlayerSelect">Игра за Чужого (стр. 27)</label>
-                        <select id="intruderPlayerSelect"><option value="0">Выключено</option><option value="1">Первый погибший игрок управляет Чужими</option></select></div>
                     <div class="row hidden"><label>Карта</label>
                         <select id="modeSelect">
                             <option value="original">Оригинальный корабль</option>
@@ -75,17 +71,6 @@
                         <select id="undoAnyoneSelect">
                             <option value="host" selected>Только ведущий</option>
                             <option value="all">Любой игрок</option>
-                        </select></div>
-                    <div id="lairItemsRow" class="row hidden"><label for="lairItemsInput">Счётчики предметов у логов</label>
-                        <input id="lairItemsInput" maxlength="8" placeholder="2/3/3">
-                        <p class="hint">Число напечатано на самих жетонах «логово», а не в правилах. Три числа через «/».</p></div>
-                    <div id="carcassRow" class="row hidden"><label for="carcassInput">Запас туш чужих</label>
-                        <input id="carcassInput" maxlength="2" placeholder="4">
-                        <p class="hint">Сколько туш лежит в запасе: размер печатается на компонентах, а не на листах.</p></div>
-                    <div class="row hidden"><label>Кубик шума</label>
-                        <select id="noiseDieSelect">
-                            <option value="safe" selected>Стандарт — d10: без встреч (когти — Опасность, ✕ — Тишина)</option>
-                            <option value="standard">Альтернатива — 12 граней: 2 встречи, 1 опасность, 1 тишина</option>
                         </select></div>
                 </div>
                 <div class="row"><label>Адрес для друзей</label><div id="lanAddr" class="lan-addr">—</div></div>

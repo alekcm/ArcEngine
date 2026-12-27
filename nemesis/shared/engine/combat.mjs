@@ -8,10 +8,9 @@ import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, r
 import { repelIntruder, moveOneToward, hyperAttackStep } from './intruders.mjs';
 import { countAvailable } from './movement.mjs';
 import { originalDealHits, originalApplyWounds, originalAttackEffects, originalShootWounds, originalMeleeWounds } from './original.mjs';
-import { ATTACK_CARDS, ITEMS, dropLocked, hasOpenQuest, connectedTo, QUEEN_CARDS, INTRUDER_NAMES } from '../data/cards.mjs';
-import { ORIGINAL_ATTACK_CARDS } from '../data/original-cards.mjs';
-import { CARNOMORPH_ATTACK_CARDS } from '../data/carnomorphs.mjs';
-import { RX_CARNOMORPH_ATTACK_CARDS, RX_CARNOMORPH_BUTCHER_BY_ID } from '../data/carnomorphs-redux.mjs';
+import { ITEMS, dropLocked, hasOpenQuest, connectedTo, QUEEN_CARDS, INTRUDER_NAMES } from '../data/cards.mjs';
+import { ATTACK_CARD_BY_ID } from '../data/deck-cards.mjs';
+import { RX_CARNOMORPH_BUTCHER_BY_ID } from '../data/carnomorphs-redux.mjs';
 import { carnomorphAttackEffects, spawnCarnomorph, killCarnomorph, hasCarnomorphAdaptation, carnPowerCheck, carnDiceCheck } from './carnomorphs.mjs';
 import { shuffle } from '../rng.mjs';
 import { isReduxCarnomorphs } from '../dlc.mjs';
@@ -31,8 +30,9 @@ function killByAttack(state, p, reason) {
     killPlayer(state, p, reason);
 }
 
-const ATTACK_BY_ID = Object.fromEntries([...ATTACK_CARDS, ...ORIGINAL_ATTACK_CARDS, ...CARNOMORPH_ATTACK_CARDS,
-    ...RX_CARNOMORPH_ATTACK_CARDS, ...VOID_ATTACK_CARDS, ...CHYTRID_ATTACK_CARDS].map(c => [c.id, c]));
+// Every Attack card in the box, by id — the deck of the table's own rules and Enemy set, never the
+// Redux base deck standing in for another printing.
+const ATTACK_BY_ID = ATTACK_CARD_BY_ID;
 /** Printed rank names used inside the attack card texts. */
 const ATTACK_RANK = { adult: 'Взрослый', drone: 'Дрон', queen: 'Королева' };
 /** The part of an attack card that applies to this intruder: «−1 здоровье.» out of a card that
@@ -128,8 +128,12 @@ OPS['attack'] = (state, step) => {
         const holds = o => !asked.includes(o.id) && o.hand.some(c => (cardDef(state, c) || {}).effect === 'dontPanic');
         // Oculobe Drone (printed): Don't Panic may be played on a Character anywhere on the ship if
         // they carry a Connection token from the Psychologist.
+        // The Redux drone reaches its Connection tokens; the original «Сканер эмоций» prints a
+        // shorter reach — the Psychologist may play these cards on a Character in a NEIGHBOURING Room.
+        const scannerReach = o => hasOpenQuest(o, 'emotionScanner')
+            && ((state.ship.rooms[o.room] || {}).exits || []).some(e => e.to === p.room);
         const remote = state.players.find(o => o.id !== p.id && o.status === 'active' && holds(o)
-            && hasOpenQuest(o, 'oculobe') && connectedTo(o, p));
+            && ((hasOpenQuest(o, 'oculobe') && connectedTo(o, p)) || scannerReach(o)));
         const holder = playersInRoom(state, it.room).find(o => o.id !== p.id && o.status === 'active' && holds(o)) || remote;
         if (holder) {
             const card = holder.hand.find(c => (cardDef(state, c) || {}).effect === 'dontPanic');
@@ -169,10 +173,16 @@ OPS['attack'] = (state, step) => {
     // Bloody Camouflage (printed): the attack hits another Character in the Room instead.
     if (p.armor && ITEMS[p.armor.item].redirectAttack && othersHere.length && !step.redirected)
         opts.push({ id: 'armorRedirect', label: '«' + ITEMS[p.armor.item].name + '»: атака переходит на другого персонажа' });
+    // «Модуль деактивации» (the original Android's Quest Item, printed): БОЕЗАПАС: 3 — in the Event
+    // Phase discard 1 Action card and 1 energy of the module to ignore one Intruder Attack effect.
+    const deactModule = p.items.find(i => i.item === 'deactivationModule' && (i.charge || 0) > 0);
+    if (deactModule && state.phase === 'event' && p.hand.some(c => !isContam(c)))
+        opts.push({ id: 'module', label: '«Модуль деактивации» (энергия ' + deactModule.charge + '/3): сбросить карту Действия — проигнорировать атаку' });
     if (opts.length && !step.noReaction) {
         opts.push({ id: 'no', label: 'Принять атаку' });
         ask(state, { kind: 'choice', reaction: true, player: p.id, title: intruderLabel(state, it) + ' атакует вас. Предотвратить?', options: opts },
-            { ...step, op: 'attack.reaction', player: p.id, card: nerves, strafe, panic, deact, sentinel, pher, duck, stopIt });
+            { ...step, op: 'attack.reaction', player: p.id, card: nerves, strafe, panic, deact, sentinel, pher, duck, stopIt,
+                module: deactModule ? deactModule.uid : undefined });
         return;
     }
     if (state.enemySet === 'voidseeders' && step.context === 'surprise') { next(state, { op: 'void.surprise', player: p.id }); return; }
@@ -256,6 +266,18 @@ OPS['attack.reaction'] = (state, step) => {
         log(state, pname(p) + ': кровавый камуфляж — чужой атакует другого персонажа.', 'minor');
         if (others.length === 1) { next(state, { ...step, op: 'attack', player: others[0].id, redirected: true, answer: undefined }); return; }
         ask(state, { kind: 'choice', player: p.id, title: 'Кого атакует чужой вместо вас?', options: others.map(o => ({ id: String(o.id), label: pname(o) })) }, { ...step, op: 'attack.duckPick' });
+        return;
+    }
+    if (step.answer === 'module' && step.module) {
+        const m = p.items.find(i => i.uid === step.module);
+        const card = p.hand.find(c => !isContam(c));
+        if (m && (m.charge || 0) > 0 && card) {
+            discardCard(state, p, card);
+            m.charge--;
+            log(state, pname(p) + ' включает «Модуль деактивации» (энергия ' + m.charge + '/3): сброшена карта Действия, атака проигнорирована.', 'good');
+            return;
+        }
+        next(state, { ...step, op: 'attack', noReaction: true, answer: undefined });
         return;
     }
     if (String(step.answer).startsWith('item:')) {

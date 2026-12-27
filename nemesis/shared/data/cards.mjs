@@ -88,47 +88,58 @@ export const EVENT_CARDS = [
 // ---------------------------------------------------------------------------------------------
 // Serious wounds (8 kinds × 3)
 // ---------------------------------------------------------------------------------------------
+// The five Serious Wound cards of the 2018 base game (sheet Nemesis_Injuries) carry their own
+// names and wording — `origName`/`origText`; Eyes, Guts and Knee are Redux additions that an
+// original table never deals (see setup.mjs).
 export const WOUNDS = {
-    arm:      { name: 'Рука',        text: 'Только 1 слот рук. Если заняты оба — сразу сбросьте предмет из одного.' },
-    bleeding: { name: 'Кровотечение',text: 'Каждый раз, когда вы пасуете: потеряйте 1 здоровье.' },
-    body:     { name: 'Тело',        text: 'При доборе карт добирайте до 4 вместо 5.' },
+    arm:      { name: 'Рука',        text: 'Только 1 слот рук. Если заняты оба — сразу сбросьте предмет из одного.',
+                origName: 'Травма руки', origText: 'У вас остаётся только 1 слот руки для Тяжёлых Предметов/Объектов. Если вы несёте 2 Тяжёлых Предмета, вы должны бросить один из них.' },
+    bleeding: { name: 'Кровотечение',text: 'Каждый раз, когда вы пасуете: потеряйте 1 здоровье.',
+                origText: 'Каждый раз, когда вы пасуете во время Фазы Игроков, вы получаете 1 Лёгкую Травму.' },
+    body:     { name: 'Тело',        text: 'При доборе карт добирайте до 4 вместо 5.',
+                origName: 'Множественные травмы', origText: 'В начале Фазы Игроков вы добираете на руку до 4 карт вместо 5.' },
     eyes:     { name: 'Глаза',       text: '+1 ко всем результатам стрельбы.' },
     guts:     { name: 'Живот',       text: 'Каждый раз, когда вы пасуете: получите заражение.' },
-    hand:     { name: 'Кисть',       text: 'Использование предмета стоит на 1 карту больше.' },
+    hand:     { name: 'Кисть',       text: 'Использование предмета стоит на 1 карту больше.',
+                origName: 'Травма кисти', origText: 'С этого момента цена использования ваших Предметов увеличена на 1.' },
     knee:     { name: 'Колено',      text: 'Первое действие перемещения в раунде стоит на 1 карту больше.' },
-    leg:      { name: 'Нога',        text: 'Любое действие, уводящее вас из комнаты с чужим, стоит на 1 карту больше.' },
+    leg:      { name: 'Нога',        text: 'Любое действие, уводящее вас из комнаты с чужим, стоит на 1 карту больше.',
+                origName: 'Травма ноги', origText: 'С этого момента цена Действия «Побег» равна 2.' },
 };
 
 // ---------------------------------------------------------------------------------------------
 // Items. kind: light | heavy | armor. weapon: { ammo, max } for ranged weapons.
 // use: effect key for the Item action. oneUse: discarded after use.
 // ---------------------------------------------------------------------------------------------
+// Every card carries a `text`/`name` as printed for Redux; `origText`/`origName` hold the
+// 2018 wording (docs/texts/CARDS_ORIGINAL_ITEMS_RU.md) and are shown when `rules === 'original'`.
+// Several printed originals also resolve differently — see engine/items.mjs.
 export const ITEMS = {
     // --- green (medical) ---
     synthFood:   { deck: 'green', count: 3, name: 'Синтетическая еда', oneUse: true, use: 'repelAdult',
-                   text: 'Отгоните 1 взрослого чужого. Затем бросок шума в комнате, куда он ушёл.' },
+                   text: 'Отгоните 1 взрослого чужого. Затем бросок шума в комнате, куда он ушёл.' , origText: 'Возьмите 2 карты Действия из своей колоды.', origDecks: {green:5},},
     stimulants:  { deck: 'green', count: 3, name: 'Стимуляторы', oneUse: true, noCombat: true, use: 'draw2orHeal2', text: 'Возьмите 2 карты ИЛИ восстановите 2 здоровья.' },
     caffeine:    { deck: 'green', count: 3, name: 'Кофеиновые таблетки', oneUse: true, noCombat: true, use: 'draw3', text: 'Возьмите 3 карты.' },
     autodoc:     { deck: 'green', count: 3, name: 'Автодок', oneUse: true, kind: 'heavy', noCombat: true, use: 'autodoc',
                    text: 'Сбросьте руку и колоду, уберите все заражения из сброса без проверки. Уберите личинку. Затем спасуйте.' },
-    medkit:      { deck: 'green', count: 5, name: 'Аптечка', oneUse: true, kind: 'heavy', noCombat: true, use: 'medkit', component: 'cross', text: 'Сбросьте 1 тяжёлую травму И/ИЛИ восстановите 3 здоровья.' },
+    medkit:      { deck: 'green', count: 5, name: 'Аптечка', oneUse: true, kind: 'heavy', noCombat: true, use: 'medkit', component: 'cross', text: 'Сбросьте 1 тяжёлую травму И/ИЛИ восстановите 3 здоровья.' , origText: 'Обработайте 1 Тяжёлую Травму ИЛИ вылечите 1 обработанную Тяжёлую Травму.', origDecks: {green:7},},
     antiseptic:  { deck: 'green', count: 3, name: 'Антисептик', oneUse: true, noCombat: true, use: 'removeContam1', text: 'Уберите 1 заражение из руки без проверки.' },
     stapler:     { deck: 'green', count: 7, name: 'Медицинский степлер', oneUse: true, use: 'woundOrHeal2', text: 'Сбросьте 1 тяжёлую травму ИЛИ восстановите 2 здоровья.' },
     adrenaline:  { deck: 'green', count: 3, name: 'Адреналин', oneUse: true, use: 'adrenaline',
-                   text: 'Возьмите 2 карты. В этот ход можно выполнить любое число действий; последним действием спасуйте.' },
+                   text: 'Возьмите 2 карты. В этот ход можно выполнить любое число действий; последним действием спасуйте.' , origName: 'Инъекция адреналина', origText: 'Возьмите 1 карту. В этот Ход вы можете выполнить любое количество Действий. Затем вы обязаны спасовать.', origDecks: {green:3},},
     // --- red (military) ---
     supportCrate:{ deck: 'red', count: 1, name: 'Ящик поддержки', oneUse: true, noCombat: true, use: 'supportCrate', free: true,
                    text: 'Можно использовать бесплатно сразу при получении. Возьмите 3 карты поддержки, оставьте 1.' },
     selfDestructKey:{ deck: 'red', count: 1, name: 'Ключ самоуничтожения', oneUse: true, noCombat: true, use: 'toggleSelfDestruct',
-                   text: 'Только в комнате с компьютером без поломки: запустить или остановить самоуничтожение.' },
+                   text: 'Только в комнате с компьютером без поломки: запустить или остановить самоуничтожение.' , origText: 'В Комнате с Компьютером запустите или остановите Самоуничтожение. Нельзя использовать, если счётчик Самоуничтожения на жёлтом делении.', origDecks: {red:1},},
     armor:       { deck: 'red', count: 3, name: 'Защитная броня', kind: 'armor', discardArmor: true, use: null,
                    text: 'Броня. Когда против вас открыта карта атаки взрослого, можете сбросить броню и проигнорировать атаку.' },
     grenade:     { deck: 'red', count: 5, name: 'Граната', oneUse: true, use: 'grenade',
-                   text: 'Выберите свою или соседнюю комнату с чужим или яйцом. Все чужие там получают 2 ранения, до 2 яиц уничтожены, все персонажи теряют 3 здоровья.' },
+                   text: 'Выберите свою или соседнюю комнату с чужим или яйцом. Все чужие там получают 2 ранения, до 2 яиц уничтожены, все персонажи теряют 3 здоровья.' , origText: 'Выберите 1 Чужого в вашей или соседней Комнате: он получает 2 Раны. Все, кто находятся в одной Комнате с ним (включая вас), получают 1 Рану/Тяжёлую Травму.', origDecks: {red:4},},
     flashbang:   { deck: 'red', count: 3, name: 'Светошумовая граната', oneUse: true, use: 'flashbangMove', text: 'Переместитесь, не вызывая атак.' },
-    energyCharge:{ deck: 'red', count: 10, name: 'Энергозаряд', oneUse: true, use: 'energyCharge', component: 'battery', text: 'Откройте или закройте 1 дверь ИЛИ зарядите до 3 патронов в оружие.' },
+    energyCharge:{ deck: 'red', count: 10, name: 'Энергозаряд', oneUse: true, use: 'energyCharge', component: 'battery', text: 'Откройте или закройте 1 дверь ИЛИ зарядите до 3 патронов в оружие.' , origText: 'Полностью зарядите 1 Энергооружие ИЛИ откройте/закройте 1 Дверь в любом Коридоре, ведущем в вашу Комнату.', origDecks: {red:11, yellow:3},},
     evacKey:     { deck: 'red', count: 1, name: 'Ключ эвакуации', oneUse: true, noCombat: true, use: 'evacKey',
-                   text: 'В эвакуационном отсеке: заблокируйте или разблокируйте 1 капсулу этой секции.' },
+                   text: 'В эвакуационном отсеке: заблокируйте или разблокируйте 1 капсулу этой секции.' , origText: 'В Спасательном Отсеке разблокируйте или заблокируйте 1 Капсулу этого Отсека.', origDecks: {red:1},},
     taser:       { deck: 'red', count: 3, name: 'Военный шокер', oneUse: true, kind: 'heavy', use: 'taser',
                    text: 'Отгоните 1 чужого из комнаты ИЛИ персонаж в вашей комнате по вашему выбору сбрасывает все карты.' },
     logCodes:    { deck: 'red', count: 1, name: 'Коды личных журналов', oneUse: true, noCombat: true, use: 'logCodes',
@@ -139,17 +150,17 @@ export const ITEMS = {
     cables:      { deck: 'yellow', count: 3, name: 'Кабели', oneUse: true, noCombat: true, use: 'cables',
                    text: 'Зарядите до 3 патронов в 1 дальнобойное оружие ИЛИ в комнате с компьютером и поломкой: уберите поломку и выполните компьютерное действие.' },
     ductTape:    { deck: 'yellow', count: 3, name: 'Скотч', oneUse: true, noCombat: true, use: 'ductTape', component: 'cloth',
-                   text: 'Уберите поломку ИЛИ почините/сломайте двигатель в его комнате ИЛИ склейте 2 тяжёлых предмета (+1 к вместимости рук).' },
+                   text: 'Уберите поломку ИЛИ почините/сломайте двигатель в его комнате ИЛИ склейте 2 тяжёлых предмета (+1 к вместимости рук).' , origName: 'Изолента', origText: 'Сбросьте маркер Неисправности из вашей Комнаты ИЛИ почините/повредите Двигатель в Машинном Отделении ИЛИ прикрепите 1 Тяжёлый Предмет к 1 Тяжёлому Предмету в руке (два тяжёлых займут 1 слот руки).', origDecks: {yellow:4},},
     engineKey:   { deck: 'yellow', count: 2, name: 'Ключ двигателя', oneUse: true, noCombat: true, use: 'engineKey',
                    text: 'В комнате с компьютером без поломки: проверьте любой двигатель ИЛИ переместитесь в комнату двигателя и спасуйте.' },
-    extinguisher:{ deck: 'yellow', count: 5, name: 'Огнетушитель', oneUse: true, kind: 'heavy', use: 'extinguisher', text: 'Уберите огонь ИЛИ отгоните 1 чужого.' },
+    extinguisher:{ deck: 'yellow', count: 5, name: 'Огнетушитель', oneUse: true, kind: 'heavy', use: 'extinguisher', text: 'Уберите огонь ИЛИ отгоните 1 чужого.' , origText: 'Сбросьте маркер Пожара из вашей Комнаты ИЛИ выберите Чужого в вашей Комнате — он Отступает.', origDecks: {yellow:4},},
     glowstick:   { deck: 'yellow', count: 3, name: 'Химический фонарь', oneUse: true, use: 'glowstick',
                    text: 'Переместитесь в неразведанную комнату без броска шума ИЛИ ближний бой без заражения (выживший чужой не отвечает).' },
-    nemesisPlans:{ deck: 'yellow', count: 2, name: 'Чертежи «Немезиды»', oneUse: true, noCombat: true, use: 'nemesisPlans', text: 'Посмотрите 2 неразведанных тайла комнат.' },
+    nemesisPlans:{ deck: 'yellow', count: 2, name: 'Чертежи «Немезиды»', oneUse: true, noCombat: true, use: 'nemesisPlans', text: 'Посмотрите 2 неразведанных тайла комнат.' , origName: 'Планы «Немезиды»', origText: 'Посмотрите обороты 2 Неисследованных Комнат (обороты жетонов Исследования в них не смотрите).', origDecks: {yellow:1},},
     reagent:     { deck: 'yellow', count: 3, name: 'Реагент', oneUse: true, use: 'reagent', component: 'flame', text: 'Огонь в вашей комнате; отгоните 1 взрослого чужого.' },
     techPlan:    { deck: 'yellow', count: 3, name: 'План тех. коридоров', oneUse: true, noCombat: true, use: 'techPlan',
-                   text: 'В комнате с входом в тех. коридоры: переместитесь в любую другую комнату с таким входом.' },
-    tools:       { deck: 'yellow', count: 4, name: 'Инструменты', oneUse: true, noCombat: true, use: 'tools', component: 'tool', text: 'Уберите поломку ИЛИ активируйте квестовый предмет ИЛИ почините/сломайте двигатель в его комнате.' },
+                   text: 'В комнате с входом в тех. коридоры: переместитесь в любую другую комнату с таким входом.' , origName: 'Планы технических коридоров', origText: 'В Комнате, соединённой с Техническими Коридорами: переместитесь в другую Комнату, соединённую с Техническими Коридорами.', origDecks: {yellow:1},},
+    tools:       { deck: 'yellow', count: 4, name: 'Инструменты', oneUse: true, noCombat: true, use: 'tools', component: 'tool', text: 'Уберите поломку ИЛИ активируйте квестовый предмет ИЛИ почините/сломайте двигатель в его комнате.' , origText: 'Сбросьте маркер Неисправности из вашей Комнаты ИЛИ почините/повредите Двигатель в Машинном Отделении ИЛИ откройте/закройте 1 Дверь в любом Коридоре, ведущем в вашу Комнату.', origDecks: {yellow:6},},
     // --- support deck (Nemesis Redux ItemDeck_Support: 25 cards) ---
     assaultRifle:   { deck: 'support', count: 1, name: 'Штурмовая винтовка', kind: 'heavy', weapon: { max: 5, critOn2: true }, use: null,
                       text: 'Дальнобойное оружие, 5 патронов. Выстрел: результат «2» на кубике считается КРИТОМ (даже если результат изменён).' },
@@ -207,13 +218,13 @@ export const ITEMS = {
     // variant and no number of copies, so the deck holds 2 of each — enough for a full game and
     // still limited by the printed "you cannot craft what the deck no longer has".
     craftFlamethrower: { deck: 'blue', count: 2, name: 'Огнемёт', kind: 'heavy', weapon: { max: 4, fireOn: ['two', 6] }, use: null, craft: true,
-                   text: 'Дальнобойное оружие, 4 патрона. Вы всегда наносите как минимум 1 рану (кроме промаха). Если выпали «два прицела», положите маркер пожара в вашу комнату.' },
+                   text: 'Дальнобойное оружие, 4 патрона. Вы всегда наносите как минимум 1 рану (кроме промаха). Если выпали «два прицела», положите маркер пожара в вашу комнату.' , origText: 'Классическое оружие, боезапас 4. Компоненты: пламя + продолговатый инструмент. Вы всегда наносите как минимум 1 Рану (кроме красной грани кубика). Если выпали «два прицела», положите маркер Пожара в вашу Комнату.', origDecks: {blue:3},},
     craftMolotov: { deck: 'blue', count: 2, name: 'Коктейль Молотова', oneUse: true, use: 'molotov', craft: true,
-                   text: 'Выберите комнату с чужим (вашу или соседнюю): положите туда маркер пожара. Все в этой комнате получают 1 рану.' },
+                   text: 'Выберите комнату с чужим (вашу или соседнюю): положите туда маркер пожара. Все в этой комнате получают 1 рану.' , origText: 'Компоненты: пламя + ткань. Выберите 1 Комнату с Чужим (вашу или соседнюю): положите туда маркер Пожара. Все в этой Комнате получают 1 Рану/Тяжёлую Травму.', origDecks: {blue:3},},
     craftAntidote: { deck: 'blue', count: 2, name: 'Антидот', oneUse: true, noCombat: true, use: 'antidote', craft: true,
-                   text: 'Просканируйте все карты в вашей колоде, уберите все карты с заражением и личинку. Затем возьмите 1 карту заражения, перемешайте карты действий и спасyйте.' },
+                   text: 'Просканируйте все карты в вашей колоде, уберите все карты с заражением и личинку. Затем возьмите 1 карту заражения, перемешайте карты действий и спасyйте.' , origText: 'Компоненты: пламя + медицинский крест. Просканируйте все карты в вашей колоде, удалите карты с ИНФЕКЦИЕЙ и Личинку. Затем возьмите 1 карту Заражения, перемешайте карты Действий и спасyйте.', origDecks: {blue:3},},
     craftTaser:  { deck: 'blue', count: 2, name: 'Тазер', oneUse: true, use: 'taser', taserWound: true, craft: true,
-                   text: 'Выберите 1 чужого в вашей комнате: он получает 1 рану и отступает. ИЛИ 1 персонаж в вашей комнате сбрасывает все карты с руки.' },
+                   text: 'Выберите 1 чужого в вашей комнате: он получает 1 рану и отступает. ИЛИ 1 персонаж в вашей комнате сбрасывает все карты с руки.' , origText: 'Компоненты: батарея с молнией + продолговатый инструмент. Выберите Чужого в вашей Комнате: он получает 1 Рану и Отступает. ИЛИ Персонаж в вашей Комнате сбрасывает все карты с руки.', origDecks: {blue:3},},
     // --- starting weapons ---
     // Every number here is what the Starter Item Deck prints (Nemesis/Колоды/*_StarterItemDeck_Front_*).
     // The shot model is "hits + a modifier to the combat roll", so a card whose text only changes a
@@ -308,10 +319,115 @@ export const ITEMS = {
                    text: 'Квестовый предмет подопытной, броня. Активация: комната «Гнездо». Когда чужой атакует вас, выберите другого персонажа в этой комнате — чужой атакует его.' },
     researchEquipment:{ deck: 'start', count: 0, name: 'Исследовательское оборудование', quest: true, slot: 'item', questRoom: 'any', questComputer: true, use: 'research', oneUse: true,
                    text: 'Квестовый предмет ксенобиолога, одноразовый. Активация: в комнате с компьютером без поломки. Проанализируйте 1 тяжёлый объект в комнате (не несомый персонажем) и получите 2 знания; если такой тип ещё не изучен, положите объект над активной адаптацией и сбросьте её.' },
+    // --- the original (2018) print of the Android's gear and of the transcribed Quest Items --------
+    // Face and shirt text: docs/texts/CARDS_ORIGINAL_CHAR_ITEMS_TRAITS_RU.md (read off the printed
+    // cards, not OCR). These keys are dealt only when `state.rules === 'original'` — the Redux cards
+    // above stay untouched, and ORIGINAL_CHARACTERS carries the lists that deal them.
+    // `questTime` is a printed shirt condition instead of a Room: «деление №5» of the Time track.
+    origArmWeapon: { deck: 'start', count: 0, name: 'Встроенное оружие', kind: 'heavy', noDrop: true, origOnly: true,
+                   weapon: { max: 3, energy: true }, use: null,
+                   text: 'Энергооружие, БОЕЗАПАС: 3. При результате «два прицела» вы наносите 1 дополнительную рану. Нельзя обменять или сбросить.' },
+    powerSource: { deck: 'start', count: 0, name: 'Источник питания', quest: true, origOnly: true, slot: 'passive', questRoom: 'generator', questTime: 5,
+                   noDrop: true, use: null, origGameOverAt: 3,
+                   text: 'Квестовый предмет андроида. Рубашка: «деление №5; активируйте в Генераторной». Активированный: ваша игра заканчивается, когда маркер Времени доходит до деления №3. Нельзя обменять или сбросить.' },
+    deactivationModule: { deck: 'start', count: 0, name: 'Модуль деактивации', quest: true, origOnly: true, slot: 'item', questEnergy: true,
+                   markers: 3, use: 'deactivationModule', eventReaction: true,
+                   text: 'Квестовый предмет андроида, БОЕЗАПАС: 3. Рубашка: «сбросьте Энергозаряд для активации». Реакция в Фазе Событий: сбросьте 1 карту Действия и 1 энергию модуля, чтобы проигнорировать эффект Атаки Чужих.' },
+    evacCodes:   { deck: 'start', count: 0, name: 'Коды эвакуации', quest: true, origOnly: true, slot: 'item', questRoom: 'comms', oneUse: true, use: null,
+                   text: 'Квестовый предмет директора, одноразовый. Рубашка «Коды управления»: активируйте в Радиорубке и уберите из игры вторую свою карту «Коды доступа». Удалите из игры 1 спасательную капсулу ИЛИ отремонтируйте/сломайте 1 двигатель.' },
+    navCodes:    { deck: 'start', count: 0, name: 'Коды навигации', quest: true, origOnly: true, slot: 'item', questRoom: 'comms', oneUse: true, use: null,
+                   text: 'Квестовый предмет директора, одноразовый. Рубашка «Коды управления»: активируйте в Радиорубке и уберите из игры вторую свою карту «Коды доступа». Сбросьте карту Координат и выберите новую (нельзя, если маркер Времени на голубом делении) ИЛИ уменьшите счётчик Предметов отсека на 1 и возьмите 1 любую карту из колоды того же цвета.' },
+    spyDrone:    { deck: 'start', count: 0, name: 'Дрон-шпион', quest: true, origOnly: true, slot: 'item', questRoom: 'any', questEnergy: true, oneUse: true, use: null,
+                   text: 'Квестовый предмет психолога, одноразовый. Рубашка: «сбросьте Энергозаряд». Отдайте другому Персонажу; Психолог видит все его тайные проверки.' },
+    emotionScanner: { deck: 'start', count: 0, name: 'Сканер эмоций', quest: true, origOnly: true, slot: 'passive', questRoom: 'emergency', use: null,
+                   text: 'Квестовый предмет психолога. Рубашка: «активируйте в Лазарете». Можете использовать «Будь так любезен», «Без паники» и «Предложить помощь» на Персонажа в соседней Комнате.' },
+    searchMode:  { deck: 'start', count: 0, name: 'Режим поиска', quest: true, origOnly: true, slot: 'passive', questRoom: 'any', questDiscard: 'tools', use: null,
+                   text: 'Квестовый предмет охотника за головами. Рубашка: «сбросьте Инструменты». При Действии «Поиск» Лайка может искать в той Комнате, где она находится; затем её фигурка возвращается на планшет.' },
+    attackMode:  { deck: 'start', count: 0, name: 'Режим атаки', quest: true, origOnly: true, slot: 'passive', questRoom: 'surgery', use: null,
+                   text: 'Квестовый предмет охотника за головами (рубашка названа «Режим агрессии»). Рубашка: «активируйте в Операционной». Когда Лайка должна переместиться из Комнаты с Чужим, вместо этого нанесите 1 Рану любому Чужому в этой Комнате.' },
+    origPipe:    { deck: 'start', count: 0, name: 'Труба', kind: 'heavy', quest: true, origOnly: true, slot: 'weapon', questRoom: 'any', use: 'pipeMelee', noDrop: true,
+                   text: 'Квестовый предмет уголовника, оружие ближнего боя. Рубашка: «активируйте в любой Комнате». При промахе вы получаете Лёгкие Раны. Нельзя обменять; если должны сбросить — переверните.' },
+    cyberProsthetic: { deck: 'start', count: 0, name: 'Киберпротез', quest: true, origOnly: true, slot: 'item', questRoom: 'surgery', oneUse: true, use: null,
+                   text: 'Квестовый предмет уголовника, одноразовый. Рубашка: «активируйте в Операционной». Выполните «Отдых» ИЛИ положите карту на любую свою неперевязанную Тяжёлую Рану, игнорируя её эффект.' },
+    origSurgeonKit: { deck: 'start', count: 0, name: 'Комплект хирурга', quest: true, origOnly: true, slot: 'item', questRoom: 'any', questGreen: true, oneUse: true, use: 'surgeryKit',
+                   text: 'Квестовый предмет медика, одноразовый. Рубашка: «чтобы получить — сбросьте Аптечку». Выберите любого персонажа в вашем отсеке: просканируйте все его карты заражения (колода, рука, сброс), уберите заражённые и личинку; затем он пасует, получает 1 лёгкую рану и замешивает все карты в новую колоду действий.' },
+    // The green «Стимуляторы» card already exists above; the Medic's find is printed on its own card,
+    // so this is a separate Quest key with the find's text.
+    origStimulants: { deck: 'start', count: 0, name: 'Стимуляторы', quest: true, origOnly: true, slot: 'item', questRoom: 'emergency', oneUse: true, use: null,
+                   text: 'Квестовый предмет медика, одноразовый. Рубашка: «получите в медицинском отсеке». Доберите карты действий до 5.' },
+    // ---------------------------------------------------------------------------------------
+    // The printed 2018 Item decks. Counts per card come from the published card list of the base
+    // game (green 30 / yellow 30 / red 30 / blue 12); every card below is dealt only when
+    // `state.rules === 'original'` — the Redux decks keep their own cards and their own counts.
+    // Texts: docs/texts/CARDS_ORIGINAL_ITEMS_RU.md (read off the Item sheet).
+    origBandages: { deck: 'green', count: 0, origOnly: true, origDecks: {green:7}, name: 'Бинты', oneUse: true, noCombat: true,
+                   component: 'cloth', use: 'origBandages',
+                   text: 'Обработайте 1 Тяжёлую Травму ИЛИ вылечите все Лёгкие Травмы.', origText: 'Обработайте 1 Тяжёлую Травму ИЛИ вылечите все Лёгкие Травмы.' },
+    origAlcohol: { deck: 'green', count: 0, origOnly: true, origDecks: {green:3}, name: 'Алкоголь', oneUse: true, noCombat: true,
+                   component: 'flame', use: 'origAlcohol',
+                   text: 'Просканируйте и удалите 1 карту Заражения с руки. Если это была карта с ИНФЕКЦИЕЙ, возьмите 1 карту Заражения.',
+                   origText: 'Просканируйте и удалите 1 карту Заражения с руки. Если это была карта с ИНФЕКЦИЕЙ, возьмите 1 карту Заражения.' },
+    origClothing: { deck: 'green', count: 0, origOnly: true, origDecks: {green:3, yellow:3}, name: 'Одежда', oneUse: true, noCombat: true,
+                   component: 'cloth', use: 'origClothing',
+                   text: 'Сбросьте маркер Слизи ИЛИ обработайте 1 Тяжёлую Травму.',
+                   origText: 'Сбросьте маркер Слизи ИЛИ обработайте 1 Тяжёлую Травму.' },
+    origMilitaryDrugs: { deck: 'green', count: 0, origOnly: true, origDecks: {green:2}, name: 'Военные препараты', oneUse: true,
+                   use: 'origMilitaryDrugs',
+                   text: 'Сбросьте с руки любое количество карт (включая карты Заражения) и возьмите из колоды то же количество +1.',
+                   origText: 'Сбросьте с руки любое количество карт (включая карты Заражения) и возьмите из колоды то же количество +1.' },
+    origDecoy:    { deck: 'red', count: 0, origOnly: true, origDecks: {red:2}, name: 'Приманка', oneUse: true, use: 'origDecoy',
+                   text: 'Выберите 1 соседнюю Комнату: переместите в неё всех Чужих из соседних Комнат (в том числе находящихся в Бою). Каждый Чужой, находившийся в Бою, проводит 1 Атаку перед перемещением.',
+                   origText: 'Выберите 1 соседнюю Комнату: переместите в неё всех Чужих из соседних Комнат (в том числе находящихся в Бою). Каждый Чужой, находившийся в Бою, проводит 1 Атаку перед перемещением.' },
+    origProtoPistol: { deck: 'red', count: 0, origOnly: true, origDecks: {red:1}, name: 'Прототип: пистолет', kind: 'heavy',
+                   weapon: { max: 3, energy: true, reroll: true }, use: null,
+                   text: 'Энергооружие, боезапас 3, в бою, рука. Используя это Оружие, вы можете один раз перебросить кубик Атаки.',
+                   origText: 'Энергооружие, боезапас 3, в бою, рука. Используя это Оружие, вы можете один раз перебросить кубик Атаки.' },
+    origProtoShotgun: { deck: 'red', count: 0, origOnly: true, origDecks: {red:1}, name: 'Прототип: дробовик', kind: 'heavy',
+                   weapon: { max: 2, energy: true, minOne: true, bonusAim: 1 }, use: null,
+                   text: 'Энергооружие, боезапас 2, в бою, рука. Вы всегда наносите как минимум 1 Рану (кроме красной грани). Если выпали «один прицел» или «два прицела» — 1 дополнительная Рана.',
+                   origText: 'Энергооружие, боезапас 2, в бою, рука. Вы всегда наносите как минимум 1 Рану (кроме красной грани). Если выпали «один прицел» или «два прицела» — 1 дополнительная Рана.' },
+    origProtoRifle: { deck: 'red', count: 0, origOnly: true, origDecks: {red:1}, name: 'Прототип: винтовка', kind: 'heavy',
+                   weapon: { max: 6, energy: true, ammoForWound: true }, use: null,
+                   text: 'Энергооружие, боезапас 6, в бою, рука. Каждый раз, когда выпадают «два прицела», вы можете потратить 1 доп. ед. Боезапаса, чтобы нанести 1 доп. Рану.',
+                   origText: 'Энергооружие, боезапас 6, в бою, рука. Каждый раз, когда выпадают «два прицела», вы можете потратить 1 доп. ед. Боезапаса, чтобы нанести 1 доп. Рану.' },
+    origReconDrone: { deck: 'red', count: 0, origOnly: true, origDecks: {red:3}, name: 'Дрон-разведчик', oneUse: true, noCombat: true,
+                   use: 'origReconDrone',
+                   text: 'Посмотрите обороты 1 Неисследованной Комнаты и жетона Исследования в ней.',
+                   origText: 'Посмотрите обороты 1 Неисследованной Комнаты и жетона Исследования в ней.' },
+    origExtendedMag: { deck: 'red', count: 0, origOnly: true, origDecks: {red:1}, name: 'Увеличенный магазин', noCombat: true, free: true,
+                   use: 'origExtendedMag',
+                   text: 'Прикрепите к Энергооружию (вне боя). Добавьте 2 ед. Боезапаса; с этого момента максимальный Боезапас этого Энергооружия увеличен на 2.',
+                   origText: 'Прикрепите к Энергооружию (вне боя). Добавьте 2 ед. Боезапаса; с этого момента максимальный Боезапас этого Энергооружия увеличен на 2.' },
+    origSmokeGrenade: { deck: 'red', count: 0, origOnly: true, origDecks: {red:3}, name: 'Дымовая граната', oneUse: true,
+                   use: 'origSmokeGrenade',
+                   text: 'Все остальные Персонажи в вашей Комнате сбрасывают 1 карту Действия с руки. Вы перемещаетесь в соседнюю Комнату; Чужие не атакуют вас при этом перемещении.',
+                   origText: 'Все остальные Персонажи в вашей Комнате сбрасывают 1 карту Действия с руки. Вы перемещаетесь в соседнюю Комнату; Чужие не атакуют вас при этом перемещении.' },
+    origCommKey:  { deck: 'red', count: 0, origOnly: true, origDecks: {red:1}, name: 'Ключ связи', oneUse: true, noCombat: true,
+                   use: 'origCommKey',
+                   text: 'В Комнате с Компьютером посмотрите карту Цели у 1 Персонажа, на чьём Планшете есть маркер Сигнала.',
+                   origText: 'В Комнате с Компьютером посмотрите карту Цели у 1 Персонажа, на чьём Планшете есть маркер Сигнала.' },
+    origChemicals: { deck: 'yellow', count: 0, origOnly: true, origDecks: {yellow:7}, name: 'Химикаты', oneUse: true, noCombat: true,
+                   component: 'flame', use: 'origChemicals',
+                   text: 'Полностью зарядите Огнемёт.', origText: 'Полностью зарядите Огнемёт.' },
+    origSpaceSuit: { deck: 'yellow', count: 0, origOnly: true, origDecks: {yellow:1}, name: 'Скафандр', oneUse: true, noCombat: true,
+                   use: 'origSpaceSuit',
+                   text: 'В Жёлтой Комнате: сбросьте все карты Действия с руки и переместитесь в любую другую Жёлтую Комнату.',
+                   origText: 'В Жёлтой Комнате: сбросьте все карты Действия с руки и переместитесь в любую другую Жёлтую Комнату.' },
     oculobe:     { deck: 'start', count: 0, name: 'Дрон «Окулоб»', quest: true, slot: 'passive', questRoom: 'emergency', use: null,
                    text: 'Квестовый предмет психолога. Пассивно: когда другой персонаж принимает эффект ваших «Не паникуй» или «Помоги», положите ему жетон связи. «Не паникуй», «Сканер эмоций», «Помоги» и «Будь так добр» можно играть на персонажа в любой комнате, если у него есть жетон связи.' },
 };
 
+/** The name printed on the card under the given ruleset (`origName` when the 2018 card is worded
+ *  differently — «Изолента» vs the Redux «Скотч»). */
+export const itemNameOf = (key, rules) => {
+    const d = ITEMS[key]; if (!d) return key;
+    return (rules === 'original' && d.origName) || d.name;
+};
+/** The rules text printed on the card under the given ruleset. */
+export const itemTextOf = (key, rules) => {
+    const d = ITEMS[key]; if (!d) return '';
+    return (rules === 'original' && d.origText) || d.text || '';
+};
 /** An item card that must stay with its owner: Quest Item Deck cards (printed "do not discard")
  *  and the personal gear that has no printed card at all (handcuffs, the robot, Laika, the chair). */
 export const dropLocked = (key) => !!(ITEMS[key] && (ITEMS[key].quest || ITEMS[key].noDrop));
@@ -832,10 +948,13 @@ export const WEAKNESSES = {
     fireVuln:       { name: 'Уязвимость к огню',       text: 'Когда Чужой получает Рану от Огня, он получает 1 дополнительную Рану.' },
     energyVuln:     { name: 'Уязвимость к энергии',    text: 'Каждая атака из Энергооружия, которая наносит хотя бы 1 Рану, наносит 1 дополнительную Рану.' },
     dangerSense:    { name: 'Реакция на опасность',    text: 'Значение проверки Внезапной Атаки снижено на 1 (но не ниже 1).' },
-    movementHabits: { name: 'Повадки движения',        text: 'Закрытые Двери могут разрушать только Королева или Дроны.' },
-    weakSpots:      { name: 'Уязвимые места',          text: 'При атаке Взрослых натуральная «6» на кубике боя считается КРИТом.' },
+    movementHabits: { name: 'Повадки движения',        text: 'Закрытые Двери могут разрушать только Королева или Дроны.',
+                      origText: 'Закрытые Двери могут разрушать только Королева или Охотники.' },
+    weakSpots:      { name: 'Уязвимые места',          text: 'При атаке Взрослых натуральная «6» на кубике боя считается КРИТом.',
+                      origText: 'При атаке Трутней пустой красный квадрат на кубике боя считается символом прицела.' },
     endangered:     { name: 'Вид на грани вымирания',  text: 'Стойкость всех Чужих снижена на 1.' },
-    attackHabits:   { name: 'Повадки атаки',           text: 'Если Взрослый атакует вас Укусом, вы получаете Лёгкую Травму (−1 здоровье) вместо Тяжёлой травмы.' },
+    attackHabits:   { name: 'Повадки атаки',           text: 'Если Взрослый атакует вас Укусом, вы получаете Лёгкую Травму (−1 здоровье) вместо Тяжёлой травмы.',
+                      origText: 'Если Трутень атакует вас Укусом, вы получаете Лёгкую Травму вместо Тяжёлой травмы.' },
     phosphates:     { name: 'Восприимчивость к фосфатам', text: 'Когда на Чужого действует Огнетушитель или Система Пожаротушения, он Отступает и получает 1 Рану.' },
 };
 
@@ -886,6 +1005,20 @@ export const FEATS = {
 // ---------------------------------------------------------------------------------------------
 export const OBJECTIVES = {
     personal: {
+        // --- the printed 2018 deck (13 personal cards, sheet Objective2) ------------------------
+        origKeepProperty:  { origOnly: true, name: 'Сохранить имущество', text: 'Корабль должен достигнуть Земли. ИЛИ Только ваш Персонаж должен выжить.', check: 'origKeepProperty', minPlayers: 2 },
+        origOldFriend:     { origOnly: true, name: 'Старинный друг', text: 'Корабль должен достигнуть Земли. ИЛИ Только ваш Персонаж должен выжить.', check: 'origKeepProperty', minPlayers: 3 },
+        origQuarantine:    { origOnly: true, name: 'Карантин', text: 'Корабль должен достигнуть Марса. ИЛИ Корабль должен достигнуть Земли И Улей должен быть уничтожен.', check: 'quarantine', minPlayers: 2 },
+        origAliensOnBoard: { origOnly: true, name: 'Пришельцы на корабле', text: 'Отправьте Сигнал И Улей должен быть уничтожен. ИЛИ Отправьте Сигнал И Корабль должен быть уничтожен.', check: 'origAliensOnBoard', minPlayers: 5 },
+        origBestFriends:   { origOnly: true, name: 'Лучшие друзья на всю жизнь', text: 'Вы и хотя бы 1 другой Персонаж должны выжить.', check: 'origSurviveWithOne', minPlayers: 4 },
+        origBigHunt:       { origOnly: true, name: 'Большая охота', text: 'Отправьте Сигнал И Корабль должен быть уничтожен. ИЛИ Отправьте Сигнал И Королева должна быть убита.', check: 'origBigHunt', minPlayers: 2 },
+        origPackrat:       { origOnly: true, name: 'Хламовщик', text: 'Закончите игру в Капсуле И у вас должно быть хотя бы 7 Предметов. Неактивированные Квестовые Предметы не учитываются.', check: 'origPackrat', minPlayers: 2 },
+        origExplorer:      { origOnly: true, name: 'Неутомимый исследователь', text: 'Отправьте Сигнал И все Комнаты на Корабле должны быть Исследованы.', check: 'origExplorer', minPlayers: 2 },
+        origBurial:        { origOnly: true, name: 'Достойное погребение', text: 'Отправьте Сигнал И закончите игру в Капсуле или Камере Анабиоза с Синим Трупом Персонажа.', check: 'origBurial', minPlayers: 2 },
+        origUsOrThem:      { origOnly: true, name: 'Либо они либо мы', text: 'Уничтожить Улей И ни один Персонаж не должен закончить игру в Капсуле или Камере Анабиоза с Яйцом Чужих.', check: 'origUsOrThem', minPlayers: 2 },
+        origInsanity:      { origOnly: true, name: 'Помешательство', text: 'Как минимум один Персонаж должен погибнуть из-за Экстренной Декомпрессии.', check: 'origInsanity', minPlayers: 2 },
+        origPreparation:   { origOnly: true, name: 'Подготовка', text: 'Все Двигатели и Мостик должны быть в исправном состоянии и на них не должно быть жетонов Неисправности.', check: 'origPreparation', minPlayers: 2 },
+        origReadyForWar:   { origOnly: true, name: 'Я буду готов', text: 'Закончите игру с Оружием (символ руки) в обеих руках и Гранатой.', check: 'origReadyForWar', minPlayers: 2 },
         bff:            { name: 'Лучшие друзья навеки', text: 'Закончите игру в спасательной капсуле, и при этом ещё 1 персонаж на борту выживет. ИЛИ Закончите игру в гибернации вместе хотя бы с 1 другим выжившим персонажем в гибернации (вы выживете, даже если его цель вела не на Землю).', check: 'bff', minPlayers: 4 },
         disclosure:     { name: 'Разоблачение', text: 'Активируйте жетон знания И закончите игру с тушей чужого в руках.', check: 'disclosure', minPlayers: 2 },
         disposing:      { name: 'Уничтожение улик', text: 'Отправьте сигнал И корабль должен быть уничтожен.', check: 'disposing', minPlayers: 2 },
@@ -915,9 +1048,56 @@ export const OBJECTIVES = {
         priceless:      { name: 'Бесценные знания', text: 'Активируйте жетон знания, И корабль не должен быть уничтожен.', check: 'priceless', minPlayers: 2 },
         priorityOne:    { name: 'Приоритет номер один', text: 'Корабль летит на Землю, Королева не убита и Гнездо не уничтожено. ИЛИ Вы — единственный выживший.', check: 'priorityOne', minPlayers: 2 },
         perfectSpecimen:{ name: 'Идеальный образец', text: 'Закончите игру в капсуле с яйцом чужого в руках. ИЛИ Закончите игру с активированным жетоном знания и яйцом чужого в руках.', check: 'perfectSpecimen', minPlayers: 2 },
+        // --- the printed 2018 deck (14 corporate cards, sheet Objective2) -----------------------
+        // `origOnly` keeps them out of a Redux table; the Redux corporate cards never appear in
+        // original mode. Three printed cards share a rule with a Redux card of another name, so the
+        // check is reused and only the printed name/minimum-player count differ.
+        origRightMoment:   { origOnly: true, name: 'Выждать момент для атаки', text: 'Персонаж Игрока 1 не должен выжить. ИЛИ Только ваш Персонаж должен выжить.', check: 'seat', seat: 1, minPlayers: 2 },
+        origGreener:       { origOnly: true, name: 'Трава зеленее', text: 'Персонаж Игрока 2 не должен выжить. ИЛИ Только ваш Персонаж должен выжить.', check: 'seat', seat: 2, minPlayers: 2 },
+        origOldScore:      { origOnly: true, name: 'Старый спор', text: 'Персонаж Игрока 3 не должен выжить. ИЛИ Только ваш Персонаж должен выжить.', check: 'seat', seat: 3, minPlayers: 3 },
+        origArmedTakeover: { origOnly: true, name: 'Вооруженный захват', text: 'Персонаж Игрока 4 не должен выжить. ИЛИ Только ваш Персонаж должен выжить.', check: 'seat', seat: 4, minPlayers: 4 },
+        origInsightOutside:{ origOnly: true, name: 'Прозрение извне', text: 'Персонаж Игрока 5 не должен выжить. ИЛИ Только ваш Персонаж должен выжить.', check: 'seat', seat: 5, minPlayers: 5 },
+        origExtremeBiology:{ origOnly: true, name: 'Экстремальная полевая биология', text: 'Хотя бы 2 Слабости Чужих должны быть изучены.', check: 'extremeBiology', minPlayers: 2 },
+        origAbOvo:         { origOnly: true, name: 'Ab ovo', text: 'Яйцо Чужих должно быть изучено.', check: 'abOvo', minPlayers: 2 },
+        origNecroscopy:    { origOnly: true, name: 'Некроскопия', text: 'Отправьте Сигнал И Останки Чужого должны быть изучены.', check: 'necroscopy', minPlayers: 2 },
+        origMyPrecious:    { origOnly: true, name: 'Моя прелесть', text: 'Отправьте Сигнал И закончите игру в Капсуле или Камере Анабиоза с Яйцом Чужих.', check: 'origMyPrecious', minPlayers: 2 },
+        origInsuranceCase: { origOnly: true, name: 'Страховой случай', text: 'На корабле должно быть не меньше шести Пожаров.', check: 'origSixFires', minPlayers: 2 },
+        origRivalSpy:      { origOnly: true, name: 'Шпион конкурентов', text: 'Улей должен быть уничтожен И закончите игру в Капсуле или Камере Анабиоза с Яйцом Чужих.', check: 'origRivalSpy', minPlayers: 2 },
+        origSpecimen:      { origOnly: true, name: 'Образец', text: 'Закончите игру в Камере Анабиоза с Личинкой на листе вашего Персонажа.', check: 'origSpecimen', minPlayers: 2 },
+        origContainment:   { origOnly: true, name: 'Сдержать распространение', text: 'Ни один персонаж не должен закончить игру в Капсуле.', check: 'origContainment', minPlayers: 2 },
+        origSampling:      { origOnly: true, name: 'Сбор образцов', text: 'Закончите игру в Капсуле или Камере Анабиоза с Останками Чужих И на листе вашего Персонажа должен лежать жетон Слизи.', check: 'origSampling', minPlayers: 2 },
         rightMoment:    { name: 'Удачный момент для удара', text: 'Игрок 1 ({seat}) не должен выжить. Если вы и есть Игрок 1 — вы должны быть единственным выжившим.', check: 'seat', seat: 1, minPlayers: 2 },
     },
 };
+/** The Objective cards of one side that belong to the given ruleset, in deck order. */
+export function objectivesFor(rules, kind) {
+    const orig = rules === 'original';
+    return Object.keys(OBJECTIVES[kind]).filter(k => !!OBJECTIVES[kind][k].origOnly === orig);
+}
+
+/** Printed name / text of a Serious Wound card under the given ruleset. */
+export function woundNameOf(key, rules) {
+    const d = WOUNDS[key];
+    if (!d) return key;
+    return (rules === 'original' && d.origName) || d.name;
+}
+export function woundTextOf(key, rules) {
+    const d = WOUNDS[key];
+    if (!d) return key;
+    return (rules === 'original' && d.origText) || d.text;
+}
+/** Printed name / text of an Intruder Weakness card under the given ruleset. */
+export function weaknessNameOf(key, rules) {
+    const d = WEAKNESSES[key];
+    if (!d) return key;
+    return (rules === 'original' && d.origName) || d.name;
+}
+export function weaknessTextOf(key, rules) {
+    const d = WEAKNESSES[key];
+    if (!d) return key;
+    return (rules === 'original' && d.origText) || d.text;
+}
+
 /** Objective text with the seat placeholder filled in ({seat} → the name of that player). */
 export function objectiveTextOf(def, players, enemySet) {
     if (['carnomorphs', 'voidseeders', 'chytrids'].includes(enemySet) && (def.check === 'trophyHunter' || def.check === 'priorityOne')) {

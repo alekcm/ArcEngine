@@ -3,12 +3,10 @@ import { isAdultEquivalent, hasAttackTarget } from './core.mjs';
 import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, tileOf, restoreHealth, removeWound,
     removeMalfunction, drawCards, discardCard, isContam, payCost, clearNoiseAround, intruderLabel, turnOrder, drawLimit,
     COMBAT_DIE, roll, fmtRoll, needDice, corridorsOf, computerHere, payableCards, maxAllowedHealth } from './core.mjs';
-import { ITEMS, WOUNDS, EVENT_CARDS, ATTACK_CARDS } from '../data/cards.mjs';
-import { CARNOMORPH_ATTACK_CARDS } from '../data/carnomorphs.mjs';
-import { CARNOMORPH_EVENT_CARDS } from '../data/carnomorph-events.mjs';
+import { ITEMS, WOUNDS } from '../data/cards.mjs';
+import { EVENT_CARD_BY_ID, ATTACK_CARD_BY_ID } from '../data/deck-cards.mjs';
 import { eventTextFor } from '../data/event-text.mjs';
-import { VOID_ATTACK_CARDS, VOID_EVENT_CARDS } from '../data/voidseeders.mjs';
-import { CHYTRID_ATTACK_CARDS, CHYTRID_EVENT_CARDS } from '../data/chytrids.mjs';
+
 import { ROOM_TILES } from '../ship.mjs';
 import { repelIntruder } from './intruders.mjs';
 import { dealHits, applyHitsNoRoll, canFire } from './combat.mjs';
@@ -20,8 +18,11 @@ const BACK = { op: 'turn.choose' };
 const SAFETY_HAND_CAP = 7;
 const ANALYSIS_EVENTS = 2;
 const ANALYSIS_ATTACKS = 3;
-const EVENT_BY_ID = Object.fromEntries([...EVENT_CARDS, ...CARNOMORPH_EVENT_CARDS, ...VOID_EVENT_CARDS, ...CHYTRID_EVENT_CARDS].map(e => [e.id, e]));
-const ATTACK_BY_ID = Object.fromEntries([...ATTACK_CARDS, ...CARNOMORPH_ATTACK_CARDS, ...VOID_ATTACK_CARDS, ...CHYTRID_ATTACK_CARDS].map(c => [c.id, c]));
+// Every deck in the box, so a peek at the top of the Event or Attack pile names the card whatever
+// rules and Enemy set the table plays (an original table sees origEv/origAtk ids, a Redux
+// Carnomorph table rxEvent/rxAtk, and so on).
+const EVENT_BY_ID = EVENT_CARD_BY_ID;
+const ATTACK_BY_ID = ATTACK_CARD_BY_ID;
 
 function choose(state, p, title, options, op, extra = {}) {
     ask(state, { kind: 'choice', player: p.id, title, options }, { op, player: p.id, ...extra });

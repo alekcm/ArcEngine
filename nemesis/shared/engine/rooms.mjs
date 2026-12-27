@@ -9,8 +9,10 @@ import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, r
     clearNoiseAround, removeIntruder, corridorsOf, gainContamination, fx, intruderLabel, healthState, payableCards,
     askEngineKnown, askEngineReading, removeSlime, combatDieFor, roll, needDice, fmtRoll, isOriginal, isInfected, infectLarva, origWounds, woundChoiceOptions, applyWoundChoice, dressWound, cureDressed, maxAllowedHealth } from './core.mjs';
 import { dealHits, phosphateWound } from './combat.mjs';
-import { ROOM_TILES, engineRooms, tileName } from '../ship.mjs';
-import { ITEMS, WOUNDS, COMPUTER_CARDS, COORDINATE_CARDS, DESTINATION_NAMES, INTRUDER_NAMES, ADAPTATIONS, WEAKNESSES, EVENT_CARDS, canLoadWith } from '../data/cards.mjs';
+import { ROOM_TILES, ORIGINAL_ROOM_INFO, engineRooms, tileName } from '../ship.mjs';
+import { ITEMS, WOUNDS, COMPUTER_CARDS, COORDINATE_CARDS, DESTINATION_NAMES, INTRUDER_NAMES, ADAPTATIONS, WEAKNESSES, canLoadWith } from '../data/cards.mjs';
+import { EVENT_CARD_BY_ID } from '../data/deck-cards.mjs';
+import { eventTextFor } from '../data/event-text.mjs';
 import { shuffle } from '../rng.mjs';
 import { startSelfDestruct, stopSelfDestruct } from './events.mjs';
 import { repelIntruder, checkNest } from './intruders.mjs';
@@ -18,7 +20,22 @@ import { revealComputerCard } from './setup.mjs';
 import { drawSupport, keepOneOf } from './items.mjs';
 import { DECK_NAMES } from '../data/cards.mjs';
 
-export function roomActionCost() { return 2; }   // Dashboard: a normal Room Action costs two cards
+/** Aftermath p. 5 «Отсек оповещения»: every OTHER Room that holds no Character is a legal target for
+ *  the Noise roll. Unexplored Rooms are skipped — there is nothing there yet to make noise in. */
+function alarmRooms(state, roomId) {
+    return Object.keys(state.ship.rooms).filter(r => r !== roomId && room(state, r).explored && !playersInRoom(state, r).length);
+}
+
+// Dashboard: a normal Room Action costs two cards. The Aftermath rooms print their own price in the
+// corner instead — the Alarm System and the Workshop cost one card each.
+export function roomActionCost(state, p) {
+    const tile = state && p ? tileOf(state, p.room) : null;
+    if (tile && isOriginal(state)) {
+        const printed = (ORIGINAL_ROOM_INFO[tile] && ORIGINAL_ROOM_INFO[tile].cost) || (ROOM_TILES[tile] && ROOM_TILES[tile].roomCost);
+        if (printed) return printed;
+    }
+    return 2;
+}
 
 export function roomActionAvailable(state, p, opts = {}) {
     const roomId = opts.room || p.room;
@@ -77,6 +94,11 @@ export function roomActionAvailable(state, p, opts = {}) {
         case 'hatchControl': return { ok: true };
         case 'server': return { ok: true };
         case 'storage': return { ok: true };
+        case 'alarmControl': {
+            // Aftermath p. 5: the Noise roll must be made in ANOTHER Room that holds no Character.
+            const rooms = alarmRooms(state, roomId);
+            return rooms.length ? { ok: true } : { ok: false, reason: 'Нет другого отсека без персонажей' };
+        }
         case 'defense': return state.rules === 'original' && (state.turrets || []).some(t => !t.destroyed)
             ? { ok: true } : { ok: false, reason: 'На поле нет турелей' };
         case 'cockpit': return { ok: true };
@@ -86,6 +108,20 @@ export function roomActionAvailable(state, p, opts = {}) {
     return { ok: false, reason: '' };
 }
 
+OPS['room.alarm'] = (state, step) => {
+    const p = player(state, step.player);
+    const back = step.then || { op: 'turn.choose' };
+    const roomId = step.answer;
+    if (!alarmRooms(state, p.room).includes(roomId)) {
+        log(state, 'В этом отсеке нельзя создать шум.', 'minor');
+        next(state, back);
+        return;
+    }
+    log(state, '📢 ' + pname(p) + ' включает аварийное оповещение: шум в отсеке ' + roomName(state, roomId) + '.', 'action');
+    // A Noise roll in a Room where nobody stands: the intruder that walks in finds no Character, so
+    // the printed rule's «внезапной атаки не будет» is carried by `noSurprise`, not by that alone.
+    next(state, { op: 'noise.roll', player: p.id, room: roomId, source: 'alarm', remote: true, noSurprise: true }, back);
+};
 OPS['room.action'] = (state, step) => {
     const p = player(state, step.player);
     const tile = step.tile || tileOf(state, p.room);
@@ -268,6 +304,10 @@ OPS['room.action'] = (state, step) => {
             keepOneOf(state, p, drawn, 'items', { op: 'noise.roll', player: p.id, room: p.room, thenAfter: back });
             return;
         }
+        case 'alarmControl':
+            ask(state, { kind: 'room', player: p.id, title: 'Управление системой оповещения: в каком отсеке создать шум?', rooms: alarmRooms(state, roomId) },
+                { op: 'room.alarm', player: p.id, then: back });
+            return;
         case 'defense': {
             const turrets = (state.turrets || []).filter(t => !t.destroyed);
             if (!turrets.length) { log(state, 'На поле нет турелей.', 'minor'); next(state, back); return; }
@@ -775,8 +815,10 @@ OPS['computer.option'] = (state, step) => {
             return;
         }
         case 'event': {
-            const ev = EVENT_CARDS.find(e => e.id === state.eventDeck[0]);
-            const desc = ev ? '«' + ev.name + '» — ' + ev.text + (ev.intruders ? ' (Движение чужих: ' + ev.intruders + ')' : '') : '';
+            // Any deck in the box: an original table, a DLC pack and the Redux Carnomorph pack each
+            // peek at their own top card instead of at a Redux base card that is not in their deck.
+            const ev = EVENT_CARD_BY_ID[state.eventDeck[0]];
+            const desc = ev ? '«' + ev.name + '» — ' + eventTextFor(ev) : '';
             ask(state, { kind: 'choice', player: p.id, title: 'Верхняя карта событий (только вы это видите)',
                 text: desc,
                 options: [{ id: 'top', label: 'Оставить сверху', desc }, { id: 'bottom', label: 'Положить под низ', desc }] }, { op: 'computer.event', player: p.id, then: done });

@@ -60,7 +60,7 @@ assert.ok(B && B.MeshBuilder, 'Babylon loaded');
 globalThis.window = sandbox;
 globalThis.localStorage = sandbox.localStorage;
 const { d10Faces, d10FaceVertexData, extractFaces, DiceUI } = await import('../client/dice.js');
-const { NOISE_DIE, NOISE_DIE_SAFE, COMBAT_DIE, BLUE_DIE } = await import('../shared/engine/core.mjs');
+const { NOISE_DIE, COMBAT_DIE, BLUE_DIE } = await import('../shared/engine/core.mjs');
 
 const engine = new B.NullEngine();
 const scene = new B.Scene(engine);
@@ -318,7 +318,7 @@ test('DICE-10: the noise die still lands on every server value and shows the mat
     }
 });
 
-test('DICE-11: the textures print numbers, and paint the Critical and the encounter mark', () => {
+test('DICE-11: the textures print numbers, and paint the Critical, the claws and the cross', () => {
     const drawText = canvasContext.fillText, drawRect = canvasContext.fillRect;
     const drawArc = canvasContext.arc, drawFill = canvasContext.fill, drawBezier = canvasContext.bezierCurveTo;
     const drawn = []; let underlines = 0, arcs = 0, fills = 0, curves = 0;
@@ -329,11 +329,10 @@ test('DICE-11: the textures print numbers, and paint the Critical and the encoun
     canvasContext.bezierCurveTo = () => { curves++; };
     try {
         makeTestUI(scene);
-        // Skulls (Critical) and the alien head (Encounter) are drawn with paths, not typed glyphs.
-        const glyph = value => value === 'silence' ? '' : value === 'danger' ? '!' :
-            value === 'crit' || value === 'encounter' ? '' : String(value);
+        // Skulls (Critical), the Danger claws and the Silence cross are drawn with paths, not glyphs.
+        const glyph = value => value === 'silence' || value === 'danger' || value === 'crit' ? '' : String(value);
         const expected = [NOISE_DIE, COMBAT_DIE, BLUE_DIE].flatMap(values => values.map(glyph).filter(Boolean));
-        assert.deepEqual(drawn, expected, 'every number prints itself; silence, Critical and Encounter are drawn');
+        assert.deepEqual(drawn, expected, 'every number prints itself; silence, Danger and Critical are drawn');
         assert.equal(underlines, 2, 'the 6 is underlined on both combat dice');
         assert.equal(drawn.includes('☠'), false, 'no emoji skull is left on the die');
     } finally {
@@ -365,19 +364,19 @@ test('DICE-12: attack face culling follows Babylon when the scene uses right-han
     }
 });
 
-test('DICE-13: the alternative noise D10 matches the server die and lands on every value', () => {
+test('DICE-13: the noise D10 matches the server die and lands on every value', () => {
     const audio = sandbox.AudioContext;
     sandbox.AudioContext = undefined;
     try {
         // The claw-mark face is drawn with canvas paths; the shared stub only knows rects/text.
         for (const m of ['beginPath', 'moveTo', 'quadraticCurveTo', 'stroke']) canvasContext[m] = canvasContext[m] || noop;
         const ui = makeTestUI(scene);
-        ui.dice.noise10 = ui.makeDie(scene, 'noise10');
-        ui.noiseVariant = true;
-        const die = ui.dice.noise10;
-        assert.deepEqual(die.faces.map(f => f.value), NOISE_DIE_SAFE.map(String), 'matches server faces');
+        const die = ui.dice.noise;
+        assert.deepEqual(die.faces.map(f => f.value), NOISE_DIE.map(String), 'matches server faces');
+        assert.equal(die.faces.length, 10, 'a d10, never a d12');
+        assert.ok(!die.faces.some(f => f.value === 'encounter'), 'no Encounter face on any side');
         const text = { silence: 'Тишина', danger: 'Опасность' };
-        for (const value of new Set(NOISE_DIE_SAFE)) {
+        for (const value of new Set(NOISE_DIE)) {
             ui.land({ die: 'noise', value }, 'Алекс');
             ui.clearHide();
             assert.equal(ui.hint.textContent, 'Результат: ' + (text[value] || value));

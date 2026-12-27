@@ -696,12 +696,12 @@ test('«Сильные убеждения»: пустая грань кубик�
     assert.ok(weak.drawn >= 1, 'the hit is resolved against the Nightmare attack cards');
 });
 
-test('lair Search counters are the numbers printed on the tokens (table parameter)', () => {
+test('lair Search counters are the printed 2/3/3 tokens, with no lobby knob', () => {
     const s = createGame({ seed: 'lair-items', rules: 'original', enemySet: 'voidseeders', draft: false,
         lairTokenItems: [1, 3, 3], players: [{ name: 'A', charId: 'soldier' }] });
     const lairs = Object.values(s.secret.tokens).filter(t => t && typeof t === 'object' && t.effect === 'lair');
     assert.equal(lairs.length, 3);
-    assert.deepEqual(lairs.map(l => l.items).sort((a, b) => a - b), [1, 3, 3]);
+    assert.deepEqual(lairs.map(l => l.items).sort((a, b) => a - b), [2, 3, 3], 'the old lairItems knob is ignored');
     const plain = createGame({ seed: 'lair-items', rules: 'original', enemySet: 'voidseeders', draft: false,
         players: [{ name: 'A', charId: 'soldier' }] });
     assert.deepEqual(Object.values(plain.secret.tokens).filter(t => t && t.effect === 'lair').map(l => l.items).sort((a, b) => a - b), [2, 3, 3]);

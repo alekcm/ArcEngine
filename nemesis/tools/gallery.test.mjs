@@ -23,7 +23,10 @@ test('GAL-01: the test ship holds every room tile of the game exactly once', () 
 });
 
 test('GAL-01b original-rule visuals live in the gallery, never in a real deal', () => {
-    assert.ok(VISUAL_TILES.length >= 9, 'all printed original rooms have a visual tile');
+    // The Alarm System left this list when its printed Action landed: it is a real Aftermath Room now
+    // and original games deal it (see alarm-room.test.mjs). What remains is still gallery-only.
+    assert.ok(VISUAL_TILES.length >= 8, 'all printed original rooms have a visual tile');
+    assert.ok(!VISUAL_TILES.includes('alarmControl'), 'a Room with a working Action is dealt, not displayed');
     for (const tile of VISUAL_TILES) {
         assert.ok(ROOM_TILES[tile].visualOnly, tile + ' is marked visual-only');
         assert.ok(!BASIC_TILES.includes(tile) && !ADDITIONAL_TILES.includes(tile), tile + ' is not dealt');

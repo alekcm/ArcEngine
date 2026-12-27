@@ -59,11 +59,9 @@ test('Scout «Собиратель»: a white Room gives one card from each deck
     const s = fresh(['scout', 'soldier']);
     s.rules = 'original';
     const p = s.players[0];
-    // a white Room: no item icon, so nothing could be drawn there without «Собиратель»
-    const whiteTile = Object.keys(ROOM_TILES).find(t => (ROOM_TILES[t].items || []).length === 0
-        && !['cockpit', 'hibernatorium', 'engine', 'visual'].includes(t) && ROOM_TILES[t].kind === undefined);
-    const white = reveal(s, '005', whiteTile || 'defense');
-    assert.ok(whiteTile, 'a white tile exists');
+    // a white Room (Каюты): in the original game its name band is white, so any deck may be searched
+    const white = reveal(s, '005', 'cabins');
+    assert.ok(white, 'a white tile exists');
     s.roomState[white].itemsLeft = 3;
     p.room = white;
     searchRoom(s, p, { op: 'noop' });

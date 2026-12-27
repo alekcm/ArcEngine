@@ -4,6 +4,7 @@ import { OPS, ask, next, log, isOriginal, player, pname, playersInRoom, intruder
 import { VOID_TYPES } from '../data/voidseeders.mjs';
 import { INTRUDER_NAMES } from '../data/cards.mjs';
 import { spawnVoid, encounterVoidType, returnVoidTokenToSupply, hasVoidWeakness, voidPowerCheck, dissipateVoid } from './voidseeders.mjs';
+import { origPowerSourceCheck } from './original.mjs';
 import { addVoidToken } from './void-bag.mjs';
 import './void-panic.mjs';
 import { surpriseAttack, encounterLine } from './surprise.mjs';
@@ -82,6 +83,7 @@ OPS['void.bagDevelop'] = (state, step) => {
 /** Time first, then each nightmare attacks, then fire, then event. Lairs do not attack. */
 OPS['void.phaseStart'] = (state) => {
     state.time--;
+    origPowerSourceCheck(state);
     log(state, '⏱ Время: ' + state.time + (state.time <= HIBERNATION_TIME ? ' (гибернация доступна)' : '') + '.', 'info');
     if (state.selfDestruct > 0) {
         state.selfDestruct++;

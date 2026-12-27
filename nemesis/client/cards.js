@@ -1,6 +1,6 @@
 // cards.js — card / item descriptions and HTML rendering for the client (Russian text + icons).
 
-import { CHARACTERS, FIELD_DATA, ITEMS, WOUNDS } from '/shared/data/cards.mjs';
+import { CHARACTERS, FIELD_DATA, ITEMS, WOUNDS, itemNameOf, itemTextOf, woundNameOf, woundTextOf, weaknessNameOf, weaknessTextOf } from '/shared/data/cards.mjs';
 import { ORIGINAL_CHARACTERS } from '/shared/data/original-characters.mjs';
 
 /** Ruleset of the table on screen: the original rules show the 2018 crew decks. */
@@ -59,15 +59,18 @@ export function roomActionText(tile, enemySet = 'redux') {
 export function itemDescription(inst, enemySet = 'redux') {
     if (!inst) return '';
     const d = ITEMS[inst.item]; if (!d) return '';
+    // The 2018 card prints its own wording: several cards of the same name do a different thing
+    // (original «Синтетическая еда» draws cards, the Redux one repels an Adult).
+    const base = itemTextOf(inst.item, RULES);
     if (inst.item === 'autodoc') {
         const extra = enemySet === 'carnomorphs' ? ' Также удаляет карту мутации.' : enemySet === 'chytrids' ? ' Также удаляет спору хитрида.' : '';
-        return d.text + extra;
+        return base + extra;
     }
     if (inst.item === 'surgeryKit') {
         const extra = enemySet === 'carnomorphs' ? ' При карноморфах также удаляется карта мутации.' : '';
-        return d.text + extra;
+        return base + extra;
     }
-    return d.text || '';
+    return base;
 }
 
 export function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
@@ -110,11 +113,27 @@ const ART_ITEMS = ['synthFood', 'stimulants', 'caffeine', 'autodoc', 'medkit', '
     'bloodyCamouflage', 'canineUpgrades', 'intercom', 'shipCodes', 'cheatCodes', 'motionScanner', 'synthetic',
     // starter items with their own illustrations (§47)
     'armGun', 'heavyArmor', 'karcher', 'pilotEvacKey', 'plasmaTorch', 'portableDevice', 'researchEquipment',
-    'sentrySmg', 'sixShooterCartridge', 'surgeryKit'];
+    'sentrySmg', 'sixShooterCartridge', 'surgeryKit',
+    // printed 2018 Item cards that have no Redux twin: painted for this game in the same style (§47)
+    'bandages', 'alcohol', 'decoy', 'reconDrone', 'extendedMag'];
 /** Items without their own illustration borrow the art of the same-subject card: starting items
  *  borrow the card they replace; the blue-deck Craftable Items (original rules) borrow the
  *  painted flamethrower / taser and the burning-bottle and injector-gun illustrations. */
-const ART_ITEM_ALIAS = { craftFlamethrower: 'flamethrower', craftTaser: 'taser', craftMolotov: 'reagent', craftAntidote: 'needleGun' };
+const ART_ITEM_ALIAS = { craftFlamethrower: 'flamethrower', craftTaser: 'taser', craftMolotov: 'reagent', craftAntidote: 'needleGun',
+    // The printed original Quest Item cards have no separate scans in this repository, so each one
+    // borrows the illustration of the Redux card it stands in for.
+    // The printed 2018 Item cards use this game's own illustrations: the Redux card of the same
+    // subject where one exists (energy weapons for the prototypes, the intercom-style access card
+    // for the comm key), and five cards painted for the original deck where the Redux print has no
+    // counterpart at all — Бинты, Алкоголь, Приманка, Дрон-разведчик и Увеличенный магазин.
+    origBandages: 'bandages', origAlcohol: 'alcohol', origClothing: 'utilityVest', origMilitaryDrugs: 'stimulants',
+    origDecoy: 'decoy', origProtoPistol: 'energyPistol', origProtoShotgun: 'assaultShotgun', origProtoRifle: 'plasmaGun',
+    origReconDrone: 'reconDrone', origExtendedMag: 'extendedMag', origSmokeGrenade: 'flashbang',
+    origCommKey: 'logCodes', origChemicals: 'reagent', origSpaceSuit: 'battleSuit',
+    origArmWeapon: 'armGun', powerSource: 'ups', deactivationModule: 'augmentedBody',
+    evacCodes: 'shipCodes', navCodes: 'logCodes', spyDrone: 'oculobe', emotionScanner: 'probeArm',
+    searchMode: 'canineUpgrades', attackMode: 'canineUpgrades', origPipe: 'pipe', cyberProsthetic: 'synthetic',
+    origSurgeonKit: 'surgeryKit', origStimulants: 'stimulants' };
 export function itemArt(key) {
     const k = ART_ITEM_ALIAS[key] || key;
     return ART_ITEMS.includes(k) ? 'art/items/' + k + '.jpg' : null;
@@ -208,8 +227,9 @@ export function cardHtml(cardId, info, selected, enemySet = 'redux') {
 export function itemLabel(inst) {
     const d = ITEMS[inst.item];
     const isCuffsFlipped = inst.item === 'cuffs' && (inst.flipped || (inst.charge ?? ITEMS.cuffs.markers) <= 0);
-    let s = isCuffsFlipped ? 'Наручники (сняты)' : d.name;
-    if (d.weapon) s += ' [' + inst.ammo + '/' + d.weapon.max + ']';
+    let s = isCuffsFlipped ? 'Наручники (сняты)' : itemNameOf(inst.item, RULES);
+    // «Увеличенный магазин» raises the capacity of the one weapon it is attached to.
+    if (d.weapon) s += ' [' + inst.ammo + '/' + (d.weapon.max + (inst.ammoMaxBonus || 0)) + ']';
     if (d.markers !== undefined && !isCuffsFlipped) s += ' [' + (inst.charge ?? d.markers) + ' ⬢]';
     if (inst.broken) s += ' [жетон поломки]';
     return s;
@@ -221,7 +241,11 @@ export function itemTitle(inst, enemySet = 'redux') {
     const d = ITEMS[inst.item];
     return itemDescription(inst, enemySet);
 }
-export function woundName(w) { return WOUNDS[w] ? WOUNDS[w].name : w; }
+export function woundName(w) { return woundNameOf(w, RULES); }
+/** Full rules text of a Serious Wound card, in the wording of the ruleset on the table. */
+export function woundText(w) { const d = WOUNDS[w]; return d ? woundTextOf(w, RULES) : String(w); }
+/** An Intruder Weakness card as the table's ruleset prints it. */
+export function weaknessCard(k) { return { name: weaknessNameOf(k, RULES), text: weaknessTextOf(k, RULES) }; }
 // The health band in the corner gives a wound one narrow slot under its section — enough for a short
 // word, not for the printed name ("Кровотечение" would be clipped). The full name and the rules text
 // stay one hover away, and the character sheet still prints them in full.

@@ -11,6 +11,7 @@
 import { buildCharacter, buildIntruder, buildBody, flatMat } from './characters.js';
 import { loadOriginalModel, originalModelMesh } from './intruder-models.js';
 import { characterParts } from '../shared/appearance.mjs';
+import { ORIGINAL_ROOM_INFO } from '../shared/ship.mjs';
 import { detailKey } from '../shared/paint.mjs';
 import { TUNE, doorSpec } from './tuning.js';
 import * as Snd from './sound.js';
@@ -483,9 +484,9 @@ export class Scene3D {
         // The floor plates are 0.10 thick, so the walls, portals and furniture stand on their top face
         // instead of being sunk into them.
         root.position.y = FLOOR_Y;
-        const style = WALL_STYLES[TILE_STYLE[tile] || 'steel'];
+        const style = WALL_STYLES[this.styleFor(tile)];
         const wallMat = this.M(style[0]), wallDark = this.M(style[1]), trimMat = this.M(style[2]);
-        const accentHex = TILE_ACCENT[tile] || '#8a99ab';
+        const accentHex = this.accentFor(tile);
         const statics = [];
         // per-room strip material (unfrozen: switches to red emergency light on malfunction)
         const strips = new (B().StandardMaterial)('strips_' + node.data.id, S);
@@ -705,7 +706,7 @@ export class Scene3D {
             if (gs !== 1) { dt *= gs; db *= gs; if (rz) h *= gs; x *= gs; z *= gs; }
             const m = B().MeshBuilder.CreateCylinder('p', { diameterTop: dt, diameterBottom: db, height: h, tessellation: tess }, S); m.position.set(x, y, z); m.rotation.z = rz; m.material = mat; m.convertToFlatShadedMesh(); statics.push(m); return m;
         };
-        const accentHex = TILE_ACCENT[tile] || '#8a99ab';
+        const accentHex = this.accentFor(tile);
         const accent = M(accentHex, 0.6), metal = M('#8c96a0'), dark = M('#2b333d'), panel = M('#4a5a6e'), white = M('#dfe6ee');
         const screen = M('#4aa3df', 0.9), crateMat = M('#6b5a3c'), crateMat2 = M('#52607a'), hazard = M('#c9a227'), olive = M('#5a6a3a');
         // Console desk: the screen stands on a foot bolted to the desktop, so no slab hovers over the desk.
@@ -4895,13 +4896,13 @@ export class Scene3D {
             if (node.shell) node.shell.root.dispose();
             // Keyed by tile, not by room: a shell is built from the tile that lies in the room, and a
             // session deals those tiles into other rooms — a saved edit has to follow its tile.
-            node.shell = visual ? this.owner('tile:' + visual + ':shell', () => this.buildShell(node, visual)) : null;
+            node.shell = visual ? this.owner('tile:' + visual + (this.origRules() ? ':orig' : '') + ':shell', () => this.buildShell(node, visual)) : null;
             node.shellKey = sk; node.lightsOn = undefined;
             this.syncComputer(node, tile);
         }
         node.malfunction = !!rs.malfunction;
         if (node.shell) {
-            const st = node.shell.strips; const style = WALL_STYLES[TILE_STYLE[visual] || 'steel'];
+            const st = node.shell.strips; const style = WALL_STYLES[this.styleFor(visual)];
             if (!node.malfunction) { st.diffuseColor = B().Color3.FromHexString(style[3]); st.emissiveColor = B().Color3.FromHexString(style[3]).scale(0.9); }
             for (const e of node.shell.emergency) e.setEnabled(node.malfunction);
             this.setRoomLights(node, !node.malfunction);
@@ -5129,17 +5130,54 @@ export class Scene3D {
         }
     }
 
+    /** Is the table playing the original (2018) ruleset right now? */
+    origRules() { return !!(this.view && this.view.rules === 'original'); }
+
+    /** Colour of a Room: the original game reads it off the printed NAME BAND («Цвет Комнаты — это
+     *  цвет фона с названием этой Комнаты»), Redux paints its own accents. Never mix the two. */
+    accentFor(tile) {
+        const o = this.origRules() && ORIGINAL_ROOM_INFO[tile];
+        return (o && o.accent) || TILE_ACCENT[tile] || '#8a99ab';
+    }
+    /** Wall palette of a Room: in the original game it follows the colour of its name band. */
+    styleFor(tile) {
+        const o = this.origRules() && ORIGINAL_ROOM_INFO[tile];
+        return (o && o.style) || TILE_STYLE[tile] || 'steel';
+    }
+
     /** Search item colours of a known room, floating above it while Alt is held. */
     syncItemDots(node, tile) {
-        const key = tile || '';
+        // Two different questions. Redux prints one item icon per card a Search may draw, so the
+        // overlay shows that many coloured dots. The original game has ONE colour per Room — the
+        // colour of its name band — and a printed Search counter, so the overlay shows that colour
+        // and the number of items still lying there (the counter the exploration token set).
+        const orig = this.origRules();
+        const def = tile ? this.roomTiles[tile] : null;
+        const info = tile ? ORIGINAL_ROOM_INFO[tile] : null;
+        const items = (def && def.items) || [];
+        const left = node.data && this.view && this.view.roomState && this.view.roomState[node.data.id]
+            ? this.view.roomState[node.data.id].itemsLeft : null;
+        const count = typeof left === 'number' ? left : null;
+        const key = (tile || '') + '|' + (orig ? 'o' + (info ? info.color : '') + ':' + count : 'r');
         if (node.dotKey === key) { if (node.itemDots) node.itemDots.root.setEnabled(!!this.alt); return; }
         node.dotKey = key;
         if (node.itemDots) { node.itemDots.root.dispose(); node.itemDots = null; }
-        const def = tile ? this.roomTiles[tile] : null;
-        const items = (def && def.items) || [];
-        if (!items.length) return;
+        if (orig ? !info : !items.length) return;
         const root = new (B().TransformNode)('dots_' + (node.data ? node.data.id : 'r'), this.scene);
         root.parent = node.root; root.position.y = 2.35;
+        if (orig) {
+            // The Room's own colour, plus its Search counter as a number above it.
+            const disc = B().MeshBuilder.CreateCylinder('dot', { diameter: 1.05, height: 0.12, tessellation: 20 }, this.scene);
+            disc.parent = root; disc.isPickable = false; disc.renderingGroupId = 1;
+            disc.material = this.M(info.accent || '#9aa7b5', 1);
+            const ring = B().MeshBuilder.CreateTorus('ring', { diameter: 1.17, thickness: 0.08, tessellation: 20 }, this.scene);
+            ring.parent = root; ring.isPickable = false; ring.renderingGroupId = 1;
+            ring.material = this.M('#0b1016');
+            this.makeLabel('owcnt_' + node.data.id, count != null ? String(count) : '—', '', root, 0, 0.95, 0, 1.6);
+            root.setEnabled(!!this.alt);
+            node.itemDots = { root, count, numeric: count };
+            return;
+        }
         items.forEach((c, i) => {
             const x = (i - (items.length - 1) / 2) * 1.15;
             const disc = B().MeshBuilder.CreateCylinder('dot', { diameter: 0.86, height: 0.12, tessellation: 18 }, this.scene);

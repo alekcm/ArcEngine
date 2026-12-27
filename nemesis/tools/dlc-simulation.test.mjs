@@ -12,8 +12,11 @@ const initializers={carnomorphs:initCarnomorphPack,voidseeders:initVoidseeders,c
 function assertChyPieces(s) {
     if(s.enemySet!=='chytrids' || s.shipDestroyed)return;
     const rooms=Object.values(s.roomState),board=Object.values(s.intruders);
+    // «Всегда готова» lifts the Intruders of the Room off the board while the Room action resolves;
+    // they are back on the board as soon as it ends, so the tally has to include them.
+    const parked=s.parkedIntruders||0;
     assert.equal(s.chyGermSlots.filter(slot=>slot.cube).length+rooms.filter(r=>r.chyGerm).length,10,'growth cubes conserved');
-    assert.equal(s.chyQueenSlots.filter(Boolean).length+s.chyDeadStinkhorns+board.filter(i=>i.type==='stinkhorn').length,8,'Stinkhorn miniatures conserved');
+    assert.equal(s.chyQueenSlots.filter(Boolean).length+s.chyDeadStinkhorns+board.filter(i=>i.type==='stinkhorn').length+parked,8,'Stinkhorn miniatures conserved');
     assert.equal(s.chyMyceliumLeft+rooms.filter(r=>r.chyMycelium).length,8,'Mycelium conserved');
     assert.equal(s.chySporesLeft+rooms.filter(r=>r.chySpore).length+s.players.filter(p=>p.chySpore).length,15,'spores conserved');
 }

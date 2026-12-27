@@ -71,13 +71,19 @@ export function enemySetName(id, rules) {
     return set.nameRedux || set.name;
 }
 
+// The Search-counter value printed on each of the three «Lair» exploration tokens of «Кошмары»:
+// «Открыв такой жетон, установите значение счётчика предметов на число, указанное на этом жетоне».
+// The pack in this repository has no legible scan of the tokens, so the printed 2/3/3 distribution is
+// the component table used by setup — a fixed part of the expansion, not a lobby switch.
+export const VOIDSEEDER_LAIR_ITEMS = Object.freeze([2, 3, 3]);
+
 // The 17 «Nightmare» Intruder tokens of «Кошмары». The pack's rules print «17 жетонов пришельцев
 // (1 пустой, 16 кошмаров)», while «Nemesis/dlc/Кошмары/Количество жетонов.txt» — the token-by-token
 // inventory of the physical box — lists seventeen numbered tokens: three «1», five «2», six «3» and
 // three «4». This table follows the inventory (it is the only source that says WHICH numbers exist),
 // and the blank token is kept separately, exactly as the rules describe it. These numbers are the
 // Surprise Attack thresholds of the Nightmare tokens, not the Search counters of the Lair tokens:
-// a Lair's counter is printed on the Lair token itself (`createGame({ lairTokenItems })`).
+// a Lair's counter is printed on the Lair token itself (see VOIDSEEDER_LAIR_ITEMS).
 export const VOIDSEEDER_TOKENS = Object.freeze([1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4]);
 
 /** Set up an expansion bag. The shuffled remainder is kept as a separate physical supply. */

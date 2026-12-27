@@ -8,14 +8,15 @@ import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, r
     removeMalfunction, placeMalfunction, drawCards, discardCard, isContam, payCost, placeNoise, corridorsOf, secretTile,
     payableCards, gainContamination, gainWound, removeWound, woundChoiceOptions, applyWoundChoice, loseHealth, intruderLabel, HEAVY_NAMES, computerHere, breakWeapon, cardDef, removeSlime, recordTurretEntry,
     isInfected, removeCardFromGame, infectLarva } from './core.mjs';
-import { ITEMS, dropLocked, canLoadWith, hasOpenQuest, connectedTo, COMPUTER_CARDS, COORDINATE_CARDS, DESTINATION_NAMES, WOUNDS, EVENT_CARDS } from '../data/cards.mjs';
-import { ORIGINAL_EVENT_BY_ID } from '../data/original-cards.mjs';
+import { ITEMS, dropLocked, canLoadWith, hasOpenQuest, connectedTo, COMPUTER_CARDS, COORDINATE_CARDS, DESTINATION_NAMES, WOUNDS } from '../data/cards.mjs';
+import { EVENT_CARD_BY_ID } from '../data/deck-cards.mjs';
 import { eventTextFor } from '../data/event-text.mjs';
 import { ROOM_TILES } from '../ship.mjs';
 import { repelIntruder } from './intruders.mjs';
 import { dealHits, applyHitsNoRoll, canFire, availableAmmo, spendAmmo } from './combat.mjs';
 import { drawItem, giveItem, roomActionAvailable, objName } from './rooms.mjs';
 import { choice, doorOptions, repairOptions } from './actions.mjs';
+import { publishExploreNotice } from './movement.mjs';
 import { startSelfDestruct, stopSelfDestruct } from './events.mjs';
 import { shuffle } from '../rng.mjs';
 
@@ -164,8 +165,11 @@ OPS['card.riskAssessment'] = (state, step) => {
     const p = player(state, step.player);
     if (!compHere(state, p) || !noMalf(state, p)) { log(state, 'Нужна комната с компьютером без поломки.', 'minor'); next(state, BACK); return; }
     if (!state.eventDeck.length) state.eventDeck = shuffle(state, state.eventDiscard.splice(0));
-    const id = state.eventDeck[0]; const ev = (state.rules === 'original' && state.enemySet === 'redux' ? ORIGINAL_EVENT_BY_ID[id] : null) || EVENT_CARDS.find(e => e.id === id);
-    const desc = ev ? '«' + ev.name + '» — ' + (state.rules === 'original' && state.enemySet === 'redux' ? eventTextFor(ev) : ev.text + (ev.intruders ? ' (Движение чужих: ' + ev.intruders + ')' : '')) : id;
+    const id = state.eventDeck[0];
+    // Any deck in the box: the top card of an original table, of a DLC pack and of the Redux
+    // Carnomorph pack is named and described by its own printing, never by the Redux base card.
+    const ev = EVENT_CARD_BY_ID[id];
+    const desc = ev ? '«' + ev.name + '» — ' + eventTextFor(ev) : id;
     ask(state, { kind: 'choice', player: p.id, title: 'Верхняя карта событий (только вы это видите)', text: desc,
         options: [{ id: 'top', label: 'Оставить сверху', desc }, { id: 'bottom', label: 'Положить вниз', desc }] }, { op: 'card.riskAssessment.pick', player: p.id });
 };
@@ -579,12 +583,16 @@ OPS['card.alwaysPrepared.pick'] = (state, step) => {
     if (step.answer === 'room') {
         const attacks = intrudersIn(state, p.room).map(i => ({ op: 'attack', intruder: i.uid, player: p.id, context: 'retaliation' }));
         const tmp = Object.entries(state.intruders).filter(([, i]) => i.room === p.room); for (const [k] of tmp) delete state.intruders[k];
+        // The card lets the Room be used as if it were empty and the Intruders strike afterwards, so
+        // they are lifted off the board for the length of the Room action. `parkedIntruders` keeps the
+        // hidden ones visible to the table's miniature accounting while they wait.
+        state.parkedIntruders = tmp.length;
         next(state, { op: 'room.action', player: p.id, then: { op: 'card.alwaysPrepared.restore', saved: tmp, attacks } });
         return;
     }
     payCost(state, p, 1, { op: 'card.alwaysPrepared.item', player: p.id, deck: step.answer.slice(5) }, 'Всегда готов: оплата');
 };
-OPS['card.alwaysPrepared.restore'] = (state, step) => { for (const [k, v] of step.saved) state.intruders[k] = v; next(state, ...step.attacks, BACK); };
+OPS['card.alwaysPrepared.restore'] = (state, step) => { for (const [k, v] of step.saved) state.intruders[k] = v; state.parkedIntruders = 0; next(state, ...step.attacks, BACK); };
 OPS['card.alwaysPrepared.item'] = (state, step) => {
     const p = player(state, step.player); const key = drawItem(state, step.deck);
     if (!key) { next(state, BACK); return; }
@@ -917,9 +925,11 @@ OPS['laika.upgrade'] = (state, step) => {
 OPS['laika.arrived'] = (state, step) => {
     const p = player(state, step.player);
     const r = step.room, then = step.then;
-    if (p.laika !== r) { next(state, then); return; }
-    if (p.room === r || intrudersIn(state, r).length) { p.laika = 'board'; log(state, '🐕 Лайка тут же возвращается к охотнику.', 'minor'); next(state, then); return; }
-    if (playersInRoom(state, r).length) { log(state, 'В комнате есть персонаж — Лайка не бросает шум.', 'minor'); next(state, then); return; }
+    // Laika's exploration token is announced with the same delay as a Character's: after the noise
+    // die she does not roll (she turned back / the room is occupied), the token shows right away.
+    if (p.laika !== r) { publishExploreNotice(state); next(state, then); return; }
+    if (p.room === r || intrudersIn(state, r).length) { p.laika = 'board'; log(state, '🐕 Лайка тут же возвращается к охотнику.', 'minor'); publishExploreNotice(state); next(state, then); return; }
+    if (playersInRoom(state, r).length) { log(state, 'В комнате есть персонаж — Лайка не бросает шум.', 'minor'); publishExploreNotice(state); next(state, then); return; }
     next(state, { op: 'noise.roll', player: p.id, room: r, laika: true }, then);
 };
 OPS['card.goGirl'] = (state, step) => {

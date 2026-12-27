@@ -66,21 +66,25 @@ test('SEARCH-02: Redux Rooms have no Item count — the same Room can be Searche
 });
 
 test('SEARCH-03: original rules keep the printed pool of items per Room and empty it', () => {
+    // Радиорубка is a YELLOW Room in the original game: one deck, no colour question at all.
     const s = fresh({ rules: 'original' }), p = s.players[0];
+    s.roomState[p.room].tile = 'comms';
     s.roomState[p.room].itemsLeft = 2;
     s.itemDecks.red = ['grenade', 'armor', 'detonator', 'flashbang'];
     s.itemDecks.yellow = ['tools', 'cables', 'reagent', 'glowstick'];
+    s.itemDecks.green = ['medkit', 'stimulants', 'reagent', 'tools'];
+    const redBefore = s.itemDecks.red.length, greenBefore = s.itemDecks.green.length;
     search(s);
-    assert.match(s.prompt.title, /выберите цвет колоды/);
-    choose(s, 'red');
     assert.equal(s.roomState[p.room].itemsLeft, 1, 'the printed pool is spent by the Search');
-    assert.equal(s.prompt.options.length, 2, 'the original Search draws two cards of that colour');
+    assert.equal(s.prompt.options.length, 2, 'the original Search draws two cards of the Room colour');
+    assert.equal(s.prompt.options.every(o => o.tag === 'Жёлтые (техника)'), true, 'both cards come from the yellow deck');
+    const offered = s.prompt.options.map(o => o.item);
     choose(s, '0');
-    assert.equal(p.items.some(i => i.item === 'grenade'), true);
-    assert.deepEqual(s.itemDecks.red, ['detonator', 'flashbang', 'armor'], 'the unchosen card goes under the deck');
+    assert.equal(s.itemDecks.red.length, redBefore, 'the red deck is untouched: the Room is yellow');
+    assert.equal(s.itemDecks.green.length, greenBefore);
+    assert.equal(s.itemDecks.yellow.at(-1), offered[1], 'the unchosen card goes under the deck');
     s.log = [];
     search(s);
-    choose(s, 'yellow');
     assert.equal(s.roomState[p.room].itemsLeft, 0);
     choose(s, '0');
     s.log = [];
@@ -90,4 +94,28 @@ test('SEARCH-03: original rules keep the printed pool of items per Room and empt
     s.log = [];
     search(s);
     assert.equal(s.prompt.kind, 'choice', 'a restored pool makes the Room searchable again');
+});
+
+test('SEARCH-04: the original Room colour comes from the printed name band, not Redux icons', () => {
+    const s = fresh({ rules: 'original' }), p = s.players[0];
+    s.itemDecks.red = ['grenade', 'armor', 'detonator', 'flashbang'];
+    s.itemDecks.yellow = ['tools', 'cables', 'reagent', 'glowstick'];
+    s.itemDecks.green = ['medkit', 'stimulants', 'reagent', 'tools'];
+    // A white Room (Каюты) lets the player pick any of the three decks.
+    s.roomState[p.room].tile = 'cabins'; s.secret.tiles[p.room] = 'cabins';
+    s.roomState[p.room].itemsLeft = 2;
+    search(s);
+    assert.deepEqual(s.prompt.options.map(o => o.id).sort(), ['green', 'red', 'yellow'], 'a white Room allows any deck');
+    choose(s, 'green');
+    assert.equal(s.prompt.options.length, 2);
+    assert.equal(s.prompt.options.every(o => o.tag === 'Зелёные (медицина)'), true);
+    // Улей cannot be searched at all in the original game.
+    s.prompt = null; s.queue = [];
+    s.roomState[p.room].tile = 'nest'; s.secret.tiles[p.room] = 'nest';
+    s.roomState[p.room].itemsLeft = 2; s.log = [];
+    search(s);
+    assert.notEqual(s.prompt.kind, 'choice', 'no item picker opens in the Nest');
+    assert.ok(!s.log.some(l => /обыскивает комнату/.test(l.text)), 'nothing was searched');
+    assert.match(s.log.filter(l => /доступных предметов/.test(l.text)).at(-1).text, /больше нет доступных предметов/);
+    assert.equal(s.roomState[p.room].itemsLeft, 2, 'the pool is not spent by a refused Search');
 });

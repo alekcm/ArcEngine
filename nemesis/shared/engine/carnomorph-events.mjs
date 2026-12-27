@@ -1,7 +1,8 @@
 // Event execution uses the same serializable queue as Redux.
 import { shuffle } from '../rng.mjs';
-import { CARNOMORPH_EVENT_CARDS, CARNOMORPH_EVENT_BY_ID } from '../data/carnomorph-events.mjs';
-import { RX_CARNOMORPH_EVENT_CARDS, RX_CARNOMORPH_EVENT_BY_ID } from '../data/carnomorphs-redux.mjs';
+import { CARNOMORPH_EVENT_BY_ID } from '../data/carnomorph-events.mjs';
+import { RX_CARNOMORPH_EVENT_BY_ID } from '../data/carnomorphs-redux.mjs';
+import { eventDeckFor } from '../data/deck-cards.mjs';
 import { isReduxCarnomorphs } from '../dlc.mjs';
 import { OPS, next, log, pname, room, roomName, playersInRoom, intrudersIn, removeIntruder,
     placeFire, removeFire, placeMalfunction, placeNoise, corridorsOf, findRoomsByTile, tileOf, turnOrder,
@@ -18,7 +19,9 @@ const ranks = new Set(['metagorger', 'shambler', 'breeder', 'fleshbeast', 'butch
 const heavy = new Set(['egg', 'carcass', 'charCorpse', 'corpse']);
 
 export function initCarnomorphEventDeck(state) {
-    const deck = isReduxCarnomorphs(state) ? RX_CARNOMORPH_EVENT_CARDS : CARNOMORPH_EVENT_CARDS;
+    // The pack has two printings: the classic one (played under the original rules) and the Redux
+    // one. `deck-cards.mjs` is the single table that says which.
+    const deck = eventDeckFor(state.rules, 'carnomorphs', isReduxCarnomorphs(state));
     state.eventDeck = shuffle(state, deck.map(c => c.id));
     state.eventDiscard = [];
     state.carnomorphEventRemoved = [];

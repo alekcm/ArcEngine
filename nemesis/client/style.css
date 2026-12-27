@@ -318,9 +318,12 @@ h2, h3 { margin: 14px 0 8px; color: var(--acc); font-weight: 600; }
 #helpBody { font-size: 13px; line-height: 1.45; max-height: 60vh; overflow: auto; }
 #helpBody h4 { color: var(--acc); margin: 12px 0 4px; }
 
+/* The collapse handle: a folded window is this button, an open window carries it on its right edge
+   (its position is measured from #prompt, so the handle always sits on the frame it belongs to). */
 #menuToggle { position: fixed; left: 10px; bottom: 10px; z-index: 13; background: #1d2a3bee; border-color: var(--acc); padding: 8px 18px; font-weight: 600; }
-#prompt:not(.hidden) ~ #menuToggle { bottom: auto; top: 54px; left: 270px; padding: 5px 12px; font-size: 12px; }
-body.pl-collapsed #prompt:not(.hidden) ~ #menuToggle { left: 34px; }
+#menuToggle.attached { left: auto; bottom: auto; width: 22px; height: 44px; padding: 0; font-size: 12px; line-height: 1;
+    border-radius: 0 8px 8px 0; background: #0d141dee; color: var(--dim); border-color: var(--acc); }
+#menuToggle.attached:hover { color: #fff; background: #16202bee; }
 #menuToggle.attention { animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 #ffb34766; } 50% { box-shadow: 0 0 0 10px #ffb34700; } }
 
@@ -1116,10 +1119,23 @@ body:has(#prompt.finalmode:not(.hidden))::after { content: ''; position: fixed; 
 .rules-opt.locked[aria-checked="true"] { opacity: 1; }
 #rulesHint { margin: 8px 0 0; line-height: 1.45; }
 
-/* Original (2018) wound panel: Light Wound counter + Serious Wound cards */
-.hp.ow .ow-card { display: inline-block; min-width: 34px; padding: 0 4px; height: 13px; line-height: 13px; font-size: 9px; border-radius: 3px; background: var(--red); color: #fff; margin-left: 4px; text-align: center; }
-.hp.ow .ow-card.dressed { background: #7f8c8d; }
-.hp.ow .ow-card.empty { background: #2b3a4d; }
+/* Original (2018) wound panel: the two Light Wound squares on the left, then the three Serious Wound
+   plates. Everything the Character does NOT have is green (the printed Dashboard reads "fine" there),
+   a Light Wound square burns red, an unturned Serious Wound plate is red with its card name and a
+   dressed one is greyed out. Every piece is the same height, so the row reads as one band. */
+.hp.ow { display: flex; align-items: center; gap: 5px; }
+.hp.ow .ow-light-pair { display: flex; gap: 4px; }
+.hp.ow .ow-light { width: 13px; height: 14px; border-radius: 3px; background: var(--green); box-shadow: inset 0 0 0 1px #00000055; }
+.hp.ow .ow-light.on { background: var(--red); }
+.hp.ow .ow-card { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; max-width: 74px; padding: 0 5px; height: 14px; line-height: 1; font-size: 9px; border-radius: 3px; background: var(--red); color: #fff; text-align: center; overflow: hidden; white-space: nowrap; }
+.hp.ow .ow-card.dressed { background: #6f7c86; color: #e7edf3; opacity: .8; }
+.hp.ow .ow-card.empty { background: var(--green); box-shadow: inset 0 0 0 1px #00000055; }
+/* The same band inside the character sheet, a little larger. */
+.sheet-hp.ow-sheet { align-items: center; }
+.sheet-hp.ow-sheet .hp.ow { gap: 6px; }
+.sheet-hp.ow-sheet .ow-light { width: 17px; height: 18px; }
+.sheet-hp.ow-sheet .ow-card { height: 18px; min-width: 46px; font-size: 10px; }
+.sheet-hp.ow-sheet .hp-skull { font-size: 15px; }
 .sheet-wound.dressed { opacity: .65; }
 
 /* Workshop: painting by part, patterns and saves */

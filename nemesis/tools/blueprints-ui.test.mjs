@@ -162,28 +162,26 @@ test('DIFF-01: Difficulty editor in lobby configures or disables alien adaptatio
     assert.match(html, /id="adaptSelect"/, 'adaptSelect present in hostSettings');
 });
 
-test('DIFF-02: Noise die variant is a d10 without encounter faces', async () => {
+test('DIFF-02: the Noise die is one d10 — no twelve-face variant, no encounter faces', async () => {
     const { createGame } = await import('../shared/engine/setup.mjs');
-    const { NOISE_DIE, NOISE_DIE_SAFE, roll } = await import('../shared/engine/core.mjs');
+    const { NOISE_DIE, noiseDieFor } = await import('../shared/engine/core.mjs');
 
-    // Standard die has 2 encounters, 1 silence, 1 danger
-    assert.equal(NOISE_DIE.filter(f => f === 'encounter').length, 2);
-    assert.equal(NOISE_DIE.filter(f => f === 'silence').length, 1);
-    assert.equal(NOISE_DIE.filter(f => f === 'danger').length, 1);
+    assert.equal(NOISE_DIE.length, 10, 'the noise die is a d10');
+    assert.equal(NOISE_DIE.filter(f => f === 'encounter').length, 0, 'no Encounter face exists');
+    assert.equal(NOISE_DIE.filter(f => f === 'silence').length, 1, 'One silence face');
+    assert.equal(NOISE_DIE.filter(f => f === 'danger').length, 1, 'One danger face');
+    for (const n of [1, 2, 3, 4]) assert.equal(NOISE_DIE.filter(f => f === n).length, 2, 'Two faces of ' + n);
 
-    // Alternative die: a d10 — 0 encounters, 1 danger (claw marks), 1 silence (✕), numbers ×2
-    assert.equal(NOISE_DIE_SAFE.length, 10, 'Alternative noise die is a d10');
-    assert.equal(NOISE_DIE_SAFE.filter(f => f === 'encounter').length, 0, 'No encounter faces on the d10');
-    assert.equal(NOISE_DIE_SAFE.filter(f => f === 'silence').length, 1, 'One silence face');
-    assert.equal(NOISE_DIE_SAFE.filter(f => f === 'danger').length, 1, 'One danger face');
-    for (const n of [1, 2, 3, 4]) assert.equal(NOISE_DIE_SAFE.filter(f => f === n).length, 2, 'Two faces of ' + n);
+    // Both rulesets roll the same die: the original game has no d12 here either.
+    const redux = createGame({ seed: 'noise-safe', players: [{ name: 'A', charId: 'soldier' }] });
+    const original = createGame({ seed: 'noise-safe', rules: 'original', players: [{ name: 'A', charId: 'soldier' }] });
+    assert.equal(noiseDieFor(redux), NOISE_DIE);
+    assert.equal(noiseDieFor(original), NOISE_DIE);
+    assert.equal('noiseVariant' in redux, false, 'no noise-die switch is stored any more');
 
-    const state = createGame({ seed: 'noise-safe', noiseVariant: true, players: [{ name: 'A', charId: 'soldier' }] });
-    assert.equal(state.noiseVariant, true, 'noiseVariant saved in state');
-
-    // HTML lobby check
+    // The lobby has no noise-die selector left.
     const html = fs.readFileSync(clientFile('index.html'), 'utf8');
-    assert.match(html, /id="noiseDieSelect"/, 'noiseDieSelect present in hostSettings');
+    assert.equal(/id="noiseDieSelect"/.test(html), false, 'no noiseDieSelect in the lobby');
 });
 
 test('ANDROID-QUEST-01: Android UPS is in quest items and activates in Generator room', async () => {

@@ -1,5 +1,5 @@
-// dice.js — the big die in the middle of the screen (real 3D: a black D10 for noise — the lobby's
-// standard — or a yellow D12 for the alternative twelve-face die — and a red D10 for combat).
+// dice.js — the big die in the middle of the screen (real 3D: a black D10 for noise and a red D10 for
+// combat). There is no twelve-face die in this game: the Noise die is always this d10.
 import * as Snd from './sound.js';
 //
 // Two situations show it:
@@ -7,15 +7,13 @@ import * as Snd from './sound.js';
 //     the acting player clicks it;
 //   * a roll result arrived (view.lastRoll.n changed): the die tumbles for a moment on every
 //     screen and then lands with the result face toward the camera.
-// The dice are Babylon meshes on a small transparent canvas: a dodecahedron (12 faces) and a
-// pentagonal trapezohedron (10 kite faces). Every face carries a label plane with its symbol.
+// The dice are Babylon meshes on a small transparent canvas: pentagonal trapezohedra (10 kite faces)
+// and, for the original Battle die, a cube. Every face carries its own painted surface.
 const B = () => window.BABYLON;
 
-// Face sets in the order they are printed on the dice (Nemesis Redux values).
-const NOISE_FACES = ['1', '1', '2', '2', '3', '3', '4', '4', 'silence', 'danger', 'encounter', 'encounter'];
-// The alternative noise variant: a black d10 with no Encounter faces — 'danger' is printed as
-// claw marks, 'silence' as a drawn cross. Mirrors NOISE_DIE_SAFE on the server.
-const NOISE10_FACES = ['1', '1', '2', '2', '3', '3', '4', '4', 'danger', 'silence'];
+// The Noise die is one ten-face die: four pairs of numbers, one Danger (claw marks) and one Silence
+// (a drawn cross). Mirrors NOISE_DIE on the server.
+const NOISE_FACES = ['1', '1', '2', '2', '3', '3', '4', '4', 'danger', 'silence'];
 const COMBAT_FACES = ['crit', '2', '3', '3', '4', '4', '5', '5', '5', '6'];
 // The Battle Suit's printed Blue Combat die: two 2s, three 3s, two 4s, one 5, one 6 and a Critical.
 const BLUE_FACES = ['crit', '2', '2', '3', '3', '3', '4', '4', '5', '6'];
@@ -128,7 +126,7 @@ export function d10Faces(kind = 'combat') {
     faces.sort((a, b) => positiveAngle(yawToShowFace(a.normal)) - positiveAngle(yawToShowFace(b.normal)));
     const anchor = faces.indexOf(first);
     const ordered = anchor > 0 ? faces.slice(anchor).concat(faces.slice(0, anchor)) : faces;
-    const values = kind === 'blue' ? BLUE_FACES : kind === 'noise10' ? NOISE10_FACES : COMBAT_FACES;
+    const values = kind === 'blue' ? BLUE_FACES : kind === 'noise' ? NOISE_FACES : COMBAT_FACES;
     return ordered.map((face, i) => ({ ...face, value: values[i % values.length] }));
 }
 
@@ -226,52 +224,16 @@ export class DiceUI {
         const h = new (B().HemisphericLight)('dh', new (B().Vector3)(0.3, 1, -0.6), scene); h.intensity = 0.8; h.groundColor = new (B().Color3)(0.25, 0.2, 0.2);
         const d = new (B().DirectionalLight)('dd', new (B().Vector3)(-0.5, -1, 0.7), scene); d.intensity = 0.8;
         this.engine = engine; this.scene = scene;
-        this.dice = { noise: this.makeDie(scene, 'noise'), noise10: this.makeDie(scene, 'noise10'), combat: this.makeDie(scene, 'combat'), blue: this.makeDie(scene, 'blue'), combatOriginal: this.makeDie(scene, 'combatOriginal') };
-        this.dice.combat.root.setEnabled(false); this.dice.blue.root.setEnabled(false); this.dice.noise10.root.setEnabled(false); this.dice.combatOriginal.root.setEnabled(false);
+        this.dice = { noise: this.makeDie(scene, 'noise'), combat: this.makeDie(scene, 'combat'), blue: this.makeDie(scene, 'blue'), combatOriginal: this.makeDie(scene, 'combatOriginal') };
+        this.dice.combat.root.setEnabled(false); this.dice.blue.root.setEnabled(false); this.dice.combatOriginal.root.setEnabled(false);
         this.t = 0;
         engine.runRenderLoop(() => { if (this.el.classList.contains('hidden')) return; this.t += engine.getDeltaTime() / 1000; this.tick(); scene.render(); });
     }
 
-    /** Build the noise D12 with the existing face-overlay renderer; attack D10s are rebuilt as
-     *  ten textured face meshes so body and numerals are literally the same surfaces. */
+    /** Every die is a face-textured polyhedron: the ten kite faces of a d10, or the six faces of the
+     *  original Battle die. Nothing is overlaid on a body mesh any more. */
     makeDie(scene, kind) {
-        const root = new (B().TransformNode)('die_' + kind, scene);
-        if (kind !== 'noise') return this.makeAttackDie(scene, kind, root);
-
-        const body = B().MeshBuilder.CreatePolyhedron('d12', { type: 2, size: 0.62 }, scene);
-        body.convertToFlatShadedMesh(); body.parent = root;
-        const mat = new (B().StandardMaterial)('dm_noise', scene);
-        mat.diffuseColor = B().Color3.FromHexString('#e6b422'); mat.specularColor = new (B().Color3)(0.5, 0.5, 0.5); mat.specularPower = 32;
-        body.material = mat;
-        const faces = extractFaces(body);
-        faces.forEach((f, i) => {
-            f.value = NOISE_FACES[i % NOISE_FACES.length];
-            const size = f.inradius * 1.7;
-            const plane = B().MeshBuilder.CreatePlane('noise_lbl', { width: size, height: size }, scene);
-            const dt = new (B().DynamicTexture)('noise_ldt', { width: 128, height: 128 }, scene, true); dt.hasAlpha = true;
-            const ctx = dt.getContext(); ctx.clearRect(0, 0, 128, 128);
-            const glyph = faceGlyph(f.value);
-            ctx.fillStyle = '#1b1b1b'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            if (f.value === 'danger') { ctx.fillStyle = '#7a1010'; ctx.font = 'bold 96px Arial'; }
-            else if (f.value === 'encounter') ctx.font = 'bold 84px Arial';
-            else ctx.font = 'bold 86px Arial';
-            if (f.value === 'encounter') paintAlien(ctx, 64, 68, 42, '#1b1b1b');
-            else if (glyph) ctx.fillText(glyph, 64, 70);
-            f.dt = dt;
-            if (/^[69]$/.test(glyph)) ctx.fillRect(44, 112, 40, 6);
-            dt.update();
-            const labelMaterial = new (B().StandardMaterial)('noise_lm', scene);
-            labelMaterial.diffuseTexture = dt; labelMaterial.opacityTexture = dt;
-            labelMaterial.emissiveColor = new (B().Color3)(0.35, 0.35, 0.35);
-            labelMaterial.specularColor = B().Color3.Black(); labelMaterial.backFaceCulling = true;
-            plane.material = labelMaterial; plane.parent = root; plane.isPickable = false;
-            plane.position = f.center.add(f.normal.scale(0.004));
-            const m = B().Matrix.Identity();
-            B().Matrix.FromXYZAxesToRef(f.right, f.up, f.normal.scale(-1), m);
-            plane.rotationQuaternion = B().Quaternion.FromRotationMatrix(m);
-        });
-        root.rotationQuaternion = B().Quaternion.Identity();
-        return { root, body, faces };
+        return this.makeAttackDie(scene, kind, new (B().TransformNode)('die_' + kind, scene));
     }
 
     /** The combat D10 is made from ten individually textured kite surfaces. There are no detached
@@ -280,7 +242,7 @@ export class DiceUI {
         const body = new (B().TransformNode)('d10_body_' + kind, scene);
         body.parent = root; body.scaling.setAll(0.95);
         const faces = kind === 'combatOriginal' ? d6Faces() : d10Faces(kind);
-        const baseColor = kind === 'blue' ? '#1d6fb8' : kind === 'noise10' ? '#16161c' : '#b8262c';
+        const baseColor = kind === 'blue' ? '#1d6fb8' : kind === 'noise' ? '#16161c' : '#b8262c';
         faces.forEach((face, i) => {
             const mesh = new (B().Mesh)('d10_face_' + i, scene);
             d10FaceVertexData(face).applyToMesh(mesh);
@@ -297,8 +259,8 @@ export class DiceUI {
             ctx.fillStyle = baseColor; ctx.fillRect(0, 0, 128, 128);
             const glyph = faceGlyph(face.value);
             ctx.fillStyle = '#f7f2ea'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            if (kind === 'noise10' && face.value === 'danger') {
-                // Claw marks, as printed on the alternative d10.
+            if (kind === 'noise' && face.value === 'danger') {
+                // Claw marks, as printed on the d10.
                 ctx.strokeStyle = '#f7f2ea'; ctx.lineWidth = 8; ctx.lineCap = 'round';
                 for (let s = 0; s < 3; s++) { ctx.beginPath(); ctx.moveTo(40 + s * 24, 32); ctx.quadraticCurveTo(52 + s * 24, 64, 36 + s * 24, 98); ctx.stroke(); }
             } else if (face.value === 'crit') {
@@ -312,7 +274,7 @@ export class DiceUI {
                 ctx.strokeStyle = '#f7f2ea'; ctx.lineWidth = 11; ctx.lineCap = 'round';
                 ctx.beginPath(); ctx.moveTo(64, 22); ctx.quadraticCurveTo(88, 64, 64, 106); ctx.stroke();
                 if (face.value === 'adult') { ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(42, 30); ctx.quadraticCurveTo(60, 64, 42, 98); ctx.stroke(); }
-            } else if (kind === 'noise10' && face.value === 'silence') {
+            } else if (kind === 'noise' && face.value === 'silence') {
                 paintCross(ctx, 64, 66, 34, '#f7f2ea');
             } else {
                 ctx.font = 'bold 86px Arial';
@@ -335,11 +297,6 @@ export class DiceUI {
     /** Called on every state update. `opts.title` lets the client rename the die (an unexplored room
      *  must stay "???" until its tile has been turned over). */
     update(view, me, playerName, opts) {
-        if (view && view.noiseVariant !== this.lastNoiseVariant) {
-            this.lastNoiseVariant = view.noiseVariant;
-            this.noiseVariant = !!view.noiseVariant;
-            this.setDie(this.die);   // swap the mesh: standard D10 ⇄ alternative D12
-        }
         const pr = view.prompt;
         const roll = view.lastRoll;
         if (this.lastSeen === null) this.lastSeen = roll ? roll.n : 0;   // nothing to replay on (re)connect
@@ -360,10 +317,8 @@ export class DiceUI {
         } else if (!dicePrompt && !this.rolling && !this.hideTimer) this.hide();
     }
 
-    /** Mesh key for a logical die: the alternative noise variant is a black D10, not the D12. */
-    keyFor(die) { return die === 'noise' && this.noiseVariant ? 'noise10' : die; }
     setDie(die) {
-        this.die = die; this.dieKey = this.keyFor(die);
+        this.die = die; this.dieKey = die;
         this.el.classList.toggle('combat', die === 'combat' || die === 'combatOriginal'); this.el.classList.toggle('noise', die === 'noise');
         this.el.classList.toggle('blue', die === 'blue');
         this.el.classList.toggle('original', die === 'combatOriginal');
@@ -441,11 +396,10 @@ export class DiceUI {
             d.root.scaling.setAll(1 + 0.25 * Math.sin(p * Math.PI));
             if (p >= 1 && !a.to) { a.from = d.root.rotationQuaternion.clone(); a.t0 = this.t; a.turns = 0.5; }   // waiting for the server: keep drifting slowly
         } else if (this.idle) {
-            // Keep both combat D10s standing on their long axis while they idle; the D12 may still
-            // wobble in pitch and roll. The actual roll animation above continues to tumble freely.
-            const d12 = (this.dieKey || this.die) === 'noise';
-            const pitch = d12 ? Math.sin(this.t * 0.7) * 0.5 : 0;
-            const roll = d12 ? 0.3 : 0;
+            // Every die stands on its long axis while it idles; the roll animation above still
+            // tumbles freely.
+            const pitch = 0;
+            const roll = 0;
             d.root.rotationQuaternion = Q.RotationYawPitchRoll(this.t * 0.9, pitch, roll);
             d.root.position.y = Math.sin(this.t * 2) * 0.05; d.root.scaling.setAll(1);
         } else { d.root.position.y = 0; d.root.scaling.setAll(1.1); }

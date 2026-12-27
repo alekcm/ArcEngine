@@ -769,8 +769,11 @@ test('START-08 / quest cards sit closed on the sheet; only the Android UPS is op
     }
 });
 
+// The printed original Quest Item cards (`origOnly`) are a separate set: the Redux Quest Item Deck
+// holds one card per character and is asserted here, the original print is covered by
+// tools/original-items.test.mjs.
 test('START-09 / the 18 quest cards of the deck are exactly one per character', () => {
-    const quest = Object.keys(ITEMS).filter(k => ITEMS[k].quest).sort();
+    const quest = Object.keys(ITEMS).filter(k => ITEMS[k].quest && !ITEMS[k].origOnly).sort();
     const owned = Object.values(CHARACTERS).flatMap(c => c.questItems).sort();
     assert.deepEqual(owned, quest, 'every quest card belongs to one character');
     assert.equal(quest.length, 18);
@@ -1045,7 +1048,7 @@ test('OBJ-14 / Alien Cover-Up: Signal and no other 7+ Knowledge survivor', () =>
 test('OBJ-15 / Bug Hunt: every available Carcass must lie on the Ship or be carried', () => {
     const s = fresh(), [p] = s.players;
     const obj = OBJECTIVES.corporate.bugHunt;
-    assert.equal(s.carcassSupply, 4, 'the printed supply size is a setup parameter (no sheet prints it)');
+    assert.equal(s.carcassSupply, 4, 'the box holds four Carcasses; the number is not a lobby switch');
     const rooms = Object.keys(s.roomState).slice(0, 2);
     s.roomState[rooms[0]].objects = [{ type: 'carcass' }, { type: 'carcass' }, { type: 'carcass' }];
     s.roomState[rooms[1]].objects = [{ type: 'corpse' }];
@@ -1056,9 +1059,11 @@ test('OBJ-15 / Bug Hunt: every available Carcass must lie on the Ship or be carr
     s.carcassesLost = 1;
     assert.equal(checkObjective(s, p, obj, 'earth'), false, 'eaten / destroyed Carcasses do not count');
     s.carcassesLost = 0;
+    // The supply is a fixed component count: a table cannot dial it down any more.
     const small = fresh(['soldier'], { carcassSupply: 2 }), [sp] = small.players;
+    assert.equal(small.carcassSupply, 4, 'the old carcassSupply knob is ignored');
     small.roomState[rooms[0]].objects = [{ type: 'carcass' }, { type: 'carcass' }];
-    assert.equal(checkObjective(small, sp, obj, 'earth'), true, 'a table with a smaller box passes its own number');
+    assert.equal(checkObjective(small, sp, obj, 'earth'), false, 'two of four is still short');
 });
 test('OBJ-16 / Fortune Favors the Bold: Venus, or Signal + destroyed ship', () => {
     const s = fresh(), [p] = s.players;
@@ -1820,7 +1825,7 @@ test('START-11 / the Android’s UPS is in quest items and opens in the Generato
     assert.equal(a.items.some(i => i.item === 'synthetic'), true);
 });
 test('QUEST-05 / every Quest Item Deck card names its slot and its activation room', () => {
-    const deck = Object.keys(ITEMS).filter(k => ITEMS[k].quest);
+    const deck = Object.keys(ITEMS).filter(k => ITEMS[k].quest && !ITEMS[k].origOnly);
     assert.equal(deck.length, 18, 'the Quest Item Deck holds 18 cards');
     for (const k of deck) {
         const d = ITEMS[k];

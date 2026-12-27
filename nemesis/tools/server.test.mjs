@@ -379,42 +379,41 @@ test('SRV-08: все мастерские независимо сохраняю�
     assert.deepEqual(msg.view.players[1].parts, characterParts('labrat'));
 });
 
-test('SRV-09: драфт сохраняет выбранный образ только при совпадении персонажа', async (t) => {
+test('SRV-09: сервер фиксирует скрытые настройки, а выбранный образ остаётся у персонажа', async (t) => {
     const chosen = { hair: 'longtail', probe: 'twin', jacket: 'pockets', trousers: 'field', tool: 'analyzer' };
-    // The draft deals 3 characters out of the whole pool, so a hand without xeno is perfectly normal —
-    // and which seeds give one depends on how much randomness the setup spent before the draft (picking
-    // weaknesses instead of adaptations changed that). Walk the seeds until one deals xeno in; the
-    // subject here is the appearance hand-over, not the shuffle.
-    const openDraft = async (only) => {
-        const seeds = only ? [only] : Array.from({ length: 12 }, (_, i) => 'workshop-draft-' + (7 + i));
-        for (const seed of seeds) {
-            const { child, port } = await startServer(pickPort());
-            t.after(() => { try { child.kill(); } catch { /* gone */ } });
-            const c = await wsClient(port); t.after(() => c.close());
-            c.send({ t: 'join', token: null, name: 'Автор' });
-            await waitFor(c, m => m?.t === 'lobby' && m.seats.length === 1, 'joined');
-            c.send({ t: 'lobby', charId: 'xeno', parts: chosen, colors: { coat: '#12abcd' },
-                settings: { mode: 'original', seed, draft: true } });
-            await waitFor(c, m => m?.t === 'lobby' && m.seats[0].charId === 'xeno' && m.settings.draft, 'draft settings');
-            c.send({ t: 'start' });
-            const draft = await waitFor(c, m => m?.t === 'state' && m.view?.phase === 'draft' && m.view.prompt?.options, 'draft prompt');
-            if (draft.view.prompt.options.some(o => o.id === 'xeno')) return { client: c, draft, seed };
-            c.close(); try { child.kill(); } catch { /* gone */ }
-        }
-        throw new Error('no seed dealt xeno into the draft hand');
-    };
-    const first = await openDraft();
-    for (const sameCharacter of [true, false]) {
-        // the same seed deals the same hand, so the second case reuses it on a fresh server
-        const { client, draft } = sameCharacter ? first : await openDraft(first.seed);
-        const options = draft.view.prompt.options.map(o => o.id);
-        assert.ok(options.includes('xeno'), 'the hand contains the customized character (seed ' + first.seed + ')');
-        const pick = sameCharacter ? 'xeno' : options.find(id => id !== 'xeno');
-        client.send({ t: 'act', promptId: draft.view.prompt.id, answer: pick });
-        const state = await waitFor(client, m => m?.t === 'state' && m.view?.players[0].charId === pick, 'draft result');
-        assert.deepEqual(state.view.players[0].parts, sameCharacter ? chosen : characterParts(pick));
-        assert.deepEqual(state.view.players[0].colors, sameCharacter ? { coat: '#12abcd' } : {});
-    }
+    const { child, port } = await startServer(pickPort());
+    t.after(() => { try { child.kill(); } catch { /* gone */ } });
+    const c = await wsClient(port);
+    t.after(() => c.close());
+    c.send({ t: 'join', token: null, name: 'Автор' });
+    await waitFor(c, m => m?.t === 'lobby' && m.seats.length === 1, 'joined');
+    // The lobby has no map / seed / draft / alien dials any more (LOBBY-02), so whatever a client asks
+    // for there is fixed back — and the appearance it sends is kept.
+    c.send({ t: 'lobby', charId: 'xeno', parts: chosen, colors: { coat: '#12abcd' },
+        settings: { mode: 'original', seed: 'workshop-draft-7', draft: true, adaptations: '3', alienMode: 'evolutions' } });
+    const fixed = await waitFor(c, m => m?.t === 'lobby' && m.seats[0].charId === 'xeno', 'xeno picked');
+    assert.equal(fixed.settings.draft, false, 'драфт не включается из лобби');
+    assert.equal(fixed.settings.seed, '', 'зерно всегда случайное');
+    assert.equal(fixed.settings.adaptations, '0');
+    assert.equal(fixed.settings.alienMode, 'weaknesses');
+    assert.deepEqual(fixed.seats[0].parts, chosen, 'выбранный образ остался');
+    assert.deepEqual(fixed.seats[0].colors, { coat: '#12abcd' }, 'и выбранный цвет тоже');
+    // Parts belong to the CHARACTER, not to the seat — the same rule the draft follows (LAB-03):
+    // another character starts from its own defaults and gets no colors of its own yet.
+    c.send({ t: 'lobby', charId: 'pilot' });
+    const other = await waitFor(c, m => m?.t === 'lobby' && m.seats[0].charId === 'pilot', 'pilot picked');
+    assert.deepEqual(other.seats[0].parts, characterParts('pilot'), 'чужие детали не переезжают на другого персонажа');
+    assert.deepEqual(other.seats[0].colors, {});
+    // …and the paint comes back with the character it belongs to.
+    c.send({ t: 'lobby', charId: 'xeno' });
+    const back = await waitFor(c, m => m?.t === 'lobby' && m.seats[0].charId === 'xeno', 'xeno back');
+    assert.deepEqual(back.seats[0].parts, chosen, 'образ вернулся вместе с персонажем');
+    assert.deepEqual(back.seats[0].colors, { coat: '#12abcd' });
+    // The chosen appearance is what the game shows once it starts.
+    c.send({ t: 'start' });
+    const state = await waitFor(c, m => m?.t === 'state' && m.view?.players.length === 1, 'game');
+    assert.deepEqual(state.view.players[0].parts, chosen);
+    assert.deepEqual(state.view.players[0].colors, { coat: '#12abcd' });
 });
 
 test('SRV-10: старые импланты Андроида и руки Заключённого безопасно заменяются новыми категориями', async (t) => {
@@ -469,17 +468,17 @@ test('SRV-DLC: packs can be selected through the socket, unknown IDs are ignored
     }
 });
 
-test('LOBBY-COMP-01: Lair item counters and the carcass supply are table parameters', async (t) => {
+test('LOBBY-COMP-01: Lair item counters and the carcass supply are printed components, not lobby dials', async (t) => {
     // Both numbers are printed on components rather than in a rulebook: the Lair counters sit on
-    // the three Voidseeder Lair tokens, the carcass supply on the Carnomorph tuck box. The lobby
-    // therefore carries them into `createGame`, and only values the engine can read get through.
+    // the three Voidseeder Lair tokens, the carcass supply on the Carnomorph tuck box. Every
+    // expansion is always in play with its own components, so the lobby no longer dials them.
     const { child, port } = await startServer(pickPort());
     t.after(() => { try { child.kill(); } catch { /* gone */ } });
     const client = await wsClient(port); t.after(() => client.close());
     client.send({ t: 'join', token: null, name: 'Автор' });
     const joined = await waitFor(client, m => m?.t === 'lobby' && m.seats.length === 1, 'joined');
-    assert.equal(joined.settings.lairItems, '2/3/3', 'default Lair counters');
-    assert.equal(joined.settings.carcassSupply, '4', 'default carcass supply');
+    assert.equal('lairItems' in joined.settings, false, 'no Lair-counter dial in the lobby');
+    assert.equal('carcassSupply' in joined.settings, false, 'no carcass-supply dial in the lobby');
     assert.equal(joined.settings.testContam, '3', 'finale test deals 3 contamination cards by default');
     assert.equal(joined.settings.testInfected, '1', 'one of them infected by default');
     assert.equal(joined.settings.testParasite, false, 'no larva at the finale-test start by default (the scan phase is playable)');
@@ -489,12 +488,8 @@ test('LOBBY-COMP-01: Lair item counters and the carcass supply are table paramet
         client.send({ t: 'lobby', settings });
         return reply;
     };
-    assert.equal((await set({ lairItems: '1/2/3' })).settings.lairItems, '1/2/3');
-    assert.equal((await set({ carcassSupply: '2' })).settings.carcassSupply, '2');
-    for (const bad of ['123', 'a/b/c', '1/2', '1/2/3/4', ''])
-        assert.equal((await set({ lairItems: bad })).settings.lairItems, '1/2/3', 'lairItems ' + JSON.stringify(bad));
-    for (const bad of ['', 'x', '-1', '100'])
-        assert.equal((await set({ carcassSupply: bad })).settings.carcassSupply, '2', 'carcassSupply ' + JSON.stringify(bad));
+    assert.equal('lairItems' in (await set({ lairItems: '1/2/3' })).settings, false);
+    assert.equal('carcassSupply' in (await set({ carcassSupply: '2' })).settings, false);
     assert.equal((await set({ testContam: '5' })).settings.testContam, '5');
     assert.equal((await set({ testInfected: '2' })).settings.testInfected, '2');
     assert.equal((await set({ testParasite: true })).settings.testParasite, true);
@@ -503,10 +498,11 @@ test('LOBBY-COMP-01: Lair item counters and the carcass supply are table paramet
     assert.equal((await set({ testParasite: 'yes' })).settings.testParasite, true, 'testParasite takes booleans only');
     assert.match(SRC, /const tfContam = clampN\(game\.settings\.testContam/, 'the finale-test dials reach the staged test game');
     assert.match(SRC, /else if \(tfParasite\) p\.larva = true/, 'the larva toggle reaches the staged test game');
-    // and the server hands exactly those numbers to the engine
-    assert.match(SRC, /lairTokenItems: String\(game\.settings\.lairItems \|\| '2\/3\/3'\)\.split\('\/'\)\.map\(Number\)/,
-        'lairItems reaches createGame as three numbers');
-    assert.match(SRC, /carcassSupply: Number\(game\.settings\.carcassSupply\)/, 'carcassSupply reaches createGame');
+    // and the server never forwards them: the engine owns the printed component numbers
+    assert.equal(/lairTokenItems/.test(SRC), false, 'nothing forwards a Lair-counter dial');
+    assert.equal(/carcassSupply/.test(SRC), false, 'nothing forwards a carcass-supply dial');
+    const { VOIDSEEDER_LAIR_ITEMS } = await import('../shared/dlc.mjs');
+    assert.deepEqual([...VOIDSEEDER_LAIR_ITEMS], [2, 3, 3], 'the Lair counters are the printed 2/3/3');
 });
 
 test('DLC original model and Chytrid converted model are served without path escape', async () => {

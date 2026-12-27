@@ -1,17 +1,19 @@
 // ---------------------------------------------------------------------------------------------
 // «Игра за Чужого» — the original (2018) rulebook's optional Intruder-player mode (p. 27).
 //
-// The player whose Character dies first takes control of the Intruders from the start of the
-// next Player Phase. Each Player Phase they draw 3 Intruder Action cards (hand limit 4), take
-// turns in the normal order with ONE action per turn (Move / Attack / Special effect of a card)
-// or Pass (keeping 1 card). The Event Phase then only moves Time and resolves Fire Damage —
-// no Intruder Attacks, no Event card, no Hive Development. Surprise Attacks (Contact, Escape)
-// still happen. The Intruder player cannot win; their goal is to stop everybody else.
+// The player whose Character dies first is ASKED whether they want to take control of the
+// Intruders (there is no lobby switch for it: the dead player decides for themselves). If they
+// accept, they steer the Intruders from the start of the next Player Phase. Each Player Phase they
+// draw 3 Intruder Action cards (hand limit 4), take turns in the normal order with ONE action per
+// turn (Move / Attack / Special effect of a card) or Pass (keeping 1 card). The Event Phase then
+// only moves Time and resolves Fire Damage — no Intruder Attacks, no Event card, no Hive
+// Development. Surprise Attacks (Contact, Escape) still happen. The Intruder player cannot win;
+// their goal is to stop everybody else.
 // Only the original base game (rules 'original', enemySet 'redux') knows this mode.
 // ---------------------------------------------------------------------------------------------
 import { OPS, ask, next, log, player, pname, playersInRoom, roomName, isOriginal, isContam, isInfected, deathHooks,
     infectLarva, killPlayer, spawnIntruder, removeIntruder, canDestroyDoor, recordTurretEntry, intruderLabel, drawCards, discardCard, fx } from './core.mjs';
-import { EVENT_CARDS } from '../data/cards.mjs';
+import { EVENT_CARD_BY_ID } from '../data/deck-cards.mjs';
 import { ORIGINAL_INTRUDER_ACTION_CARDS, ORIGINAL_INTRUDER_ACTION_BY_ID, ORIGINAL_ATTACK_BY_ID, ORIGINAL_EVENT_BY_ID } from '../data/original-cards.mjs';
 import { attackEffectText } from './combat.mjs';
 import { shuffle } from '../rng.mjs';
@@ -28,13 +30,36 @@ export function isIntruderPlayer(state, p) { const ip = state.intruderPlayer; re
 /** Is the Intruder player currently steering the table (changes the Event Phase)? */
 export function intruderPlayerActive(state) { return !!(state.intruderPlayer && state.intruderPlayer.active); }
 
-/** Hooked into killPlayer: the first dead Character's owner becomes the Intruder player. The
- *  current round finishes under the normal rules; the change applies at the next Player Phase. */
+/** Hooked into killPlayer: the first dead Character's owner is offered the Intruders. The offer is
+ *  theirs alone (the host may answer for an away player so the table never freezes), and a refusal
+ *  closes the mode for the whole game. The current round finishes under the normal rules; an
+ *  accepted change applies at the next Player Phase. */
 export function onCharacterDeath(state, p) {
-    if (!intruderPlayerMode(state) || state.intruderPlayer) return;
-    state.intruderPlayer = { id: p.id, active: false, deck: shuffle(state, ORIGINAL_INTRUDER_ACTION_CARDS.map(c => c.id)), hand: [], discard: [] };
-    log(state, '👾 ' + pname(p) + ' погиб(ла) первым(ой) и со следующей фазы игроков управляет Чужими (режим «Игра за Чужого»).', 'event');
+    if (!intruderPlayerMode(state) || state.intruderPlayer || state.intruderPlayerDeclined) return;
+    ask(state, {
+        kind: 'choice', player: p.id, hostMayAnswer: true,
+        title: '☠ ' + pname(p) + ' погибает первым(ой). Возглавить Чужих?',
+        text: 'Правило «Игра за Чужого»: игрок первого погибшего персонажа может взять на себя Чужих. '
+            + 'Со следующей фазы игроков вы будете разыгрывать их действия (3 карты действий в фазе, '
+            + 'одно действие за ход); фаза событий тогда только двигает время и тушит пожары. '
+            + 'Победить в этой роли нельзя — только помешать остальным. Отказ закрывает режим до конца партии.',
+        options: [
+            { id: 'yes', label: 'Играть за Чужих' },
+            { id: 'no', label: 'Нет, наблюдаю' },
+        ],
+    }, { op: 'ip.accept', player: p.id });
 }
+
+OPS['ip.accept'] = (state, step) => {
+    const p = player(state, step.player);
+    if (String(step.answer) !== 'yes') {
+        state.intruderPlayerDeclined = true;
+        log(state, '👾 ' + pname(p) + ' отказался(ась) играть за Чужих: остальная партия идёт по обычным правилам.', 'event');
+        return;
+    }
+    state.intruderPlayer = { id: p.id, active: false, deck: shuffle(state, ORIGINAL_INTRUDER_ACTION_CARDS.map(c => c.id)), hand: [], discard: [] };
+    log(state, '👾 ' + pname(p) + ' берёт на себя Чужих (режим «Игра за Чужого») со следующей фазы игроков.', 'event');
+};
 
 function drawIp(state, ip, n) {
     for (let i = 0; i < n && ip.hand.length < HAND_LIMIT; i++) {
@@ -200,7 +225,7 @@ OPS['ip.play'] = (state, step) => {
     next(state, END);
 };
 function eventLabel(state, id) {
-    const ev = ORIGINAL_EVENT_BY_ID[id] || EVENT_CARDS.find(e => e.id === id);
+    const ev = EVENT_CARD_BY_ID[id] || ORIGINAL_EVENT_BY_ID[id];
     return ev ? ev.name : id;
 }
 OPS['ip.keep'] = (state, step) => {
