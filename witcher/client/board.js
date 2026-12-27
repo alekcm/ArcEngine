@@ -113,8 +113,10 @@ export function figureSpot(loc, size = 1) {
 const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
 /** Edge colour of a printed chip (quest, hunt): the dark leather cardboard of the physical piece. */
 const CHIP_EDGE = '#6d5837';
-/** «Скеллиге»: the edge of an island chip — dark leather, so no gold ring reads around the picture. */
-const ISLE_CHIP_EDGE = '#232323';
+/** «Скеллиге»: the rim of an island chip is steel — the piece reads as a token in a metal frame. */
+const ISLE_CHIP_EDGE = '#78828d';
+/** The joker sign beside it keeps its dark leather edge. */
+const JOKER_CHIP_EDGE = '#232323';
 export const TERRAIN_HEX = { forest: '#3f9a3a', mountain: '#9aa0a8', water: '#2f86cf', joker: '#c49a3a' };
 
 export function pinWorld(n) {
@@ -816,11 +818,12 @@ export class Board {
         tex.hasAlpha = true;
         const body = BABYLON.MeshBuilder.CreateCylinder('isle' + n, { diameter, height, tessellation: 64 }, this.scene);
         const m = new BABYLON.StandardMaterial('islem' + n, this.scene);
-        // Dark leather edge instead of the shop's gold cardboard: the gold read as a yellow ring
-        // painted around the island picture.
+        // A steel rim: the piece is framed in metal, not in the shop's gold cardboard (the gold read
+        // as a yellow ring painted around the island picture). A tight highlight makes it read as metal.
         m.diffuseColor = BABYLON.Color3.FromHexString(ISLE_CHIP_EDGE);
-        m.emissiveColor = BABYLON.Color3.FromHexString(ISLE_CHIP_EDGE).scale(0.2);
-        m.specularColor = BABYLON.Color3.Black();
+        m.emissiveColor = BABYLON.Color3.FromHexString(ISLE_CHIP_EDGE).scale(0.16);
+        m.specularColor = new BABYLON.Color3(0.9, 0.94, 1);
+        m.specularPower = 72;
         body.material = m; body.isPickable = false; body.receiveShadows = false;
         const face = BABYLON.MeshBuilder.CreateGround('isle' + n + '-face', { width: diameter * 0.99, height: diameter * 0.99 }, this.scene);
         face.parent = body; face.position.y = height / 2 + 0.002; face.isPickable = false;
@@ -849,8 +852,8 @@ export class Board {
         chip.parent = island;
         chip.isPickable = false; chip.receiveShadows = false;
         const m = new BABYLON.StandardMaterial(island.name + '-jokerm', this.scene);
-        m.diffuseColor = BABYLON.Color3.FromHexString(ISLE_CHIP_EDGE);
-        m.emissiveColor = BABYLON.Color3.FromHexString(ISLE_CHIP_EDGE).scale(0.2);
+        m.diffuseColor = BABYLON.Color3.FromHexString(JOKER_CHIP_EDGE);
+        m.emissiveColor = BABYLON.Color3.FromHexString(JOKER_CHIP_EDGE).scale(0.2);
         m.specularColor = BABYLON.Color3.Black();
         chip.material = m;
         this.tokenFace(chip, 'joker', diameter, height);
