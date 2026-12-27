@@ -145,7 +145,9 @@ function alchemyKit(state, p) {
     give(state.elixirDeck, p.elixirs, ['POTION-01']);
     give(state.bombDeck, p.bombs, ['BOMB-02', 'BOMB-03']);
     give(state.mutagenDeck, p.mutagens, ['MUT-05']);
-    p.skills.alchemy = Math.max(2, p.skills.alchemy);
+    // The monster attacks first, and its bite («Алхимия −1») lands before the lesson's turn: one
+    // spare charge keeps the crafted lesson («elixir, then bomb, then the combination») playable.
+    p.skills.alchemy = Math.max(3, p.skills.alchemy);
 }
 
 /** Story buttons of the lesson card. They open the fifth turn. */

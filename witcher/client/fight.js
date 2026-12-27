@@ -8,7 +8,7 @@ import { restrictError } from '/shared/engine/vuln.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { bombOf } from '/shared/data/bombs-data.mjs';
 import { CARDS, MONSTER, POTION } from '/shared/engine/util.mjs';
-import { SCHOOLS, SPEC_TABLE, SKILL_VALUE, trailOn, isMage, potionName, mutagenName, elixirCategory, mutagenCategory } from '/shared/data/rules-data.mjs';
+import { SCHOOLS, SPEC_TABLE, SKILL_VALUE, trailOn, isMage, potionName, mutagenName, elixirCategory, mutagenCategory, altOn } from '/shared/data/rules-data.mjs';
 import { linkIndex, comboTotals, comboError, bloodFx, wlinkIndex } from '/shared/engine/fight.mjs';
 import { onceOf } from '/shared/engine/duel.mjs';
 import { COLOR_SHORT } from '/shared/data/rules-data.mjs';
@@ -216,7 +216,7 @@ export function renderFight() {
         for (const b of o.bombs || []) { const bd = bombOf(b.id); fbtns.push(btn({ label: `Бомба: ${esc(bd.name)}`, icon: icon('bomb', 'c-bomb'), why: b.err, data: `data-bomb="${esc(b.id)}"`, small: true }).replace('<button', `<button data-tip="${esc(bd.text)}"`)); }
         const sc = SCHOOLS[p.school];
         for (const a of o.vulnActs || []) fbtns.push(btn({ label: esc(a.label), why: a.err, data: `data-vact="${a.i}"`, small: true }).replace('<button', `<button data-tip="${esc(a.text)}"`));
-        if (p.school === 'cat' || p.school === 'griffin' || p.school === 'manticore' || (isMage(p) && p.school !== 'otar')) fbtns.push(btn({ label: `Специализация: ${esc(sc.spec)}`, icon: icon('spec'), why: o.spec, data: 'data-spec="1"', small: true }).replace('<button', `<button data-tip="Нажмите, чтобы использовать особенность ${esc(sc.spec)}. Подробное описание — по кнопке ? рядом с именем персонажа."`));
+        if ((p.school === 'cat' && !altOn(v)) || p.school === 'griffin' || p.school === 'manticore' || (isMage(p) && p.school !== 'otar')) fbtns.push(btn({ label: `Специализация: ${esc(sc.spec)}`, icon: icon('spec'), why: o.spec, data: 'data-spec="1"', small: true }).replace('<button', `<button data-tip="Нажмите, чтобы использовать особенность ${esc(sc.spec)}. Подробное описание — по кнопке ? рядом с именем персонажа."`));
         if (bOpt !== undefined) {
             const bf = bloodFx(p);
             const fxTxt = `${bf.dmg ? `урон ${bf.dmg}, ` : ''}${bf.draw >= 0 ? '+' : ''}${bf.draw} карт(а) в конце хода`;
@@ -273,8 +273,9 @@ export function renderFight() {
     const topBadges = `
         <span class="turnbadge ${f.stage === 'witcher' && (!duel || mine) ? 'me' : ''}">${duel ? `Ходит ${esc(v.players[f.seat].name)} · ход ${Math.max(1, f.wTurns)}` : f.stage === 'witcher' ? `Ход ${isMage(v.players[f.seat]) ? 'чародея' : 'ведьмака'} ${Math.max(1, f.wTurns)}` : 'Ход монстра'}</span>
         ${duel && (f.bets || []).length ? `<span class="turnbadge" data-tip="Ставки игроков, не участвующих в битве">${icon('coin')} ставки: ${f.bets.map(b => `${esc(v.players[b.seat].name)} → ${esc(v.players[b.on === 'att' ? f.att : f.def].name)}`).join(', ')}</span>` : ''}
-        ${f.track ? `<span class="turnbadge">${traceToken(f.terrain)} жетон следа: ведьмак ходит первым</span>` : ''}
-        ${!f.track && !f.legend && !(f.vt && f.vt.first) && !f.wTurns ? `<span class="turnbadge" data-tip="Правило первого хода: без жетона следа этого монстра первым ходит он, а не ведьмак (База.md, с. 21). Щиты из комбинации успеют встать только к его следующей атаке">${icon('strike')} первым бьёт монстр: жетона следа нет</span>` : ''}
+        ${f.track ? `<span class="turnbadge" data-tip="У вас есть жетон следа этого монстра (он даёт трофеи и уязвимости, но не первый ход)">${traceToken(f.terrain)} жетон следа</span>` : ''}
+        ${!f.wTurns && !(f.vt && f.vt.first) ? `<span class="turnbadge" data-tip="Порядок боя: сначала атака монстра, затем ваша комбинация. Щиты из комбинации работают против следующей атаки">${icon('strike')} монстр бьёт первым</span>` : ''}
+        ${!f.wTurns && f.vt && f.vt.first ? `<span class="turnbadge" data-tip="Уязвимость: вы первым делаете ход в битве — комбинация до первой атаки монстра">${icon('shield')} вы ходите первым (уязвимость)</span>` : ''}
         ${f.legend ? `<span class="turnbadge" data-tip="Урон за каждый ход битвы игрока снижается на уровень брони (памятка «Легендарной охоты», по шкале трофеев)">${icon('shield')} броня ${f.armorBase}${f.cur && f.turn === 'witcher' && f.cur.armor !== f.armorBase ? ` (в этом ходу ${f.cur.armor})` : ''}</span>` : ''}
         <span class="turnbadge" data-tip="Лимит по навыку алхимии">${(trailOn(v, 'bombs') ? elixirCategory(v, p) + ' и бомбы' : elixirCategory(v, p))}: ${f.elixirsUsed}</span>
         ${f.noAbility ? '<span class="turnbadge">Чёртов гриб: способность монстра не действует</span>' : ''}${f.moonDust ? '<span class="turnbadge">Лунная пыль: тип следующей атаки можно сменить</span>' : ''}

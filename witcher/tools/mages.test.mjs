@@ -685,10 +685,16 @@ test('альт: Отар — «Телепортация» срабатывает
     const st = game({ schools: ['otar', 'wolf'], balance: 'alt' });
     const p = st.players[0];
     fightWith(st); settle(st);
-    assert.equal(p.barrier || 0, 0, 'в первый ход сама не срабатывает');
-    assert.ok(!st.fight.once.spec);
-    p.barrier = 0; p.shield = 0;
+    assert.equal(p.barrier || 0, 0, 'барьер обнуляется в конце хода монстра');
+    // The monster attacks first, so its very first hit may already be the trigger; the two
+    // branches (hit not bigger than the barrier / bigger) are asserted explicitly below.
+    st.fight.once.spec = false;
     st.fight.turn = 'monster';
+    p.barrier = 3; p.shield = 0;
+    step(st, { op: 'hurtWitcher', fight: 1, n: 2 });
+    assert.ok(!st.fight.once.spec, 'удар 2 не больше барьера 3 — не срабатывает');
+    assert.equal(p.barrier, 1, 'барьер поглотил 2 урона');
+    p.barrier = 0; p.shield = 0;
     step(st, { op: 'hurtWitcher', fight: 1, n: 2 });
     assert.ok(st.fight.once.spec, 'удар 2 больше барьера 0 — срабатывает');
     assert.equal(p.barrier, 0, 'барьер I (1) уже учтён: он поглотил 1 из 2 урона');

@@ -141,9 +141,12 @@ test('битва: игнорировать особую атаку всю бит
     let st = game();
     let f = fightWith(st, 'MON-12', [4], { track: true });
     const p = st.players[0];
+    // The monster attacks first, so the fight's first monster turn is already spent: the test
+    // replays a «first monster turn» itself (mTurns back to 0) and clears the log of that battle.
+    st.log.length = 0;
     p.shield = 0;
     const hand = p.hand.length + p.deck.length;
-    f.life.unshift('MON-SPECIAL-04'); f.stage = 'busy';
+    f.life.unshift('MON-SPECIAL-04'); f.stage = 'busy'; f.mTurns = 0;
     step(st, { op: 'monsterTurn', fight: 1 }); settle(st);
     assert.ok(logHas(st, /«Созыв стаи» игнорируется/));
     assert.equal(p.hand.length + p.deck.length, hand, 'урона нет');
@@ -152,7 +155,8 @@ test('битва: игнорировать особую атаку всю бит
     st = game();
     f = fightWith(st, 'MON-12', [2], { track: true });
     st.players[0].shield = 0;
-    f.life.unshift('MON-SPECIAL-02'); f.stage = 'busy';
+    st.log.length = 0;
+    f.life.unshift('MON-SPECIAL-02'); f.stage = 'busy'; f.mTurns = 0;
     step(st, { op: 'monsterTurn', fight: 1 }); settle(st);
     assert.ok(logHas(st, /эффекты особой атаки, кроме урона, игнорируются/));
     assert.ok(logHas(st, /получает 3 урона/));
@@ -162,7 +166,8 @@ test('битва: игнорировать особую атаку всю бит
     f = fightWith(st, 'MON-02', [5], { track: true });
     st.players[0].shield = 0;
     const dmg2 = (a) => a.k === 'dmg' && (a.n != null ? a.n : a.lvl[0]) >= 2;
-    f.life.unshift(Object.keys(ATTACK).find(id => dmg2(ATTACK[id].strike) && dmg2(ATTACK[id].bite))); f.stage = 'busy';
+    st.log.length = 0;
+    f.life.unshift(Object.keys(ATTACK).find(id => dmg2(ATTACK[id].strike) && dmg2(ATTACK[id].bite))); f.stage = 'busy'; f.mTurns = 0;
     step(st, { op: 'monsterTurn', fight: 1 }); settle(st);
     assert.ok(logHas(st, /урон первой атаки снижен на 2/));
 });
@@ -218,7 +223,10 @@ test('битва: Главоглаз II — в любой момент сбро�
 test('битва: выбор особой атаки после открытия карты (Грифон I), в первый ход монстра не больше 1 урона (Виверна III)', () => {
     let st = game();
     let f = fightWith(st, 'MON-09', [1], { track: true, answers: false });
-    f.life.unshift('MON-SPECIAL-04'); f.stage = 'busy';
+    // Монстр бьёт первым: его настоящий первый ход уже потрачен, и вопрос о смене типа атаки
+    // остался открытым — отвечаем на него, а затем переигрываем «первый ход монстра» с особой картой.
+    while (st.prompt && st.prompt.seat === 0) ok(apply(st, 0, answer0(st)));
+    f.life.unshift('MON-SPECIAL-04'); f.stage = 'busy'; f.mTurns = 0; f.vt.chooseUsed = false;
     step(st, { op: 'monsterTurn', fight: 1 });
     assert.equal(st.prompt.op, 'vtSpChosen');
     ok(apply(st, 0, { t: 'answer', choice: '1' }));
@@ -229,7 +237,8 @@ test('битва: выбор особой атаки после открытия
     f = fightWith(st, 'MON-10', [3], { track: true, setup: (p) => p.elixirs.push('POTION-01#1') });
     assert.equal(f.vt.cap1, 3);
     st.players[0].shield = 0;
-    f.life.unshift('MON-ATK-01'); f.stage = 'busy';
+    st.log.length = 0;
+    f.life.unshift('MON-ATK-01'); f.stage = 'busy'; f.mTurns = 0;
     step(st, { op: 'monsterTurn', fight: 1 }); settle(st);
     assert.ok(logHas(st, /не больше 1 урона/) || !logHas(st, /получает [2-9] урона/));
 });

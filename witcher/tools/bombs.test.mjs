@@ -160,19 +160,20 @@ test('Чёртов гриб: до запасов жизней — +2 карты,
     slot.mon = 'MON-07';   // Баргест: before the life pools, the witcher loses 1 shield
     p.loc = slot.token; st.turn.moved = true;
     p.shield = 1;
-    // The witcher moves first (track token): the mushroom's +2 is asserted before the monster
-    // gets to act inside the same apply — otherwise combat resolution mixes into the counts.
-    p.trackTokens[slot.terrain] = 5;
+    // The monster attacks first now, so its attack resolves inside the same apply as the bomb:
+    // the mushroom's +2 is asserted on its log line, and only the hand+deck total afterwards.
     const inst = give(st, p, 'BOMB-06');
     ok(apply(st, 0, { t: 'fight' }));
     while (st.prompt && st.prompt.op !== 'mushroomDo') ok(apply(st, st.prompt.seat, botCommand(viewFor(st, st.prompt.seat), { options: options(st, st.prompt.seat) })));
     assert.equal(st.prompt.op, 'mushroomDo');
-    const cards = p.hand.length + p.deck.length;
-    const hand0 = p.hand.length;
+    // The monster's attack (it goes first) may discard a card from the hand, so the hand itself is
+    // not stable: the mushroom's +2 is asserted on its log line and the sum over hand, deck and
+    // discard afterwards — the bomb itself never removes a card.
+    const cards = p.hand.length + p.deck.length + p.discard.length;
     ok(apply(st, 0, { t: 'answer', choice: 'use' }));
     assert.equal(st.fight.noAbility, true);
-    assert.equal(p.hand.length, hand0 + 2);
-    assert.equal(p.hand.length + p.deck.length, cards);
+    assert.ok(st.log.some(l => /бросает бомбу «Чёртов гриб»: \+2 карт/.test(l.t)), 'гриб дал +2 карты');
+    assert.equal(p.hand.length + p.deck.length + p.discard.length, cards, 'карты только переехали из колоды в руку');
     assert.equal(p.shield, 1, 'Баргест не сработал');
     assert.ok(!p.bombs.includes(inst));
     assert.equal(st.fight.elixirsUsed, 1);

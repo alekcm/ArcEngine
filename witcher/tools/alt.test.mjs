@@ -121,35 +121,21 @@ test('альт: «Сражение» в начале битвы добирает
         assert.equal(drive(st), 'stop', 'дошли до хода ведьмака');
         return st;
     };
+    // The draw happens at the start of the battle, before the monster's first attack, so it is
+    // asserted on its own log line: the attack that now comes first may change the hand afterwards.
+    const drew = (st) => st.log.filter(l => /навык Сражения/.test(l.t)).map(l => l.t).pop() || '';
     // Сражение III → цель 2: рука 0 → 2, рука 1 → 2, рука 2 → 2 (без добора), рука 5 → 5 (без добора).
-    {
-        const st = runCase(3, 0);
-        assert.equal(st.players[0].hand.length, 2, 'Сражение 3, рука 0 → добирает до 2');
-        assert.ok(st.log.some(l => /навык Сражения 3 — добирает до 2 карт\(ы\) в руке \(было 0, взято 2\) перед сражением/.test(l.t)));
-    }
-    {
-        const st = runCase(3, 1);
-        assert.equal(st.players[0].hand.length, 2, 'Сражение 3, рука 1 → добирает до 2');
-        assert.ok(st.log.some(l => /навык Сражения 3 — добирает до 2 карт\(ы\) в руке \(было 1, взято 1\) перед сражением/.test(l.t)));
-    }
-    {
-        const st = runCase(3, 2);
-        assert.equal(st.players[0].hand.length, 2, 'Сражение 3, рука 2 → уже 2, добора нет');
-        assert.ok(st.log.some(l => /навык Сражения 3 — рука 2 уже не меньше 2, добора нет/.test(l.t)));
-    }
-    {
-        const st = runCase(3, 5);
-        assert.equal(st.players[0].hand.length, 5, 'Сражение 3, рука 5 → больше цели, добора нет');
-        assert.ok(st.log.some(l => /навык Сражения 3 — рука 5 уже не меньше 2, добора нет/.test(l.t)));
-    }
+    assert.match(drew(runCase(3, 0)), /навык Сражения 3 — добирает до 2 карт\(ы\) в руке \(было 0, взято 2\) перед сражением/);
+    assert.match(drew(runCase(3, 1)), /навык Сражения 3 — добирает до 2 карт\(ы\) в руке \(было 1, взято 1\) перед сражением/);
+    assert.match(drew(runCase(3, 2)), /навык Сражения 3 — рука 2 уже не меньше 2, добора нет/);
+    assert.match(drew(runCase(3, 5)), /навык Сражения 3 — рука 5 уже не меньше 2, добора нет/);
     // Остальные уровни: II → до 1, IV–V → до 3, I → до 0 (никогда не добирает).
-    assert.equal(runCase(2, 0).players[0].hand.length, 1, 'Сражение 2, рука 0 → до 1');
-    assert.equal(runCase(4, 1).players[0].hand.length, 3, 'Сражение 4, рука 1 → до 3');
-    assert.equal(runCase(5, 0).players[0].hand.length, 3, 'Сражение 5, рука 0 → до 3');
-    assert.equal(runCase(1, 0).players[0].hand.length, 0, 'Сражение 1 → цель 0, добора нет');
+    assert.match(drew(runCase(2, 0)), /навык Сражения 2 — добирает до 1 карт\(ы\) в руке \(было 0, взято 1\)/);
+    assert.match(drew(runCase(4, 1)), /навык Сражения 4 — добирает до 3 карт\(ы\) в руке \(было 1, взято 2\)/);
+    assert.match(drew(runCase(5, 0)), /навык Сражения 5 — добирает до 3 карт\(ы\) в руке \(было 0, взято 3\)/);
+    assert.equal(drew(runCase(1, 0)), '', 'Сражение 1 → цель 0, добора нет');
     // Classic balance: the same skill draws nothing before the fight, even with an empty hand.
-    const c = runCase(3, 0, 'classic');
-    assert.equal(c.players[0].hand.length, 0, 'в классике карты перед сражением нет');
+    assert.equal(drew(runCase(3, 0, 'classic')), '', 'в классике карты перед сражением нет');
 });
 
 test('альт: добор в конце хода битвы равен уровню персонажа, а не навыку Сражения', () => {
