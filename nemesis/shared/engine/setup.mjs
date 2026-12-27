@@ -177,7 +177,8 @@ export function createGame(config) {
     state.feats = rules === 'redux' ? shuffle(state, Object.keys(FEATS)).slice(0, 6) : [];
     state.featsUsed = [];   // taken from the pool (played or discarded) — shown in the deck viewer
     // The original game owns one Noise die (twelve faces). The ten-face variant is a Redux option.
-    state.noiseVariant = rules === 'original' ? false : !!config.noiseVariant;
+    // Under Redux the noise die is always the d10 (no Encounter faces); the lobby no longer chooses it.
+    state.noiseVariant = rules !== 'original';
 
     // Adaptations are a Redux device. The original game always plays its eight Weakness cards.
     const adaptCfg = rules === 'original' ? '0' : (config.adaptations !== undefined ? String(config.adaptations) : '3');

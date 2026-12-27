@@ -171,7 +171,7 @@ function upgrade(req, sock) {
 const game = {
     phase: 'lobby',                   // 'lobby' | 'playing'
     seats: [],                        // [{token, name, charId, colors, appearances, ready, socket|null}]
-    settings: { rules: 'redux', enemySet: 'redux', mode: 'original', seed: '', draft: false, adaptations: '3', noiseVariant: true, alienMode: 'weaknesses', aftermathRooms: false, intruderPlayer: false, undoAnyone: false, lairItems: '2/3/3', carcassSupply: '4',
+    settings: { rules: 'redux', enemySet: 'redux', mode: 'original', seed: '', draft: false, adaptations: '0', noiseVariant: true, alienMode: 'weaknesses', aftermathRooms: false, intruderPlayer: false, undoAnyone: false, lairItems: '2/3/3', carcassSupply: '4',
         testContam: '3', testInfected: '1', testNormals: '3', testParasite: false, testMarkers: '0', testMadness: '0' }, poses: {},
     state: null,
     undo: [],                         // [{json, label}]
@@ -184,6 +184,15 @@ function num(v) { v = Number(v); return Number.isFinite(v) ? Math.round(v * 100)
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function seatOf(socket) { return game.seats.find(s => s.socket === socket); }
 function hostSeat() { return game.seats.find(s => s.socket) || game.seats[0]; }
+/** Lobby settings the table no longer chooses. The lobby does not show these controls, so the server
+ *  fixes them on every change and on every load: the original map, a random seed (no seed field), no
+ *  character draft, the d10 noise die under Redux (the original game keeps its twelve-face die), and
+ *  hidden Weaknesses for Redux aliens (Adaptations are replaced by Weakness mode, so they are off).
+ *  The other packs (carnomorphs, chytrids, voidseeders) run their own hidden clues and ignore the two
+ *  alien values, so the same defaults are harmless for them. */
+function fixLobbySettings(s) {
+    return { ...s, mode: 'original', seed: '', draft: false, adaptations: '0', alienMode: 'weaknesses', noiseVariant: s.rules !== 'original' };
+}
 function isHost(socket) { const s = seatOf(socket); return s && s === hostSeat(); }
 
 /** A card one player shows to the whole table (Tab over a card): text only, art from our own folders. */
@@ -314,6 +323,7 @@ function onMessage(socket, m) {
                 }
                 if (typeof m.settings.testParasite === 'boolean') game.settings.testParasite = m.settings.testParasite;
             }
+            game.settings = fixLobbySettings(game.settings);
             if (m.kick !== undefined && isHost(socket)) { const k = game.seats[m.kick]; if (k && k !== seat) { if (k.socket) k.socket.close(); game.seats.splice(m.kick, 1); } }
             broadcastLobby();
             break;
@@ -611,8 +621,8 @@ function onMessage(socket, m) {
             }
             game.state = saveData.state;
             game.phase = saveData.phase || 'playing';
-            game.settings = { ...game.settings, ...(saveData.settings || {}), rules: saveRules,
-                enemySet: lobbyEnemySetId(saveData.state.enemySet || 'redux', saveRules) };
+            game.settings = fixLobbySettings({ ...game.settings, ...(saveData.settings || {}), rules: saveRules,
+                enemySet: lobbyEnemySetId(saveData.state.enemySet || 'redux', saveRules) });
             // Old saves may contain secret answers in historical labels; their undo stack is
             // not restored, so discard untrusted legacy history rather than broadcasting it.
             game.history = saveData.historyRedacted === true && Array.isArray(saveData.history) ? saveData.history : [];

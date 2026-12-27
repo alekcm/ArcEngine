@@ -275,21 +275,22 @@ test('ACT-01 the played computer action is shown in the middle of the screen, wi
     assert.match(CSS, /#compAct \{ position: fixed; left: 50%; top: 42%; transform: translate\(-50%, -50%\);/);
 });
 
-test('LOBBY-02 the d10 noise die and the intruder Weaknesses are the standard, not the alternative', () => {
-    const alien = HTML.slice(HTML.indexOf('id="alienModeSelect"'), HTML.indexOf('id="adaptSelect"'));
-    assert.match(alien, /<option value="weaknesses" selected>Стандарт — Слабости/);
-    assert.match(alien, /<option value="evolutions">Альтернатива — Адаптации/);
-    const die = HTML.slice(HTML.indexOf('id="noiseDieSelect"'));
-    assert.match(die, /<option value="safe" selected>Стандарт — d10/);
-    assert.match(die, /<option value="standard">Альтернатива — 12 граней/);
-    // a fresh lobby starts on them, and the game log no longer calls the d10 an alternative
-    assert.match(SERVER, /noiseVariant: true, alienMode: 'weaknesses'/);
+test('LOBBY-02 the lobby hides map, seed, draft, alien mode, adaptations and noise die; the server fixes them', () => {
+    // the controls stay in the DOM (the client code still reads them) but sit in hidden rows
+    for (const id of ['modeSelect', 'seedInput', 'draftSelect', 'alienModeSelect', 'adaptSelect', 'noiseDieSelect']) {
+        const i = HTML.indexOf('id="' + id + '"');
+        assert.ok(i > 0, id + ' exists');
+        const row = HTML.lastIndexOf('<div class="row', i);
+        assert.match(HTML.slice(row, i), /^<div class="row hidden">/, id + ' is in a hidden row');
+    }
+    // the server decides them: map original, random seed, no draft, Redux aliens hide Weaknesses, d10 noise
+    assert.match(SERVER, /function fixLobbySettings\(s\)/);
+    assert.match(SERVER, /mode: 'original', seed: '', draft: false, adaptations: '0', alienMode: 'weaknesses', noiseVariant: s\.rules !== 'original'/);
+    assert.match(SERVER, /game\.settings = fixLobbySettings\(game\.settings\);/, 'every lobby change is fixed');
+    assert.match(SERVER, /game\.settings = fixLobbySettings\(\{ \.\.\.game\.settings, \.\.\.\(saveData\.settings/, 'a loaded save is fixed too');
     const SETUP = read('shared', 'engine', 'setup.mjs');
+    assert.match(SETUP, /state\.noiseVariant = rules !== 'original';/, 'Redux always plays the d10');
     assert.match(SETUP, /if \(state\.noiseVariant\) log\(state, 'Кубик шума: d10 без граней «Встреча»/);
-    assert.ok(!/альтернативный d10/.test(SETUP), 'the start log does not call the standard die alternative');
-    // the client still speaks the engine's settings: 'safe' ⇄ noiseVariant, weaknesses ⇄ weaknessMode
-    assert.match(APP, /noiseVariant: \$\('noiseDieSelect'\) \? \$\('noiseDieSelect'\)\.value === 'safe' : false,/);
-    assert.match(APP, /\$\('noiseDieSelect'\)\.value = L\.settings\.noiseVariant \? 'safe' : 'standard';/);
 });
 
 test('HUD-01 fire and malfunctions read out of nine, the top bar opens the bag and the coordinates', () => {

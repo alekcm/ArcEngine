@@ -50,19 +50,19 @@
                         <select id="aftermathRoomsSelect"><option value="0">Не добавлять новые комнаты</option><option value="1">Добавить комнату «Отсек обороны»</option></select></div>
                     <div id="intruderPlayerRow" class="row hidden"><label for="intruderPlayerSelect">Игра за Чужого (стр. 27)</label>
                         <select id="intruderPlayerSelect"><option value="0">Выключено</option><option value="1">Первый погибший игрок управляет Чужими</option></select></div>
-                    <div class="row"><label>Карта</label>
+                    <div class="row hidden"><label>Карта</label>
                         <select id="modeSelect">
                             <option value="original">Оригинальный корабль</option>
                             <option value="random">Случайный корабль</option>
                         </select></div>
-                    <div class="row"><label>Зерно (необязательно)</label><input id="seedInput" maxlength="32" placeholder="любая строка"></div>
-                    <div class="row"><label>Драфт персонажей</label><select id="draftSelect"><option value="1">По правилам: 3 карты → выбрать 1</option><option value="0" selected>Без драфта: персонаж из лобби</option></select></div>
-                    <div class="row redux-only"><label>Эволюции чужих</label>
+                    <div class="row hidden"><label>Зерно (необязательно)</label><input id="seedInput" maxlength="32" placeholder="любая строка"></div>
+                    <div class="row hidden"><label>Драфт персонажей</label><select id="draftSelect"><option value="1">По правилам: 3 карты → выбрать 1</option><option value="0" selected>Без драфта: персонаж из лобби</option></select></div>
+                    <div class="row hidden"><label>Эволюции чужих</label>
                         <select id="alienModeSelect">
                             <option value="weaknesses" selected>Стандарт — Слабости: 3 скрытые карты, анализ в Лаборатории открывает их</option>
                             <option value="evolutions">Альтернатива — Адаптации: активны со старта, анализ удаляет</option>
                         </select></div>
-                    <div class="row redux-only"><label>Адаптации чужих</label>
+                    <div class="row hidden"><label>Адаптации чужих</label>
                         <select id="adaptSelect">
                             <option value="3" selected>Стандарт: 3 случайные адаптации</option>
                             <option value="0">Отключены: без адаптаций (легче)</option>
@@ -81,7 +81,7 @@
                     <div id="carcassRow" class="row hidden"><label for="carcassInput">Запас туш чужих</label>
                         <input id="carcassInput" maxlength="2" placeholder="4">
                         <p class="hint">Сколько туш лежит в запасе: размер печатается на компонентах, а не на листах.</p></div>
-                    <div class="row redux-only"><label>Кубик шума</label>
+                    <div class="row hidden"><label>Кубик шума</label>
                         <select id="noiseDieSelect">
                             <option value="safe" selected>Стандарт — d10: без встреч (когти — Опасность, ✕ — Тишина)</option>
                             <option value="standard">Альтернатива — 12 граней: 2 встречи, 1 опасность, 1 тишина</option>
