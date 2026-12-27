@@ -223,10 +223,32 @@ export function originalDealHits(state, p, it, hits, mod, opts = {}) {
         face = 'one';
         log(state, '🎯 Уязвимые места: промах по Взрослому считается 1 раной.', 'good');
     }
+    // The printed 2018 crew weapons change the face before wounds are counted: the sawed-off turns a
+    // single crosshair into two, the scientist's pistol turns two crosshairs into one.
+    const wface = shooting && opts.weapon ? (ITEMS[opts.weapon.item] || {}).weapon : null;
+    const wname = shooting && opts.weapon && ITEMS[opts.weapon.item] ? ITEMS[opts.weapon.item].name : '';
+    if (wface && wface.oneAsTwo && face === 'one') {
+        face = 'two';
+        log(state, '🔫 «' + wname + '»: «один прицел» считается «двумя прицелами».', 'combat');
+    }
+    if (wface && wface.twoAsOne && face === 'two') {
+        face = 'one';
+        log(state, '🔫 «' + wname + '»: «два прицела» считаются «одним прицелом».', 'combat');
+    }
     state.lastCombatFace = face;
     if (opts.contamFaces && opts.contamFaces.includes(natural) && p) gainContamination(state, p, 1);
 
     let wounds = shooting ? originalShootWounds(it, face) : originalMeleeWounds(it, face);
+    // «Дробовик» пилота и «Боевая винтовка» солдата: every wound they cause brings one more.
+    if (wface && wface.woundBonus && wounds > 0) {
+        wounds += wface.woundBonus;
+        log(state, '🔫 «' + wname + '»: +' + wface.woundBonus + ' рана за нанесённый урон.', 'combat');
+    }
+    // «Револьвер» капитана: the double crosshair is worth one extra wound.
+    if (wface && wface.aim2Bonus && face === 'two') {
+        wounds += wface.aim2Bonus;
+        log(state, '🔫 «' + wname + '»: «два прицела» — 1 дополнительная рана.', 'combat');
+    }
     // «Прототип: дробовик» (printed): always at least 1 Wound unless the red blank face, and one
     // extra Wound on the single or double crosshair.
     const wdef = shooting && opts.weapon ? (ITEMS[opts.weapon.item] || {}).weapon : null;

@@ -297,7 +297,7 @@ export function computerHere(state, p) {
     if (!p) return false;
     const t = tileOf(state, p.room);
     if (t && ROOM_TILES[t].computer) return true;
-    return (p.items || []).some(i => i.item === 'portableDevice');
+    return !!findGear(p, PORTABLE_COMPUTER_KEYS);
 }
 export function findRoomsByTile(state, tile) {
     return Object.keys(state.ship.rooms).filter(id => tileOf(state, id) === tile);
@@ -1144,4 +1144,20 @@ OPS['bag.drawn'] = (state, step) => {
 };
 export function returnToken(state, token, toBag) {
     if (token === 'blank' || toBag) state.bag.push(token);
+}
+
+// ---------------------------------------------------------------------------------------------
+// One object, two prints. Under the original rules the six crew members carry the printed 2018
+// gear (docs/texts/CARDS_ORIGINAL_CREW_ITEMS_RU.md), so a rule that looks for «the captain's
+// revolver» or «the soldier's rifle» has to accept both the Redux and the printed key. These
+// lists are the single place that knows the pairs.
+export const REVOLVER_KEYS = ['sixShooter', 'origRevolver'];
+export const SOLDIER_RIFLE_KEYS = ['soldierGun', 'origCombatRifle'];
+export const PLASMA_TORCH_KEYS = ['plasmaTorch', 'origPlasmaBurner'];
+export const PORTABLE_COMPUTER_KEYS = ['portableDevice', 'origHoloComputer'];
+export const MOTION_SCANNER_KEYS = ['motionScanner', 'origMotionSensor'];
+export const INJECTOR_KEYS = ['needleGun', 'origInjector'];
+/** First item of `p` whose key is in `keys` (the Redux or the printed print of the same object). */
+export function findGear(p, keys) {
+    return ((p && p.items) || []).find(i => i && keys.includes(i.item)) || null;
 }

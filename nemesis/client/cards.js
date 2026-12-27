@@ -133,7 +133,14 @@ const ART_ITEM_ALIAS = { craftFlamethrower: 'flamethrower', craftTaser: 'taser',
     origArmWeapon: 'armGun', powerSource: 'ups', deactivationModule: 'augmentedBody',
     evacCodes: 'shipCodes', navCodes: 'logCodes', spyDrone: 'oculobe', emotionScanner: 'probeArm',
     searchMode: 'canineUpgrades', attackMode: 'canineUpgrades', origPipe: 'pipe', cyberProsthetic: 'synthetic',
-    origSurgeonKit: 'surgeryKit', origStimulants: 'stimulants' };
+    origSurgeonKit: 'surgeryKit', origStimulants: 'stimulants',
+    // The crew's printed weapons and Quest Items have a Redux counterpart each: borrow its art.
+    origRevolver: 'sixShooter', origSawedOff: 'sawedOff', origPilotShotgun: 'pilotShotgun', origScientistPistol: 'scientistPistol',
+    origScoutRifle: 'scoutRifle', origCombatRifle: 'assaultRifle', origBountyRifle: 'bountyRifle',
+    origInjector: 'needleGun', origLogbook: 'logCodes', origIntercom: 'intercom',
+    origFlashlight: 'glowstick', origPlasmaBurner: 'plasmaTorch', origEvacKey: 'evacKey', origOrbitalManeuver: 'securityControl',
+    origHoloComputer: 'portableDevice', origLabEquipment: 'engineeringEquipment', origMotionSensor: 'motionScanner',
+    origSecurityKey: 'logCodes', origBodyArmor: 'heavyArmor', origAutoloader: 'autoloaderBelt' };
 export function itemArt(key) {
     const k = ART_ITEM_ALIAS[key] || key;
     return ART_ITEMS.includes(k) ? 'art/items/' + k + '.jpg' : null;

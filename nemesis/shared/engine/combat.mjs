@@ -1,4 +1,4 @@
-import { isAdultEquivalent, robotEnergy, spendRobotEnergy, ORIGINAL_FACE_TEXT } from './core.mjs';
+import { isAdultEquivalent, robotEnergy, spendRobotEnergy, ORIGINAL_FACE_TEXT, REVOLVER_KEYS } from './core.mjs';
 // combat.mjs — intruder attacks, shooting, melee, hits and the Queen's health deck.
 
 import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, healthState, loseHealth, loseAttackHealth, gainWound,
@@ -919,7 +919,7 @@ OPS['shoot.fire'] = (state, step) => {
     dealHits(state, p, it, hits, mod, { weapon: w, retaliate: false, bestOfTwo: step.bestOfTwo, forcedRoll: step.forcedRoll, die: sdie });
     // Captain «Да сдохни ты уже!» (printed): a Six-Shooter shot that dealt a wound to a still
     // standing target may be repeated at the same target, free and outside the Round's actions.
-    if (p.charId === 'captain' && w.item === 'sixShooter' && !step.captainAsked
+    if (p.charId === 'captain' && REVOLVER_KEYS.includes(w.item) && !step.captainAsked
         && state.intruders[it.uid] !== undefined && (it.hits || 0) > hitsBefore && availableAmmo(p, w) > 0) {
         const again = { ...step, answer: undefined, forcedRoll: undefined, rerollResolved: false, precisionResolved: false, blue: undefined, captainAsked: true };
         ask(state, { kind: 'choice', player: p.id, title: '«Да сдохни ты уже!»: рана нанесена. Повторить выстрел по той же цели бесплатно?',

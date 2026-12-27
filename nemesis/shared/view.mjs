@@ -163,7 +163,8 @@ function promptView(state, viewer) {
 function finalParasiteInfo(state, p) {
     if (!p) return null;
     if (state.enemySet === 'chytrids') {
-        return { label: 'Спора хитрида', value: p.chySpore ? 'есть' : 'нет', tone: p.chySpore ? 'danger' : 'clean', icon: '🍄', extra: '', meter: null };
+        // `icon` names a glyph of the client's own set (client/icons.mjs), not an emoji: a spore is not a mushroom.
+        return { label: 'Спора хитрида', value: p.chySpore ? 'есть' : 'нет', tone: p.chySpore ? 'danger' : 'clean', icon: 'spore', extra: '', meter: null };
     }
     if (state.enemySet === 'carnomorphs') {
         const markers = Math.min(4, p.mutationMarkers || 0);

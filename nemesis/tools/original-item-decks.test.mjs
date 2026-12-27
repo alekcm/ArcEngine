@@ -162,7 +162,9 @@ test('OD-07: printed «Приманка» lures the Intruders of the neighbourin
 });
 
 test('OD-08: printed «Увеличенный магазин» adds 2 ammo and raises the capacity by 2', () => {
-    const s = game('original'), p = s.players[0];
+    // The Captain's printed Revolver is not an energy weapon, so the Android's arm weapon is the
+    // only gun the magazine can attach to (a crew member with an energy weapon would be asked).
+    const s = game('original', 'captain'), p = s.players[0];
     const gun = inst(s, 'origArmWeapon', { ammo: 0 });
     const mag = inst(s, 'origExtendedMag');
     p.items.push(gun, mag);

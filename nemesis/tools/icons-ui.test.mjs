@@ -9,6 +9,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ICONS, EM_ALIASES, iconize, ic } from '../client/icons.mjs';
+import { createGame } from '../shared/engine/setup.mjs';
+import { run } from '../shared/engine/core.mjs';
+import { viewFor } from '../shared/view.mjs';
 import { CARNOMORPH_MUTATIONS } from '../shared/data/carnomorphs.mjs';
 import { mutationOptions } from '../shared/engine/carnomorphs.mjs';
 
@@ -18,6 +21,7 @@ const APP = fs.readFileSync(path.join(ROOT, 'client', 'app.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'client', 'style.css'), 'utf8');
 const SCENE = fs.readFileSync(path.join(ROOT, 'client', 'scene3d.js'), 'utf8');
 const DICE = fs.readFileSync(path.join(ROOT, 'client', 'dice.js'), 'utf8');
+const VIEW = fs.readFileSync(path.join(ROOT, 'shared', 'view.mjs'), 'utf8');
 
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/gu;
 
@@ -70,4 +74,37 @@ test('the dormant icon set is intact, so it can be switched back on with one lin
     for (const [emoji, name] of Object.entries(EM_ALIASES)) assert.ok(ICONS[name], emoji + ' → ' + name);
     assert.match(iconize('Огонь 🔥'), /<svg class="gi"/);
     assert.equal(ic('flame'), ICONS.flame);
+});
+
+/** A finale with one chytrid-spored character — the prompt that shows the spore verdict. */
+function chytridFinale() {
+    const s = createGame({ rules: 'original', enemySet: 'chytrids', seed: 'spore-icon', ui: { finalDraw: true },
+        players: [{ name: 'Анна', charId: 'soldier' }, { name: 'Борис', charId: 'scout' }] });
+    s.queue = []; s.prompt = null; s.resume = null; s.result = null; s.shipDestroyed = true;
+    const p = s.players[0];
+    const regular = [...p.hand, ...p.deck].filter(c => !c.startsWith('contam#')).slice(0, 2);
+    p.hand = []; p.deck = [...regular, 'contam#final-a', 'contam#final-b']; p.discard = [];
+    s.secret.contamInfected['contam#final-a'] = true;
+    p.chySpore = true;
+    for (const player of s.players) { player.objectives = [player.objectives[0]]; player.objective = player.objectives[0]; }
+    s.queue.push({ op: 'game.end' }); run(s);
+    return s;
+}
+
+test('the chytrid spore is drawn by the game, not typed as a mushroom', () => {
+    // the verdict names a glyph, and that glyph is a real drawing on the set's 24×24 grid
+    assert.match(VIEW, /icon: 'spore'/);
+    assert.ok(ICONS.spore, 'the spore is part of the icon set');
+    assert.match(ICONS.spore, /<svg class="gi gi-spore" viewBox="0 0 24 24"/);
+    assert.ok(!/🍄/.test(ICONS.spore), 'no mushroom inside the spore');
+    assert.match(CSS, /\.gi-spore \{ stroke: var\(--green\); \}/, 'the spore keeps its own colour');
+    assert.match(CSS, /\.final-verdict-ico \.gi \{ width: 34px; height: 34px; \}/, 'it fills the emoji box');
+    // the client renders a glyph key as SVG and still shows emoji (and the ☣ fallback) as text
+    assert.match(APP, /\(ic\(par\.icon\) \|\| esc\(par\.icon \|\| '☣'\)\)/);
+
+    const v = viewFor(chytridFinale(), 1).prompt;
+    assert.equal(v.parasite.label, 'Спора хитрида');
+    assert.equal(v.parasite.value, 'есть');
+    assert.equal(v.parasite.icon, 'spore', 'the card asks for the drawn spore');
+    assert.match(ic(v.parasite.icon), /<svg class="gi gi-spore"/, 'and the client can resolve it');
 });

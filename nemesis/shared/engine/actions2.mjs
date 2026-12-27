@@ -1,5 +1,5 @@
 import { removeCarnomorphMutation } from './carnomorphs.mjs';
-import { isAdultEquivalent } from './core.mjs';
+import { isAdultEquivalent, findGear, REVOLVER_KEYS } from './core.mjs';
 // actions2.mjs — action-card effects of the expansion characters (Pilot, Hacker, Scientist, Medic,
 // Janitor, CEO, Lab Rat, Sentry, Android, Convict, Psychologist, Bounty Hunter, Captain) and the
 // uses of their starting items. Shares helpers with actions.mjs.
@@ -400,8 +400,8 @@ OPS['card.command.follow'] = (state, step) => {
 OPS['card.authority'] = (state, step) => OPS['card.command'](state, { ...step, effect: 'authority' });
 OPS['card.wouldYouKindly'] = (state, step) => OPS['card.command'](state, { ...step, effectOnlyRoom: true, effect: 'wouldYouKindly' });
 OPS['card.fanning'] = (state, step) => {
-    const p = player(state, step.player); const g = p.items.find(i => i.item === 'sixShooter' && !i.broken);
-    if (!g || availableAmmo(p, g) <= 0) { log(state, 'Шестизарядник пуст.', 'minor'); next(state, BACK); return; }
+    const p = player(state, step.player); const g = findGear(p, REVOLVER_KEYS);
+    if (!g || g.broken || availableAmmo(p, g) <= 0) { log(state, 'Револьвер пуст.', 'minor'); next(state, BACK); return; }
     const targets = intrudersIn(state, p.room);
     if (!targets.length) { next(state, BACK); return; }
     const opts = []; for (let k = 1; k <= availableAmmo(p, g); k++) opts.push({ id: String(k), label: k + ' патрон(ов) — ' + k + ' ранений' });
@@ -420,15 +420,15 @@ OPS['card.fanning.hit'] = (state, step) => {
 OPS['card.motivation'] = (state, step) => {
     const p = player(state, step.player);
     // Intercom (printed): Motivation may be used on a Character in any Room of the Nemesis.
-    const everywhere = hasOpenQuest(p, 'intercom');
+    const everywhere = hasOpenQuest(p, 'intercom') || hasOpenQuest(p, 'origIntercom');
     const rooms = new Set(everywhere ? Object.keys(state.ship.rooms) : [p.room, ...neighbours(state, p.room)]);
     for (const o of state.players) if (o.status === 'active' && rooms.has(o.room) && o.hand.length < 7) drawCards(state, o, 1);
     next(state, BACK);
 };
 OPS['card.reload'] = (state, step) => {
-    const p = player(state, step.player); const g = p.items.find(i => i.item === 'sixShooter');
-    if (!g) { log(state, 'Шестизарядника нет.', 'minor'); next(state, BACK); return; }
-    const max = ITEMS.sixShooter.weapon.max;
+    const p = player(state, step.player); const g = findGear(p, REVOLVER_KEYS);
+    if (!g) { log(state, 'Револьвера нет.', 'minor'); next(state, BACK); return; }
+    const max = ITEMS[g.item].weapon.max;
     g.ammo = Math.min(max, g.ammo + 1); log(state, 'Шестизарядник: ' + g.ammo + '/' + max + '.', 'good');
     if (g.ammo < max && payableCards(p).length) { ask(state, { kind: 'choice', player: p.id, title: 'Сбросить ещё 1 карту, чтобы зарядить ещё 1 патрон?', options: [{ id: 'yes', label: 'Да' }, { id: 'no', label: 'Нет' }] }, { op: 'card.reload.more', player: p.id, uid: g.uid }); return; }
     next(state, BACK);

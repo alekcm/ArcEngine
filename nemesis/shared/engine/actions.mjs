@@ -1,4 +1,4 @@
-import { isAdultEquivalent, hasAttackTarget } from './core.mjs';
+import { isAdultEquivalent, hasAttackTarget, findGear, SOLDIER_RIFLE_KEYS, PLASMA_TORCH_KEYS } from './core.mjs';
 // actions.mjs — effects of action cards (character decks + field data), the infection procedure.
 
 import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, tileOf, restoreHealth, removeFire, placeFire,
@@ -223,10 +223,11 @@ OPS['card.forcingFire.pick'] = (state, step) => {
 };
 OPS['card.myLittleFriend'] = (state, step) => {
     const p = player(state, step.player);
-    const gun = p.items.find(i => i.item === 'soldierGun');
+    const gun = findGear(p, SOLDIER_RIFLE_KEYS);
     if (!gun) { log(state, 'Винтовки солдата нет.', 'minor'); next(state, BACK); return; }
+    const gunMax = ITEMS[gun.item].weapon.max;
     const opts = [];
-    if (gun.ammo < ITEMS.soldierGun.weapon.max) opts.push({ id: 'load', label: 'Зарядить 1 патрон (' + gun.ammo + '/' + ITEMS.soldierGun.weapon.max + ')' });
+    if (gun.ammo < gunMax) opts.push({ id: 'load', label: 'Зарядить 1 патрон (' + gun.ammo + '/' + gunMax + ')' });
     if (canFire(p, gun) && intrudersIn(state, p.room).length) opts.push({ id: 'burst', label: 'Стрелять очередью до конца патронов/чужих' });
     choice(state, p, 'Моя крошка', opts, 'card.myLittleFriend.pick', { uid: gun.uid });
 };
@@ -234,7 +235,7 @@ OPS['card.myLittleFriend.pick'] = (state, step) => {
     const p = player(state, step.player);
     const gun = p.items.find(i => i.uid === step.uid);
     if (step.answer === 'load') { gun.ammo++; log(state, 'Винтовка заряжена: ' + gun.ammo + '.', 'good'); next(state, BACK); return; }
-    next(state, { op: 'shoot.start', player: p.id, onlyItem: 'soldierGun', repeat: true, then: BACK });
+    next(state, { op: 'shoot.start', player: p.id, onlyItem: gun.item, repeat: true, then: BACK });
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -332,7 +333,7 @@ OPS['card.fightFire.place'] = (state, step) => { placeFire(state, step.answer, '
 OPS['card.ingenuity'] = (state, step) => {
     const p = player(state, step.player);
     const opts = repairOptions(state, p, true).filter(o => !o.id.startsWith('door:'));
-    if (p.items.some(i => i.item === 'plasmaTorch') && payableCards(p).length >= 2) opts.push({ id: 'support', label: 'Сбросить 2 карты: взять 3 карты поддержки, оставить 1' });
+    if (findGear(p, PLASMA_TORCH_KEYS) && payableCards(p).length >= 2) opts.push({ id: 'support', label: 'Сбросить 2 карты: взять 3 карты поддержки, оставить 1' });
     choice(state, p, 'Смекалка', opts, 'card.ingenuity.pick');
 };
 OPS['card.ingenuity.pick'] = (state, step) => {
@@ -343,7 +344,7 @@ OPS['card.ingenuity.pick'] = (state, step) => {
 OPS['card.ingenuity.support'] = (state, step) => {
     const p = player(state, step.player);
     // Printed: "Discard 2 [A] and 1 Mechanic Quest Item" — the Plasma Torch leaves the game here.
-    const torch = p.items.find(i => i.item === 'plasmaTorch');
+    const torch = findGear(p, PLASMA_TORCH_KEYS);
     if (!torch) { log(state, 'Квестового предмета механика нет — карт поддержки не взять.', 'minor'); next(state, BACK); return; }
     p.items = p.items.filter(i => i !== torch);
     log(state, pname(p) + ' сбрасывает «' + ITEMS.plasmaTorch.name + '» (Смекалка).', 'action');

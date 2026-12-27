@@ -8,7 +8,7 @@
 
 import { OPS, ask, next, log, player, pname, intrudersIn, room, roomName, drawCards, restoreHealth, removeWound, woundChoiceOptions, applyWoundChoice,
     placeMalfunction, removeMalfunction, computerHere, gainContamination, discardCard, roll, fmtRoll, combatDieFor,
-    secretTile, askEngineKnown, intruderLabel, needDice, dieId } from './core.mjs';
+    secretTile, askEngineKnown, intruderLabel, needDice, dieId, findGear, REVOLVER_KEYS, SOLDIER_RIFLE_KEYS, INJECTOR_KEYS } from './core.mjs';
 import { choice, doorOptions } from './actions.mjs';
 import { applyHitsNoRoll, canFire, availableAmmo, spendAmmo } from './combat.mjs';
 import { roomActionAvailable } from './rooms.mjs';
@@ -131,9 +131,9 @@ OPS['card.origOrder.go'] = (state, step) => {
     next(state, { op: 'move.go', player: t.id, dest, corridor: exit && exit.corridor, then: BACK });
 };
 OPS['card.origReload'] = (state, step) => {
-    const p = player(state, step.player); const g = p.items.find(i => i.item === 'sixShooter');
+    const p = player(state, step.player); const g = findGear(p, REVOLVER_KEYS);
     if (!g) { log(state, 'Револьвера нет.', 'minor'); next(state, BACK); return; }
-    const max = ITEMS.sixShooter.weapon.max;
+    const max = ITEMS[g.item].weapon.max;
     g.ammo = Math.min(max, g.ammo + 1); log(state, 'Револьвер: ' + g.ammo + '/' + max + '.', 'good');
     next(state, BACK);
 };
@@ -229,7 +229,7 @@ OPS['card.origDraw1'] = (state, step) => { const p = player(state, step.player);
 // --- Soldier ---------------------------------------------------------------------------------------
 OPS['card.origBurstFire'] = (state, step) => {
     const p = player(state, step.player);
-    const rifle = p.items.find(i => i.item === 'soldierGun' && !i.broken && availableAmmo(p, i) > 0);
+    const rifle = (p.items || []).find(i => SOLDIER_RIFLE_KEYS.includes(i.item) && !i.broken && availableAmmo(p, i) > 0);
     if (!rifle) { log(state, 'Боевая винтовка пуста.', 'minor'); next(state, BACK); return; }
     const spent = availableAmmo(p, rifle);
     spendAmmo(p, rifle, spent - 1);   // reserve the final shared round for the Shot itself
@@ -374,7 +374,7 @@ OPS['card.origBash'] = (state, step) => next(state, { op: 'melee.start', player:
 // --- Medic -----------------------------------------------------------------------------------------
 OPS['card.origInjection'] = (state, step) => {
     const p = player(state, step.player);
-    const gun = p.items.find(i => i.item === 'needleGun' && availableAmmo(p, i) > 0);
+    const gun = (p.items || []).find(i => INJECTOR_KEYS.includes(i.item) && availableAmmo(p, i) > 0);
     if (!gun) { log(state, 'Инъектор пуст.', 'minor'); next(state, BACK); return; }
     const all = [p, ...others(state, p, p.room)];
     choice(state, p, 'Инъекция: кому?', all.map(o => ({ id: String(o.id), label: pname(o) })), 'card.origInjection.who', { gun: gun.uid });

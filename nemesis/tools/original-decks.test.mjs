@@ -64,7 +64,7 @@ function execute(s, step) { s.prompt = null; s.resume = null; s.queue = []; next
 
 test('SUPPORT-BELT-04 the Belt counts as shared ammo for Original Soldier Burst Fire', () => {
     const s = createGame({ seed: 'original-belt-burst-fire', rules: 'original', players: [{ name: 'Soldier', charId: 'soldier' }] });
-    const p = s.players[0], rifle = p.items.find(i => i.item === 'soldierGun');
+    const p = s.players[0], rifle = p.items.find(i => i.item === 'origCombatRifle');
     rifle.ammo = 0;
     p.armor = { uid: 'original-burst-belt', item: 'autoloaderBelt', ammo: 3, broken: false };
     s.intruders = { target: { uid: 'target', type: 'adult', room: p.room, hits: 0 } };
@@ -79,7 +79,7 @@ test('SUPPORT-BELT-04 the Belt counts as shared ammo for Original Soldier Burst 
 
 test('SUPPORT-BELT-10 shared Belt ammo pays the Original Suppressing Fire cost', () => {
     const s = createGame({ seed: 'original-belt-suppressing-fire', rules: 'original', players: [{ name: 'Soldier', charId: 'soldier' }] });
-    const p = s.players[0], rifle = p.items.find(i => i.item === 'soldierGun'); rifle.ammo = 0;
+    const p = s.players[0], rifle = p.items.find(i => i.item === 'origCombatRifle'); rifle.ammo = 0;
     p.armor = { uid: 'suppressing-belt', item: 'autoloaderBelt', ammo: 1, broken: false };
     s.prompt = null; s.resume = null; s.queue = [];
     next(s, { op: 'card.origSuppressingFire', player: p.id }); run(s);
@@ -93,7 +93,7 @@ test('SUPPORT-BELT-06 the Belt supplies ammo to the Original Medic Injection act
         { name: 'Medic', charId: 'medic' }, { name: 'Soldier', charId: 'soldier' },
     ] });
     const medic = s.players.find(p => p.charId === 'medic');
-    const gun = medic.items.find(i => i.item === 'needleGun');
+    const gun = medic.items.find(i => i.item === 'origInjector');   // the printed 2018 «Иньектор»
     gun.ammo = 0;
     medic.armor = { uid: 'injection-belt', item: 'autoloaderBelt', ammo: 1, broken: false };
     s.prompt = null; s.resume = null; s.queue = [];
@@ -113,7 +113,7 @@ test('ORIG-DECK-03 a few original effects run: Motivation draws for the room, Re
     execute(s, { op: 'card.origMotivation', player: cap.id });
     assert.equal(cap.hand.length, 1); assert.equal(med.hand.length, 1);
 
-    const gun = cap.items.find(i => i.item === 'sixShooter'); gun.ammo = 2;
+    const gun = cap.items.find(i => i.item === 'origRevolver'); gun.ammo = 2;
     execute(s, { op: 'card.origReload', player: cap.id });
     assert.equal(gun.ammo, 3);
 
@@ -128,7 +128,7 @@ test('ORIG-DECK-04 Injection spends the injector and offers the printed choice',
     const s = fresh();
     const [cap, med] = s.players;
     cap.room = med.room; cap.hand = ['captain.rest#0'];
-    const inj = med.items.find(i => i.item === 'needleGun'); inj.ammo = 2;
+    const inj = med.items.find(i => i.item === 'origInjector'); inj.ammo = 2;
     execute(s, { op: 'card.origInjection', player: med.id });
     assert.ok(s.prompt && s.prompt.options.length === 2, 'who');
     execute(s, { ...s.resume, answer: String(cap.id) });

@@ -84,6 +84,7 @@ const NOISE_YELLOW = '#f1c40f';
 export class Scene3D {
     constructor(canvas, callbacks) {
         this.canvas = canvas; this.cb = callbacks || {};
+        this.tokenHold = false; this.pendingFlips = [];   // token flips wait while the noise die is on the table
         this.engine = new (B().Engine)(canvas, true, { antialias: true, stencil: false, preserveDrawingBuffer: false });
         this.scene = new (B().Scene)(this.engine);
         this.scene.clearColor = new (B().Color4)(0.025, 0.035, 0.055, 1);
@@ -4767,6 +4768,35 @@ export class Scene3D {
         }
         ctx.restore();
     }
+    /** Drawn monitor: the Computer mark that rides next to a room's name while Alt is held. */
+    paintMonitor(ctx, cx, cy, r, color) {
+        ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = Math.max(3, r * 0.16); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        ctx.strokeRect(cx - r, cy - r * 0.78, r * 2, r * 1.42);
+        ctx.beginPath(); ctx.moveTo(cx - r * 0.34, cy + r * 0.94); ctx.lineTo(cx + r * 0.34, cy + r * 0.94); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, cy + r * 0.64); ctx.lineTo(cx, cy + r * 0.94); ctx.stroke();
+        ctx.restore();
+    }
+    /** Alt name of a room: the name, with a Computer mark in front of it when the room has one. */
+    setAltName(plane, name, color, hasComputer) {
+        if (!hasComputer) { this.setLabel(plane, name, '', color); return; }
+        const key = name + '|pc|' + color;
+        if (plane.metadata.text === key) return;
+        plane.metadata.text = key;
+        const dt = plane.metadata.dt; const ctx = dt.getContext();
+        ctx.clearRect(0, 0, 512, 160);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        let size = 64;
+        const font = px => 'bold ' + px + 'px Segoe UI, Arial';
+        ctx.font = font(size);
+        const iconW = 86, gap = 18;
+        while (size > 26 && ctx.measureText(name).width + iconW + gap > 496) { size -= 4; ctx.font = font(size); }
+        const total = ctx.measureText(name).width + iconW + gap;
+        const left = 256 - total / 2;
+        ctx.fillStyle = color;
+        this.paintMonitor(ctx, left + iconW / 2, 80, iconW / 2 - 4, color);
+        ctx.fillText(name, left + iconW + gap, 82);
+        dt.update();
+    }
     /** Drawn cross for damage taken (intruder labels). */
     paintHit(ctx, cx, cy, r, color) {
         ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = r * 0.22; ctx.lineCap = 'round';
@@ -4774,8 +4804,8 @@ export class Scene3D {
         ctx.moveTo(cx + r * 0.5, cy - r * 0.5); ctx.lineTo(cx - r * 0.5, cy + r * 0.5); ctx.stroke();
         ctx.restore();
     }
-    setLabel(plane, big, small, color = '#ffffff') {
-        const key = big + '|' + small + '|' + color;
+    setLabel(plane, big, small, color = '#ffffff', outline = 0) {
+        const key = big + '|' + small + '|' + color + '|' + outline;
         if (plane.metadata.text === key) return;
         plane.metadata.text = key;
         const dt = plane.metadata.dt; const ctx = dt.getContext();
@@ -4789,6 +4819,11 @@ export class Scene3D {
         ctx.fillStyle = color;
         // A speaker mark for a noise token is drawn, not typed: the emoji font used to decide what
         // the board's noise warning looked like, and it was the only coloured glyph on the ship.
+        if (outline > 0) {
+            // a heavy black contour under the fill keeps a white digit legible on a bright disc
+            ctx.strokeStyle = '#000'; ctx.lineWidth = outline; ctx.lineJoin = 'round';
+            ctx.strokeText(big, 256, small ? 70 + (64 - size) * 0.25 : 100);
+        }
         if (big === 'icon:speaker' && this.paintSpeaker) this.paintSpeaker(ctx, 256, small ? 64 : 90, 54, color);
         else if (big === 'icon:hit' && this.paintHit) this.paintHit(ctx, 256, small ? 64 : 90, 50, color);
         else ctx.fillText(big, 256, small ? 70 + (64 - size) * 0.25 : 100);
@@ -4816,7 +4851,15 @@ export class Scene3D {
         if (this.fxSeen == null) this.fxSeen = fx.length ? (fx[fx.length - 1].seq ?? fx[fx.length - 1].n) : 0;
         else for (const f of fx) {
             const seq = f.seq ?? f.n;
-            if (seq > this.fxSeen) { this.fxSeen = seq; if (f.type === 'explore' && this.roomNodes[f.room] && !this.roomNodes[f.room].shell) this.roomNodes[f.room].flip = { phase: 1, t0: this.t }; }
+            if (seq > this.fxSeen) {
+                this.fxSeen = seq;
+                // The token flip is the one thing that must not appear under the noise die: while the
+                // die is on the table the room ids wait here and turn over the moment it is gone.
+                if (f.type === 'explore' && this.roomNodes[f.room] && !this.roomNodes[f.room].shell) {
+                    if (this.tokenHold) this.pendingFlips.push(f.room);
+                    else this.roomNodes[f.room].flip = { phase: 1, t0: this.t };
+                }
+            }
         }
         // every room builds in its own id space: floors and walls under 'room:<id>', the shell and
         // the things that come and go (pods, objects) under their own names, so an edit cannot slip
@@ -4882,7 +4925,7 @@ export class Scene3D {
             def ? (this.gallery ? '№' + r.id + ' · ' + slot : name) : name,
             def ? '#ffffff' : '#8a99ab');
         if (node.altLabel) {
-            this.setLabel(node.altLabel, def ? def.name : '???', '', def ? '#ffd27f' : '#8a99ab');
+            this.setAltName(node.altLabel, def ? def.name : '???', def ? '#ffd27f' : '#8a99ab', !!(def && def.computer));
             node.altLabel.setEnabled(!!this.alt);
             node.label.setEnabled(!this.alt);
         }
@@ -5173,7 +5216,10 @@ export class Scene3D {
             const ring = B().MeshBuilder.CreateTorus('ring', { diameter: 1.17, thickness: 0.08, tessellation: 20 }, this.scene);
             ring.parent = root; ring.isPickable = false; ring.renderingGroupId = 1;
             ring.material = this.M('#0b1016');
-            this.makeLabel('owcnt_' + node.data.id, count != null ? String(count) : '—', '', root, 0, 0.95, 0, 1.6);
+            // Inside the colour, not above it: white digit, thick black contour, so the count reads
+            // against its own bright room colour.
+            const cnt = this.makeLabel('owcnt_' + node.data.id, count != null ? String(count) : '—', '', root, 0, 0.12, 0, 1.5);
+            this.setLabel(cnt, count != null ? String(count) : '—', '', '#ffffff', 18);
             root.setEnabled(!!this.alt);
             node.itemDots = { root, count, numeric: count };
             return;
@@ -5189,6 +5235,17 @@ export class Scene3D {
         });
         root.setEnabled(!!this.alt);
         node.itemDots = { root, count: items.length };
+    }
+
+    /** Hold the token flips (the noise die is on the table) or let them run. */
+    setTokenHold(on) {
+        this.tokenHold = !!on;
+        if (this.tokenHold) return;
+        for (const id of this.pendingFlips) {
+            const n = this.roomNodes[id];
+            if (n && !n.shell) n.flip = { phase: 1, t0: this.t };
+        }
+        this.pendingFlips.length = 0;
     }
 
     /** Alt overlay: corridor numbers, the Search colours and the room names (without numbers) above the rooms. */

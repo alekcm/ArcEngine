@@ -1,5 +1,5 @@
 import { removeChySpore, killChytrid } from './chytrids.mjs';
-import { isAdultEquivalent, hasAttackTarget, taserTargets, origWounds, isOriginal } from './core.mjs';
+import { isAdultEquivalent, hasAttackTarget, taserTargets, origWounds, isOriginal, findGear, REVOLVER_KEYS, INJECTOR_KEYS } from './core.mjs';
 import { killCarnomorph, removeCarnomorphMutation } from './carnomorphs.mjs';
 import { killVoid } from './voidseeders.mjs';
 // items.mjs — item actions, searching, the support deck.
@@ -273,7 +273,7 @@ OPS['item.use'] = (state, step) => {
     // Printed: "…by using Reagent or Stimulant Items (instead of their normal effect)".
     const needleAmmoSource = ['reagent', 'stimulants'].includes(inst.item);
     const needleGun = needleAmmoSource
-        ? p.items.find(i => i.item === 'needleGun' && i.ammo < ITEMS.needleGun.weapon.max && canLoadWith('needleGun', inst.item))
+        ? (p.items || []).find(i => INJECTOR_KEYS.includes(i.item) && i.ammo < ITEMS[i.item].weapon.max && canLoadWith(i.item, inst.item))
         : null;
     if (needleGun && !step.itemMode) {
         ask(state, { kind: 'choice', player: p.id, title: 'Использовать «' + def.name + '» как обычно или зарядить Игольник?',
@@ -615,8 +615,8 @@ OPS['item.use'] = (state, step) => {
         }
         case 'cartridge': {
             consume();
-            const gun = p.items.find(i => i.item === 'sixShooter');
-            if (gun) { gun.ammo = ITEMS.sixShooter.weapon.max; log(state, 'Шестизарядник перезаряжен полностью.', 'good'); }
+            const gun = findGear(p, REVOLVER_KEYS);
+            if (gun) { gun.ammo = ITEMS[gun.item].weapon.max; log(state, 'Револьвер перезаряжен полностью.', 'good'); }
             else log(state, 'Нечего перезаряжать.', 'minor');
             next(state, back); return;
         }
@@ -741,12 +741,12 @@ OPS['item.repelOnly'] = (state, step) => { const it = state.intruders[step.answe
 OPS['item.needleLoadChoice'] = (state, step) => {
     const p = player(state, step.player), item = p.items.find(i => i.uid === step.uid), gun = p.items.find(i => i.uid === step.needleUid);
     const source = item?.item;
-    if (step.answer === 'load' && item && gun && source && canLoadWith('needleGun', source)
-        && gun.ammo < ITEMS.needleGun.weapon.max && ITEMS[item.item].oneUse) {
+    if (step.answer === 'load' && item && gun && source && canLoadWith(gun.item, source)
+        && gun.ammo < ITEMS[gun.item].weapon.max && ITEMS[item.item].oneUse) {
         gun.ammo++;
         p.items = p.items.filter(i => i !== item);
         (state.itemDiscard[ITEMS[item.item].deck] = state.itemDiscard[ITEMS[item.item].deck] || []).push(item.item);
-        log(state, '«' + ITEMS.needleGun.name + '» заряжен картой «' + ITEMS[item.item].name + '»: ' + gun.ammo + '/' + ITEMS.needleGun.weapon.max + '.', 'good');
+        log(state, '«' + ITEMS[gun.item].name + '» заряжен картой «' + ITEMS[item.item].name + '»: ' + gun.ammo + '/' + ITEMS[gun.item].weapon.max + '.', 'good');
         next(state, step.then);
         return;
     }

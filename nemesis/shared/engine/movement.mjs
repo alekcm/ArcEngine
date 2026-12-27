@@ -6,7 +6,8 @@ import { isReduxCarnomorphs } from '../dlc.mjs';
 
 import { payCost, OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, tileOf, placeNoise, corridorsOf,
     NOISE_DIE, noiseDieFor, isOriginal, roll, fmtRoll, needDice, fx, drawBagToken, spawnIntruder, returnToken, placeFire, placeMalfunction, gainKnowledge,
-    clearNoiseAround, HEAVY_NAMES, cardDef, discardCard, hasAdapt, hasWeak, canDestroyDoor, inCombat, isContam, giveSlime, recordTurretEntry } from './core.mjs';
+    clearNoiseAround, HEAVY_NAMES, cardDef, discardCard, hasAdapt, hasWeak, canDestroyDoor, inCombat, isContam, giveSlime, recordTurretEntry,
+    findGear, MOTION_SCANNER_KEYS } from './core.mjs';
 import { hyperAttackStep, ignoresIntruderDoor } from './intruders.mjs';
 import { applyHitsNoRoll, resolveFollows } from './combat.mjs';
 import { surpriseAttack, encounterLine } from './surprise.mjs';
@@ -371,7 +372,7 @@ OPS['noise.roll'] = (state, step) => {
     }
     // Motion Scanner (printed): "Whenever you make a Noise roll you may discard 1 card to reroll that
     // roll. You must accept the second result."
-    const scanner = !step.remote && !step.laika && p.items.find(i => i.item === 'motionScanner');
+    const scanner = !step.remote && !step.laika && findGear(p, MOTION_SCANNER_KEYS);
     if (scanner && !step.rerolled && p.hand.length && r !== 'silence') {
         ask(state, { kind: 'choice', player: p.id, title: 'Сканер движения: сбросить 1 карту и перебросить бросок шума? (второй результат обязателен)',
             options: [{ id: 'yes', label: 'Перебросить' }, { id: 'no', label: 'Оставить' }] },

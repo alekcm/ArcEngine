@@ -1,4 +1,4 @@
-import { isAdultEquivalent, hasAttackTarget, taserTargets, robotEnergy, spendRobotEnergy } from './core.mjs';
+import { isAdultEquivalent, hasAttackTarget, taserTargets, robotEnergy, spendRobotEnergy, findGear, REVOLVER_KEYS, SOLDIER_RIFLE_KEYS } from './core.mjs';
 // turn.mjs — Player Phase: turns, the main action prompt and dispatch to the action procedures.
 
 import { OPS, ask, next, later, log, player, pname, removeCardFromGame, intrudersIn, inCombat, turnOrder, cardDef, isContam, payableCards,
@@ -220,7 +220,7 @@ function cardRequirement(state, p, d) {
         case 'scoutAdrenaline': return inCombat(state, p) ? '' : 'Только в комнате с чужим';
         case 'coveringFire': return p.items.some(i => ITEMS[i.item].weapon && availableAmmo(p, i) >= 2 && !i.broken) ? '' : 'Нужно 2 патрона';
         case 'forcingFire': return p.items.some(i => ITEMS[i.item].weapon && availableAmmo(p, i) >= 1 && !i.broken) ? (intrudersIn(state, p.room).some(i => isAdultEquivalent(state, i)) ? '' : 'Нет взрослого чужого') : 'Нужен патрон';
-        case 'myLittleFriend': return p.items.some(i => i.item === 'soldierGun' && !i.broken) ? '' : 'Нет винтовки солдата';
+        case 'myLittleFriend': return findGear(p, SOLDIER_RIFLE_KEYS) && !findGear(p, SOLDIER_RIFLE_KEYS).broken ? '' : 'Нет винтовки солдата';
         case 'distraction': return p.items.length ? '' : 'Нет предмета для сброса';
         case 'techCorridors': return state.ship.rooms[p.room].tech ? '' : 'Нет входа в тех. коридоры';
         case 'fdPrecision': return hasAttackTarget(state, p.room) && p.items.some(i => canFire(p, i)) ? '' : 'Нужно оружие и чужой';
@@ -240,8 +240,8 @@ function cardRequirement(state, p, d) {
             ? '' : 'Нет поломки, двигателя или двери для действия';
         case 'ingenuity': return '';
         case 'recharge': return p.items.some(i => i.item === 'smartGun') ? '' : 'Нет умного пистолета';
-        case 'reload': return p.items.some(i => i.item === 'sixShooter') ? '' : 'Нет шестизарядника';
-        case 'fanning': return p.items.some(i => i.item === 'sixShooter' && availableAmmo(p, i) > 0 && !i.broken) ? (inCombat(state, p) ? '' : 'Нет чужих') : 'Шестизарядник пуст';
+        case 'reload': return findGear(p, REVOLVER_KEYS) ? '' : 'Нет револьвера';
+        case 'fanning': return findGear(p, REVOLVER_KEYS) && availableAmmo(p, findGear(p, REVOLVER_KEYS)) > 0 && !findGear(p, REVOLVER_KEYS).broken ? (inCombat(state, p) ? '' : 'Нет чужих') : 'Револьвер пуст';
         case 'bash': return hasAttackTarget(state, p.room) ? '' : 'Нет цели для атаки';
         case 'roboticPunch': return inCombat(state, p) ? '' : 'Нет чужих';
         case 'shriek': return intrudersIn(state, p.room).some(i => isAdultEquivalent(state, i)) ? '' : 'Нет взрослого чужого';
@@ -285,8 +285,8 @@ export function itemRequirement(state, p, it) {
             return rs.malfunction || state.ship.rooms[p.room].kind === 'engine' || (p.quests || []).some(q => !q.open)
                 ? '' : 'Нет ремонта, двигателя или закрытого квестового предмета';
         case 'cartridge': {
-            const gun = p.items.find(i => i.item === 'sixShooter');
-            return gun && gun.ammo < ITEMS.sixShooter.weapon.max ? '' : 'Нет незаряженного Старого шестизарядника';
+            const gun = findGear(p, REVOLVER_KEYS);
+            return gun && gun.ammo < ITEMS[gun.item].weapon.max ? '' : 'Нет незаряженного револьвера';
         }
         case 'flashbangMove':
             return state.ship.rooms[p.room].exits.some(e => state.ship.corridors[e.corridor].door !== 'closed')

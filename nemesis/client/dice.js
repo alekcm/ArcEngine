@@ -327,6 +327,7 @@ export class DiceUI {
     cur() { return this.dice ? (this.dice[this.dieKey || this.die] || this.dice[this.die]) : null; }
     show() { this.el.classList.remove('hidden'); if (this.engine) this.engine.resize(); }
     hide() { this.el.classList.add('hidden'); this.el.classList.remove('mine', 'landed'); this.clickable = false; }
+    isVisible() { return !this.el.classList.contains('hidden'); }
     clearHide() { if (this.hideTimer) { clearTimeout(this.hideTimer); this.hideTimer = null; } }
 
     /** Present the chosen face square-on to the camera, with its printed up axis vertical. The

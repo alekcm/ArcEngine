@@ -11,6 +11,7 @@ import { bagTokenType, bagTokenLabel, bagTokenIcon } from '/shared/bag-tokens.mj
 //   event / attack / queen — a card is drawn from the shared deck, flips face up in the centre
 //                            and slides to its discard
 import { esc, describeCard, eventArt, attackArt, panicArt, queenArt, butcherArt, cardArt, itemArt } from './cards.js';
+import { ic } from './icons.mjs';
 import { ITEMS } from '/shared/data/cards.mjs';
 import * as Snd from './sound.js';
 
@@ -256,11 +257,15 @@ export class TableFX {
                 const el = this.track(document.createElement('div'));
                 el.className = 'bagfx';
                 const development = /Развитие мешка/i.test(f.reason || '');
-                el.innerHTML = '<div class="bag-pouch">' + (development ? '🎒<small>мешок · ' + (f.left ?? '') + '</small>' : '⚠️<small>ОПАСНОСТЬ</small>') + '</div><div class="bag-token tok-' + esc(tokenType) + '"><div class="bt-inner"><div class="bt-back">?</div><div class="bt-front"><b>' + esc(bagTokenIcon(f.token)) + '</b><span>' + esc(name) + '</span></div></div></div>';
+                // The pouch is a drawn sack, and a danger draw is the crate with the die's own claw
+                // marks instead of a typed word: the emoji used to decide both.
+                el.innerHTML = '<div class="bag-pouch">' + (development ? ic('sack') + '<small>мешок · ' + (f.left ?? '') + '</small>' : ic('dangerBox')) + '</div><div class="bag-token tok-' + esc(tokenType) + '"><div class="bt-inner"><div class="bt-back">?</div><div class="bt-front"><b>' + esc(bagTokenIcon(f.token)) + '</b><span>' + esc(name) + '</span></div></div></div>';
                 this.layer.appendChild(el);
                 later(() => { el.classList.add('pulled'); }, 450);
                 later(() => { el.classList.add('shown'); Snd.play('flip'); if (tokenType !== 'blank') Snd.play('roar', 150); }, 1000);
-                later(() => { el.classList.add('gone'); later(() => { this.removeEffect(el); done(); }, 350); }, 2500);
+                // The message that follows this draw (an intruder attacking, a fire, a silence) waits
+                // until the token has faded out of the bag completely — done() fires after the fade.
+                later(() => { el.classList.add('gone'); later(() => this.removeEffect(el), 350); later(done, 520); }, 2500);
                 break;
             }
             case 'spawn': { if (!this.lastRoar || Date.now() - this.lastRoar > 1500) { Snd.play('roar'); this.lastRoar = Date.now(); } done(); break; }

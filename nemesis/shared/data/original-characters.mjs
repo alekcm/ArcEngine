@@ -42,37 +42,41 @@ const aimedShot = { name: 'Прицельный огонь', cost: 1, effect: 'o
 // shirts are transcribed in docs/texts/CARDS_ORIGINAL_CHAR_ITEMS_TRAITS_RU.md carry their own two
 // cards. The other characters keep the Redux Quest Item card (no printed transcription for it yet).
 export const ORIGINAL_CHARACTERS = {
-    captain: { cards: {
+    // The six crew members take the printed 2018 gear: one weapon each (its own ammo and printed
+    // effect) and the two Quest Items printed for them. Redux components — the wheelchair the
+    // Scientist's Redux sheet carries, the Redux «Винтовка солдата» with 6 ammo, the single Redux
+    // Quest Item per character — are not dealt under the original rules: these lists replace them.
+    captain: { items: { startItems: [{ item: 'origRevolver', ammo: 6 }], questItems: ['origLogbook', 'origIntercom'] }, cards: {
         motivation: { name: 'Мотивация', cost: 1, effect: 'origMotivation', art: 'motivation', text: 'Все персонажи в вашей комнате (включая вас) берут по 1 карте действий.' },
         order: { name: 'Приказ', cost: 1, noCombat: true, effect: 'origOrder', art: 'authority', text: 'Выберите персонажа в вашей комнате и переместите его в соседнюю комнату по вашему выбору. Можно без согласия выбранного персонажа.' },
         reload: { name: 'Перезарядка', cost: 1, effect: 'origReload', art: 'reload', text: 'Добавьте 1 ед. боезапаса в ваш револьвер.' },
         suppressingFire, basicRepairs, search, search2, rest, demolition, belay,
     } },
-    mechanic: { cards: {
+    mechanic: { items: { startItems: [{ item: 'origSawedOff', ammo: 2 }], questItems: ['origFlashlight', 'origPlasmaBurner'] }, cards: {
         technicalCorridors: { name: 'Технические коридоры', cost: 1, noCombat: true, effect: 'techCorridors', art: 'technicalCorridors', text: 'Сбросьте ещё 1 карту. Используйте в комнате, соединённой с техническими коридорами: переместите персонажа в любую другую такую комнату. После этого вы обязаны спасовать.' },
         pyrotechnician: { name: 'Пиротехник', cost: 2, noCombat: true, effect: 'fightFire', art: 'fightFire', text: 'Сбросьте любой предмет, чтобы поместить маркер пожара в вашу комнату. ИЛИ Сбросьте маркер пожара из вашей комнаты.' },
         ingenuity: { name: 'Смекалка', cost: 1, noCombat: true, effect: 'origIngenuity', text: 'Сбросьте маркер неисправности из вашей комнаты. ИЛИ Почините/повредите двигатель в машинном отсеке. ИЛИ Создайте предмет: любой жёлтый предмет можно использовать как инструменты.' },
         fastRepairs, computerSkills, search, search2, rest, demolition, belay,
     } },
-    pilot: { cards: {
+    pilot: { items: { startItems: [{ item: 'origPilotShotgun', ammo: 2 }], questItems: ['origEvacKey', 'origOrbitalManeuver'] }, cards: {
         piloting: { name: 'Пилотирование', cost: 1, noCombat: true, effect: 'origPiloting', text: 'Если вы на исправном мостике или в комнате с компьютером — выполните действие этой комнаты бесплатно. ИЛИ В комнате с компьютером: проверьте координаты.' },
         oldFriend: { name: 'Старый друг', cost: 1, noCombat: true, effect: 'origOldFriend', art: 'piloting', text: 'Если вы в исправной комнате и в ней нет чужого — выполните действие этой комнаты бесплатно.' },
         knowledgeOfShip: { name: 'Знание корабля', cost: 1, noCombat: true, effect: 'origKnowledgeOfShip', text: 'Откройте или закройте 1 дверь в любом коридоре, ведущем в вашу комнату. ИЛИ Посмотрите оборот 1 неисследованной комнаты (жетон исследования не смотрите).' },
         repairs, computerSkills, search, search2, rest, demolition, belay,
     } },
-    scientist: { cards: {
+    scientist: { items: { startItems: [{ item: 'origScientistPistol', ammo: 3 }], questItems: ['origHoloComputer', 'origLabEquipment'] }, cards: {
         accessDenied: { name: 'Отказ в доступе', cost: 1, noCombat: true, effect: 'origAccessDenied', art: 'computerSkills', text: 'В комнате с компьютером: выполните действие этой комнаты бесплатно. ИЛИ В комнате с компьютером: поместите маркер неисправности в 1 комнату с компьютером.' },
         threatAssessment: { name: 'Оценка угрозы', cost: 1, noCombat: true, effect: 'riskAssessment', art: 'riskAssessment', text: 'В комнате с компьютером: посмотрите верхнюю карту колоды событий. Оставьте её сверху или положите под низ колоды.' },
         intranet: { name: 'Интранет', cost: 2, noCombat: true, effect: 'intranet', text: 'В комнате с компьютером: выполните действие любой исправной комнаты с компьютером бесплатно.' },
         repairs, computerSkills, search, search2, rest, demolition, belay,
     } },
-    scout: { cards: {
+    scout: { items: { startItems: [{ item: 'origScoutRifle', ammo: 4 }], questItems: ['origMotionSensor', 'origSecurityKey'] }, cards: {
         scavenging: { name: 'Мародёрство', cost: 1, noCombat: true, effect: 'scavenging', text: 'Сбросьте ещё 1 карту. Уменьшите количество предметов в комнате на 1 (можно даже если предметов не осталось). Вытяните 2 карты предметов цвета комнаты: 1 возьмите, другую под низ.' },
         reconnaissance: { name: 'Разведка', cost: 2, noCombat: true, effect: 'origReconnaissance', text: 'Переместитесь в любую соседнюю комнату, не бросая кубик шума.' },
         adrenaline: { name: 'Адреналин', cost: 1, effect: 'origAdrenaline', text: 'В бою. Выполните действие «Стрельба» и возьмите карту действия. ИЛИ Выполните действие «Побег» и возьмите карту действия.' },
         suppressingFire, basicRepairs, search, search2, rest, demolition, belay,
     } },
-    soldier: { cards: {
+    soldier: { items: { startItems: [{ item: 'origCombatRifle', ammo: 5 }], questItems: ['origBodyArmor', 'origAutoloader'] }, cards: {
         coveringFire: { name: 'Заградительный огонь', cost: 1, effect: 'origSuppressingFire', text: 'В бою. Сбросьте 1 ед. боезапаса. Переместите себя и/или другого персонажа в вашей комнате (если он согласен), не вызывая атаки чужих.' },
         aimedShot,
         nervesOfSteel: { name: 'Стальные нервы', cost: 1, reaction: true, effect: 'preventAttack', text: 'Реакция: сбросьте эту карту во время внезапной атаки, чтобы игнорировать её эффект.' },
@@ -100,7 +104,9 @@ export const ORIGINAL_CHARACTERS = {
         builtInTerminal: { name: 'Встроенный терминал', cost: 2, noCombat: true, effect: 'origBuiltInTerminal', art: 'alwaysPrepared', text: 'В комнате с компьютером: проверьте координаты. ИЛИ Проверьте состояние 1 любого двигателя.' },
         efficiency: { name: 'Эффективность', cost: 1, noCombat: true, effect: 'origEfficiency', art: 'powerUp', text: 'Выполните действие комнаты бесплатно. ИЛИ Сбросьте любое число карт действий с руки и возьмите столько же.' },
     } },
-    psych: { items: { questItems: ['spyDrone', 'emotionScanner'] }, cards: {
+    // The Psychologist's printed «Пистолет» is the same card as the Scientist's (energy weapon,
+    // ammo 3, two crosshairs count as one), so it is the same key.
+    psych: { items: { startItems: [{ item: 'origScientistPistol', ammo: 3 }], questItems: ['spyDrone', 'emotionScanner'] }, cards: {
         search, search2, rest, demolition, belay, basicRepairs, computerSkills,
         wouldYouKindly: { name: 'Будь так любезен…', cost: 1, effect: 'wouldYouKindly', text: 'Выберите другого персонажа в вашей комнате: он немедленно выполняет базовое перемещение или стрельбу (действие и направление/цель выбираете вы) без доплаты картами.' },
         offerHelp: { name: 'Предложить помощь', cost: 1, noCombat: true, effect: 'lendAHand', art: 'lendAHand', text: 'Выберите 1 персонажа в вашей комнате: он берёт 2 карты действий, все остальные в комнате — по 1. Затем все персонажи в комнате сбрасывают по 1 карте.' },
@@ -114,13 +120,14 @@ export const ORIGINAL_CHARACTERS = {
         coldCalculation: { name: 'Холодный расчёт', cost: 2, effect: 'origColdCalculation', art: 'duckAndCover', text: 'Если вы в комнате с другим персонажем — переместитесь в соседнюю комнату, не вызывая атаки чужих. Закройте дверь в коридоре, через который прошли.' },
         bash: { name: 'Бах!', cost: 1, effect: 'origBash', art: 'bash', text: 'Выполните базовое действие ближнего боя. Нанесите +1 рану, даже если промахнулись.' },
     } },
-    bounty: { items: { questItems: ['searchMode', 'attackMode'] }, cards: {
+    // «Винтовка 247», ammo 5, no printed extra effect; the Redux carbine is a different card.
+    bounty: { items: { startItems: [{ item: 'origBountyRifle', ammo: 5 }, { item: 'laika' }], questItems: ['searchMode', 'attackMode'] }, cards: {
         search, search2, rest, demolition, belay, repairs, aimedShot,
         tacticalRetreat: { name: 'Тактический отход', cost: 1, effect: 'tacticalMove', art: 'tacticalMove', text: 'Уменьшите боезапас любого вашего оружия на 1: переместите себя и 1 любого чужого из вашей комнаты в соседнюю без броска шума; атаки чужих не происходят.' },
         goGirl: { name: 'Вперёд!', cost: 1, effect: 'goGirl', text: 'Переместите Лайку в соседнюю комнату или верните её на планшет персонажа.' },
         protector: { name: 'Защитница', cost: 1, reaction: true, effect: 'sentinel', art: 'sentinel', text: 'Реакция, только если Лайка на планшете: сбросьте во время внезапной атаки, чтобы игнорировать её. ИЛИ Когда атака чужого убила бы вас — сбросьте Лайку (карту и фигурку) и игнорируйте атаку.' },
     } },
-    medic: { items: { questItems: ['origSurgeonKit', 'origStimulants'] }, cards: {
+    medic: { items: { startItems: [{ item: 'origInjector', ammo: 2 }], questItems: ['origSurgeonKit', 'origStimulants'] }, cards: {
         intervention: { name: 'Вмешательство', cost: 1, reaction: true, effect: 'interruption', art: 'interruption', text: 'Реакция: сбросьте, чтобы отменить действие другого игрока в вашей комнате (он оплачивает цену). ИЛИ Отмените «Отставить» другого игрока.' },
         injection: { name: 'Инъекция', cost: 1, effect: 'origInjection', art: 'neurotoxicGas', text: 'Сбросьте боеприпас инъектора: персонаж в вашей комнате сбрасывает 1 карту с руки и получает 1 заражение ИЛИ берёт 3 карты действий.' },
         healer: { name: 'Лекарь', cost: 1, noCombat: true, effect: 'origHealer', art: 'fieldSurgery', text: 'Вылечите 1 перевязанную тяжёлую рану персонажу в вашей комнате; если комната зелёная — он берёт 1 карту. ИЛИ Перевяжите 1 тяжёлую рану любому в комнате; если комната зелёная — он берёт 1 карту.' },

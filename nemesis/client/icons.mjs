@@ -47,6 +47,13 @@ const GLYPHS = {
     blood: svg(P('M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z')),
     bandage: svg('<rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-30 12 12)"/>' + C(11, 12, 1) + C(13, 12, 1) + C(12, 11, 1) + C(12, 13, 1)),
     tissue: svg(P('M5 10a7 7 0 0 1 14 0v3a7 7 0 0 1-14 0z') + C(9, 10, 1) + C(14, 11, 1.3) + C(12, 15, 1)),
+    // The chytrid spore: a pustule with a germ tube whose tip has already swollen into the next
+    // spore, plus a hypha creeping away — the marker grows into a Growth, so the drawing shows the
+    // growth rather than a mushroom (the mushroom stays the Stinkhorn and Deathcap figures).
+    spore: '<svg class="gi gi-spore" viewBox="0 0 24 24" aria-hidden="true">' +
+        P('M11.6 9.9C13.6 7.6 13.4 5.6 11.4 4') + C(10.9, 3.4, 1.4) +
+        C(10.2, 14.4, 4.9) + C(9.2, 13.4, 0.85) + C(11.6, 15.6, 0.7) +
+        P('M15 14.6c2.4-.6 3.8.8 4.4 2.6') + C(19.7, 17.9, 0.8) + '</svg>',
 
     // --- play pieces ----------------------------------------------------------
     die: svg('<rect x="4" y="4" width="16" height="16" rx="4"/>' + C(9, 9, 1.3) + C(15, 15, 1.3) + C(15, 9, 1.3) + C(9, 15, 1.3) + C(12, 12, 1.3)),
@@ -55,6 +62,18 @@ const GLYPHS = {
     scroll: svg(P('M6 4h11a2 2 0 0 1 0 4H6z') + P('M6 8v10a2 2 0 0 0 2 2h11a2 2 0 0 1 0-4H8') + L(9, 12, 15, 12)),
     backpack: svg(P('M7 8a5 5 0 0 1 10 0v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z') + P('M9 8V6a3 3 0 0 1 6 0v2') + L(9, 14, 15, 14)),
     box: svg(P('M3 8l9-4 9 4-9 4z') + P('M3 8v8l9 4 9-4V8') + L(12, 12, 12, 20)),
+    // The intruder bag: a cloth sack with a cinched neck and two tied ends — the table asked for a
+    // real sack instead of the school-backpack emoji that stood for it.
+    sack: '<svg class="gi gi-sack" viewBox="0 0 24 24" aria-hidden="true">' +
+        P('M8.2 5.8c0-.9.7-1.5 1.6-1.5h4.4c.9 0 1.6.6 1.6 1.5v3.8H8.2z') +
+        P('M7.3 9.6C4.8 10.8 3.4 12.9 3.4 15.2c0 3.2 3.2 5.4 8.6 5.4s8.6-2.2 8.6-5.4c0-2.3-1.4-4.4-3.9-5.6') +
+        L(8.2, 9.6, 15.8, 9.6) + P('M9.8 4.3L8.6 9.6') + P('M14.2 4.3L15.4 9.6') +
+        P('M9.6 13.4c1.2 1.4 3.6 1.4 4.8 0') + '</svg>',
+    // The danger draw: a crate stamped with the three claw marks of the noise die's Danger face —
+    // this replaces the typed word «ОПАСНОСТЬ» on the bag window.
+    dangerBox: '<svg class="gi gi-danger" viewBox="0 0 24 24" aria-hidden="true">' +
+        P('M4 8.2L12 4.6 20 8.2V16L12 19.6 4 16z') + P('M4 8.2L12 11.6 20 8.2') + L(12, 11.6, 12, 19.6) +
+        P('M6.4 12.1c.7 1.7.7 3.3 0 4.8') + P('M8.7 13c.7 1.7.7 3.3 0 4.8') + P('M11 13.9c.7 1.7.7 3.3 0 4.8') + '</svg>',
     suitcase: svg('<rect x="3" y="7" width="18" height="13" rx="2"/>' + P('M9 7V5h6v2') + L(12, 7, 12, 20)),
     lock: svg('<rect x="5" y="10" width="14" height="10" rx="2"/>' + P('M8 10V7a4 4 0 0 1 8 0v3') + C(12, 15, 1.4)),
     unlock: svg('<rect x="5" y="10" width="14" height="10" rx="2"/>' + P('M8 10V7a4 4 0 0 1 7-2') + C(12, 15, 1.4)),

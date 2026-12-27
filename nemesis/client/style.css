@@ -543,6 +543,12 @@ h2, h3 { margin: 14px 0 8px; color: var(--acc); font-weight: 600; }
 .bagfx.gone { opacity: 0; }
 .bag-pouch { font-size: 74px; line-height: 1; filter: drop-shadow(0 10px 20px #000); position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; animation: bag-shake .45s ease-in-out; }
 .bag-pouch small { font-size: 11px; color: var(--dim); letter-spacing: 1px; text-transform: uppercase; }
+/* The sack and the danger crate are drawn, not typed: they take the emoji's box and keep their own
+   colour (leather for the bag, the table's red for the claw-stamped crate). */
+.bag-pouch .gi { width: 74px; height: 74px; }
+.gi-sack { stroke: #d8b077; }
+.gi-danger { stroke: var(--red); }
+#prompt .bag-icon .gi { width: 40px; height: 40px; }
 @keyframes bag-shake { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } 75% { transform: rotate(-5deg); } }
 .bag-token { width: 84px; height: 84px; perspective: 600px; margin-left: -60px; opacity: 0; transition: margin-left .5s cubic-bezier(.3,1.4,.5,1), opacity .3s; }
 .bagfx.pulled .bag-token { margin-left: 24px; opacity: 1; }
@@ -701,6 +707,10 @@ body:has(#prompt.finalmode:not(.hidden))::after { content: ''; position: fixed; 
 .final-verdict.clean { border-color: #3f7752; background: linear-gradient(145deg, #17301f, #0c1710); }
 .final-verdict.warn { border-color: #96702e; }
 .final-verdict-ico { font-size: 34px; filter: drop-shadow(0 4px 8px #000); }
+/* A drawn verdict icon (the chytrid spore) fills the same box the emoji used, and keeps its own
+   colour: green is the spore, not a mood — the panel's danger tone stays on the value text. */
+.final-verdict-ico .gi { width: 34px; height: 34px; }
+.gi-spore { stroke: var(--green); }
 .final-verdict.danger .final-verdict-ico { animation: final-pulse 1.6s ease-in-out infinite; }
 @keyframes final-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
 .final-verdict-main { flex: 1; display: flex; flex-direction: column; }

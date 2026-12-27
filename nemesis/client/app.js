@@ -13,6 +13,9 @@ import { characterPartSlots, characterParts } from '../shared/appearance.mjs';
 import { PAINT_PATTERNS, PAINT_SCALES, TRIM_PRESETS, TRIM_ZONE, detailKey, parseDetailKey } from '../shared/paint.mjs';
 import { DiceUI } from './dice.js';
 import { TableFX } from './fx.js';
+// One icon on the table is drawn rather than typed: the chytrid spore verdict names a glyph of this
+// set (view.mjs sends `icon: 'spore'`), because a mushroom is the wrong picture for a spore.
+import { ic } from './icons.mjs';
 import { itemDeckBadge, knowledgeTrack, larvaBadge, slimeBadge } from './status-display.mjs';
 import * as Snd from './sound.js';
 import { cardArt, cardHtml, computerArt, describeCard, esc, setCardRules, butcherArt, itemArtHtml, itemLabel, itemTitle, objectiveArt, roomActionText, woundName, woundShort, woundText, weaknessCard, eventArt, attackArt, panicArt, queenArt, itemArt } from './cards.js';
@@ -1081,6 +1084,9 @@ function renderGame() {
     if (dicePrompt || freshRoll) {
         app.rollHold = true;
         tableFx.pause();
+        // The token that this very move turned over keeps still until the die has left the table:
+        // otherwise it lands on top of the noise result the table is still reading.
+        if (scene) scene.setTokenHold(v.rules === 'original');
         // While the die is being asked for, the scene is frozen: a room revealed by this very move is
         // still lying face down. The die must not name it before the tile has been turned over.
         dice.update(v, app.me, playerName, diceTitleMask(pr));
@@ -1100,6 +1106,8 @@ function renderGame() {
     }
     if (app.rollHold) return;   // die tumbling or just landed: keep the frozen scene until it is read
     app.rollHold = false;
+    // Release the token the moment the die is really gone from the table (the die's own frame).
+    if (scene) scene.setTokenHold(v.rules === 'original' && !!dice && dice.isVisible());
     // Rooms the engine is explicitly asking about light up with the orange ring. Neighbouring rooms
     // used to pulse on every turn as a "you can walk there" hint — that blinked non-stop, so it is gone;
     // clicking a neighbouring room still offers to go there.
@@ -1496,7 +1504,7 @@ function finalVerdictHtml(pr) {
             '<i class="' + (i < par.meter.filled ? 'on' : '') + '"></i>').join('') + '</div>'
         : '';
     return '<div class="final-verdict ' + esc(par.tone || 'warn') + '">' +
-        '<div class="final-verdict-ico">' + esc(par.icon || '☣') + '</div>' +
+        '<div class="final-verdict-ico">' + (ic(par.icon) || esc(par.icon || '☣')) + '</div>' +
         '<div class="final-verdict-main"><span class="final-verdict-label">' + esc(par.label) + '</span>' +
         '<b class="final-verdict-value">' + esc(par.value) + '</b>' +
         (par.extra ? '<small>' + esc(par.extra) + '</small>' : '') + '</div>' + meter + '</div>';
@@ -1940,12 +1948,12 @@ function renderPromptBox() {
         case 'bag':
             if (pr.waiting) {   // the table sees the same Danger/bag prop while the active player reaches for it
                 const development = pr.style === 'development' || /Развитие мешка/i.test(pr.text || '');
-                html += '<div class="bag-box"><div class="bag-icon">' + (development ? '🎒' : '⚠️<small>ОПАСНОСТЬ</small>') + '</div><div><div class="bag-reason">' + esc(who) + ' тянет жетон' + (pr.text ? ' · ' + esc(pr.text) : '') + '</div></div></div>';
+                html += '<div class="bag-box"><div class="bag-icon">' + (development ? ic('sack') : ic('dangerBox')) + '</div><div><div class="bag-reason">' + esc(who) + ' тянет жетон' + (pr.text ? ' · ' + esc(pr.text) : '') + '</div></div></div>';
                 if (app.host) html += '<div class="prompt-buttons"><button class="btn small" data-opt="draw">Вытянуть за игрока</button></div>';
                 break;
             }
             const developmentDraw = /Развитие мешка/i.test(pr.text || '');
-            html += '<div class="bag-box"><div class="bag-icon">' + (developmentDraw ? '🎒' : '⚠️<small>ОПАСНОСТЬ</small>') + '</div><div>' +
+            html += '<div class="bag-box"><div class="bag-icon">' + (developmentDraw ? ic('sack') : ic('dangerBox')) + '</div><div>' +
                 '<div class="bag-count">Жетонов в мешке: ' + (pr.count ?? v.bagCount) + '</div>' +
                 '<div class="bag-reason">' + esc(pr.text || '') + '</div></div></div>' +
                 '<div class="prompt-buttons"><button class="btn primary big" data-opt="draw">Вытянуть жетон</button></div>' +
@@ -2515,7 +2523,8 @@ $('menuToggle').onclick = () => {
     if (pr && pr.kind === 'turn') app.menuCollapsed = app.promptCollapsed;
     renderPrompt(); renderHand();
 };
-$('undoBtn').onclick = () => { if (confirm('Откатить последнее действие? Все игроки получат уведомление.')) net.send({ t: 'undo', steps: 1 }); };
+// Undo is one click and nothing else: the table asked for the confirmation window to go away.
+$('undoBtn').onclick = () => net.send({ t: 'undo', steps: 1 });
 // collapsible panels (players/objectives → left, log → right, decks → down); state is remembered
 const PANES = { rt: ['rightToggle', '▶', '◀'], tb: ['tableToggle', '▼', '▲'] };
 function syncPanes() {
@@ -3106,7 +3115,7 @@ function refreshOverlays() {
 // `в колоде` is ordinary, `в руке` is lit up, `сброшена` is faded — so one glance answers "what is
 // still coming, what can I play right now, what is already spent".
 const DECK_TITLES = { panic: 'Паника · сброс', event: 'События · сброс', attack: 'Атаки чужих · сброс', queen: 'Здоровье Королевы', butcher: 'Здоровье Мясника',
-    wound: 'Тяжёлые травмы · сброс', computer: 'Компьютер', feats: 'Подвиги · запас', own: 'Мои карты' };
+    computer: 'Компьютер', feats: 'Подвиги · запас', own: 'Мои карты' };
 const DECK_STATE_TAGS = { deck: 'в колоде', hand: 'в руке', active: 'активна', spent: 'сброшена' };
 /** Stable order for a face-down deck: the viewer shows WHAT is in it, never the draw order. */
 const byId = (a, b) => String(a.id || a).localeCompare(String(b.id || b));
@@ -3256,10 +3265,16 @@ function openDeck(kind, quiet) {
     const v = app.view; if (!v) return;
     app.deckKind = kind === 'owndisc' ? 'own' : (kind || 'event');
     const me = v.players.find(p => p.id === app.me);
-    const tabs = ['computer', 'own', ...(v.carnomorphRedux ? ['butcher'] : v.enemySet === 'voidseeders' ? ['panic'] : ['queen']), 'event', 'attack', 'wound', 'feats'];
-    if (v.rules === 'original') {
-        for (const excluded of ['queen', 'feats']) if (v.enemySet !== 'voidseeders' || excluded !== 'queen') tabs.splice(tabs.indexOf(excluded), 1);
-    }
+    // What the deck row offers. Two piles left it for good at the table's request: the wound discard
+    // (a pile nobody reads mid-game) and, under the original rules, the computer deck — the 2018
+    // computer has no deck of its own, it borrows the room action.
+    const tabs = ['computer', 'own', ...(v.carnomorphRedux ? ['butcher'] : v.enemySet === 'voidseeders' ? ['panic'] : ['queen']), 'event', 'attack', 'feats'];
+    // The original box has no Computer deck for this viewer, no Queen health deck and no Feats, so
+    // under the original rules those tabs are not offered at all rather than shown empty. The
+    // Serious Wound pile is never a deck here: wounds live on the character sheet.
+    const drop = v.rules === 'original' ? ['computer', 'queen', 'feats'] : ['queen'];
+    for (const excluded of drop) { const at = tabs.indexOf(excluded); if (at >= 0) tabs.splice(at, 1); }
+    if (!tabs.includes(app.deckKind)) app.deckKind = tabs[0];
     const counts = { panic: (v.piles && v.piles.panic || []).length, event: (v.piles && v.piles.event || []).length,
         attack: (v.piles && v.piles.attack || []).length,
         queen: ((v.piles && v.piles.queen || []).length + (v.queenDeck || []).length),
@@ -3315,7 +3330,7 @@ const HELP = `
 <h4>Выбор предмета</h4><p>Когда движок просит выбрать предмет (что сбросить, каким оружием стрелять, что передать, в какую руку взять объект), ответить можно тремя способами: кнопкой в списке, в центральном окне с картинками — или <b>прямо в планшете персонажа</b> (клавиша C): нужные предметы и слоты рук подсвечиваются и нажимаются. Там же можно играть карты из руки, использовать предметы, стрелять из оружия (движок спросит цель) и включать мутацию — а если правила не разрешают, по центру экрана появится причина отказа.</p>
 <h4>Создание предметов</h4><p>В свой ход есть бесплатное место в меню — <b>«Создать предмет»</b> (действие стоит 1 карту действия): выберите рецепт, и движок попросит по одному предмету на каждый символ компонента. Символы напечатаны в углу карты предмета: пламя, ткань, медицинский крест, батарея с молнией, продолговатый инструмент. Готовый предмет приходит из синей колоды («Коктейль Молотова», «Антидот», «Тазер», «Огнемёт»); если карт этого предмета не осталось ни в колоде, ни в сбросе — создать его нельзя. Механик по своей особенности «Мастер на все руки» может отдать вместо любого компонента свой стартовый или открытый квестовый предмет.</p>
 <h4>Мешок и события</h4><p>Жетон из мешка тянет сам игрок — нажмите на большую кнопку в появившейся внизу полосе (сколько жетонов и каких осталось, видно при наведении на «Мешок» в верхней панели); внизу появится, <i>зачем</i> тянули и что вытянули. Карта события остаётся на столе, пока каждый не нажмёт «Готово».</p>
-<h4>Колоды и сбросы</h4><p>Любая стопка внизу справа открывает просмотр колод — выбор колоды сверху, карты одной строкой слева направо, с картинками. В «Моих картах» видно всю колоду, руку и сброс сразу: карты в руке подсвечены, сброшенные — бледные. Так же показаны колода компьютера (активная карта подсвечена) и карты здоровья Королевы. Вкладка <b>«Подвиги»</b> показывает общий запас одноразовых карт, которые вы получите за выбор цели: что ещё в запасе и что уже выбыло из игры.</p>
+<h4>Колоды и сбросы</h4><p>Любая стопка внизу справа открывает просмотр колод — выбор колоды сверху, карты одной строкой слева направо, с картинками. В «Моих картах» видно всю колоду, руку и сброс сразу: карты в руке подсвечены, сброшенные — бледные. Так же показаны колода компьютера (активная карта подсвечена) и карты здоровья Королевы. Вкладка <b>«Подвиги»</b> показывает общий запас одноразовых карт, которые вы получите за выбор цели: что ещё в запасе и что уже выбыло из игры. В классических правилах лишних колод нет: в просмотре только карты персонажей, события, атаки чужих и — у вуальсидов — паника; ни компьютера, ни Королевы, ни подвигов, ни отдельной стопки тяжёлых травм.</p>
 <h4>Пункт и двигатели</h4><p>Координаты видны только тому, кто их смотрел: в верхней строке «Пункт» он может открыть карту ещё раз, а четырьмя кнопками «Отметить: A…D» — объявить остальным, куда, по его словам, летит корабль. «Двигатели» показывают по каждому двигателю, что вы видели сами (<b>???</b> — не проверяли) и что было объявлено; объявить состояние двигателя можно сразу после его проверки или смены. И то и другое — просто слова: соврать разрешено, проверить вас никто не может.</p>
 <h4>Компьютер</h4><p>Когда разыгрывается действие компьютера, в центре экрана появляется сама карта — с тем одним действием, которое было выбрано; остальные два на ней не печатаются.</p>
 <h4>Откат</h4><p>Ведущий (👑) может откатить любое количество действий кнопкой «⟲ Откатить ход» — все получают уведомление. В настройках лобби есть пункт «Откат хода: любой игрок»: тогда кнопка работает у всех.</p>`;
