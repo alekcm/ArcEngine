@@ -3326,6 +3326,28 @@ const EUHud = {
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
 
+    // Every participant after the first costs the same MIL. Taking the strongest
+    // available units first therefore minimizes the headcount (including half-strength cavalry).
+    _initialSiegeUnits(avail, strengthOf, tax, budget) {
+        const counts = Object.fromEntries(Object.keys(avail).map(type => [type, 0]));
+        if (tax == null) return counts;
+        let remaining = Math.max(1, tax);
+        const types = Object.keys(avail).sort((a, b) => strengthOf[b] - strengthOf[a]);
+        for (const type of types) {
+            const power = strengthOf[type];
+            if (!(power > 0)) continue;
+            const n = Math.min(avail[type], Math.ceil(remaining / power), Math.max(0, budget));
+            counts[type] = n; budget -= n; remaining -= n * power;
+            if (remaining <= 0) {
+                // For the final slot prefer infantry over a cannon when either suffices.
+                const last = types.slice().reverse().find(k => avail[k] > counts[k] && strengthOf[k] >= power + remaining);
+                if (last) { counts[type]--; counts[last]++; }
+                return counts;
+            }
+        }
+        // No legal opening for this target; don't fill the dialog with a doomed order.
+        return Object.fromEntries(Object.keys(avail).map(type => [type, 0]));
+    },
     /**
      * The Siege window (§9.8): which of the Army's Land Units take part and
      * which Provinces they go after. The printed price — the Action cost plus
@@ -3353,15 +3375,17 @@ const EUHud = {
         const types = Object.keys(avail).filter(type => avail[type] > 0);
         const open = (row.targets || []).filter(x => !x.blocked);
         const blocked = (row.targets || []).filter(x => x.blocked);
-        const counts = { ...avail };
         const asked = (Array.isArray(opts.provinces) ? opts.provinces : []).filter(n => open.some(x => x.name === n));
-        const sel = new Set(asked.length ? asked : open.map(x => x.name));
+        const cheapest = open.reduce((best, x) => !best || x.tax < best.tax ? x : best, null);
+        const sel = new Set(opts.provinces?.length ? asked : cheapest ? [cheapest.name] : []);
+        const selectedTax = open.reduce((sum, x) => sum + (sel.has(x.name) ? Number(x.tax) : 0), 0);
+        const counts = this._initialSiegeUnits(avail, strengthOf, sel.size ? selectedTax : null, mil - actionPower + 1);
         this._lastFocus = typeof document !== 'undefined' ? document.activeElement : null;
         this._dialogCard = null; this._dialogKind = null;
         this._els.dialogBody.innerHTML = `<div class="help-content siege-dialog">
             <span class="eyebrow">Основное действие</span>
             <h2 id="eu-dialog-title">Осада: ${P.esc(P.area(area))}</h2>
-            <p class="recruit-note">В осаде участвуют выбранные отряды: ${P.mpChip('mil', actionPower)} за первый и ${P.mpChip('mil', actionPower)} за каждый следующий. Сила осады должна покрывать налог выбранных провинций.</p>
+            <p class="recruit-note">В осаде участвуют выбранные отряды: ${P.mpChip('mil', actionPower)} за первый и ${P.mpChip('mil', 1)} за каждый следующий. Сила осады должна покрывать налог выбранных провинций.</p>
             ${!active ? `<p class="area-closed">${P.esc(L('recruit.notActive'))}</p>` : ''}
             <div class="recruit-summary-strip">
                 <div data-term="mil"><small>${P.icon('swords')} ${P.esc(L('stat.mil'))}</small><b>${mil}</b></div>
@@ -4054,6 +4078,10 @@ const EUHud = {
         }
         if (province.kind === 'token' && province.token) {
             const tk = province.token;
+            if (tk.type === 'rebels') {
+                el.innerHTML = `<b>${P.esc(L('info.rebel'))} · ${P.esc(tk.count)}</b><span>${P.esc(province.areaLabel || P.area(tk.area))}</span>`;
+                place(); return;
+            }
             const isNavy = tk.type === 'navy';
             el.innerHTML = `<small>${P.esc(L(isNavy ? 'hover.navy' : 'hover.army'))}${tk.mine ? ' · ' + P.esc(L('roster.you')) : ''}</small><b>${P.esc(P.realm(tk.realm))}</b><span>${P.esc(province.areaLabel || (isNavy ? P.sea(tk.area) : P.area(tk.area)))} · ${isNavy ? `${tk.count} ${L('hover.ships')}` : `${L('info.force')} ${tk.strength}`}</span>${tk.mine ? `<span class="hover-cta">${P.esc(L(isNavy ? 'hover.clickSelectNavy' : 'hover.clickSelectArmy'))}</span>` : ''}`;
             place(); return;

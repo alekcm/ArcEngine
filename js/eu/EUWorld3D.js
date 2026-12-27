@@ -1554,7 +1554,7 @@ const EUWorld3D = {
             mesh.material = mat;
         }
     },
-    colorForRealm(id) { return id === 'inactive' ? '#8b9388' : EUPresentation.color(id); },
+    colorForRealm(id) { if (id === 'rebels') return '#49403a'; return id === 'inactive' ? '#8b9388' : EUPresentation.color(id); },
     /** Lobby preview of the chosen Scenario: Realms not at the table are
      *  inactive (grey), their towns are plain, and the preview's closed Areas
      *  join the server's. `null` clears it. */
@@ -2998,11 +2998,11 @@ const EUWorld3D = {
         const faiths = row ? [row.religion1444, row.religion1618].map(v => String(v || '').toLowerCase()) : [];
         return faiths.includes('muslim') ? 'east' : 'west';
     },
-    _modelKey(t) { return (t.type === 'navy' ? 'navy' : 'army') + (this._modelStyle(t.realm) === 'east' ? ':east' : ''); },
+    _modelKey(t) { if (t.type === 'rebels') return 'rebels'; return (t.type === 'navy' ? 'navy' : 'army') + (this._modelStyle(t.realm) === 'east' ? ':east' : ''); },
     _loadModelTemplate(type) {
         if (this._modelTemplates[type]) return Promise.resolve(this._modelTemplates[type]);
         if (this._modelLoads[type]) return this._modelLoads[type];
-        const url = { navy: 'assets/eu/models/fleet.obj', 'navy:east': 'assets/eu/models/fleet-east.obj', 'army:east': 'assets/eu/models/infantry-east.obj' }[type] || 'assets/eu/models/infantry.obj';
+        const url = { rebels: 'assets/eu/models/rebel-meeple.obj', navy: 'assets/eu/models/fleet.obj', 'navy:east': 'assets/eu/models/fleet-east.obj', 'army:east': 'assets/eu/models/infantry-east.obj' }[type] || 'assets/eu/models/infantry.obj';
         this._modelLoads[type] = BABYLON.SceneLoader.ImportMeshAsync('', '', url, this.scene).then(result => {
             const meshes = result.meshes.filter(m => m.getTotalVertices() > 0);
             let min = new BABYLON.Vector3(Infinity, Infinity, Infinity), max = new BABYLON.Vector3(-Infinity, -Infinity, -Infinity);
@@ -3024,7 +3024,7 @@ const EUWorld3D = {
             const holder = new BABYLON.TransformNode('miniatureModel', this.scene); holder.parent = rec.root;
             holder.scaling.setAll(scale);
             holder.position.set(-(min.x + max.x) * .5 * scale, 9 - min.y * scale, -(min.z + max.z) * .5 * scale);
-            const material = this._mat('miniatureIvory', '#ebdcc0'); material.specularColor = new BABYLON.Color3(.3, .26, .19); material.specularPower = 45;
+            const material = rec.meta.type === 'rebels' ? this._mat('rebelWood', '#302c2b') : this._mat('miniatureIvory', '#ebdcc0'); material.specularColor = new BABYLON.Color3(.3, .26, .19); material.specularPower = 45;
             for (const source of template.meshes) {
                 const mesh = source.clone('unit:' + rec.key, holder, true);
                 mesh.setEnabled(true); mesh.isVisible = true; mesh.isPickable = true;
@@ -3044,7 +3044,7 @@ const EUWorld3D = {
         const rim = BABYLON.MeshBuilder.CreateTorus('factionRim', { diameter: 75, thickness: 5, tessellation: 32 }, this.scene);
         rim.position.y = 8; rim.material = enamel; rim.parent = root;
         const fallback = BABYLON.MeshBuilder.CreateCylinder('unitPawn', { diameterTop: 18, diameterBottom: 35, height: 65, tessellation: 10 }, this.scene);
-        fallback.position.y = 40; fallback.parent = root; fallback.material = this._mat('pawnIvory', '#e5d5b3');
+        fallback.position.y = 40; fallback.parent = root; fallback.material = t.type === 'rebels' ? this._mat('rebelWood', '#302c2b') : this._mat('pawnIvory', '#e5d5b3');
         const flagpole = BABYLON.MeshBuilder.CreateCylinder('standardPole', { diameter: 3, height: 130, tessellation: 6 }, this.scene);
         flagpole.position.set(38, 69, 0); flagpole.parent = root; flagpole.material = dark;
         const flag = BABYLON.MeshBuilder.CreateBox('factionStandard', { width: 43, height: 27, depth: 3 }, this.scene);
@@ -3115,6 +3115,7 @@ const EUWorld3D = {
      *  the leader's banner dice — for every Realm's Army and Fleet alike. */
     _standardHtml(t) {
         const P = EUPresentation, parts = [];
+        if (t.type === 'rebels') return `${P.icon('fist')}<b>${P.esc(t.count)}</b>`;
         const names = { infantry: 'Пехота', cavalry: 'Кавалерия', artillery: 'Артиллерия', lightShip: 'Лёгкие корабли', heavyShip: 'Тяжёлые корабли', galley: 'Галеры' };
         const icons = { infantry: 'infantry', cavalry: 'cavalry', artillery: 'artillery', lightShip: 'ship', heavyShip: 'heavyShip', galley: 'galley' };
         const kinds = t.type === 'navy' ? ['lightShip', 'heavyShip', 'galley'] : ['infantry', 'cavalry', 'artillery'];
@@ -3133,7 +3134,7 @@ const EUWorld3D = {
     _refreshStandard(rec) {
         const t = rec.meta;
         rec.label.innerHTML = this._standardHtml(t);
-        rec.label.title = `${EUPresentation.realm(t.realm)} · ${t.type === 'navy' ? 'Флот' : 'Войско'} · ${t.type === 'navy' ? this.seaLabel(t.area) : EUPresentation.area(t.area)}`;
+        rec.label.title = t.type === 'rebels' ? `${this._t('info.rebel', 'Мятежники')} · ${EUPresentation.area(t.area)} · ${t.count}` : `${EUPresentation.realm(t.realm)} · ${t.type === 'navy' ? 'Флот' : 'Войско'} · ${t.type === 'navy' ? this.seaLabel(t.area) : EUPresentation.area(t.area)}`;
         rec.label.setAttribute('aria-label', rec.label.title + ' · сила ' + (t.strength || t.count || 0));
         rec.label.classList.toggle('mine', !!t.mine);
         rec.label.classList.toggle('navy', t.type === 'navy');
@@ -3328,6 +3329,12 @@ const EUWorld3D = {
             tokens.push({ type: 'army', realm: army.realm, province: point.province, area: army.where,
                 x: point.x, z: point.z, strength: army.strength, mine: army.mine, units: army.units || null, leader: army.leader || null });
         }
+        for (const [area, count] of Object.entries(view.rebels?.unitsByArea || {})) {
+            if (!(count > 0) || this._offLimits.has(area)) continue;
+            const point = this._armyMapPoint(area, null) || this._map.areaPositionByName?.[area];
+            if (point) tokens.push({ type: 'rebels', realm: 'rebels', area, province: point.province || null,
+                x: point.x, z: point.z, count, strength: count, mine: false });
+        }
         // Separate opposing armies that share exactly the same board anchor.
         // Sort by realm so positions do not jump when the server changes order.
         const groups = new Map();
@@ -3358,7 +3365,7 @@ const EUWorld3D = {
         const previous = this._tokens.slice(), used = new Set(), next = [];
         for (const t of tokens) {
             const options = previous.filter(r => !used.has(r) && r.meta.type === t.type && r.meta.realm === t.realm);
-            let rec = options.find(r => r.meta.area === t.area) || options[0];
+            let rec = options.find(r => r.meta.area === t.area) || (t.type !== 'rebels' && options[0]);
             if (!rec) rec = this._spawnToken(t, `${t.type}:${t.realm}:${t.area}`);
             else {
                 used.add(rec);

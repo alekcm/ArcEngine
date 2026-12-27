@@ -1576,11 +1576,12 @@ const EUGame3D = {
             this._refreshGuide();
             return;
         }
-        const areaOnly = meta.kind === 'area';
+        const areaOnly = meta.kind === 'area' || token?.type === 'rebels';
+        const areaName = token?.type === 'rebels' ? token.area : meta.name;
         const name = meta.kind === 'province' ? meta.name : token && token.province;
         // A Territory of a Distant Continent has no printed Province: the Area
         // itself answers the click, or Explore and Colonize could never reach it.
-        const province = areaOnly ? this.map.provinces.find(p => p.area === meta.name) || (this.map.areaByName?.[meta.name] ? { name: '', area: meta.name } : null)
+        const province = areaOnly ? this.map.provinces.find(p => p.area === areaName) || (this.map.areaByName?.[areaName] ? { name: '', area: areaName } : null)
             : name && this.map.provinceByName[name];
         if (!province) return;
 

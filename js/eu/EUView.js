@@ -666,6 +666,19 @@ const EUView = {
                 const areas = EURebels.unrestAreas(mat);
                 const anyRebel = Object.values(state.mats || {}).some(m => m && (m.rebels || []).length);
                 return {
+                    // Area pieces are public. Some effects store them directly on the
+                    // board, others on a mat. Neither Unrest nor a Rebel Town is a Unit.
+                    unitsByArea: (() => {
+                        const totals = new Map();
+                        const add = (where, n) => {
+                            if (!where || !(n > 0)) return;
+                            const area = String(EUGeography.areaName(where, state) || where).toUpperCase();
+                            totals.set(area, (totals.get(area) || 0) + n);
+                        };
+                        for (const [area, n] of Object.entries(state.rebels || {})) add(area, n);
+                        for (const m of Object.values(state.mats || {})) for (const u of m.rebelUnits || []) add(u.where, u.count);
+                        return Object.fromEntries(totals);
+                    })(),
                     provinces: rows.map(p => ({ ...p, mine: true })),
                     areas: areas.map(a => ({ ...a, rolled: false })),
                     // §4.3: which step of «Peace & Rebels» the table is on, so the

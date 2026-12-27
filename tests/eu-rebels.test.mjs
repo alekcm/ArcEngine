@@ -287,3 +287,15 @@ test('мятежи: экран показывает области, кубики
     assert.match(html, /LEON/);
     assert.match(html, /Кубики по областям/);
 });
+
+test('map shows only actual rebel units, combining board and all realms by area', () => {
+    const P = page(), state = party(P);
+    state.rebels = { CASTILE: 2 };
+    state.mats[0].rebelUnits = [{where:'Castile', count:1}];
+    state.mats[1].rebelUnits = [{where:'CASTILE', count:3}];
+    const units = seat => ({ ...P.View.build(state, seat).rebels.unitsByArea });
+    assert.deepEqual(units(0), { CASTILE:6 }); assert.deepEqual(units(-1), units(0));
+    state.rebels = {}; state.mats[0].rebelUnits = []; state.mats[1].rebelUnits = [];
+    state.mats[0].towns[0].unrest = true; state.mats[1].towns[0].rebel = true;
+    assert.deepEqual(units(0), {});
+});

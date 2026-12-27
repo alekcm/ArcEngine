@@ -813,16 +813,16 @@ test('EUHud siege window: −/+ steppers move the live price and the submit send
     assert.match(html, /data-siege-step="-1" data-siege-type="infantry"/);
     assert.match(html, /data-siege-prov="Durres"/);
     assert.match(html, /disabled title="островная провинция Creta/);
-    // The live totals open at the whole stack: 3 Participants, Strength 3, Tax 1.
-    assert.equal(registry.get('[data-siege-units]').textContent, '3');
-    assert.equal(registry.get('[data-siege-strength]').textContent, '3');
+    // The live totals open at the minimum: 1 Participant, Strength 1, Tax 1.
+    assert.equal(registry.get('[data-siege-units]').textContent, '1');
+    assert.equal(registry.get('[data-siege-strength]').textContent, '1');
     assert.equal(registry.get('[data-siege-tax]').textContent, '1');
-    assert.match(registry.get('[data-siege-price]').innerHTML, /<b>3<\/b>/);
+    assert.match(registry.get('[data-siege-price]').innerHTML, /<b>1<\/b>/);
     assert.equal(registry.get('[data-siege-warn]').textContent, '');
 
-    // − on the stepper: the price follows the Participants, no typed numbers anywhere.
+    // + on the stepper: the price follows the Participants, no typed numbers anywhere.
     const click = dialogChild.listeners.find(([ev]) => ev === 'click')[1];
-    click({ target: { closest: sel => sel === '[data-siege-step]' ? { dataset: { siegeStep: '-1', siegeType: 'infantry' } } : null } });
+    click({ target: { closest: sel => sel === '[data-siege-step]' ? { dataset: { siegeStep: '1', siegeType: 'infantry' } } : null } });
     assert.equal(registry.get('[data-siege-units]').textContent, '2');
     assert.match(registry.get('[data-siege-price]').innerHTML, /<b>2<\/b>/);
     assert.equal(registry.get('[data-siege-warn]').textContent, '');
@@ -1256,4 +1256,14 @@ test('Recruit dialog stops all rows sharing a spent reserve or port and unlocks 
     land.value = 'B'; handlers.change(); assert.ok(submit.disabled);
     click(rows[1].minus); assert.ok(rows[0].plus.disabled); assert.equal(submit.disabled,false);
     land.value = 'A'; handlers.change(); assert.equal(rows[0].plus.disabled,false);
+});
+
+test('siege defaults minimize participants within the MIL budget and respect fractional cavalry', () => {
+    const hud = loadScripts(['js/eu/EUHud.js']).get('EUHud');
+    const strength = {infantry:1, cavalry:.5, artillery:2};
+    const draft = (avail, tax, mil) => plain(hud._initialSiegeUnits(avail, strength, tax, mil));
+    assert.deepEqual(draft({infantry:3,artillery:3},3,2), {infantry:1,artillery:1});
+    assert.deepEqual(draft({cavalry:3},1,2), {cavalry:2});
+    assert.deepEqual(draft({cavalry:3},1,1), {cavalry:0});
+    assert.deepEqual(draft({infantry:3},null,3), {infantry:0});
 });
