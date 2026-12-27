@@ -333,7 +333,7 @@ test('RXSET-09 Redux mutation passives and card choices use the Redux half of th
     p.mutationRedux = true;
 
     const options = mutationOptions(['gastric'], s);
-    assert.equal(options[0].art, 'carnomorph/redux/mutation/gastric');
+    assert.equal(options[0].art, 'carnomorph/mutation/gastric');   // the game's own mutation art, not the old Redux scan
     assert.equal(options[0].clean, undefined, 'Redux cards have no clean/infected halves');
     assert.equal(options[0].infected, RX_CARNOMORPH_MUTATIONS.gastric.infected);
 
@@ -635,4 +635,24 @@ test('RXSET-34 a drawn Butcher token activates an existing Butcher, and a dead o
     resolveCarnomorphEncounter(dead, { op: 'carnomorph.encounter', room: q.room, token: { id: 'rx-butcher-dead', type: 'butcher', value: 4 } });
     assert.equal(count(), before + 1, 'a Shambler is placed instead');
     assert.equal(dead.carnomorphSupply.some(t => t.id === 'rx-butcher-dead'), false, 'the token leaves the game');
+});
+
+test('MUT-ART every Redux Mutation card shows a picture of the game art that exists on disk', async () => {
+    // The lobby and the final-test choice both read the same table: each Redux card has a picture in the
+    // original mutation art folder (the game's own art), never the old Redux scans.
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { RX_MUTATION_ART } = await import('../shared/data/carnomorphs-redux.mjs');
+    const { mutationOptions } = await import('../shared/engine/carnomorphs.mjs');
+    const ids = Object.keys(RX_CARNOMORPH_MUTATIONS);
+    assert.deepEqual(Object.keys(RX_MUTATION_ART).sort(), ids.sort(), 'a picture for every Redux card');
+    const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'client', 'art');
+    for (const id of ids) {
+        assert.ok(fs.existsSync(path.join(root, 'carnomorph', 'mutation', RX_MUTATION_ART[id] + '.jpg')), id + ' has a picture on disk');
+    }
+    const st = { carnomorphRedux: true };
+    for (const o of mutationOptions(ids, st)) {
+        assert.ok(o.art.startsWith('carnomorph/mutation/'), o.id + ' uses the game art folder');
+        assert.ok(fs.existsSync(path.join(root, o.art + '.jpg')), o.id + ' option picture exists');
+    }
 });

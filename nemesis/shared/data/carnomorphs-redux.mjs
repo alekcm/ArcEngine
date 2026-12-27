@@ -154,6 +154,14 @@ export const RX_CARNOMORPH_ADAPTATIONS = Object.freeze({
 
 // 12 mutation cards from CarnoMutationDeck.png. Passive lines are marked in the card text; the
 // active half is what the player actually plays by scanning an Infection card.
+/** The picture of each Redux Mutation card: the game's own mutation art in client/art/carnomorph/mutation/,
+ *  one file per card. Cards that share a name or effect with an original card use that card's picture;
+ *  the rest are the nearest match (contortionist ~ trickster: both pass a neighbouring room without a noise roll). */
+export const RX_MUTATION_ART = Object.freeze({
+    adaptation: 'adaptation', boilingBlood: 'boilingBlood', claw: 'claw', gastric: 'gastric', mimicry: 'mimicry', scream: 'scream',
+    contortionist: 'trickster', escapeMaster: 'escapeArtist', geneticMalfunction: 'genomeError',
+    regenerativeTissue: 'regeneration', sharpenedSenses: 'senses', shapeshift: 'shapeChange',
+});
 export const RX_CARNOMORPH_MUTATIONS = Object.freeze({
     adaptation: { name: 'Адаптация', infected: 'Пассивно: при наборе карт действий берите на 1 карту больше. Активно: возьмите 2 карты действий.' },
     boilingBlood: { name: 'Кипящая кровь', infected: 'Пассивно: когда вы теряете здоровье или получаете тяжёлую травму от атаки, нанесите 1 ранение атакующему карноморфу. Активно: нанесите 2 ранения всем карноморфам в вашем отсеке; каждый другой персонаж в отсеке теряет 1 здоровье.' },

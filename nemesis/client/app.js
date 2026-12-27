@@ -22,7 +22,7 @@ import { ITEMS, INTRUDER_NAMES, COMPUTER_CARDS, OBJECTIVES, DESTINATION_NAMES, C
 import { adaptationSlots, toughnessText, attackDisplayText } from './carnomorph-ui.mjs';
 import { CARNOMORPH_MUTATIONS, CARNOMORPH_ATTACK_CARDS } from '/shared/data/carnomorphs.mjs';
 import { CARNOMORPH_EVENT_CARDS, carnomorphEventText } from '/shared/data/carnomorph-events.mjs';
-import { RX_CARNOMORPH_MUTATIONS, RX_CARNOMORPH_ATTACK_CARDS, RX_CARNOMORPH_EVENT_CARDS, RX_CARNOMORPH_BUTCHER_BY_ID } from '/shared/data/carnomorphs-redux.mjs';
+import { RX_CARNOMORPH_MUTATIONS, RX_MUTATION_ART, RX_CARNOMORPH_ATTACK_CARDS, RX_CARNOMORPH_EVENT_CARDS, RX_CARNOMORPH_BUTCHER_BY_ID } from '/shared/data/carnomorphs-redux.mjs';
 import { ORIGINAL_EVENT_CARDS, ORIGINAL_ATTACK_CARDS } from '/shared/data/original-cards.mjs';
 import { VOID_ATTACK_CARDS, VOID_EVENT_CARDS, VOID_PANIC_CARDS, VOID_WEAKNESSES } from '/shared/data/voidseeders.mjs';
 
@@ -3026,13 +3026,14 @@ function openSheet(quiet, targetPlayerId) {
 
     const mutation = v.enemySet !== 'carnomorphs' ? '' : (() => {
         const mutationSet = v.carnomorphRedux ? RX_CARNOMORPH_MUTATIONS : CARNOMORPH_MUTATIONS;
-        const artRoot = v.carnomorphRedux ? 'art/carnomorph/redux/mutation/' : 'art/carnomorph/mutation/';
+        const artRoot = 'art/carnomorph/mutation/';
+        const artId = v.carnomorphRedux ? (RX_MUTATION_ART[me.mutationCard] || me.mutationCard) : me.mutationCard;
         const card = mutationSet[me.mutationCard];
         if (card) {
             const mutationKey = registerAct('mutation', { action: 'mutation' }, menuAction('mutation'),
                 turn ? 'Сейчас мутацию использовать нельзя' : offTurn);
             return '<div class="sheet-sec"><h4>🧬 Мутация' + (me.mutationRevealed ? ' · раскрыта' : ' · только вам') + '</h4><div class="sheet-wound usable" data-act="' + esc(mutationKey) + '" title="Нажмите, чтобы использовать мутацию">' +
-                '<i class="mutation-art" style="background-image:url(' + artRoot + esc(me.mutationCard) + '.jpg)"></i><b>' + esc(card.name) + '</b>' +
+                '<i class="mutation-art" style="background-image:url(' + artRoot + esc(artId) + '.jpg)"></i><b>' + esc(card.name) + '</b>' +
                 (v.carnomorphRedux
                     ? '<small class="inf">' + esc(card.infected) + '</small>'
                     : '<small class="inf">ЗАРАЖЁН: ' + esc(card.infected) + '</small><small class="clean">НЕ ЗАРАЖЁН: ' + esc(card.clean) + '</small>') +

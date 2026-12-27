@@ -2,7 +2,7 @@
 // are integrated; these functions operate on the normal, JSON-serializable game state.
 import { randInt, shuffle } from '../rng.mjs';
 import { CARNOMORPH_ATTACK_CARDS, CARNOMORPH_ATTACK_BY_ID, CARNOMORPH_ADAPTATIONS, CARNOMORPH_MUTATIONS } from '../data/carnomorphs.mjs';
-import { RX_CARNOMORPH_ATTACK_CARDS, RX_CARNOMORPH_ATTACK_BY_ID, RX_CARNOMORPH_ADAPTATIONS, RX_CARNOMORPH_MUTATIONS, RX_CARNOMORPH_NEXT, RX_CARNOMORPH_LIMIT, RX_CARNOMORPH_BUTCHER_CARDS } from '../data/carnomorphs-redux.mjs';
+import { RX_CARNOMORPH_ATTACK_CARDS, RX_CARNOMORPH_ATTACK_BY_ID, RX_CARNOMORPH_ADAPTATIONS, RX_CARNOMORPH_MUTATIONS, RX_MUTATION_ART, RX_CARNOMORPH_NEXT, RX_CARNOMORPH_LIMIT, RX_CARNOMORPH_BUTCHER_CARDS } from '../data/carnomorphs-redux.mjs';
 import { repelIntruder, moveOneToward } from './intruders.mjs';
 import { surpriseAttack, encounterLine } from './surprise.mjs';
 import { initialExpansionBag, isReduxCarnomorphs } from '../dlc.mjs';
@@ -511,7 +511,7 @@ export function mutationOptions(ids, state) {
     return ids.map(id => {
         const card = defs[id];
         return { id, label: card.name,
-            art: (redux ? 'carnomorph/redux/mutation/' : 'carnomorph/mutation/') + id,
+            art: 'carnomorph/mutation/' + (redux ? RX_MUTATION_ART[id] : id),
             infected: card.infected, clean: card.clean, redux };
     });
 }
