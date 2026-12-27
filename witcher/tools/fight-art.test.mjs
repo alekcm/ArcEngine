@@ -59,8 +59,10 @@ test('бой: рамка монстра облегает арт, а не сто�
     // Иначе колонка растягивает рамку на всю ширину и полосы по бокам возвращаются.
     assert.match(hug, /align-self: center/);
     const art = rule('#fight .fart .fart-art');
-    assert.match(art, /max-width: 100%/);
-    assert.match(art, /max-height: var\(--fart-h/, 'выше общего портрета монстр не растёт');
+    // Высота та же, что у моего портрета; ширина — от пропорций картинки, по ней и облегает рамка.
+    assert.match(art, /height: var\(--fart-h/, 'портреты одной высоты');
+    assert.match(art, /width: auto/);
+    assert.match(art, /object-fit: contain/);
     // Общая ширина остаётся у моего портрета: его бюст режется 4:3 под эту рамку.
     const desk = rule('#fight .me .fart, #fight .mon .fart, #fight .mon .fart.fart-mon');
     assert.match(desk, /width: min\(100%, var\(--fart-w\)\)/);

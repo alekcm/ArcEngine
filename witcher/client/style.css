@@ -1264,4 +1264,5 @@ body.in-fight #players, body.in-fight #tools, body.in-fight #monsters { display:
 /* align-self: без него колонка растягивает рамку на всю ширину (flex-item с auto-шириной и
    align-items: stretch) и полосы по бокам возвращаются. */
 #fight .mon .fart.fart-mon, #fight .fart.fart-mon { flex: 0 0 auto; width: auto; height: auto; min-height: 0; align-self: center; background-image: none; }
-#fight .fart .fart-art { display: block; width: auto; height: auto; max-width: 100%; max-height: var(--fart-h, clamp(160px, 28vh, 300px)); }
+/* Высота задана (как у моей рамки), ширина идёт от пропорций картинки — по ней и облегает рамка. */
+#fight .fart .fart-art { display: block; height: var(--fart-h, clamp(160px, 28vh, 300px)); width: auto; max-width: 100%; object-fit: contain; object-position: center; }
