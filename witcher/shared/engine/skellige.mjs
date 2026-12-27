@@ -184,9 +184,9 @@ STEPS.skVoyageRead = (state, step) => {
     const id = deck.shift();
     const calm = sk.voyage.half === 'calm';
     const half = EVENTS[id].halves[calm ? 0 : 1];
-    const n = state.players.length;
-    const reader = state.players[(p.seat - 1 + n) % n];
-    log(state, `${n > 1 ? reader.name + ' зачитывает карту' : 'Зачитывается карта'} исследования Скеллиге (${calm ? 'спокойно — верхняя часть' : 'опасно — нижняя часть'})`, { kind: 'explore' });
+    // The card opens in the window of the player who sailed, so the log names no other reader: the
+    // printed «сосед справа читает» only promised a player who never sees the card here.
+    log(state, `${p.name}: карта исследования Скеллиге (${calm ? 'спокойно — верхняя часть' : 'опасно — нижняя часть'})`, { kind: 'explore' });
     fx(state, { k: 'explore', seat: p.seat, deck: 'skellige', id: half });
     const title = `Скеллиге: в океане ${calm ? 'спокойно' : 'опасно'}`;
     // The rolled die (if any) is shown on the card's window: the roll and the card are one window.
