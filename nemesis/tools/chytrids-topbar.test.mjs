@@ -105,20 +105,42 @@ test('CHY-UI-03: the totals are the engine reserves, not typed twice', () => {
     assert.match(app, /'отростки: ' \+ queen \+ '\/' \+ L\.stinkhorn/);
 });
 
-test('CHY-UI-04: each number explains what it does on hover', () => {
+test('CHY-UI-04: each number says what it is and what makes you lose', () => {
     const cells = chytridCell(midGame());
     const html = cells.tbAdapt.innerHTML;
     const all = pops(html).map(p => p.replace(/<[^>]+>/g, ' ')).join(' \u0000 ');
-    assert.match(all, /Кубики снимают с трека слева направо/, 'the track order is the actionable fact');
-    assert.match(all, /Уровень — стойкость нароста/, 'a level is the growth\'s toughness');
-    assert.match(all, /становится мицелием/, 'level three and a growth ends in mycelium');
-    assert.match(all, /Трек наростов, осталось 8\/10/, 'the popup lists what is left on the track');
-    assert.match(all, /«Опутывание» наносит по лёгкой ране за каждого отростка/, 'offshoots are the Entangle wounds');
-    assert.match(all, /запас кончится, спора[^.]*наростом/, 'an empty spore reserve turns a spore into a growth');
-    assert.match(all, /корабль захвачен/, 'an empty mycelium reserve ends the game');
+    // what it is
+    assert.match(all, /Стойкость 1: столько попаданий его убивают/, 'a level is the growth\'s Toughness');
+    assert.match(all, /Отростки — 6 из 8/, 'the offshoot reserve names itself');
+    assert.match(all, /Споры — 12 из 15/);
+    assert.match(all, /Мицелий — 5 из 8/);
+    // what makes you lose
+    assert.match(all, /доросший до 3, становится мицелием/, 'what a grown growth turns into');
+    assert.match(all, /«Опутывание» — лёгкая рана за каждого отростка/, 'offshoots are the Entangle wounds');
+    assert.match(all, /вторая спора на персонаже убьёт его/, 'the second spore kills');
+    assert.match(all, /Пустой запас — корабль захвачен/, 'an empty mycelium reserve ends the game');
     // A chip is hoverable in the bar (the floating #tbPop layer), and the bar shows no dead copy.
     assert.match(html, /<span class="itag chytag">/);
     assert.match(app, /e\.target\.closest\('\.itag'\)/, 'the top bar lifts .itag content into #tbPop');
+});
+
+test('CHY-UI-04b: no fluff left in those popups', () => {
+    // A player reads these mid-game: the popup answers «what is it» and «how do I lose», nothing else.
+    const raw = pops(chytridCell(midGame()).tbAdapt.innerHTML);
+    assert.equal(raw.length, 5, 'five chips, five popups');
+    const body = html => html.replace(/<b>[\s\S]*?<\/b>/, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    for (const html of raw) {
+        const text = body(html);
+        assert.ok(text.length > 0, 'a popup needs a line of text');
+        assert.ok(text.length <= 110, 'too long (' + text.length + '): ' + text);
+        assert.ok((text.match(/[.!?](\s|$)/g) || []).length <= 2, 'at most two sentences: ' + text);
+    }
+    // The explanations that used to pad them are gone for good.
+    const joined = raw.map(body).join(' ');
+    for (const gone of ['слева направо', 'Трек наростов', 'по-прежнему получают рост', 'расти ему уже некуда',
+        'ставить на корабль', 'Их ставят в отсеки и на персонажей', 'текст не знает никто']) {
+        assert.ok(!joined.includes(gone), '«' + gone + '» is water: ' + gone);
+    }
 });
 
 test('CHY-UI-05: an empty track and sealed weaknesses say so in words', () => {
@@ -131,7 +153,7 @@ test('CHY-UI-05: an empty track and sealed weaknesses say so in words', () => {
     assert.ok(plain.includes('отростки: 0/8') && plain.includes('споры: 0/15') && plain.includes('мицелий: 0/8'));
     // The popup for an empty track says what happens instead (mycelium, not «ничего»).
     const all = pops(chytridCell(v).tbAdapt.innerHTML).map(p => p.replace(/<[^>]+>/g, ' ')).join(' ');
-    assert.match(all, /спора в отсеке сразу превратится в мицелий/);
+    assert.match(all, /Следующая спора в отсеке сразу станет мицелием/);
 });
 
 test('CHY-UI-06: a growth on a room tile is a growth, not a square', () => {
@@ -140,7 +162,7 @@ test('CHY-UI-06: a growth on a room tile is a growth, not a square', () => {
     assert.ok(i >= 0, 'style.css must let the chips be hovered');
     assert.match(css, /\.chydot\.green \{ background: #6fce5a; \}/);
     assert.match(css, /\.chydot\.purple \{ background: #b06fdc; \}/);
-    assert.match(css, /#tbPop \.tbhead \{/);
+    assert.ok(!css.includes('#tbPop .tbhead'), 'the track table is gone, and so is its style');
 });
 
 test('CHY-UI-07: the weakness names keep their rules text', () => {

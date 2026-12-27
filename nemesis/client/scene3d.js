@@ -4797,16 +4797,22 @@ export class Scene3D {
         const dt = plane.metadata.dt; const ctx = dt.getContext();
         ctx.clearRect(0, 0, 512, 160);
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-        let size = 64;
         const font = px => 'bold ' + px + 'px Segoe UI, Arial';
-        ctx.font = font(size);
-        const iconW = 86, gap = 18;
-        while (size > 26 && ctx.measureText(name).width + iconW + gap > 496) { size -= 4; ctx.font = font(size); }
-        const total = ctx.measureText(name).width + iconW + gap;
+        // The mark is part of the word, not a picture beside it: it is as wide as the letters are tall
+        // and shrinks with them. A fixed 86-pixel box used to eat a fifth of the label and force the
+        // room name into a smaller font — the name was the part that became unreadable from afar.
+        let size = 64, gap = 0, total = 0;
+        for (;;) {
+            ctx.font = font(size);
+            gap = Math.round(size * 0.2);
+            total = ctx.measureText(name).width + size + gap;
+            if (total <= 496 || size <= 24) break;
+            size -= 4;
+        }
         const left = 256 - total / 2;
         ctx.fillStyle = color;
-        this.paintMonitor(ctx, left + iconW / 2, 80, iconW / 2 - 4, color);
-        ctx.fillText(name, left + iconW + gap, 82);
+        this.paintMonitor(ctx, left + size / 2, 80, size * 0.42, color);
+        ctx.fillText(name, left + size + gap, 82);
         dt.update();
     }
     /** Drawn cross for damage taken (intruder labels). */
@@ -4972,22 +4978,90 @@ export class Scene3D {
         this.syncPods(node, view, tile === 'evacA' ? 'A' : tile === 'evacB' ? 'B' : null);
     }
 
-    /** Persistent room markers for Chytrid spores, growths and irreversible mycelium. */
+    /** Persistent room markers for Chytrid spores, growths and irreversible mycelium.
+     *
+     *  These are the only things on the table that say «this room is lost ground», so they are not
+     *  tokens in a corner any more: each marker is scattered over the room floor, and every spot comes
+     *  from the room's own id — the same room always grows in the same places, and a redraw never
+     *  makes the colony jump. A germinator is a colony of mounds with stalks and caps (the cube it
+     *  used to be read as a crate), its level is the number of glowing nodules on the central mound,
+     *  and a spore bloom is a drift of puffs over the whole floor with faint patches under them.
+     */
     syncChyMarker(node, rs) {
-        const key=rs.chyGerm ? 'germ:'+rs.chyGerm.color+':'+rs.chyGerm.level : rs.chyMycelium ? 'mycelium' : rs.chySpore ? 'spore' : '';
-        if(node.chyKey===key) return;
-        node.chyKey=key; if(node.chyRoot){node.chyRoot.dispose();node.chyRoot=null;}
-        if(!key)return;
-        const S=this.scene, root=new (B().TransformNode)('chyMarker_'+node.data.id,S);root.parent=node.root;root.position.set(-2.2,FLOOR_Y,1.0);
-        const color=rs.chyGerm ? (rs.chyGerm.color==='green'?'#75bf4b':'#a66bca') : '#629753';
-        if(rs.chyGerm) {
-            const cube=B().MeshBuilder.CreateBox('growth',{size:1.2},S);cube.parent=root;cube.position.y=.65;cube.material=this.M(color,.25);cube.isPickable=false;
-            for(let i=0;i<rs.chyGerm.level;i++) {const n=B().MeshBuilder.CreateSphere('growthLevel',{diameter:.22,segments:4},S);n.parent=root;n.position.set((i-1)*.32,1.3,0);n.material=this.M('#e2efbc',.25);n.isPickable=false;}
+        const key = rs.chyGerm ? 'germ:' + rs.chyGerm.color + ':' + rs.chyGerm.level : rs.chyMycelium ? 'mycelium' : rs.chySpore ? 'spore' : '';
+        if (node.chyKey === key) return;
+        node.chyKey = key;
+        if (node.chyRoot) { node.chyRoot.dispose(); node.chyRoot = null; }
+        if (!key) return;
+        const S = this.scene;
+        const root = new (B().TransformNode)('chyMarker_' + (node.data ? node.data.id : 'r'), S);
+        root.parent = node.root; root.position.y = FLOOR_Y;
+        // A small generator seeded by the room id: deterministic, so nothing moves between renders.
+        let seed = 7;
+        for (const ch of String(node.data ? node.data.id : 'r')) seed = (seed * 131 + ch.charCodeAt(0)) % 100003;
+        const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+        /** One spot on the floor: a ring, jittered by angle and radius so the colony is not a circle. */
+        const spot = (i, n, base, spread) => {
+            const a = (i / n) * Math.PI * 2 + (rnd() - 0.5) * 0.8;
+            const r = base + rnd() * spread;
+            return [Math.cos(a) * r, Math.sin(a) * r];
+        };
+        const ball = (name, d, x, y, z, mat, squash = 1) => {
+            const m = B().MeshBuilder.CreateSphere(name, { diameter: d, segments: 6 }, S);
+            m.parent = root; m.position.set(x, y, z); m.scaling.y = squash; m.material = mat; m.isPickable = false;
+            return m;
+        };
+        const green = rs.chyGerm ? rs.chyGerm.color === 'green' : !rs.chyMycelium;
+        const flesh = this.M(green ? '#6fbf45' : '#a462cf', 0.12);          // the living mass
+        const deep = this.M(green ? '#3f7a2e' : '#6c2f8c', 0.1);            // its shadowed underside
+        const capMat = this.M(green ? '#e9f5c8' : '#f0d9ff', 0.25);         // the caps and the spores
+        if (rs.chyGerm) {
+            // A patch that spreads with its level: three mounds, then four, then five.
+            const n = 2 + rs.chyGerm.level;
+            for (let i = 0; i < n; i++) {
+                const [x, z] = i === 0 ? [0.2, -0.3] : spot(i, n, 1.7, 2.3);
+                const big = i === 0 ? 1.2 : 0.78 + rnd() * 0.3;
+                ball('growthMound', 1.15 * big, x, 0.1 * big, z, deep, 0.34);              // the mass on the floor
+                ball('growthBulk', 0.86 * big, x + 0.1, 0.22 * big, z - 0.06, flesh, 0.62); // the hump on top of it
+                // A stalk leaning out of the hump, with a cap on its end: that is what makes it read as a
+                // growth rather than a rock, even from the far zoom level.
+                const h = 0.62 * big;
+                const st = B().MeshBuilder.CreateCylinder('growthStalk', { diameterTop: 0.11, diameterBottom: 0.17, height: h, tessellation: 7 }, S);
+                st.parent = root; st.position.set(x + 0.06, 0.42 * big + h / 2, z + 0.04);
+                st.rotation.z = (rnd() - 0.5) * 0.5; st.rotation.x = (rnd() - 0.5) * 0.5;
+                st.material = capMat; st.isPickable = false;
+                const cap = B().MeshBuilder.CreateSphere('growthCap', { diameter: 0.4 * big, segments: 6 }, S);
+                cap.parent = st; cap.position.y = h / 2; cap.scaling.y = 0.62; cap.material = capMat; cap.isPickable = false;
+                // The level is the little row of glowing nodules on the central mound — one per point of
+                // Toughness, which is what a hit has to chew through.
+                if (i === 0) for (let k = 0; k < rs.chyGerm.level; k++) ball('growthLevel', 0.24, x - 0.34 + k * 0.34, 0.62 * big, z + 0.2, capMat);
+            }
+        } else if (rs.chySpore) {
+            // A spore bloom: a drift of puffs over the whole floor, each with a halo so it is not lost
+            // against a dark room, and faint patches underneath so it is found from above as well.
+            const n = 7;
+            for (let i = 0; i < n; i++) {
+                const [x, z] = spot(i, n, 1.3, 3.1);
+                const y = 0.5 + rnd() * 0.55;
+                ball('sporeHalo', 1.15, x, y, z, this.M('#8fd45a', 0.08));
+                ball('sporePuff', 0.52, x, y, z, this.M('#9fe06a', 0.5), 0.9);
+                const pad = B().MeshBuilder.CreateCylinder('sporePad', { diameter: 1.25, height: 0.05, tessellation: 14 }, S);
+                pad.parent = root; pad.position.set(x, 0.04, z); pad.material = this.M('#6ba84a', 0.1); pad.isPickable = false;
+            }
         } else {
-            const count=rs.chyMycelium?8:3;
-            for(let i=0;i<count;i++){const a=i*Math.PI*2/count;const m=B().MeshBuilder.CreateSphere('colony',{diameter:rs.chyMycelium?.62:.38,segments:5},S);m.parent=root;m.position.set(Math.cos(a)*.55,.2,Math.sin(a)*.55);m.scaling.y=.48;m.material=this.M(color,.18);m.isPickable=false;}
+            // Mycelium is the end of the room: a carpet of flat patches, brighter nodes on top of them,
+            // and no bare floor left in the middle. Eight clumps all over the room.
+            const n = 9;
+            for (let i = 0; i < n; i++) {
+                const [x, z] = i === 0 ? [0, 0] : spot(i, n, 1.1, 3.7);
+                const big = 0.85 + rnd() * 0.5;
+                ball('mycPatch', 1.5 * big, x, 0.06, z, this.M('#4f7d3c', 0.08), 0.16);
+                ball('mycMass', 0.72 * big, x + 0.14, 0.2 * big, z - 0.1, this.M('#5f9448', 0.12), 0.5);
+                ball('mycNode', 0.34, x - 0.1, 0.34 * big, z + 0.12, this.M('#a8dc7e', 0.35), 0.8);
+                ball('mycTendril', 0.5, x * 0.62, 0.09, z * 0.62, this.M('#48713a', 0.08), 0.18);
+            }
         }
-        node.chyRoot=root;
+        node.chyRoot = root;
     }
 
     /** Escape pods of one section, rebuilt only when their state (lock/occupants/launch) changes. */
@@ -5230,11 +5304,20 @@ export class Scene3D {
             ring.material = this.M('#0b1016');
             // Inside the colour, not above it: white digit, thick black contour, so the count reads
             // against its own bright room colour.
-            const cnt = this.makeLabel('owcnt_' + node.data.id, count != null ? String(count) : '—', '', root, 0, 0.12, 0, 1.5);
+            const cnt = this.makeLabel('owcnt_' + node.data.id, count != null ? String(count) : '—', '', root, 0, 0.12, 0, 1.7);
             this.setLabel(cnt, count != null ? String(count) : '—', '', '#ffffff', 18);
+            cnt.renderingGroupId = 1;      // the same top layer as the disc: a wall must not hide the count
             root.setEnabled(!!this.alt);
             node.itemDots = { root, count, numeric: count };
             return;
+        }
+        // How many items are still lying in the room: the number the exploration token set, one off for
+        // every Search since. The dots say what you may find, the number says whether anything is left
+        // at all — and it is the number, not the colours, that decides if a Search is worth an action.
+        if (count != null) {
+            const cnt = this.makeLabel('owcnt_' + node.data.id, String(count), '', root, 0, 0.8, 0, 1.4);
+            this.setLabel(cnt, String(count), '', '#ffffff', 16);
+            cnt.renderingGroupId = 1;      // drawn over the world, like the coloured dots underneath
         }
         items.forEach((c, i) => {
             const x = (i - (items.length - 1) / 2) * 1.15;

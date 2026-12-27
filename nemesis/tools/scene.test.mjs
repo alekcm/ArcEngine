@@ -391,6 +391,107 @@ test('SCN-15: the Search colours of a room are drawn over everything', () => {
     scene.syncItemDots(node, null);
 });
 
+/** A drawing context that records what the scene paints on a label.
+ *  `measureText` follows the font that is set, like a real canvas does (0.55 em per character). */
+const pxOf = s => Number((/(\d+)px/.exec(String(s)) || [0, 10])[1]);
+function recorderCtx(ratio = 0.55) {
+    const rec = { font: '10px x', rects: [], texts: [] };
+    const noop = () => {};
+    rec.clearRect = noop; rec.save = noop; rec.restore = noop; rec.beginPath = noop; rec.closePath = noop;
+    rec.moveTo = noop; rec.lineTo = noop; rec.stroke = noop; rec.fill = noop; rec.arc = noop; rec.arcTo = noop;
+    rec.fillRect = noop; rec.strokeText = noop; rec.setLineDash = noop; rec.createLinearGradient = () => ({ addColorStop: noop });
+    rec.measureText = t => ({ width: ratio * pxOf(rec.font) * String(t).length });
+    rec.strokeRect = (x, y, w, h) => rec.rects.push({ x, y, w, h });
+    rec.fillText = (t, x, y) => rec.texts.push({ t, x, y, font: rec.font });
+    return rec;
+}
+
+test('SCN-ALT-01: the Computer mark is never bigger than the letters beside it', () => {
+    // The Alt name that reads «Лаборатория 🖥» used to hold a fixed 86-pixel monitor, which ate a fifth
+    // of the label and forced the room name into a smaller font — the name is the part that has to stay
+    // readable from the far zoom level. The mark is now sized by the font and shrinks with it.
+    const node = scene.roomNodes['011'];
+    const plane = node.altLabel;
+    const paint = (name, mark) => {
+        const rec = recorderCtx();
+        plane.metadata.dt._ctx = rec;
+        plane.metadata.text = null;
+        if (mark) scene.setAltName(plane, name, '#ffd27f', true);
+        else scene.setLabel(plane, name, '', '#ffd27f');
+        return { size: pxOf(rec.texts[0].font), rectW: rec.rects.length ? rec.rects[0].w : 0, text: rec.texts[0] };
+    };
+    try {
+        for (const name of ['Лаборатория', 'Комната наблюдения', 'Контроль воздушных шлюзов']) {
+            const withMark = paint(name, true);
+            const without = paint(name, false);
+            assert.ok(withMark.rectW > 0, '«' + name + '»: the mark is drawn');
+            // the frame is 0.84 of the font size wide — as tall as the capitals, never wider
+            assert.ok(Math.abs(withMark.rectW - withMark.size * 0.84) < 0.6,
+                '«' + name + '»: mark ' + withMark.rectW.toFixed(1) + ' px against ' + withMark.size + ' px letters');
+            assert.ok(withMark.rectW <= withMark.size, 'the mark never outgrows the letters');
+            assert.equal(pxOf(withMark.text.font), withMark.size, 'the mark and the name are drawn at one size');
+            // …and the name keeps its size: the mark may cost one 4-pixel step at worst
+            assert.ok(withMark.size >= without.size - 4,
+                '«' + name + '»: ' + withMark.size + ' px with the mark against ' + without.size + ' px without');
+            // the name starts to the right of the mark
+            assert.ok(withMark.text.x >= withMark.rectW, '«' + name + '»: the name does not run into the mark');
+        }
+    } finally {
+        plane.metadata.dt._ctx = makeCtx();
+        plane.metadata.text = null;
+    }
+});
+
+test('SCN-ALT-02: Alt writes how many items are left in the room, in both rulebooks', () => {
+    // The dots say which colours a Search may bring; they never said whether anything was left. The
+    // number — set by the exploration token, one off per Search — is what decides if it is worth it.
+    const node = scene.roomNodes['011'];
+    const keepView = scene.view;
+    const countLabel = () => node.itemDots && node.itemDots.root.getChildMeshes().find(m => m.name.startsWith('owcnt_'));
+    try {
+        const spore = (rules) => {
+            scene.view = { ...keepView, rules, roomState: { ...keepView.roomState, [node.data.id]: { ...keepView.roomState[node.data.id], itemsLeft: 2 } } };
+            node.dotKey = null; if (node.itemDots) { node.itemDots.root.dispose(); node.itemDots = null; }
+            scene.syncItemDots(node, 'laboratory');
+            const label = countLabel();
+            assert.ok(label, rules + ': the count is missing');
+            assert.match(String(label.metadata.text), /^2\|/, rules + ': the label reads the count');
+            assert.equal(label.renderingGroupId, 1, rules + ': drawn over the walls, not behind them');
+            assert.ok(label.position.y > 0.1, rules + ': lifted over the dots');
+        };
+        spore('original');
+        spore('redux');
+    } finally {
+        scene.view = keepView;
+        node.dotKey = null; if (node.itemDots) { node.itemDots.root.dispose(); node.itemDots = null; }
+        scene.syncItemDots(node, 'laboratory');
+    }
+});
+
+test('CHY-UI-10: a spore bloom is spread over the room and stands off the floor', () => {
+    const node = scene.roomNodes['002'];
+    try {
+        scene.syncChyMarker(node, { chySpore: true });
+        const puffs = node.chyRoot.getChildMeshes().filter(m => m.name === 'sporePuff');
+        assert.ok(puffs.length >= 5, 'a drift of puffs, not three dots (' + puffs.length + ')');
+        const radii = puffs.map(m => Math.hypot(m.position.x, m.position.z));
+        assert.ok(Math.max(...radii) > 2.4, 'the bloom reaches across the room (' + Math.max(...radii).toFixed(2) + ')');
+        assert.ok(new Set(radii.map(r => r.toFixed(1))).size >= 4, 'the puffs are not one ring');
+        assert.ok(puffs.every(m => m.position.y > 0.4), 'the puffs float above the furniture line');
+        // the halo is wider than the puff and the patch lies on the floor under it
+        const halos = node.chyRoot.getChildMeshes().filter(m => m.name === 'sporeHalo');
+        assert.equal(halos.length, puffs.length);
+        assert.ok(node.chyRoot.getChildMeshes().filter(m => m.name === 'sporePad').length >= 5);
+        // …and the same room always grows in the same places
+        const before = puffs.map(m => [m.position.x.toFixed(3), m.position.z.toFixed(3)].join());
+        scene.syncChyMarker(node, {});
+        scene.syncChyMarker(node, { chySpore: true });
+        const after = node.chyRoot.getChildMeshes().filter(m => m.name === 'sporePuff')
+            .map(m => [m.position.x.toFixed(3), m.position.z.toFixed(3)].join());
+        assert.deepEqual(after, before, 'a redraw puts the bloom back exactly where it was');
+    } finally { scene.syncChyMarker(node, {}); }
+});
+
 test('SCN-16: a room with a Computer has a clickable console', () => {
     const v = JSON.parse(JSON.stringify(view));
     const roomId = Object.keys(v.ship.rooms).find(id => id !== '011');
@@ -1478,8 +1579,20 @@ test('CHY scene: distinct placeholders and finite, replaceable room colony marke
     const node=scene.roomNodes['002'];
     scene.syncChyMarker(node,{chySpore:true}); const spore=node.chyRoot;
     assert.ok(spore.getChildMeshes().length); scene.syncChyMarker(node,{chySpore:true}); assert.equal(node.chyRoot,spore);
-    scene.syncChyMarker(node,{chyGerm:{color:'purple',level:3}}); assert.ok(spore.isDisposed()); assert.equal(node.chyRoot.getChildMeshes().length,4);
-    const growth=node.chyRoot; scene.syncChyMarker(node,{chyMycelium:true}); assert.ok(growth.isDisposed()); assert.equal(node.chyRoot.getChildMeshes().length,8);
+    // A germinator is a colony of mounds, stalks and caps — not the crate it used to be — and its
+    // level is the row of nodules on the central mound, so every level builds a different thing.
+    const meshesAt = level => {
+        scene.syncChyMarker(node,{chyGerm:{color:'purple',level}});
+        return node.chyRoot.getChildMeshes();
+    };
+    const l1 = meshesAt(1).length, l3 = meshesAt(3);
+    assert.ok(l3.length > l1, 'a level-3 growth spreads further than a level-1 one (' + l1 + ' → ' + l3.length + ')');
+    assert.ok(!l3.some(m => m.name === 'growth' && m.getTotalVertices && m.getTotalVertices() === 8),
+        'no plain cube left in the marker');
+    assert.equal(l3.filter(m => m.name === 'growthLevel').length, 3, 'one nodule per point of Toughness');
+    assert.ok(l3.filter(m => m.name === 'growthCap').length >= 5, 'a cap per mound, so it reads as a growth');
+    const growth=node.chyRoot; scene.syncChyMarker(node,{chyMycelium:true}); assert.ok(growth.isDisposed());
+    assert.ok(node.chyRoot.getChildMeshes().length > l3.length);
     scene.syncChyMarker(node,{}); assert.equal(node.chyRoot,null);
 });
 

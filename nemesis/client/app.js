@@ -1239,30 +1239,29 @@ function renderTopbar() {
         const sep = '<span class="sep"> · </span>';
         const cubes = (v.chyGermSlots || []).filter(s => s.cube).map(s => s.cube);
         const next = cubes[0] || null;
+        // Only two things are worth a popup: what the number is, and what makes you lose the ship.
         const germ = next
             ? chip('следующий нарост: ' + dot(next.color) + color(next.color) + ', ур. ' + next.level,
-                '<b>Следующий нарост — ' + color(next.color) + ', ур. ' + next.level + '</b>' +
-                '<span>Кубики снимают с трека слева направо, поэтому на корабль уйдёт именно этот. Уровень — стойкость нароста: попадание снижает её на 1, на нуле кубик возвращается на трек. Нарост, которому положено вырасти выше третьего уровня, становится мицелием.</span>' +
-                '<span class="tbrow tbhead">Трек наростов, осталось ' + cubes.length + '/' + L.germinator + '</span>' +
-                cubes.map((c, k) => '<span class="tbrow"><span>' + (k + 1) + '. ' + color(c.color) + '</span><span class="lv">ур. ' + c.level + '</span></span>').join(''))
+                '<b>Нарост — ' + color(next.color) + ', ур. ' + next.level + '</b>' +
+                '<span>Стойкость ' + next.level + ': столько попаданий его убивают. Нарост, доросший до 3, становится мицелием.</span>')
             : chip('следующий нарост: трек пуст',
-                '<b>Трек наростов пуст</b><span>Новых наростов на корабле не будет: спора в отсеке сразу превратится в мицелий. Наросты уже на корабле по-прежнему получают рост и становятся мицелием на третьем уровне.</span>');
+                '<b>Наростов больше не будет</b><span>Следующая спора в отсеке сразу станет мицелием.</span>');
         const queen = (v.chyQueenSlots || []).filter(Boolean).length;
         const spores = 'споры: ' + (v.chySporesLeft || 0) + '/' + L.spore;
         const mycel = 'мицелий: ' + (v.chyMyceliumLeft || 0) + '/' + L.mycelium;
         const vul = wk.length
             ? wk.map(k => CHYTRID_WEAKNESSES[k] ? '<span class="itag adapt">' + esc(CHYTRID_WEAKNESSES[k].name) + '<span class="ipop"><b>🔬 ' + esc(CHYTRID_WEAKNESSES[k].name) + '</b><span>' + esc(CHYTRID_WEAKNESSES[k].text) + '</span></span></span>' : '').join(sep)
             : chip('уязвимости не раскрыты',
-                '<b>Уязвимости хитридов</b><span>Их открывает анализ: труп, туша и яйцо хитридов дают по одной уязвимости, и до анализа её текст не знает никто — сейчас не раскрыто: ' + (hidden.join(', ') || 'все') + '.</span>');
+                '<b>Уязвимости не раскрыты</b><span>Открываются анализом трупа, туши и яйца.</span>');
         const rest = hidden.length && wk.length
-            ? chip('не раскрыто: ' + hidden.join(', '), '<b>Что ещё не раскрыто</b><span>Уязвимость открывает анализ того, что осталось: труп, туша или яйцо хитрида.</span>')
+            ? chip('не раскрыто: ' + hidden.join(', '), '<b>Не раскрыто: ' + hidden.join(', ') + '</b><span>Открывается анализом.</span>')
             : '';
         $('tbAdapt').innerHTML = vul + (rest ? sep + rest : '') + sep + germ + sep +
             chip('отростки: ' + queen + '/' + L.stinkhorn,
-                '<b>Отростки на планшете королевы — ' + queen + '/' + L.stinkhorn + '</b>' +
-                '<span>Столько отростков ещё можно выставить на корабль. «Опутывание» наносит по лёгкой ране за каждого отростка, оставшегося на планшете: сейчас это ' + queen + ' ран. Пустой планшет — новых отростков взять негде.</span>') + sep +
-            chip(spores, '<b>Фишки спор в запасе</b><span>Их ставят в отсеки и на персонажей. Когда запас кончится, спора в отсеке сразу станет наростом, а вторая спора на персонаже убьёт его.</span>') + sep +
-            chip(mycel, '<b>Фишки мицелия в запасе</b><span>Мицелий ставится, когда нарост должен вырасти, а расти ему уже некуда. Когда кончится запас мицелия, корабль захвачен: все, кто остался на борту, проигрывают.</span>');
+                '<b>Отростки — ' + queen + ' из ' + L.stinkhorn + '</b>' +
+                '<span>Сколько ещё можно выставить. «Опутывание» — лёгкая рана за каждого отростка на планшете: сейчас ' + queen + '.</span>') + sep +
+            chip(spores, '<b>Споры — ' + (v.chySporesLeft || 0) + ' из ' + L.spore + '</b><span>Пустой запас: спора в отсеке сразу станет наростом, а вторая спора на персонаже убьёт его.</span>') + sep +
+            chip(mycel, '<b>Мицелий — ' + (v.chyMyceliumLeft || 0) + ' из ' + L.mycelium + '</b><span>Пустой запас — корабль захвачен: все, кто остался на борту, проигрывают.</span>');
     } else if (v.weaknessMode) {
         $('tbAdaptLbl').textContent = 'Слабости чужих';
         $('tbAdapt').classList.add('weak');
