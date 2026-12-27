@@ -47,7 +47,7 @@ function faceGlyph(v) {
 function dieTitle(die) {
     if (die === 'noise') return 'Кубик шума';
     if (die === 'blue') return 'Синий боевой кубик';
-    if (die === 'combatOriginal') return 'Боевой кубик (оригинальные правила)';
+    if (die === 'combatOriginal') return 'Боевой кубик';
     return 'Боевой кубик';
 }
 

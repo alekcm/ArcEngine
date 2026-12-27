@@ -42,10 +42,11 @@
                         <p id="rulesHint" class="hint">Правила Redux: стандартный набор, без дополнений.</p>
                     </div>
                     <div class="row"><label>Набор врагов</label>
-                        <select id="enemySetSelect" aria-describedby="enemySetHint">
+                        <div id="enemySetButtons" class="enemy-buttons" role="group" aria-label="Чужие"></div>
+                        <select id="enemySetSelect" class="hidden" aria-hidden="true">
                             <option value="redux" selected>Чужие Redux</option>
                         </select></div>
-                    <p id="enemySetHint" class="hint">Выберите набор врагов для партии.</p>
+                    <p id="enemySetHint" class="hint hidden"></p>
                     <div id="aftermathRoomsRow" class="row hidden"><label for="aftermathRoomsSelect">Комнаты «Последствий»</label>
                         <select id="aftermathRoomsSelect"><option value="0">Не добавлять новые комнаты</option><option value="1">Добавить комнату «Отсек обороны»</option></select></div>
                     <div id="intruderPlayerRow" class="row hidden"><label for="intruderPlayerSelect">Игра за Чужого (стр. 27)</label>

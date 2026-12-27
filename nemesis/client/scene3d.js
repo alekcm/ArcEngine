@@ -1866,6 +1866,38 @@ export class Scene3D {
                             bx(0.55, 0.45, 0.35, h.x, 2.3, h.z, dark, h.ry);
                             bx(0.4, 0.3, 0.05, h.x - Math.sin(h.ry) * 0.2, 2.3, h.z - Math.cos(h.ry) * 0.2, M('#e05252', 0.9), h.ry);
                         }
+                        // the operator's chair, facing the desk screen
+                        bx(0.55, 0.08, 0.55, 0, 0.5, 1.5, panel);
+                        bx(0.55, 0.6, 0.07, 0, 0.85, 1.77, panel);
+                        cy(0.05, 0.05, 0.46, 0, 0.23, 1.5, metal, 6);
+                        // a second screen and the keyboard on the desk top
+                        bx(0.9, 0.5, 0.04, -0.5, 1.35, 0.42, screen, 0.25);
+                        bx(0.7, 0.04, 0.3, 0, 1.07, 0.7, dark);
+                        // the PA microphone on its stand, beside the desk
+                        cy(0.03, 0.03, 1.2, -1.0, 0.6, -0.4, metal, 6);
+                        ball(0.14, -1.0, 1.22, -0.4, dark);
+                        // hazard ring round the desk and the siren column
+                        for (let k = 0; k < 12; k++) {
+                            const a = k / 12 * Math.PI * 2;
+                            bx(0.5, 0.02, 0.2, Math.sin(a) * 2.7, 0.012, Math.cos(a) * 2.7, k % 2 ? hazard : dark, a);
+                        }
+                        // the alarm zone board: a lamp per ship zone, two rows, on the clearest wall
+                        const zb = wallSpot(pickAngle([0.9, -0.9, 0.0, 2.9, -2.9], 0.5, 2.6), 5.75, 2.6);
+                        if (zb) {
+                            const zf = frameOf(zb), red = M('#e05252', 0.9), line = M('#7fd6a0', 0.9);
+                            bx(2.6, 1.2, 0.1, zf.at(0, 0.05)[0], 1.9, zf.at(0, 0.05)[1], metal, zb.ry);     // bezel
+                            bx(2.42, 1.02, 0.03, zf.at(0, 0.11)[0], 1.9, zf.at(0, 0.11)[1], dark, zb.ry);   // board
+                            for (let r = 0; r < 2; r++) for (let c = 0; c < 8; c++) {
+                                const u = -1.05 + c * 0.3, y = 2.25 - r * 0.45;
+                                const lit = (r * 8 + c) % 3 === 0 ? red : line;
+                                bx(0.18, 0.18, 0.02, zf.at(u, 0.13)[0], y, zf.at(u, 0.13)[1], lit, zb.ry);
+                            }
+                        }
+                        // two speaker cabinets on the walls, with a red lamp on each grille
+                        for (const cands of [[2.0, -2.0, 2.6, -2.6], [1.2, -1.2, 0.6, -0.6]]) {
+                            const sp = wallSpot(pickAngle(cands, 0.45, 0.9), 5.75, 0.9);
+                            if (sp) cabinet(sp, 0.9, 1.5, 0.6, dark, M('#2b333d'), M('#e05252', 0.8));
+                        }
                     } else {
                           // --- the rack in the middle: a long steel plinth, two ranks of bottles, rail above ---
                         bx(4.5, 0.14, 1.5, 0, 0.07, 1.0, M('#2b333d'));
@@ -2524,6 +2556,33 @@ export class Scene3D {
                     bx(0.08, 0.06, d * 1.04, x, h + 0.07, z, metal, ry);
                     bx(w * 0.34, h * 0.34, 0.03, LX(x, z, ry, 0, d / 2 + 0.01), h * 0.5, LZ(x, z, ry, 0, d / 2 + 0.01), M('#c9d3da'), ry);
                 };
+                // Two workbenches for the workshop (not the storage room): a drawer base with a steel top, a vise
+                // on the corner, a tool board above it and a stool in front. They stand on the walls, clear of the island.
+                if (tile === 'workshop') {
+                    for (const cands of [[2.0, -2.0, 2.7, -2.7, 1.2, -1.2], [0.4, -0.4, 2.3, -2.3, 3.0, -3.0]]) {
+                        wall(cands, 2.2, (p, fr) => fix(() => {
+                            const at = (u, v) => fr.at(u, v);
+                            bx(2.1, 0.85, 0.7, at(0, 0.41)[0], 0.44, at(0, 0.41)[1], M('#39424e'), p.ry);      // drawer base
+                            for (const u of [-0.7, 0, 0.7]) {
+                                bx(0.62, 0.26, 0.02, at(u, 0.78)[0], 0.6, at(u, 0.78)[1], metal, p.ry);      // drawer fronts
+                                bx(0.2, 0.02, 0.02, at(u, 0.8)[0], 0.6, at(u, 0.8)[1], dark, p.ry);          // handles
+                            }
+                            bx(2.2, 0.07, 0.84, at(0, 0.42)[0], 0.9, at(0, 0.42)[1], metal, p.ry);           // steel top
+                            bx(0.32, 0.2, 0.24, at(0.8, 0.3)[0], 1.02, at(0.8, 0.3)[1], dark, p.ry);         // vise body
+                            bx(0.1, 0.24, 0.26, at(0.97, 0.3)[0], 1.05, at(0.97, 0.3)[1], metal, p.ry);      // vise jaw
+                            bx(0.5, 0.2, 0.3, at(-0.5, 0.35)[0], 1.03, at(-0.5, 0.35)[1], M('#c9a227'), p.ry); // a part in progress
+                            bx(2.1, 0.9, 0.04, at(0, 0.03)[0], 1.85, at(0, 0.03)[1], dark, p.ry);            // tool board
+                            for (let k = 0; k < 7; k++) {
+                                const u = -0.9 + k * 0.3, y = 1.75 + (k % 2) * 0.22;
+                                bx(0.05, 0.3, 0.03, at(u, 0.07)[0], y, at(u, 0.07)[1], M('#aab6c2'), p.ry);   // hung tools
+                            }
+                            bx(0.9, 0.05, 0.12, at(0, 0.2)[0], 2.36, at(0, 0.2)[1], M('#ffd0d0', 0.6), p.ry); // lamp under the cap
+                            const sx = at(0, 1.2)[0], sz = at(0, 1.2)[1];                                      // stool in front
+                            cy(0.44, 0.44, 0.08, sx, 0.5, sz, panel, 10);
+                            cy(0.06, 0.06, 0.46, sx, 0.23, sz, metal, 6);
+                        }), 5.75);
+                    }
+                }
                 fix(() => {
                     // --- the island: frame, four shelf levels, cargo on every level --------------
                     const IX = -0.4, IZ = 0.35, IW = 1.5, IL = 5.0;
@@ -3067,22 +3126,59 @@ export class Scene3D {
                 break;
             }
             case 'doorLock': {
-                // The door-control room: a sealed steel door set into the inner wall, locked by two bolts
-                // that run into the frame, and the control pedestal that opens it. Nothing stands in the
-                // middle of the room, so the door reads as a door and the pedestal as the lock.
+                // The door-control room works the doors of the WHOLE ship, so no single door is its subject.
+                // Here: a ship schematic on a table in the middle (the corridor cross, a door marker at each
+                // end), a wall board with a lamp per door, two relay cabinets with bolt lamps on their doors,
+                // a key-override box behind a red cover, a hazard ring round the table and the operators' chairs.
+                const sch = M('#0f2a33', 0.5), line = M('#7fd6a0', 0.9), red = M('#e05252', 0.9), amber = M('#d4b02a', 0.8);
                 fix(() => {
-                    const leaf = M('#4a5a63'), bolt = M('#e05252', 0.6), hazard = M('#c9a227');
-                    const DZ = -4.4;                                                  // the door's place on the inner wall
-                    bx(2.4, 2.7, 0.22, 0, 1.35, DZ, leaf);                             // door leaf
-                    for (const sx of [-1, 1]) bx(0.22, 2.9, 0.34, sx * 1.4, 1.45, DZ, metal);   // frame posts
-                    bx(3.0, 0.22, 0.34, 0, 2.92, DZ, metal);                           // lintel
-                    for (const sx of [-1, 1]) bx(0.5, 0.16, 0.16, sx * 1.25, 1.0, DZ, bolt);    // locking bolts, red = locked
-                    bx(2.2, 0.08, 0.04, 0, 0.12, DZ + 0.13, hazard);                   // hazard strip on the threshold
-                    bx(1.3, 1.0, 0.7, 0, 0.5, DZ + 1.8, dark);                         // control pedestal in front of the door
-                    bx(0.9, 0.5, 0.06, 0, 1.1, DZ + 1.44, screen);                     // lock readout
-                    for (let k = 0; k < 3; k++) cy(0.07, 0.07, 0.05, -0.3 + k * 0.3, 1.0, DZ + 1.47, M(k === 0 ? '#e05252' : '#7fd6a0', 1), 8);   // status lamps
-                    bx(0.4, 0.5, 0.05, 0.4, 0.5, DZ + 1.48, panel);                    // key-card reader
+                    cy(1.1, 1.3, 0.9, 0, 0.45, 0, dark, 10);                                 // table pedestal
+                    cy(2.7, 2.7, 0.08, 0, 0.94, 0, metal, 12);                               // table rim
+                    cy(2.52, 2.52, 0.05, 0, 0.99, 0, sch, 12);                               // schematic deck
+                    bx(1.9, 0.02, 0.07, 0, 1.03, 0, line);                                   // the corridor cross
+                    bx(0.07, 0.02, 1.9, 0, 1.03, 0, line);
+                    for (const [x, z] of [[0.95, 0], [-0.95, 0], [0, 0.95], [0, -0.95]]) {
+                        bx(0.2, 0.08, 0.2, x, 1.05, z, red);                                 // door marker at each corridor end
+                    }
+                    for (const [x, z] of [[0.5, 0.5], [-0.5, -0.5]]) bx(0.14, 0.02, 0.14, x, 1.03, z, line);  // lit junctions
+                    // the operators' chairs, backs turned to the walls
+                    for (const a of [0, 2.094, 4.189]) {
+                        const cx_ = Math.sin(a) * 1.75, cz_ = Math.cos(a) * 1.75;
+                        bx(0.52, 0.08, 0.52, cx_, 0.5, cz_, panel, a);
+                        pat(0.52, 0.6, 0.07, cx_, cz_, a, 0, 0.27, 0.82, panel);
+                        cy(0.05, 0.05, 0.46, cx_, 0.23, cz_, metal, 6);
+                    }
+                    // hazard ring on the deck round the table
+                    for (let k = 0; k < 16; k++) {
+                        const a = k / 16 * Math.PI * 2;
+                        bx(0.5, 0.02, 0.2, Math.sin(a) * 3.0, 0.012, Math.cos(a) * 3.0, k % 2 ? hazard : dark, a);
+                    }
                 });
+                // the wall board: a lamp per door, four rows, in the clearest stretch of wall
+                wall([0, 0.9, -0.9, 1.8, -1.8, 2.7, -2.7], 3.0, (p, fr) => fix(() => {
+                    bx(3.0, 1.7, 0.1, fr.at(0, 0.05)[0], 1.85, fr.at(0, 0.05)[1], metal, p.ry);     // bezel
+                    bx(2.8, 1.5, 0.03, fr.at(0, 0.11)[0], 1.85, fr.at(0, 0.11)[1], dark, p.ry);     // board
+                    bx(2.8, 0.07, 0.03, fr.at(0, 0.13)[0], 2.72, fr.at(0, 0.13)[1], amber, p.ry);   // title strip
+                    for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) {
+                        const u = -1.35 + c * 0.3, y = 2.3 - r * 0.36;
+                        const lit = (r * 7 + c * 3) % 4 === 0 ? red : line;                 // a door locked (red), the rest open (green)
+                        bx(0.16, 0.16, 0.02, fr.at(u, 0.14)[0], y, fr.at(u, 0.14)[1], lit, p.ry);
+                    }
+                }), 5.75);
+                // two relay cabinets, each door with a row of bolt lamps
+                for (const cands of [[2.2, -2.2, 2.9, -2.9], [0.7, -0.7, 1.1, -1.1]]) {
+                    wall(cands, 1.5, (p, fr) => fix(() => {
+                        cabinet(p, 1.3, 2.2, 0.6, panel, M('#3a4a58'), red);
+                        for (let k = 0; k < 4; k++) bx(0.1, 0.1, 0.02, fr.at(-0.4 + k * 0.27, 0.34)[0], 1.85, fr.at(-0.4 + k * 0.27, 0.34)[1], k % 2 ? line : red, p.ry);
+                    }), 5.8);
+                }
+                // the key-override box, a cover that lifts over the switch
+                wall([-1.4, 1.4, -2.5, 2.5], 0.9, (p, fr) => fix(() => {
+                    bx(0.7, 0.9, 0.14, fr.at(0, 0.07)[0], 1.3, fr.at(0, 0.07)[1], metal, p.ry);
+                    bx(0.6, 0.7, 0.03, fr.at(0, 0.16)[0], 1.3, fr.at(0, 0.16)[1], M('#e05252', 0.4), p.ry);
+                    cy(0.05, 0.05, 0.06, fr.at(0, 0.19)[0], 1.25, fr.at(0, 0.19)[1], dark, 6);      // keyhole
+                    bx(0.05, 0.22, 0.05, fr.at(0, 0.22)[0], 1.42, fr.at(0, 0.22)[1], red, p.ry);    // switch lever
+                }), 5.8);
                 break;
             }
             case 'containment': {

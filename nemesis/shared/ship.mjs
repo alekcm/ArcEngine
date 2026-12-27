@@ -64,7 +64,7 @@ export const ROOM_TILES = {
                     action: 'Включите аварийное оповещение.' },
     workshop:     { name: 'Мастерская',                slot: 'visual', items: ['red', 'yellow', 'green'], computer: false, visualOnly: true,
                     action: 'Создайте предмет.' },
-    originalServer:{ name: 'Серверная (оригинал)',     slot: 'visual', items: ['yellow', 'yellow', 'yellow'], computer: true, visualOnly: true,
+    originalServer:{ name: 'Серверная',     slot: 'visual', items: ['yellow', 'yellow', 'yellow'], computer: true, visualOnly: true,
                     action: 'Используйте действие любой другой разведанной комнаты с компьютером.' },
     shower:       { name: 'Душевая',                  slot: 'visual', items: ['yellow', 'green'], computer: false, visualOnly: true,
                     action: 'Примите душ: сбросьте маркер Слизи и отсканируйте карты Заражения.' },

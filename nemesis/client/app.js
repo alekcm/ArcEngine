@@ -401,6 +401,18 @@ function renderLobby() {
         pick.value = enemySetsFor(rules).includes(wanted) ? wanted : enemySetsFor(rules)[0];
         pick.disabled = !app.host;
         const es = pick.value;
+        // The choice is a row of buttons, each showing its enemies. The buttons carry no caption: the
+        // players know which rules they play, and the artwork names the enemies.
+        if ($('enemySetButtons')) {
+            $('enemySetButtons').innerHTML = enemySetsFor(rules).map(id =>
+                '<button type="button" class="enemy-btn' + (id === es ? ' on' : '') + '" data-enemy="' + id + '" aria-label="' + esc(enemySetName(id, rules)) + '"' +
+                (app.host ? '' : ' disabled') + ' style="background-image:url(' + enemySetArt(id, rules) + ')"></button>').join('');
+            for (const b of $('enemySetButtons').querySelectorAll('[data-enemy]')) b.onclick = () => {
+                if (!app.host || b.dataset.enemy === pick.value) return;
+                pick.value = b.dataset.enemy;
+                sendSettings();
+            };
+        }
         $('enemySetHint').textContent = es === 'redux'
             ? (rules === 'original' ? 'Оригинальные чужие: Личинка, Ползун, Трутень, Охотник, Королева.' : 'Чужие Redux: Личинка, Взрослый, Дрон, Королева.')
             : es === 'carnomorphsRedux'
@@ -887,7 +899,7 @@ const GALLERY_GROUPS = [
     ['Особые комнаты', ['cockpit', 'hibernatorium', 'engine']],
     ['Базовые тайлы · слот 1', BASIC_TILES],
     ['Дополнительные тайлы · слот 2', ADDITIONAL_TILES],
-    ['Печатные комнаты оригинала · без слота', VISUAL_TILES],
+    ['Печатные комнаты · без слота', VISUAL_TILES],
 ];
 
 /** A view-shaped object for Scene3D: all rooms known and explored, no players or intruders. */
@@ -1447,6 +1459,18 @@ function renderHistory() { $('history').innerHTML = (app.history || []).map(h =>
 // Prompt
 // ---------------------------------------------------------------------------------------------
 /** Title override for the die: keeps an unexplored room hidden until its tile is face up. */
+/** Artwork for a lobby enemy button: a picture from the attack cards of that enemy set. The Redux
+ *  intruders share an id with the original five, so the ruleset picks the picture. */
+function enemySetArt(id, rules) {
+    const art = {
+        redux: rules === 'original' ? 'art/attack/bite.jpg' : 'art/attack/tail.jpg',
+        carnomorphs: 'art/carnomorph/attack/carnoAttack1.jpg',
+        carnomorphsRedux: 'art/carnomorph/redux/attack/slash.jpg',
+        voidseeders: 'art/voidseeders/attack/voidAttack17.jpg',
+        chytrids: 'art/chytrids/attack/chyAttack1.jpg',
+    };
+    return art[id] ? "'/client/" + art[id] + "'" : "''";
+}
 function diceTitleMask(pr) {
     if (!pr || pr.kind !== 'dice' || !pr.room || !pr.title) return null;
     const node = scene && scene.roomNodes ? scene.roomNodes[pr.room] : null;
@@ -2091,7 +2115,7 @@ function renderPilePopups(v) {
 
 /** Top-bar track: round/phase text, 15 time cells (blue from 8 down) and the 6-cell self-destruct track. */
 function renderTrack(v) {
-    let h = '<div class="tphase">Раунд ' + v.round + '<b>' + esc(PHASES[v.phase] || v.phase) + '</b><small>' + (v.rules === 'original' ? 'Оригинальные правила · 2018' : 'Правила Redux') + '</small></div><div class="trk time">';
+    let h = '<div class="tphase">Раунд ' + v.round + '<b>' + esc(PHASES[v.phase] || v.phase) + '</b></div><div class="trk time">';
     for (let i = 15; i >= 1; i--) h += '<div class="cell' + (i <= 8 ? ' blue' : '') + (i > v.time ? ' done' : '') + (i === v.time ? ' cur' : '') + '" title="Время: ' + i + '">' + i + '</div>';
     h += '</div>';
     if (v.selfDestruct > 0) {

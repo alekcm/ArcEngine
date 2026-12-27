@@ -262,10 +262,10 @@ test('PR-14 the original Server Room is one rack aisle, not the Redux sphere cha
 });
 
 test('PR-15 original-only rooms reuse the Redux model they stand in for', () => {
-    // Radio, Alarm System, Workshop, Observation and Crew Cabins are drawn with the same props as the
-    // Redux room that shares their function: the same meshes at the same places, nothing extra.
-    // The alarm system is not the Redux fire post any more: it has its own desk, siren and horns (PR-18).
-    const sameAs = { radioRoom: 'comms', workshop: 'repository', observation: 'archives', cabins: 'cafeteria' };
+    // Radio, Observation and Crew Cabins are drawn with the same props as the Redux room that shares their
+    // function: the same meshes at the same places, nothing extra. The Workshop is the Storage island plus
+    // its own workbenches (PR-19), and the alarm system has its own desk, siren and horns (PR-18).
+    const sameAs = { radioRoom: 'comms', observation: 'archives', cabins: 'cafeteria' };
     // Wall dressing (pipes, vents) varies by tile name on purpose, so only the furniture inside the
     // room is compared: everything closer to the middle than the wall band.
     const furniture = ms => ms.filter(x => Math.hypot(x.position.x, x.position.z) < WALL_R - 1.2);
@@ -302,15 +302,27 @@ test('PR-17 the original base-game rooms have their own furniture, not Redux sta
     assert.equal(slime.filter(x => x.kind === 'box' && Math.abs(x.opts.width - SC * 1.5) < 1e-9 && Math.abs(x.opts.height - 0.08) < 1e-9).length, 4, 'четыре разорванных решётки по краям');
     assert.ok(!slime.some(x => x.kind === 'box' && Math.abs(x.opts.width - SC * 0.7) < 1e-9 && Math.abs(x.opts.height - SC * 0.35) < 1e-9), 'на печатном тайле нет ящиков с боеприпасами');
 
-    // The door-control room: one sealed leaf set into the inner wall, not a blast door in the middle.
+    // The door-control room works the doors of the whole ship: no single door in it. The middle is the
+    // schematic table, the walls carry the door board and the relay cabinets.
     const door = buildPropsOnly('doorLock');
     const leaf = door.filter(x => x.kind === 'box' && Math.abs(x.opts.width - 2.4) < 1e-9 && Math.abs(x.opts.height - 2.7) < 1e-9);
-    assert.equal(leaf.length, 1, 'одна створка двери');
-    assert.ok(leaf[0].position.z < -3, 'дверь стоит у внутренней стены, а не в центре');
-    assert.equal(door.filter(x => x.kind === 'box' && Math.abs(x.opts.width - 0.5) < 1e-9 && Math.abs(x.opts.height - 0.16) < 1e-9).length, 2, 'два засова');
-    assert.equal(door.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameter - SC * 0.86) < 1e-9).length, 0, 'старое блокировочное колесо больше не строится');
+    assert.equal(leaf.length, 0, 'ни одной створки двери в комнате');
+    assert.equal(door.filter(x => x.kind === 'cyl' && Math.abs(x.opts.diameterTop - 2.52) < 1e-9).length, 1, 'схема кораблей на столе в центре');
+    assert.equal(door.filter(x => x.kind === 'box' && Math.abs(x.opts.width - 3.0) < 1e-9 && Math.abs(x.opts.height - 1.7) < 1e-9).length, 1, 'табло дверей на стене');
+    assert.ok(door.filter(x => x.kind === 'box' && Math.abs(x.opts.width - 0.16) < 1e-9 && Math.abs(x.opts.height - 0.16) < 1e-9).length >= 40, 'лампа на каждую дверь табло');
+    assert.ok(door.filter(x => x.kind === 'box' && Math.abs(x.opts.width - 1.3) < 1e-9 && Math.abs(x.opts.height - 2.2) < 1e-9).length >= 2, 'два шкафа реле на стенах');
     const centreTall = door.filter(x => Math.hypot(x.position.x, x.position.z) < 2.5 && (x.opts.height || 0) > 1.2);
     assert.equal(centreTall.length, 0, 'в центре комнаты ничего высокого не стоит');
+});
+
+test('PR-19 the Workshop has two workbenches on its walls; the Storage room does not', () => {
+    const ws = buildPropsOnly('workshop');
+    const rp = buildPropsOnly('repository');
+    // a drawer front (0.62 x 0.26) on each of the three drawers of each bench
+    const drawers = ms => ms.filter(x => x.kind === 'box' && Math.abs(x.opts.width - 0.62) < 1e-9 && Math.abs(x.opts.height - 0.26) < 1e-9).length;
+    assert.equal(drawers(ws) - drawers(rp), 6, 'два верстака по три ящика');
+    assert.equal(ws.filter(x => x.kind === 'box' && Math.abs(x.opts.width - 2.2) < 1e-9 && Math.abs(x.opts.height - 0.07) < 1e-9).length, 2, 'две стальные столешницы');
+    assert.equal(drawers(rp), drawers(buildPropsOnly('repository')), 'склад без верстаков');
 });
 
 // --- wall furniture against the generated passages -----------------------------------------

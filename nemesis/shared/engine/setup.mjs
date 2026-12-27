@@ -340,7 +340,6 @@ OPS['setup.finish'] = (state) => {
     state.round = 1;
     log(state, 'Игра началась. Корабль: ' + (state.mode === 'random' ? 'случайная компоновка' : 'оригинальный «Немезида»') + '. Первый игрок — ' + pname(state.players[state.firstPlayer]) + ' (Игрок 1).', 'event');
     log(state, 'Все персонажи просыпаются в Гибернатории.', 'info');
-    log(state, state.rules === 'original' ? 'Правила: оригинальная игра (2018).' : 'Правила: Redux.', 'event');
     if (state.enemySet === 'carnomorphs') log(state, '🧬 Адаптации карноморфов закрыты до появления соответствующих типов.', 'event');
     else if (state.enemySet === 'voidseeders') log(state, '🔬 Уязвимости кошмаров закрыты до исследования соответствующих объектов и безумия.', 'event');
     else if (state.enemySet === 'chytrids') log(state, '🔬 Уязвимости хитридов закрыты до исследования соответствующих объектов.', 'event');
