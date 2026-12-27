@@ -21,6 +21,14 @@ const C = (x, y, r, extra = '') => '<circle cx="' + x + '" cy="' + y + '" r="' +
 const P = d => '<path d="' + d + '"/>';
 const L = (x1, y1, x2, y2) => '<path d="M' + x1 + ' ' + y1 + 'L' + x2 + ' ' + y2 + '"/>';
 
+// One drawn Metagorger, coloured by the class on its <svg> (red and blue are the same creature).
+const metagorger = cls => '<svg class="gi gi-metagorger ' + cls + '" viewBox="0 0 24 24" aria-hidden="true">' +
+    P('M12 6.3c1.9 0 3.5 1 4.5 2.6l1.4 2.2c.4.7.5 1.3.3 2l-1.2 3.6c-.2.7-.9 1.2-1.6 1.2H8.6c-.7 0-1.4-.5-1.6-1.2L5.8 13c-.2-.7-.1-1.3.3-2l1.4-2.2C8.5 7.3 10.1 6.3 12 6.3Z') +
+    L(6.3, 11.4, 3.6, 9.4) + L(7.4, 14.4, 4.4, 15) + L(8.8, 18.2, 6.8, 20.6) +
+    L(17.7, 11.4, 20.4, 9.4) + L(16.6, 14.4, 19.6, 15) + L(15.2, 18.2, 17.2, 20.6) +
+    L(9.6, 12.9, 14.4, 12.9) + L(10.5, 12.9, 11, 14.7) + L(12, 12.9, 12, 15) + L(13.5, 12.9, 13, 14.7) +
+    C(10.2, 10.2, 0.95, 'fill="currentColor"') + C(13.8, 10.2, 0.95, 'fill="currentColor"') + '</svg>';
+
 const GLYPHS = {
     // --- living things ---------------------------------------------------------
     dna: svg(P('M8 3c0 5 8 5 8 9s-8 4-8 9') + P('M16 3c0 5-8 5-8 9s8 4 8 9') + L(9, 7, 15, 7) + L(10, 12, 14, 12) + L(9, 17, 15, 17)),
@@ -30,6 +38,10 @@ const GLYPHS = {
     worm: svg(P('M3 15c3 0 3-5 6-5s3 5 6 5 3-4 6-4') + C(20, 10, 1.2)),
     scorpion: svg(P('M8 8l-3-4') + P('M16 8l3-4') + P('M12 8v6') + P('M8 10c-3 2-3 6 0 8') + P('M16 10c3 2 3 6 0 8') + P('M9 18l-2 3') + P('M15 18l2 3') + C(12, 7, 2)),
     mushroom: svg(P('M4 12a8 8 0 0 1 16 0z') + P('M10 12v6a2 2 0 0 0 4 0v-6')),
+    // The two Metagorger bag tokens used to be a bare red and blue circle. Both are the same grub —
+    // hunched body, six legs, fanged maw — and only the colour of the print tells them apart.
+    metagorgerRed: metagorger('gi-metagorger-red'),
+    metagorgerBlue: metagorger('gi-metagorger-blue'),
     brain: svg(P('M9 5a3 3 0 0 0-3 3 3 3 0 0 0-1 5 3 3 0 0 0 2 5h2V5z') + P('M15 5a3 3 0 0 1 3 3 3 3 0 0 1 1 5 3 3 0 0 1-2 5h-2V5z') + P('M12 5v14')),
     eye: svg(P('M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6z') + C(12, 12, 2.6)),
     tooth: svg(P('M7 4c2 0 3 1 5 1s3-1 5-1c2 0 3 2 3 5 0 5-2 5-2 9 0 2-2 2-2 0 0-3-1-5-2-5s-2 2-2 5c0 2-2 2-2 0 0-4-2-4-2-9 0-3 1-5 1-5z')),

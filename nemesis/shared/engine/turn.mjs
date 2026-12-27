@@ -109,8 +109,12 @@ export function buildMenu(state, p) {
     add('pickup', 'Поднять тяжёлый объект', 1, objs && noCombatOk, !objs ? 'В комнате нет объектов' : 'Нельзя в бою');
     const others = state.players.filter(o => o.id !== p.id && o.status === 'active' && o.room === p.room && !o.pod);
     add('trade', 'Передать предмет', 1, others.length > 0 && noCombatOk && (p.items.length + p.heavy.length) > 0, !noCombatOk ? 'Нельзя в бою' : others.length ? 'Нечего передать' : 'Нет других персонажей');
-    const comp = computerHere(state, p);
-    add('computer', 'Компьютер', 1, !!comp && !rs.malfunction && !!state.computerCard && noCombatOk, !comp ? 'Нет компьютера' : rs.malfunction ? 'Поломка' : !state.computerCard ? 'Нет карты' : 'Нельзя в бою');
+    // The Computer action (a card from the Computer Action deck) is Redux-only: in the 2018 game the
+    // room's printed action is what a character performs, and it is the «Действие комнаты» entry.
+    const comp = state.rules !== 'original' && computerHere(state, p);
+    if (state.rules !== 'original') {
+        add('computer', 'Компьютер', 1, !!comp && !rs.malfunction && !!state.computerCard && noCombatOk, !comp ? 'Нет компьютера' : rs.malfunction ? 'Поломка' : !state.computerCard ? 'Нет карты' : 'Нельзя в бою');
+    }
     const ra = roomActionAvailable(state, p);
     add('room', 'Действие комнаты' + (tile ? ': ' + tileName(tile, state.rules) : ''), roomActionCost(state, p), ra.ok, ra.reason);
     // «Создание предмета» (original rules, p. 13): 1 Action card, components from the inventory.
@@ -154,7 +158,12 @@ export function buildMenu(state, p) {
         if (mutation) actions.push({ id: 'mutation', label: mutation.label, cost: 0, enabled: mutation.ok, reason: mutation.reason });
     }
     add('pass', 'Спасовать', 0, true);
-    if (p.objectives.length === 2) actions.push({ id: 'objective', label: 'Выбрать цель (бесплатно)', cost: 0, enabled: true, reason: '' });
+    // Redux lets a player pick one of the two Objectives at any time as a free action. The 2018
+    // rules only allow it at the FIRST CONTACT (p. 12): the engine forces that choice the moment the
+    // first Intruder miniature appears, so no menu entry is offered here under the original rules.
+    if (p.objectives.length === 2 && state.rules !== 'original') {
+        actions.push({ id: 'objective', label: 'Выбрать цель (бесплатно)', cost: 0, enabled: true, reason: '' });
+    }
     // Soldier «Натиск» (printed): 1 Light Wound buys one more Action this round.
     if (p.charId === 'soldier' && !p.surgeUsed) actions.push({ id: 'surge', label: 'Натиск: +1 действие за 1 лёгкую рану', cost: 0,
         enabled: p.health > 1, reason: p.health > 1 ? '' : 'Нельзя потратить последнее здоровье' });
@@ -445,6 +454,11 @@ OPS['turn.do'] = (state, step) => {
             next(state, { op: 'pass.discard', player: p.id });
             return;
         case 'objective': {
+            if (state.rules === 'original') {
+                log(state, 'Классические правила: цель выбирается при первом контакте с Чужим, а не по желанию.', 'minor');
+                next(state, back);
+                return;
+            }
             // The deck viewer lets a player start this action by clicking a Feat in the shared pool:
             // the clicked Feat is remembered and taken once the Objective has been kept, so the
             // player is not asked a second time which Feat they wanted.
@@ -491,6 +505,11 @@ OPS['turn.do'] = (state, step) => {
             payCost(state, p, 1, interruptible(state, p, { op: 'trade.start', player: p.id }, 'передаёт предмет'), 'Передача: оплата');
             return;
         case 'computer':
+            if (state.rules === 'original') {
+                log(state, 'Классические правила: у компьютера нет отдельного действия — выполняйте действие комнаты.', 'minor');
+                next(state, back);
+                return;
+            }
             spend();
             // `pick` comes from a click on the console: the action is already named, no list is asked.
             payCost(state, p, 1, interruptible(state, p, { op: 'computer.start', player: p.id,

@@ -172,14 +172,18 @@ export function createGame(config) {
     // card out of the deck or its discard pile, so shuffling it would only consume RNG steps and
     // shift every other deck of a seeded game.
     for (const [name, d] of Object.entries(state.itemDecks)) if (name !== 'blue') shuffle(state, d);
-    // Field Data is a Redux deck. The Computer Action deck stays in both rulesets: it is the app's
-    // rendering of the computer actions printed on the original room tiles.
+    // Field Data and the Computer Action deck are Redux decks. The 2018 game has no Computer action
+    // at all — rooms carry their own printed action and the Computer symbol only matters when a card
+    // names it (rulebook p. 24) — so the original table deals no computer card.
     if (rules === 'redux') {
         for (const k of Object.keys(FIELD_DATA)) state.fieldDataDeck.push('field.' + k + '#0');
         shuffle(state, state.fieldDataDeck);
     }
-    state.computerDeck = shuffle(state, Object.keys(COMPUTER_CARDS));
-    revealComputerCard(state, true);
+    // The Computer Action deck is a Redux component (original: rooms carry their own printed action).
+    if (rules === 'redux') {
+        state.computerDeck = shuffle(state, Object.keys(COMPUTER_CARDS));
+        revealComputerCard(state, true);
+    }
     state.queenDeck = shuffle(state, QUEEN_CARDS.map((c, i) => i));
     if (rules === 'original') state.queenDeck = [];
     // Feats are a Redux addition; the original game has no feat pool at all.
@@ -381,6 +385,8 @@ OPS['setup.finish'] = (state) => {
 };
 
 export function revealComputerCard(state, setup) {
+    // No Computer Action deck under the original rules: nothing to reveal, ever.
+    if (state.rules === 'original') { state.computerCard = null; return; }
     if (state.computerCard) state.computerDiscard.push(state.computerCard);
     if (!state.computerDeck.length) { state.computerDeck = shuffle(state, state.computerDiscard.splice(0)); }
     let card = state.computerDeck.shift();

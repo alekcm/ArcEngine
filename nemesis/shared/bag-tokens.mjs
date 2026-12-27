@@ -11,6 +11,10 @@ export function bagTokenLabel(token) {
     const name = LABELS[type] || type || 'Жетон';
     return token && typeof token === 'object' && token.value !== undefined ? name + ' · ' + token.value : name;
 }
+// Tokens with a hand-drawn glyph of their own: the client maps the name through its icon set, so the
+// two Metagorgers stop being a bare red/blue circle on the table.
+const GLYPHS = { redMetagorger: 'metagorgerRed', blueMetagorger: 'metagorgerBlue' };
+export function bagTokenGlyph(token) { return GLYPHS[bagTokenType(token)] || null; }
 export function bagTokenIcon(token) { return ICONS[bagTokenType(token)] || '🎒'; }
 export function bagTokenCounts(bag) {
     const counts = {};

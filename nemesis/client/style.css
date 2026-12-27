@@ -315,8 +315,6 @@ h2, h3 { margin: 14px 0 8px; color: var(--acc); font-weight: 600; }
 .end-main small { color: var(--dim); }
 .end-row .res { flex: none; font-weight: 800; font-size: 12px; letter-spacing: .5px; padding: 5px 10px; border-radius: 20px; border: 1px solid currentColor; }
 .end-row .res.win { color: var(--green); } .end-row .res.lose { color: var(--red); }
-#helpBody { font-size: 13px; line-height: 1.45; max-height: 60vh; overflow: auto; }
-#helpBody h4 { color: var(--acc); margin: 12px 0 4px; }
 
 /* The collapse handle: a folded window is this button, an open window carries it on its right edge
    (its position is measured from #prompt, so the handle always sits on the frame it belongs to). */
@@ -547,6 +545,12 @@ h2, h3 { margin: 14px 0 8px; color: var(--acc); font-weight: 600; }
    colour (leather for the bag, the table's red for the claw-stamped crate). */
 .bag-pouch .gi { width: 74px; height: 74px; }
 .gi-sack { stroke: #d8b077; }
+/* The Metagorger tokens are drawn once and printed in two colours. */
+.gi-metagorger { stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.gi-metagorger-red { stroke: #e05252; color: #e05252; }
+.gi-metagorger-blue { stroke: #5b9cf0; color: #5b9cf0; }
+.bt-ico .gi-metagorger { width: 34px; height: 34px; }
+.bag-token .bt-front .gi-metagorger { width: 46px; height: 46px; }
 .gi-danger { stroke: var(--red); }
 #prompt .bag-icon .gi { width: 40px; height: 40px; }
 @keyframes bag-shake { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } 75% { transform: rotate(-5deg); } }

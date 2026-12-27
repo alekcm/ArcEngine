@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ICONS, EM_ALIASES, iconize, ic } from '../client/icons.mjs';
+import { bagTokenGlyph } from '../shared/bag-tokens.mjs';
 import { createGame } from '../shared/engine/setup.mjs';
 import { run } from '../shared/engine/core.mjs';
 import { viewFor } from '../shared/view.mjs';
@@ -107,4 +108,22 @@ test('the chytrid spore is drawn by the game, not typed as a mushroom', () => {
     assert.equal(v.parasite.value, 'есть');
     assert.equal(v.parasite.icon, 'spore', 'the card asks for the drawn spore');
     assert.match(ic(v.parasite.icon), /<svg class="gi gi-spore"/, 'and the client can resolve it');
+});
+
+test('the red and blue Metagorgers are drawn, not a bare coloured circle', () => {
+    // Both tokens are the same hand-drawn grub — hunched body, six legs, fanged maw — and only the
+    // colour of its stroke tells the two prints apart.
+    for (const [key, cls] of [['metagorgerRed', 'gi-metagorger-red'], ['metagorgerBlue', 'gi-metagorger-blue']]) {
+        assert.ok(ICONS[key], key + ' is part of the icon set');
+        assert.match(ICONS[key], new RegExp('<svg class="gi gi-metagorger ' + cls + '" viewBox="0 0 24 24"'));
+        assert.ok(!/🔴|🔵/.test(ICONS[key]), key + ' draws its own shape');
+        assert.ok(ICONS[key].split('<path').length > 8, key + ' is a full creature, not a dot');
+    }
+    assert.notEqual(ICONS.metagorgerRed, ICONS.metagorgerBlue, 'the two prints are told apart by colour');
+    assert.match(CSS, /\.gi-metagorger-red \{ stroke: #e05252; color: #e05252; \}/);
+    assert.match(CSS, /\.gi-metagorger-blue \{ stroke: #5b9cf0; color: #5b9cf0; \}/);
+    // the bag knows which tokens have a drawing of their own
+    assert.equal(bagTokenGlyph('redMetagorger'), 'metagorgerRed');
+    assert.equal(bagTokenGlyph({ type: 'blueMetagorger', value: 2 }), 'metagorgerBlue');
+    assert.equal(bagTokenGlyph('adult'), null, 'the rest keep their own picture');
 });

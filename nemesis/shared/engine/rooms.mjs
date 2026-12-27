@@ -687,6 +687,11 @@ function consumeBreachAllowance(step, field) {
 
 OPS['computer.start'] = (state, step) => {
     const p = player(state, step.player);
+    if (state.rules === 'original') {
+        log(state, 'Классические правила: у компьютера нет отдельного действия — выполняйте действие комнаты.', 'minor');
+        next(state, step.then || { op: 'turn.choose' });
+        return;
+    }
     const card = state.computerCard;
     const back = step.then || { op: 'turn.choose' };
     if (!card) { next(state, back); return; }

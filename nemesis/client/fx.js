@@ -1,4 +1,4 @@
-import { bagTokenType, bagTokenLabel, bagTokenIcon } from '/shared/bag-tokens.mjs';
+import { bagTokenType, bagTokenLabel, bagTokenIcon, bagTokenGlyph } from '/shared/bag-tokens.mjs';
 // fx.js — "physical table" feel: deck piles on screen and flying-card animations.
 //
 // The engine records card movements in view.fx ({seq, type, ...}); every client replays the
@@ -259,7 +259,8 @@ export class TableFX {
                 const development = /Развитие мешка/i.test(f.reason || '');
                 // The pouch is a drawn sack, and a danger draw is the crate with the die's own claw
                 // marks instead of a typed word: the emoji used to decide both.
-                el.innerHTML = '<div class="bag-pouch">' + (development ? ic('sack') + '<small>мешок · ' + (f.left ?? '') + '</small>' : ic('dangerBox')) + '</div><div class="bag-token tok-' + esc(tokenType) + '"><div class="bt-inner"><div class="bt-back">?</div><div class="bt-front"><b>' + esc(bagTokenIcon(f.token)) + '</b><span>' + esc(name) + '</span></div></div></div>';
+                const glyph = bagTokenGlyph(f.token);
+                el.innerHTML = '<div class="bag-pouch">' + (development ? ic('sack') + '<small>мешок · ' + (f.left ?? '') + '</small>' : ic('dangerBox')) + '</div><div class="bag-token tok-' + esc(tokenType) + '"><div class="bt-inner"><div class="bt-back">?</div><div class="bt-front"><b>' + (glyph ? ic(glyph) : esc(bagTokenIcon(f.token))) + '</b><span>' + esc(name) + '</span></div></div></div>';
                 this.layer.appendChild(el);
                 later(() => { el.classList.add('pulled'); }, 450);
                 later(() => { el.classList.add('shown'); Snd.play('flip'); if (tokenType !== 'blank') Snd.play('roar', 150); }, 1000);

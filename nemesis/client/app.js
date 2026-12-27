@@ -1,6 +1,6 @@
 import { CHYTRID_ATTACK_CARDS, CHYTRID_EVENT_CARDS, CHYTRID_WEAKNESSES, chytridEventText } from '/shared/data/chytrids.mjs';
 import { eventTextFor } from '/shared/data/event-text.mjs';
-import { bagTokenLabel, bagTokenIcon } from '/shared/bag-tokens.mjs';
+import { bagTokenLabel, bagTokenIcon, bagTokenGlyph } from '/shared/bag-tokens.mjs';
 import { enemySetsFor, enemySetName, lobbyEnemySetId, RULES_MODES } from '/shared/dlc.mjs';
 // app.js — Nemesis client: lobby, HUD, prompts, hand, log, chat, undo. Talks to server.mjs over
 // WebSocket and renders the 3D board through scene3d.js.
@@ -1173,6 +1173,8 @@ function renderTopbar() {
     $('tbMarkers').textContent = (8 - v.fireLeft) + '/9 · ' + (8 - v.malfLeft) + '/9';
     const cc = v.computerCard ? COMPUTER_CARDS[v.computerCard] : null;
     const ccText = cc ? (cc.options ? Object.values(cc.options).map(t => '• ' + t).join('\n') : cc.text) : '';
+    // The Computer Action deck does not exist in the 2018 game, so the cell itself goes away.
+    if (v.rules === 'original') { const box = $('tbComputer') && $('tbComputer').closest('.tb-item'); if (box) box.classList.add('hidden'); }
     $('tbComputer').innerHTML = cc ? esc(cc.name) + '<span class="ipop"><span class="ipart" style="background-image:url(' + computerArt(v.computerCard) + ')"></span><b>' + esc(cc.name) + '</b><span class="pre">' + esc(ccText) + '</span></span>' : '—';
     $('tbComputer').classList.toggle('itag', !!cc);
     // Escape pods are pieces on the table: their number, section and state are public, only the
@@ -1300,7 +1302,7 @@ function renderSelfHud() {
             const armor0 = me.armor ? ' · 🛡 ' + esc(itemLabel(me.armor)) : '';
             return '<div class="sh-player' + (isMe ? ' is-me' : '') + (me.status === 'dead' ? ' dead' : '') + '" data-player-id="' + me.id + '" title="' + esc(me.charName || me.name) + ' — нажмите, чтобы открыть планшет">' +
                 '<div class="sh-head"><b>' + esc(me.charName || me.name) + (isMe ? ' (Вы)' : '') + '</b>' + larvaBadge(me) + slimeBadge(me, app.view.rules) +
-                '<small>' + esc(st0) + ' · 🩹 ' + (me.light || 0) + '/2 · 🂠 ' + handC0 + ' в руке' + armor0 + '</small></div>' +
+                '<small>' + esc(st0) + ' · 🂠 ' + handC0 + ' в руке' + armor0 + '</small></div>' +
                 '<div class="sh-hp">' + origWoundBar(me) + '</div>' +
                 '</div>';
         }
@@ -2061,7 +2063,9 @@ function renderBagStrip() {
     const who = b.by != null && v.players[b.by] ? v.players[b.by].name : '';
     const face = v.butcherAwake === undefined ? ''
         : '<div class="bt-face">Планшет развития: ' + (v.butcherAwake ? 'МЯСНИК ПРОБУЖДЁН' : 'МЯСНИК СПИТ') + '</div>';
-    el.innerHTML = '<span class="bt-ico">' + bagTokenIcon(b.token) + '</span>' +
+    // A token that has a drawn icon shows the drawing; the rest keep their picture character.
+    const glyph = bagTokenGlyph(b.token);
+    el.innerHTML = '<span class="bt-ico">' + (glyph ? ic(glyph) : bagTokenIcon(b.token)) + '</span>' +
         '<div><div class="bt-name">' + esc(bagTokenLabel(b.token)) + (who ? ' · ' + esc(who) : '') + '</div>' +
         face +
         '<div class="bt-why">' + esc(b.reason || '—') + '</div>' +
@@ -2541,14 +2545,13 @@ function syncMute() { muteBtn.textContent = Snd.isMuted() ? '🔇' : '🔊'; mut
 syncMute();
 muteBtn.onclick = () => { Snd.setMuted(!Snd.isMuted()); syncMute(); if (!Snd.isMuted()) Snd.play('click'); };
 for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => Snd.unlock(), { capture: true });
-$('helpBtn').onclick = () => { $('helpBody').innerHTML = HELP; $('helpOverlay').classList.remove('hidden'); };
 /** Close the topmost modal overlay; returns true when something was closed. */
 function closeOverlay() {
     const warn = $('sheetWarn');
     if (warn && !warn.classList.contains('hidden')) { warn.classList.add('hidden'); return true; }
     const comp = $('compAct');
     if (comp && !comp.classList.contains('hidden')) { comp.classList.add('hidden'); return true; }
-    for (const id of ['sheetOverlay', 'deckOverlay', 'destOverlay', 'helpOverlay', 'saveOverlay']) {
+    for (const id of ['sheetOverlay', 'deckOverlay', 'destOverlay', 'saveOverlay']) {
         const el = $(id); if (el && !el.classList.contains('hidden')) { el.classList.add('hidden'); return true; }
     }
     return false;
@@ -3315,25 +3318,7 @@ function openDeck(kind, quiet) {
     if (!quiet) Snd.play('click');
 }
 
-const HELP = `
-<h4>Цель</h4><p>Выживите и выполните одну из двух своих целей (личную или корпоративную). Выбор цели — бесплатным действием в свой ход; до первой встречи с чужим можно не спешить.</p>
-<h4>Раунд</h4><p><b>Фаза игроков:</b> по очереди по 2 действия (карты, предметы, комнаты), пока все не спасуют. В конце хода в горящей комнате — −1 здоровье.<br>
-<b>Фаза чужих:</b> огонь жжёт чужих, затем все чужие атакуют персонажей в своих комнатах.<br>
-<b>Фаза событий:</b> карта события (движение чужих по коридору с номером + эффект), затем развитие мешка.<br>
-<b>Завершение:</b> первый игрок меняется, добор до 5 карт, время −1.</p>
-<h4>Шум</h4><p>После перемещения в пустую комнату — бросок шума: жетон кладётся в коридор с выпавшим номером (если он уже там — <b>Встреча</b>: из мешка появляется чужой). «Опасность» — жетоны во все коридоры вокруг. Осторожное перемещение (2 карты) позволяет выбрать коридор без шума.</p>
-<h4>Бой</h4><p>Стрельба/ближний бой: бросок D10. Крит убивает всегда; иначе чужой гибнет, если результат ≤ числа его ранений. Ближний бой даёт заражение и ответную атаку. Убегая из комнаты с чужими, вы получаете атаки.</p>
-<h4>Спасательные капсулы</h4><p>Их количество зависит от числа игроков: 1–2 игрока — 2 капсулы, 3–4 — 3, 5 — 4; они раскладываются по секциям A и B по кругу (№1 в A, №2 в B и так далее) и до поры заперты. Состояние капсул всегда видно в верхней строке (№ · секция · 🔒/🔓/🚀 · занято n/2), а сами капсулы стоят в эвакуационных отсеках, как только отсек разведан. Отпираются они после первой гибели персонажа или когда самоуничтожение доходит до жёлтой зоны; ключ эвакуации и контроль шлюзов могут переключать замок. В отсеке: бросок шума, затем посадка (до 2 человек), старт — и вы вне корабля.</p>
-<h4>Конец игры</h4><p>Когда время дойдёт до 0 (или сработает самоуничтожение/капсулы): проверяются двигатели (нужно ≥2 исправных), пункт назначения (A–D по тайной карте координат), заражение всех карт выживших и цели.</p>
-<h4>Управление</h4><p>ЛКМ по комнате — идти (спросит «идти или красться»), по чужому — атака своим оружием или ближний бой, по тяжёлому объекту — в какую руку взять. Нажатие мимо окна, <b>Esc</b> или <b>WASD</b> отменяют вопрос. WASD — панорама, ПКМ/СКМ — поворот камеры, колесо — масштаб. Наведите на комнату — подсказка.</p>
-<h4>Горячие клавиши</h4><p><b>Esc</b> — закрыть окно или вернуть свой последний шаг (пока вы выбираете действие). <b>Alt</b> (удерживать) — названия комнат, неоновые номера на дверях коридоров и цвета поиска над комнатами. <b>C</b> — планшет персонажа, <b>F</b> — к своей комнате, <b>Tab</b> — пинг по столу (а если курсор над картой в руке или предметом — показать эту карту всем на 5 секунд, потом она останется в чате), <b>Q</b>/<b>E</b> — повернуть камеру, <b>Enter</b> — подтвердить выбранные карты, <b>1…9</b> — нажать кнопку в окне выбора.</p>
-<h4>Выбор предмета</h4><p>Когда движок просит выбрать предмет (что сбросить, каким оружием стрелять, что передать, в какую руку взять объект), ответить можно тремя способами: кнопкой в списке, в центральном окне с картинками — или <b>прямо в планшете персонажа</b> (клавиша C): нужные предметы и слоты рук подсвечиваются и нажимаются. Там же можно играть карты из руки, использовать предметы, стрелять из оружия (движок спросит цель) и включать мутацию — а если правила не разрешают, по центру экрана появится причина отказа.</p>
-<h4>Создание предметов</h4><p>В свой ход есть бесплатное место в меню — <b>«Создать предмет»</b> (действие стоит 1 карту действия): выберите рецепт, и движок попросит по одному предмету на каждый символ компонента. Символы напечатаны в углу карты предмета: пламя, ткань, медицинский крест, батарея с молнией, продолговатый инструмент. Готовый предмет приходит из синей колоды («Коктейль Молотова», «Антидот», «Тазер», «Огнемёт»); если карт этого предмета не осталось ни в колоде, ни в сбросе — создать его нельзя. Механик по своей особенности «Мастер на все руки» может отдать вместо любого компонента свой стартовый или открытый квестовый предмет.</p>
-<h4>Мешок и события</h4><p>Жетон из мешка тянет сам игрок — нажмите на большую кнопку в появившейся внизу полосе (сколько жетонов и каких осталось, видно при наведении на «Мешок» в верхней панели); внизу появится, <i>зачем</i> тянули и что вытянули. Карта события остаётся на столе, пока каждый не нажмёт «Готово».</p>
-<h4>Колоды и сбросы</h4><p>Любая стопка внизу справа открывает просмотр колод — выбор колоды сверху, карты одной строкой слева направо, с картинками. В «Моих картах» видно всю колоду, руку и сброс сразу: карты в руке подсвечены, сброшенные — бледные. Так же показаны колода компьютера (активная карта подсвечена) и карты здоровья Королевы. Вкладка <b>«Подвиги»</b> показывает общий запас одноразовых карт, которые вы получите за выбор цели: что ещё в запасе и что уже выбыло из игры. В классических правилах лишних колод нет: в просмотре только карты персонажей, события, атаки чужих и — у вуальсидов — паника; ни компьютера, ни Королевы, ни подвигов, ни отдельной стопки тяжёлых травм.</p>
-<h4>Пункт и двигатели</h4><p>Координаты видны только тому, кто их смотрел: в верхней строке «Пункт» он может открыть карту ещё раз, а четырьмя кнопками «Отметить: A…D» — объявить остальным, куда, по его словам, летит корабль. «Двигатели» показывают по каждому двигателю, что вы видели сами (<b>???</b> — не проверяли) и что было объявлено; объявить состояние двигателя можно сразу после его проверки или смены. И то и другое — просто слова: соврать разрешено, проверить вас никто не может.</p>
-<h4>Компьютер</h4><p>Когда разыгрывается действие компьютера, в центре экрана появляется сама карта — с тем одним действием, которое было выбрано; остальные два на ней не печатаются.</p>
-<h4>Откат</h4><p>Ведущий (👑) может откатить любое количество действий кнопкой «⟲ Откатить ход» — все получают уведомление. В настройках лобби есть пункт «Откат хода: любой игрок»: тогда кнопка работает у всех.</p>`;
+
 
 // ---------------------------------------------------------------------------------------------
 // One entrance: the game's LAN server
