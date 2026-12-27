@@ -14,6 +14,9 @@ import { fileURLToPath } from 'node:url';
 import { createGame } from '../shared/engine/setup.mjs';
 import { initChytrids, placeGerminator, returnGerminator } from '../shared/engine/chytrids.mjs';
 import { CHYTRID_LIMITS, CHYTRID_WEAKNESSES } from '../shared/data/chytrids.mjs';
+// The bar draws the chytrid marks (spore, outgrowth, mycelium) instead of typing a green dot, a
+// mushroom and a square, so the lifted branch needs the real icon set.
+import { ic } from '../client/icons.mjs';
 
 const clientFile = rel => fileURLToPath(new URL('../client/' + rel, import.meta.url));
 const app = fs.readFileSync(clientFile('app.js'), 'utf8');
@@ -30,7 +33,7 @@ function chytridCell(view) {
     const cells = {};
     const $ = id => (cells[id] = cells[id] || { textContent: '', classList: { add() {} }, innerHTML: '' });
     const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-    new Function('v', '$', 'esc', 'CHYTRID_LIMITS', 'CHYTRID_WEAKNESSES', body)(view, $, esc, CHYTRID_LIMITS, CHYTRID_WEAKNESSES);
+    new Function('v', '$', 'esc', 'ic', 'CHYTRID_LIMITS', 'CHYTRID_WEAKNESSES', body)(view, $, esc, ic, CHYTRID_LIMITS, CHYTRID_WEAKNESSES);
     return cells;
 }
 
@@ -100,9 +103,10 @@ test('CHY-UI-03: the totals are the engine reserves, not typed twice', () => {
     assert.equal(s.chyGermSlots.length, CHYTRID_LIMITS.germinator);
     assert.equal(s.chyQueenSlots.length, CHYTRID_LIMITS.stinkhorn);
     // …and the branch reads those totals off CHYTRID_LIMITS instead of hard-coding them.
-    assert.match(app, /'споры: ' \+ \(v\.chySporesLeft \|\| 0\) \+ '\/' \+ L\.spore/);
-    assert.match(app, /'мицелий: ' \+ \(v\.chyMyceliumLeft \|\| 0\) \+ '\/' \+ L\.mycelium/);
-    assert.match(app, /'отростки: ' \+ queen \+ '\/' \+ L\.stinkhorn/);
+    // Each number is preceded by the drawn mark of the thing it counts.
+    assert.match(app, /ic\('spore'\) \+ ' споры: ' \+ \(v\.chySporesLeft \|\| 0\) \+ '\/' \+ L\.spore/);
+    assert.match(app, /ic\('mycelium'\) \+ ' мицелий: ' \+ \(v\.chyMyceliumLeft \|\| 0\) \+ '\/' \+ L\.mycelium/);
+    assert.match(app, /ic\('outgrowth'\) \+ ' отростки: ' \+ queen \+ '\/' \+ L\.stinkhorn/);
 });
 
 test('CHY-UI-04: each number says what it is and what makes you lose', () => {
@@ -157,7 +161,7 @@ test('CHY-UI-05: an empty track and sealed weaknesses say so in words', () => {
 });
 
 test('CHY-UI-06: a growth on a room tile is a growth, not a square', () => {
-    assert.match(app, /flags\.push\('нарост: ' \+ \(rs\.chyGerm\.color === 'green' \? 'зелёный' : 'фиолетовый'\) \+ ', ур\. ' \+ rs\.chyGerm\.level\)/);
+    assert.match(app, /flags\.push\(ic\('outgrowth'\) \+ ' нарост: ' \+ \(rs\.chyGerm\.color === 'green' \? 'зелёный' : 'фиолетовый'\) \+ ', ур\. ' \+ rs\.chyGerm\.level\)/);
     const i = css.indexOf('#tbAdapt .chytag {');
     assert.ok(i >= 0, 'style.css must let the chips be hovered');
     assert.match(css, /\.chydot\.green \{ background: #6fce5a; \}/);

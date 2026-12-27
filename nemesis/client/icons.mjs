@@ -62,6 +62,21 @@ const GLYPHS = {
     // The chytrid spore: a pustule with a germ tube whose tip has already swollen into the next
     // spore, plus a hypha creeping away — the marker grows into a Growth, so the drawing shows the
     // growth rather than a mushroom (the mushroom stays the Stinkhorn and Deathcap figures).
+    // The outgrowth (stinkhorn) token: a lumpy head on a bent stalk that climbs out of a root mat,
+    // flinging off the next spores. Deliberately NOT a mushroom — no even cap over a straight stem —
+    // because the mushroom emoji read as the Deathcap figure and hid what the token is.
+    outgrowth: '<svg class="gi gi-outgrowth" viewBox="0 0 24 24" aria-hidden="true">' +
+        P('M4 21c3.2.5 5.6-.4 7.4-2.2 1.8 1.8 4.2 2.7 7.4 2.2') +
+        P('M12.1 18.6c.1-2 .5-3.5 1-5.2') +
+        P('M13 13.4c1.6.4 3.2-.4 3.6-2 .5-1.7-.6-3.1-2-3.4-.2-1.7-2.3-2.4-3.5-1.1-1.7-.1-2.8 1.6-2.1 3.1-.5 1.7.7 3.3 2.4 3.4z') +
+        P('M10.9 6.2l-1-1.7') + P('M13 4.6V2.8') + P('M15.3 5.5l1.1-1.6') + '</svg>',
+    // Mycelium: the mat left behind when a growth matures — a web of hyphae that joins the room's
+    // nodes. Nothing like the room-coloured dot it is counted by.
+    mycelium: '<svg class="gi gi-mycelium" viewBox="0 0 24 24" aria-hidden="true">' +
+        P('M3.4 20.4c2.4-.6 3.7-2.2 4.3-4.6') + P('M7.7 15.7c.4-2.6 2.2-4.2 4.6-4.2') +
+        P('M12.3 11.5c2.4 0 4 1.5 4.6 3.9') + P('M7.5 15.3c-2.2-.6-3.4-2-3.8-4.2') +
+        P('M12.2 11.7c.4-2.4 2-3.8 4.4-3.8') + P('M16.7 15.3c1 .5 1.8 1.4 2.2 2.6') +
+        C(7.7, 15.6, 1.1) + C(12.3, 11.6, 1.1) + C(16.8, 15.4, 1) + C(3.7, 11.1, 0.8) + C(16.6, 7.9, 0.9) + '</svg>',
     spore: '<svg class="gi gi-spore" viewBox="0 0 24 24" aria-hidden="true">' +
         P('M11.6 9.9C13.6 7.6 13.4 5.6 11.4 4') + C(10.9, 3.4, 1.4) +
         C(10.2, 14.4, 4.9) + C(9.2, 13.4, 0.85) + C(11.6, 15.6, 0.7) +

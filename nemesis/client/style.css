@@ -272,6 +272,8 @@ h2, h3 { margin: 14px 0 8px; color: var(--acc); font-weight: 600; }
 #roomInfo { position: fixed; pointer-events: none; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; max-width: 280px; z-index: 20; }
 #roomInfo b { color: var(--acc); }
 #roomInfo .dim { color: var(--dim); }
+/* White room colour: a crisp drawn dot next to the word, not a font emoji. */
+#roomInfo .cdot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); vertical-align: -1px; }
 
 /* A card one player shows to the table (Tab over a card): big card on the right edge, and after
    five seconds the same card stays in the chat. */
@@ -726,6 +728,8 @@ body:has(#prompt.finalmode:not(.hidden))::after { content: ''; position: fixed; 
    colour: green is the spore, not a mood — the panel's danger tone stays on the value text. */
 .final-verdict-ico .gi { width: 34px; height: 34px; }
 .gi-spore { stroke: var(--green); }
+/* The chytrid mat and the outgrowth are the same organism as the spore, so they share its colour. */
+.gi-outgrowth, .gi-mycelium { stroke: var(--green); }
 .final-verdict.danger .final-verdict-ico { animation: final-pulse 1.6s ease-in-out infinite; }
 @keyframes final-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
 .final-verdict-main { flex: 1; display: flex; flex-direction: column; }

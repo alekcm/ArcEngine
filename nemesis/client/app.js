@@ -1247,8 +1247,8 @@ function renderTopbar() {
             : chip('следующий нарост: трек пуст',
                 '<b>Наростов больше не будет</b><span>Следующая спора в отсеке сразу станет мицелием.</span>');
         const queen = (v.chyQueenSlots || []).filter(Boolean).length;
-        const spores = 'споры: ' + (v.chySporesLeft || 0) + '/' + L.spore;
-        const mycel = 'мицелий: ' + (v.chyMyceliumLeft || 0) + '/' + L.mycelium;
+        const spores = ic('spore') + ' споры: ' + (v.chySporesLeft || 0) + '/' + L.spore;
+        const mycel = ic('mycelium') + ' мицелий: ' + (v.chyMyceliumLeft || 0) + '/' + L.mycelium;
         const vul = wk.length
             ? wk.map(k => CHYTRID_WEAKNESSES[k] ? '<span class="itag adapt">' + esc(CHYTRID_WEAKNESSES[k].name) + '<span class="ipop"><b>🔬 ' + esc(CHYTRID_WEAKNESSES[k].name) + '</b><span>' + esc(CHYTRID_WEAKNESSES[k].text) + '</span></span></span>' : '').join(sep)
             : chip('уязвимости не раскрыты',
@@ -1257,7 +1257,7 @@ function renderTopbar() {
             ? chip('не раскрыто: ' + hidden.join(', '), '<b>Не раскрыто: ' + hidden.join(', ') + '</b><span>Открывается анализом.</span>')
             : '';
         $('tbAdapt').innerHTML = vul + (rest ? sep + rest : '') + sep + germ + sep +
-            chip('отростки: ' + queen + '/' + L.stinkhorn,
+            chip(ic('outgrowth') + ' отростки: ' + queen + '/' + L.stinkhorn,
                 '<b>Отростки — ' + queen + ' из ' + L.stinkhorn + '</b>' +
                 '<span>Сколько ещё можно выставить. «Опутывание» — лёгкая рана за каждого отростка на планшете: сейчас ' + queen + '.</span>') + sep +
             chip(spores, '<b>Споры — ' + (v.chySporesLeft || 0) + ' из ' + L.spore + '</b><span>Пустой запас: спора в отсеке сразу станет наростом, а вторая спора на персонаже убьёт его.</span>') + sep +
@@ -1417,7 +1417,7 @@ function renderPlayers() {
         if (p.pod) tags.push('<span class="tag blue">капсула №' + p.pod + '</span>');
         if (p.passed && v.phase === 'player') tags.push('<span class="tag">пас</span>');
         for (const w of p.wounds) tags.push('<span class="tag red" title="' + esc(woundName(w)) + '">травма: ' + esc(woundName(w)) + '</span>');
-        if (v.enemySet === 'chytrids' && p.chySpore) tags.push('<span class="tag green">🟢 спора</span>');
+        if (v.enemySet === 'chytrids' && p.chySpore) tags.push('<span class="tag green">' + ic('spore') + ' спора</span>');
         if (v.enemySet === 'voidseeders') {
             const typeNames = {
                 lurker: 'Луркер',
@@ -2219,16 +2219,20 @@ function roomTileOf(v, id) {
 }
 /** What a Search can find here, worded by the ruleset: Redux prints one item icon per card, the
  *  original game prints ONE colour per Room (the colour of its name band) and a Search counter. */
+/** Colour of a room's name band: one dot and one word. The old line repeated the colour twice
+ *  ("Комната жёлтая: 0 жёлтая"), so only the dot and the word are printed now. */
+// White is a drawn dot: the emoji white circle renders grey on most fonts and reads as a hole.
+const ROOM_COLOUR_DOT = { red: '🔴', yellow: '🟡', green: '🟢', white: '<span class="cdot"></span>', dark: '⚫' };
+const ROOM_COLOUR_WORD = { red: 'красная', yellow: 'жёлтая', green: 'зелёная', white: 'белая', dark: 'тёмная' };
 function roomSearchLine(tile, v, rs) {
-    const deckName = { red: '🔴 красная', yellow: '🟡 жёлтая', green: '🟢 зелёная' };
     if (v.rules === 'original') {
         const info = ORIGINAL_ROOM_INFO[tile];
         const decks = searchDecks(tile, 'original');
         if (!info || !decks.length) return '<div class="dim">Поиск невозможен</div>';
-        const colour = { red: 'красная', yellow: 'жёлтая', green: 'зелёная', white: 'белая', dark: 'тёмная' }[info.color] || info.color;
+        const dot = ROOM_COLOUR_DOT[info.color] || '';
+        const colour = ROOM_COLOUR_WORD[info.color] || info.color;
         const left = typeof rs.itemsLeft === 'number' ? ' · предметов: ' + rs.itemsLeft : '';
-        const decksText = info.color === 'white' ? 'любая колода' : decks.map(d => deckName[d] || d).join(', ');
-        return '<div class="dim">Комната ' + esc(colour) + ': ' + decksText + esc(left) + '</div>';
+        return '<div class="dim">' + (dot ? dot + ' ' : '') + esc(colour) + esc(left) + '</div>';
     }
     const items = ROOM_TILES[tile].items;
     return '<div class="dim">Предметы: ' + (items.map(c => ({ green: '🟢', red: '🔴', yellow: '🟡' })[c]).join('') || '—') + '</div>';
@@ -2244,7 +2248,11 @@ function onRoomHover(id, x, y) {
     else if (me && me.knownTiles && me.knownTiles[id]) html += '<div class="dim">Вам известно: ' + esc(tileName(me.knownTiles[id], v.rules)) + '</div>';
     else html += '<div class="dim">??? — не разведана</div>';
     const flags = [];
-    if (rs.chySpore) flags.push('🟢 споры'); if (rs.chyGerm) flags.push('нарост: ' + (rs.chyGerm.color === 'green' ? 'зелёный' : 'фиолетовый') + ', ур. ' + rs.chyGerm.level); if (rs.chyMycelium) flags.push('🍄 мицелий');
+    // Spores and mycelium are drawn, not typed: the green dot read as a green Room, and the mushroom
+    // as the Deathcap figure.
+    if (rs.chySpore) flags.push(ic('spore') + ' споры');
+    if (rs.chyGerm) flags.push(ic('outgrowth') + ' нарост: ' + (rs.chyGerm.color === 'green' ? 'зелёный' : 'фиолетовый') + ', ур. ' + rs.chyGerm.level);
+    if (rs.chyMycelium) flags.push(ic('mycelium') + ' мицелий');
     if (rs.fire) flags.push('🔥 огонь'); if (rs.malfunction) flags.push('⚠ поломка'); if (r.tech) flags.push('🕳 тех. вход');
     const turret = v.rules === 'original' && (v.turrets || []).find(t => !t.destroyed && t.room === id);
     if (turret) flags.push('🔫 турель' + (turret.status ? ' · ' + ({ inactive: 'неактивна', all: 'цель: все', intruders: 'цель: пришельцы' }[turret.status] || '') : ' · статус скрыт'));
@@ -3041,7 +3049,7 @@ function openSheet(quiet, targetPlayerId) {
     const chips = [];
     if (me.signal) chips.push('<span class="tag green">сигнал отправлен</span>');
     if (me.larva) chips.push('<span class="tag purple">личинка</span>');
-    if (v.enemySet === 'chytrids' && me.chySpore) chips.push('<span class="tag green">🟢 спора: повторное заражение смертельно</span>');
+    if (v.enemySet === 'chytrids' && me.chySpore) chips.push('<span class="tag green">' + ic('spore') + ' спора: повторное заражение смертельно</span>');
     if (v.enemySet === 'voidseeders') {
         const typeNames = {
             lurker: 'Луркер',

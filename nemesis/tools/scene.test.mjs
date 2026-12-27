@@ -1706,3 +1706,53 @@ test('SCN: Laika is an independent board figure following her public room and mo
     scene.updateCharacters({ ...viewFor(game, hunter.id), players: [] });
     assert.ok(removed.isDisposed(), 'detached figure is disposed when its owner disappears');
 });
+
+test('CHY scene: chytrids are rooted in the deck and grow the colony around themselves', () => {
+    // The complaint: the chytrid figures hopped about like the mobile Intruders and stood on their
+    // stands, so a growth looked like a mushroom that had wandered in rather than the tip of a
+    // mycelium. They are now planted just under the floor finish and each one drags a patch of
+    // mounds, caps, spores and hyphae along with it — decoration only, nothing pickable.
+    const v = JSON.parse(JSON.stringify(view));
+    const room = v.players[0].room;
+    v.intruders = {
+        chyA: { uid: 'chyA', type: 'stinkhorn', room, hits: 0 },
+        chyB: { uid: 'chyB', type: 'deathcap', room, hits: 0 },
+        mob: { uid: 'mob', type: 'adult', room, hits: 0 },
+    };
+    const savedT = scene.t;
+    scene.updateIntruders(v, INTRUDER_NAMES);
+    const yAt = (uid, t) => { scene.t = t; scene.animate(); return scene.intr[uid].root.position.y; };
+    try {
+        const planted = [yAt('chyA', 0.4), yAt('chyA', 1.9), yAt('chyA', 3.3)];
+        assert.ok(planted.every(y => Math.abs(y - planted[0]) < 1e-9), 'a chytrid never bobs: ' + planted.join(', '));
+        assert.ok(planted[0] < FLOOR_Y - 0.05, 'the base of the miniature sits under the floor finish');
+        assert.ok(planted[0] > FLOOR_Y - 0.35, 'and only a little: ' + planted[0].toFixed(3));
+        assert.ok(yAt('chyB', 1.1) < FLOOR_Y - 0.05, 'the Deathcap is planted as well');
+        const bob = [yAt('mob', 0.4), yAt('mob', 1.1), yAt('mob', 1.9)];
+        assert.ok(bob.some(y => Math.abs(y - FLOOR_Y) > 1e-6), 'mobile intruders keep their crawl bob');
+
+        const patch = scene.intr.chyA.patch;
+        assert.ok(patch && !patch.isDisposed(), 'a chytrid brings its colony with it');
+        const names = patch.getChildMeshes().map(m => m.name);
+        for (const want of ['chyMound', 'chyBulk', 'chyStalk', 'chyCap', 'chySpore', 'chyHypha']) {
+            assert.ok(names.includes(want), 'the patch needs ' + want);
+        }
+        assert.ok(names.filter(n => n === 'chySpore').length >= 6, 'a drift of spores, not one puff');
+        assert.ok(names.filter(n => n === 'chyCap').length >= 4, 'several mounds, not one');
+        assert.ok(patch.getChildMeshes().every(m => m.isPickable === false), 'the colony is not clickable');
+        assert.ok(!scene.intr.mob.patch, 'only chytrids drag a patch');
+
+        // Deterministic: the same figure always grows the same patch, so a redraw cannot reshuffle it.
+        const sig = () => scene.intr.chyA.patch.getChildMeshes()
+            .map(m => [m.name, m.position.x.toFixed(3), m.position.y.toFixed(3), m.position.z.toFixed(3)].join(':')).join('|');
+        const first = sig();
+        scene.buildChytridPatch(scene.intr.chyA);
+        assert.equal(sig(), first, 'the colony is grown from the figure, not from a fresh random draw');
+        // And it moves with the figure, because it is parented to it.
+        assert.equal(scene.intr.chyA.patch.parent, scene.intr.chyA.root);
+    } finally {
+        v.intruders = {};
+        scene.updateIntruders(v, INTRUDER_NAMES);
+        scene.t = savedT;
+    }
+});

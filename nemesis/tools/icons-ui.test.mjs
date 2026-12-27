@@ -127,3 +127,34 @@ test('the red and blue Metagorgers are drawn, not a bare coloured circle', () =>
     assert.equal(bagTokenGlyph({ type: 'blueMetagorger', value: 2 }), 'metagorgerBlue');
     assert.equal(bagTokenGlyph('adult'), null, 'the rest keep their own picture');
 });
+
+test('the chytrid marks are drawn: no green dot that reads as a green room, no mushroom for the outgrowth', () => {
+    // Two complaints from the table. First: the spore flag was 🟢, which is exactly the dot that marks
+    // a green Room on the same tooltip. Second: the outgrowth token was 🍄, the picture of the Deathcap
+    // figure. Both are drawings of this set now, and they are all stroke outlines, so none of them can
+    // be mistaken for a filled colour dot.
+    assert.ok(!APP.includes('🟢 споры') && !APP.includes('🟢 спора'), 'no green dot for chytrid spores');
+    assert.ok(!APP.includes('🍄 мицелий'), 'no mushroom for the mycelium');
+    assert.match(APP, /flags\.push\(ic\('spore'\) \+ ' споры'\)/);
+    assert.match(APP, /flags\.push\(ic\('mycelium'\) \+ ' мицелий'\)/);
+    assert.match(APP, /<span class="tag green">' \+ ic\('spore'\) \+ ' спора/, 'the spore tag on a character');
+    // The outgrowth token is the one the user pointed at: a lumpy head on a stalk out of a root mat,
+    // nothing like a mushroom cap on a stem and nothing like an emoji.
+    assert.equal(bagTokenGlyph('stinkhorn'), 'outgrowth');
+    assert.equal(bagTokenGlyph({ type: 'stinkhorn', value: 1 }), 'outgrowth');
+    const out = ICONS.outgrowth;
+    assert.ok(out, 'the outgrowth is part of the icon set');
+    assert.match(out, /<svg class="gi gi-outgrowth" viewBox="0 0 24 24"/);
+    assert.ok(!/🍄|蘑菇/.test(out), 'no mushroom inside the outgrowth');
+    assert.ok(!/[\u{1F000}-\u{1FAFF}]/u.test(out), 'the drawing is made of paths, not a typed picture');
+    assert.ok(out.split('<path').length > 5, 'a lumpy head, a stalk and a root mat, not a dot');
+    // The mycelium mat gets its own drawing too, so the mushroom is gone from the room flags entirely.
+    assert.match(ICONS.mycelium, /<svg class="gi gi-mycelium" viewBox="0 0 24 24"/);
+    assert.notEqual(ICONS.outgrowth, ICONS.mycelium, 'a growth and the mat it leaves are different pictures');
+    assert.notEqual(ICONS.outgrowth, ICONS.spore);
+    assert.match(CSS, /\.gi-outgrowth, \.gi-mycelium \{ stroke: var\(--green\); \}/);
+    // Both are stroke-only outlines: a filled dot would still be a green Room.
+    for (const key of ['spore', 'outgrowth', 'mycelium']) {
+        assert.ok(!/fill="(?!none)/.test(ICONS[key]), key + ' is an outline, not a filled dot');
+    }
+});

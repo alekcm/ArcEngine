@@ -33,6 +33,10 @@ export const FLOOR_Y = 0.165;      // the surface a figure stands on (top of the
 // The tech-corridor entrance is authored around a deck 12 cm above its own root, so the root is
 // dropped by this much and the deck lands exactly on the room floor.
 const TECH_STUB_DROP = 0.12;
+// Chytrids are rooted organisms: they do not hop about the deck like the mobile Intruders, and the
+// base of their miniature is buried this far under the floor finish so the growth comes out of the
+// deck instead of standing on a stand. Decoration only — the engine knows nothing about this.
+const CHYTRID_SINK = { stinkhorn: 0.13, deathcap: 0.17, chyQueen: 0.23 };
 const KIND_COLORS = { slot1: '#28343f', slot2: '#2c3b36', cockpit: '#2a3a52', hibernatorium: '#3a2f4e', engine: '#4a3222' };
 const TILE_ACCENT = {
     archives: '#4aa3df', comms: '#4aa3df', emergency: '#4fcf7a', evacA: '#e05252', evacB: '#e05252', fireControl: '#f1c40f', generator: '#f1c40f',
@@ -5637,6 +5641,9 @@ export class Scene3D {
                     this.shadows.addShadowCaster(m);
                     m.isPickable = true; m.metadata = Object.assign({}, m.metadata, { intruder: it.uid, roomId: it.room });
                 }
+                // A chytrid brings its patch of colony with it, so the figure reads as one growth of a
+                // much larger mycelium rather than a lone mushroom on the floor.
+                if (CHYTRID_SINK[it.type] != null) this.buildChytridPatch(n);
                 const model = modelKey(it.type, it.uid), loading = loadOriginalModel(model);
                 // The rough stand-in is shown only if the miniature cannot be loaded: until then it
                 // stays invisible (yet clickable), so a figure never flashes as a pile of boxes.
@@ -5655,6 +5662,8 @@ export class Scene3D {
                     n.label.position.y = Math.max(3, MODEL_SOURCES[model].height + 0.6);
                     mesh.parent=n.root; mesh.isPickable=true; mesh.metadata={intruder:it.uid,roomId:n.room};
                     this.shadows.addShadowCaster(mesh);
+                    // Replacing the stand-ins threw the old patch away with them; grow a new one.
+                    if (CHYTRID_SINK[it.type] != null) this.buildChytridPatch(n);
                 });
 
             }
@@ -5696,6 +5705,57 @@ export class Scene3D {
             this.setLabel(n.label, names[it.type], it.hits ? 'ранения: ' + it.hits : '', '#9cff3b');
         }
         for (const uid of Object.keys(this.intr)) if (!seen.has(uid)) { dispose(this.intr[uid]); delete this.intr[uid]; }
+    }
+
+    /** The colony a chytrid figure stands in: mounds with stalks and caps round its base, a drift of
+     *  spores over them and hyphae running out from under it. Pure decoration — nothing here is
+     *  pickable or read by the engine — and it is scattered from the figure's own uid, so the same
+     *  figure always grows the same patch and a redraw never reshuffles the colony. */
+    buildChytridPatch(n) {
+        if (n.patch && !n.patch.isDisposed()) n.patch.dispose();
+        const S = this.scene;
+        const root = new (B().TransformNode)('chyPatch_' + n.uid, S);
+        root.parent = n.root;
+        let seed = 11;
+        for (const ch of String(n.uid)) seed = (seed * 131 + ch.charCodeAt(0)) % 100003;
+        const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+        const flesh = this.M('#6fbf45', 0.12), deep = this.M('#3f7a2e', 0.1), capMat = this.M('#e9f5c8', 0.25);
+        const sporeMat = this.M('#9fe06a', 0.45), hypha = this.M('#5f9448', 0.16);
+        const add = m => { m.parent = root; m.isPickable = false; return m; };
+        const ball = (name, d, x, y, z, mat, squash = 1) => {
+            const m = add(B().MeshBuilder.CreateSphere(name, { diameter: d, segments: 6 }, S));
+            m.position.set(x, y, z); m.scaling.y = squash; m.material = mat;
+            return m;
+        };
+        // Six mounds on a jittered ring: the same colony the room markers use, on a smaller radius so
+        // nothing pokes through the figure's own footprint.
+        for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2 + (rnd() - 0.5) * 0.7, r = 0.62 + rnd() * 0.6;
+            const x = Math.cos(a) * r, z = Math.sin(a) * r, big = 0.4 + rnd() * 0.32;
+            ball('chyMound', 0.95 * big, x, 0.03, z, deep, 0.26);                     // the mass on the deck
+            ball('chyBulk', 0.62 * big, x, 0.13 * big, z, flesh, 0.58);                // the hump on top of it
+            const h = 0.24 + rnd() * 0.22;
+            const st = add(B().MeshBuilder.CreateCylinder('chyStalk', { diameterTop: 0.07, diameterBottom: 0.11, height: h, tessellation: 6 }, S));
+            st.position.set(x + 0.03, 0.2 * big + h / 2, z + 0.02);
+            st.rotation.z = (rnd() - 0.5) * 0.7; st.rotation.x = (rnd() - 0.5) * 0.7; st.material = capMat;
+            const cap = B().MeshBuilder.CreateSphere('chyCap', { diameter: 0.26 * big + 0.06, segments: 6 }, S);
+            cap.parent = st; cap.position.y = h / 2; cap.scaling.y = 0.6; cap.material = capMat; cap.isPickable = false;
+        }
+        // Spores hanging over the patch, close to the deck so they read as settled dust, not lights.
+        for (let i = 0; i < 8; i++) {
+            const a = rnd() * Math.PI * 2, r = 0.4 + rnd() * 0.95;
+            ball('chySpore', 0.16 + rnd() * 0.12, Math.cos(a) * r, 0.22 + rnd() * 0.55, Math.sin(a) * r, sporeMat, 0.9);
+        }
+        // Two hyphae running out from under the figure: the threads that tie it to the rest of the mat.
+        for (let i = 0; i < 2; i++) {
+            const a = rnd() * Math.PI * 2, len = 0.9 + rnd() * 0.5;
+            const th = add(B().MeshBuilder.CreateCylinder('chyHypha', { diameter: 0.05, height: len, tessellation: 5 }, S));
+            th.rotation.z = Math.PI / 2; th.rotation.y = -a;
+            th.position.set(Math.cos(a) * len / 2, 0.02, Math.sin(a) * len / 2);
+            th.material = hypha;
+        }
+        n.patch = root;
+        return root;
     }
 
     updateCharacters(view) {
@@ -5967,7 +6027,11 @@ export class Scene3D {
                 goal = wp; break;
             }
             B().Vector3.LerpToRef(ip, goal, lerp, ip);
-            ip.y = FLOOR_Y + Math.abs(Math.sin(t * 3 + ip.x)) * 0.05;   // on the floor, a slight crawl bob
+            // Mobile intruders crawl with a slight bob; a chytrid is rooted in the deck, so it stays put
+            // and sits just under the floor plates.
+            ip.y = CHYTRID_SINK[n.type] != null
+                ? FLOOR_Y - CHYTRID_SINK[n.type]
+                : FLOOR_Y + Math.abs(Math.sin(t * 3 + ip.x)) * 0.05;
             if (moving) {
                 const d = goal.subtract(ip);
                 if (Math.hypot(d.x, d.z) > 0.05) n.root.rotation.y = Math.atan2(d.x, d.z);

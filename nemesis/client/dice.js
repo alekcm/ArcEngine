@@ -20,15 +20,54 @@ const BLUE_FACES = ['crit', '2', '2', '3', '3', '3', '4', '4', '5', '6'];
 // The ORIGINAL game's Battle die (Nemesis 2018, p. 18): a six-sided die with five printed results.
 // Mirrors ORIGINAL_COMBAT_DIE on the server.
 const ORIGINAL_FACES = ['miss', 'small', 'small', 'adult', 'one', 'two'];
+// The printed artwork of that die, cut out of the publisher's sheet
+// (Nemesis/Оригинальная игра/7970430C…_Dice_Combat(Rounded).png), in the same order as
+// ORIGINAL_FACES: one arc, the second arc, the two joined arcs, one target, two targets. The miss face
+// is printed as bare red, so it carries no artwork and stays empty here as well.
+const ORIGINAL_ART = [
+    '', 'orig-arc-a.png', 'orig-arc-b.png', 'orig-double-arc.png', 'orig-target.png', 'orig-double-target.png',
+];
+const ART_DIR = 'client/art/dice/';
+const artCache = new Map();
+// Face painters that still show the hand-drawn fallback: they are re-run as soon as a cut-out of the
+// printed sheet arrives, so the cube never keeps a substitute symbol once the real one is in.
+const artPainters = new Set();
+
+/** The printed symbol for a face, or null while it is still loading (and in the test sandbox, where
+ *  there is no real Image and the hand-drawn symbol stays on the face). */
+function dieArt(file) {
+    if (!file) return null;
+    const known = artCache.get(file);
+    if (known) return known.done ? known.img : null;
+    const rec = { done: false, img: null };
+    artCache.set(file, rec);
+    const Img = typeof window !== 'undefined' ? window.Image : null;
+    if (typeof Img !== 'function') { rec.done = true; return null; }
+    try {
+        const img = new Img();
+        img.onload = () => {
+            rec.img = img; rec.done = true;
+            for (const paint of Array.from(artPainters)) { try { paint(); } catch { artPainters.delete(paint); } }
+        };
+        img.onerror = () => { rec.done = true; };
+        img.src = ART_DIR + file;
+    } catch { rec.done = true; }
+    // A cached image may already have loaded during the same call (a data/file URL or a warm cache),
+    // so hand it back instead of making the face wait for a repaint that will never come.
+    return rec.done ? rec.img : null;
+}
 const ROLL_MS = 1400, SHOW_MS = 2000;
 const CANVAS = 240;
 
+// The line under the die says only what the throw did: hit or miss, and how many wounds it deals.
+// Which intruder a face can hurt is a rule question that belongs to the room, not to the caption —
+// the old line spelled the whole target list out under the cube («1 рана (Личинка/Ползун/Охотник)»).
 function faceText(v) {
     if (v === 'miss') return 'Промах';
-    if (v === 'small') return '1 рана (Личинка/Ползун)';
-    if (v === 'adult') return '1 рана (Личинка/Ползун/Охотник)';
-    if (v === 'one') return '1 рана';
-    if (v === 'two') return '2 раны';
+    if (v === 'small') return 'Попадание · 1 рана';
+    if (v === 'adult') return 'Попадание · 1 рана';
+    if (v === 'one') return 'Попадание · 1 рана';
+    if (v === 'two') return 'Попадание · 2 раны';
     if (v === 'crit') return 'КРИТ';
     if (v === 'silence') return 'Тишина';
     if (v === 'danger') return 'Опасность';
@@ -255,33 +294,50 @@ export class DiceUI {
 
             const texture = new (B().DynamicTexture)('d10_face_texture_' + i, { width: 128, height: 128 }, scene, true);
             texture.wrapU = B().Texture.CLAMP_ADDRESSMODE; texture.wrapV = B().Texture.CLAMP_ADDRESSMODE;
-            const ctx = texture.getContext();
-            ctx.fillStyle = baseColor; ctx.fillRect(0, 0, 128, 128);
-            const glyph = faceGlyph(face.value);
-            ctx.fillStyle = '#f7f2ea'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            if (kind === 'noise' && face.value === 'danger') {
-                // Claw marks, as printed on the d10.
-                ctx.strokeStyle = '#f7f2ea'; ctx.lineWidth = 8; ctx.lineCap = 'round';
-                for (let s = 0; s < 3; s++) { ctx.beginPath(); ctx.moveTo(40 + s * 24, 32); ctx.quadraticCurveTo(52 + s * 24, 64, 36 + s * 24, 98); ctx.stroke(); }
-            } else if (face.value === 'crit') {
-                paintSkull(ctx, 64, 66, 44, '#f7f2ea');
-            } else if (face.value === 'miss') {
-                // The original miss face: three claw marks.
-                ctx.strokeStyle = '#f7f2ea'; ctx.lineWidth = 9; ctx.lineCap = 'round';
-                for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(38 + k * 22, 26); ctx.quadraticCurveTo(50 + k * 22, 62, 32 + k * 22, 100); ctx.stroke(); }
-            } else if (face.value === 'small' || face.value === 'adult') {
-                // One printed claw: the wound that only some intruders can suffer.
-                ctx.strokeStyle = '#f7f2ea'; ctx.lineWidth = 11; ctx.lineCap = 'round';
-                ctx.beginPath(); ctx.moveTo(64, 22); ctx.quadraticCurveTo(88, 64, 64, 106); ctx.stroke();
-                if (face.value === 'adult') { ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(42, 30); ctx.quadraticCurveTo(60, 64, 42, 98); ctx.stroke(); }
-            } else if (kind === 'noise' && face.value === 'silence') {
-                paintCross(ctx, 64, 66, 34, '#f7f2ea');
-            } else {
-                ctx.font = 'bold 86px Arial';
-                if (glyph) ctx.fillText(glyph, 64, 70);
-                if (/^[69]$/.test(glyph)) ctx.fillRect(44, 112, 40, 6);
-            }
-            texture.update();
+            /** Paint (or repaint) this face. The original Battle die takes its symbols from the printed
+             *  sheet; every other die keeps the drawn glyphs. */
+            const paint = () => {
+                const ctx = texture.getContext();
+                ctx.fillStyle = baseColor; ctx.fillRect(0, 0, 128, 128);
+                if (kind === 'combatOriginal') {
+                    const img = dieArt(ORIGINAL_ART[i % ORIGINAL_ART.length]);
+                    if (img && typeof ctx.drawImage === 'function') {
+                        ctx.drawImage(img, 0, 0, 128, 128);
+                        artPainters.delete(paint);
+                        texture.update();
+                        return true;
+                    }
+                }
+                const glyph = faceGlyph(face.value);
+                ctx.fillStyle = '#f7f2ea'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                if (kind === 'noise' && face.value === 'danger') {
+                    // Claw marks, as printed on the d10.
+                    ctx.strokeStyle = '#f7f2ea'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+                    for (let s = 0; s < 3; s++) { ctx.beginPath(); ctx.moveTo(40 + s * 24, 32); ctx.quadraticCurveTo(52 + s * 24, 64, 36 + s * 24, 98); ctx.stroke(); }
+                } else if (face.value === 'crit') {
+                    paintSkull(ctx, 64, 66, 44, '#f7f2ea');
+                } else if (face.value === 'miss') {
+                    // The miss face of the printed Battle die is bare red: nothing is printed on it.
+                    ctx.fillStyle = baseColor; ctx.fillRect(0, 0, 128, 128);
+                } else if (face.value === 'small' || face.value === 'adult') {
+                    // One printed claw: the wound that only some intruders can suffer.
+                    ctx.strokeStyle = '#f7f2ea'; ctx.lineWidth = 11; ctx.lineCap = 'round';
+                    ctx.beginPath(); ctx.moveTo(64, 22); ctx.quadraticCurveTo(88, 64, 64, 106); ctx.stroke();
+                    if (face.value === 'adult') { ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(42, 30); ctx.quadraticCurveTo(60, 64, 42, 98); ctx.stroke(); }
+                } else if (kind === 'noise' && face.value === 'silence') {
+                    paintCross(ctx, 64, 66, 34, '#f7f2ea');
+                } else {
+                    ctx.font = 'bold 86px Arial';
+                    if (glyph) ctx.fillText(glyph, 64, 70);
+                    if (/^[69]$/.test(glyph)) ctx.fillRect(44, 112, 40, 6);
+                }
+                texture.update();
+                return false;
+            };
+            const drawn = paint();
+            // Only a face that is still waiting for its cut-out is queued for the repaint, so a face
+            // that already shows the printed symbol is never painted twice.
+            if (kind === 'combatOriginal' && !drawn && ORIGINAL_ART[i % ORIGINAL_ART.length]) artPainters.add(paint);
 
             const material = new (B().StandardMaterial)('d10_face_material_' + i, scene);
             material.diffuseTexture = texture; material.diffuseColor = B().Color3.White();

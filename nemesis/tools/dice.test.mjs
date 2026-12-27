@@ -385,3 +385,74 @@ test('DICE-13: the noise D10 matches the server die and lands on every value', (
         sandbox.AudioContext = audio;
     }
 });
+
+test('DICE-14: the classic Battle cube prints the publisher symbols, not drawn claws', async () => {
+    // The six faces of the original Battle die are printed on the publisher's sheet; the symbols were
+    // cut out of it into client/art/dice and are drawn onto the cube. The empty miss face has nothing
+    // printed on it and must stay bare red, so exactly five symbols reach the six faces.
+    const dir = new URL('../client/art/dice/', import.meta.url);
+    const files = fs.readdirSync(dir).filter(f => f.endsWith('.png')).sort();
+    assert.deepEqual(files, ['orig-arc-a.png', 'orig-arc-b.png', 'orig-double-arc.png', 'orig-double-target.png', 'orig-target.png']);
+    for (const f of files) {
+        const png = fs.readFileSync(new URL(f, dir));
+        assert.equal(png.subarray(1, 4).toString('latin1'), 'PNG', f + ' is a PNG');
+        assert.equal(png.readUInt32BE(16), 128, f + ': a face texture is 128 px wide');
+        assert.equal(png.readUInt32BE(20), 128, f + ': a face texture is 128 px tall');
+        assert.ok(png.length > 2000, f + ' is not an empty picture');
+    }
+    const realImage = sandbox.Image;
+    const drawn = [];
+    const realDraw = canvasContext.drawImage;
+    class SheetImage {
+        constructor() { this.onload = null; this.onerror = null; }
+        set src(v) { this._src = v; if (this.onload) this.onload(); }
+        get src() { return this._src; }
+    }
+    canvasContext.drawImage = (img, x, y, w, h) => drawn.push([img && img.src, x, y, w, h]);
+    sandbox.Image = SheetImage;
+    try {
+        const ui = makeTestUI(scene);
+        const cube = ui.makeDie(scene, 'combatOriginal');
+        assert.deepEqual(cube.faces.map(f => f.value), ['miss', 'small', 'small', 'adult', 'one', 'two']);
+        assert.equal(drawn.length, 5, 'five printed faces and one bare miss face: ' + drawn.map(d => d[0]).join(','));
+        assert.deepEqual(drawn.map(d => String(d[0]).split('/').pop()),
+            ['orig-arc-a.png', 'orig-arc-b.png', 'orig-double-arc.png', 'orig-target.png', 'orig-double-target.png'],
+            'face order matches ORIGINAL_FACES');
+        for (const [, x, y, w, h] of drawn) {
+            assert.deepEqual([x, y, w, h], [0, 0, 128, 128], 'a symbol covers its whole face');
+        }
+    } finally {
+        canvasContext.drawImage = realDraw;
+        sandbox.Image = realImage;
+    }
+    // No hand-drawn fallback survives on the cube once the sheet is in: the claw strokes and the
+    // painted skull belong to the other dice only.
+    const source = fs.readFileSync(new URL('../client/dice.js', import.meta.url), 'utf8');
+    assert.match(source, /const ORIGINAL_ART = \[\s*'', 'orig-arc-a\.png', 'orig-arc-b\.png', 'orig-double-arc\.png', 'orig-target\.png', 'orig-double-target\.png',\s*\]/);
+    assert.match(source, /if \(kind === 'combatOriginal'\) \{\s*const img = dieArt\(ORIGINAL_ART\[i % ORIGINAL_ART\.length\]\)/);
+});
+
+test('DICE-15: the caption under the cube says hit or miss, never which intruder it hurts', () => {
+    // «1 рана (Личинка/Ползун/Охотник)» under the cube made the player read a rule table on the die.
+    // The caption is the throw itself now: hit or miss, and the wounds that face deals.
+    const audio = sandbox.AudioContext;
+    sandbox.AudioContext = undefined;
+    try {
+        const ui = makeTestUI(scene);
+        const captions = {
+            miss: 'Промах', small: 'Попадание · 1 рана', adult: 'Попадание · 1 рана',
+            one: 'Попадание · 1 рана', two: 'Попадание · 2 раны',
+        };
+        for (const [value, want] of Object.entries(captions)) {
+            ui.land({ die: 'combatOriginal', value }, 'Алекс');
+            ui.clearHide();
+            assert.equal(ui.hint.textContent, 'Результат: ' + want, value + ': ' + ui.hint.textContent);
+        }
+        assert.ok(!Object.values(captions).some(t => /Личинка|Ползун|Охотник/.test(t)));
+    } finally {
+        sandbox.AudioContext = audio;
+    }
+    const source = fs.readFileSync(new URL('../client/dice.js', import.meta.url), 'utf8')
+        .split('\n').filter(line => !line.trim().startsWith('//')).join('\n');
+    assert.ok(!/Личинка|Ползун|Охотник/.test(source), 'no target list left in the code of the die');
+});

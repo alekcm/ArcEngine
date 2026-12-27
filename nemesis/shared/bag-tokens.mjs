@@ -13,7 +13,9 @@ export function bagTokenLabel(token) {
 }
 // Tokens with a hand-drawn glyph of their own: the client maps the name through its icon set, so the
 // two Metagorgers stop being a bare red/blue circle on the table.
-const GLYPHS = { redMetagorger: 'metagorgerRed', blueMetagorger: 'metagorgerBlue' };
+// `stinkhorn` is the chytrid outgrowth: a mushroom emoji made it look like the Deathcap figure,
+// so the token now shows the drawn outgrowth instead.
+const GLYPHS = { redMetagorger: 'metagorgerRed', blueMetagorger: 'metagorgerBlue', stinkhorn: 'outgrowth' };
 export function bagTokenGlyph(token) { return GLYPHS[bagTokenType(token)] || null; }
 export function bagTokenIcon(token) { return ICONS[bagTokenType(token)] || '🎒'; }
 export function bagTokenCounts(bag) {
