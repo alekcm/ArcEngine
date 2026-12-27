@@ -149,6 +149,7 @@ const EUHud = {
             </footer>
             <div id="eu-legend"><strong class="map-key"><span data-i18n="legend.city">○ Город</span><span data-i18n="legend.area">━ Область</span><span data-i18n="legend.mountain">▲ Граница гор</span></strong><span data-i18n="legend.drag">Перетащить — перемещение</span><i>·</i><span data-i18n="legend.right">ПКМ — поворот</span><i>·</i><span data-i18n="legend.wheel">Колесо — масштаб</span></div>
             <div id="eu-hover" hidden></div>
+            <div id="eu-mortality-notices" popover="manual" hidden></div>
             <div id="eu-toast" role="status" aria-live="polite"></div>
             <div id="eu-connection" hidden role="status" data-i18n="hud.connection">Связь с сервером потеряна. Переподключаемся…</div>
             <section id="eu-lobby" aria-label="Начало кампании">
@@ -224,7 +225,7 @@ const EUHud = {
             invite: q('[data-lobby-invite]'), inviteUrl: q('[data-invite-url]'), inviteNote: q('[data-invite-note]'), lobbySetup: q('[data-lobby-setup]'), lobbyMissions: q('[data-lobby-missions]'), lobbyRealm: document.createElement('select'), lobbyName: q('[data-lobby-name]'), lobbyCode: q('[data-lobby-code]'),
             setupStage: q('#eu-setup'), missionPick: q('#eu-mission-pick'), missionConfirm: q('[data-mission-confirm]'), setupStart: q('[data-setup-start]'), setupReady: q('[data-setup-ready]'), setupBack: q('[data-setup-back]'), lobbyBrief: q('[data-lobby-brief]'),
             lobbyStart: q('[data-lobby-start]'), lobbyReady: q('[data-lobby-ready]'), lobbyCreate: q('[data-lobby-create]'),
-            toast: q('#eu-toast'), roster: q('[data-roster]'), search: q('[data-search]'), results: q('[data-search-results]'),
+            toast: q('#eu-toast'), mortalityNotices: q('#eu-mortality-notices'), roster: q('[data-roster]'), search: q('[data-search]'), results: q('[data-search-results]'),
             planRestore: q('#eu-plan-restore'), planNotice: q('#eu-plan-notice'), planConfirm: q('#eu-plan-confirm'), planConfirmBody: q('[data-plan-confirm-body]'), planButton: q('[data-plan-open]'), dialog: q('#eu-card-dialog'), dialogBody: q('[data-dialog-body]'), referenceCard: q('#eu-reference-card'), referenceBody: q('[data-reference-body]'), hover: q('#eu-hover'),
             codexTip: q('#eu-codex-tip'), returnCard: q('#eu-return-card'), botFeed: q('#eu-bot-feed'),
             decision: q('#eu-decision'), waitBar: q('#eu-wait-bar'),
@@ -1107,9 +1108,9 @@ const EUHud = {
             headline = d.ruler ? 'Правитель возглавил армию' : d.role === 'admiral' ? 'Назначен адмирал' : 'Назначен генерал';
             detail = P.characterName(d.name || '');
             detailHtml = P.esc(detail) + (d.where ? ' · ' + (location(d.where) || P.esc(P.entity(d.where))) : '');
-        } else if (kind === 'characterDeath') {
+        } else if (kind === 'characterDeath' || kind === 'characterIllHealth') {
             const roles = { ruler:'правитель', general:'генерал', admiral:'адмирал', advisors:'советник' };
-            headline = 'Умер персонаж'; detail = `${roles[d.role] || d.role || ''} ${P.characterName(d.name || '')}`;
+            headline = kind === 'characterDeath' ? 'Умер персонаж' : 'Персонаж получил жетон смертности'; detail = `${roles[d.role] || d.role || ''} ${P.characterName(d.name || '')}`;
         } else if (kind === 'appoint') {
             const roles = { ruler:'правителя', general:'генерала', admiral:'адмирала', advisor:'советника' };
             headline = 'Назначил ' + (roles[d.as] || 'персонажа'); detail = P.characterName(d.name || '');
@@ -1192,7 +1193,7 @@ const EUHud = {
             : area ? { kind: 'area', id: area, label: P.area(area) } : sea ? { kind: 'sea', id: sea, label: P.sea(sea) }
                 : ['declareWar', 'warOnNpr', 'war', 'alliance', 'marriage', 'subjugate', 'diplomacy'].includes(kind) || kind === 'bot' && ['War', 'Alliance', 'Marriage'].includes(d.action)
                     ? (d.target || d.realm || d.npr ? { kind: 'realm', id: d.target || d.realm || d.npr, label: P.realm(d.target || d.realm || d.npr) } : null) : null;
-        const terms = { event:'event', eventPending:'event', move:'act.move', recruit:'act.recruit', naval:'act.naval', siege:'act.siege', war:'act.declareWar', declareWar:'act.declareWar', warOnNpr:'act.declareWar', research:'idea', swapIdea:'idea', core:'core', claim:'claim', influence:'influence', fabricateClaims:'claim', religion:'stateReligion', convert:'act.convert', colonize:'act.colonize', explore:'act.explore', exploreRoll:'act.explore', diplomacy:'diplomacy', marriage:'marriage', alliance:'alliance', trade:'act.trade', tradePay:'act.trade', tradeDecline:'act.trade', tradePending:'act.trade', tradeDraw:'act.trade', tradeGold:'ducats', discard:'actionCard', playCard:'actionCard', displayAction:'actionCard', pass:'act.pass', fight:'act.fight', battleEnd:'act.fight', battle:'act.fight', loan:'loan', repay:'loan', stability:'stability', stabilityOverflow:'stability', rebels:'rebels', unrest:'unrest', appoint:'advisor', fire:'advisor', retire:'advisor', leaderChange:'army', disband:'army', characterDeath:'illHealth', rulerChange:'ruler', election:'ruler', mission:'mission', milestone:'milestone', peace:'act.peace', bot:'act.bot', draw:'act.draw', keep:'act.draw', focus:'monarchPower', subjugate:'vassal', surrender:'act.peace', colony:'act.colonize', relocate:'act.move', retreat:'act.retreat', papal:'catholic', cardinal:'cardinal', powerStruggle:'secondaryPowerStruggle', eventAction:'event', eventBattle:'battleAction', botPeace:'act.peace', alliedReturn:'alliance', botNaval:'act.naval', nprBattle:'npr', occupied:'occupation', scenarioResolution:'event', imperialSolidarity:'hre', nprEmperor:'hre', ruleProcedure:'ruleProcedure', peaceAftermath:'act.peace', movementResolution:'act.move', phase:'act.phase', round:'act.phase', income:'act.collect', prestige:'prestige', refresh:'influence', refreshManpower:'manpower', peaceStep:'act.peace', peacePass:'act.peace', over:'act.end', peaceDeclined:'act.peace', peaceWithdrawn:'act.peace', diplomacyDeclined:'diplomacy', diplomacyWithdrawn:'diplomacy'};
+        const terms = { event:'event', eventPending:'event', move:'act.move', recruit:'act.recruit', naval:'act.naval', siege:'act.siege', war:'act.declareWar', declareWar:'act.declareWar', warOnNpr:'act.declareWar', research:'idea', swapIdea:'idea', core:'core', claim:'claim', influence:'influence', fabricateClaims:'claim', religion:'stateReligion', convert:'act.convert', colonize:'act.colonize', explore:'act.explore', exploreRoll:'act.explore', diplomacy:'diplomacy', marriage:'marriage', alliance:'alliance', trade:'act.trade', tradePay:'act.trade', tradeDecline:'act.trade', tradePending:'act.trade', tradeDraw:'act.trade', tradeGold:'ducats', discard:'actionCard', playCard:'actionCard', displayAction:'actionCard', pass:'act.pass', fight:'act.fight', battleEnd:'act.fight', battle:'act.fight', loan:'loan', repay:'loan', stability:'stability', stabilityOverflow:'stability', rebels:'rebels', unrest:'unrest', appoint:'advisor', fire:'advisor', retire:'advisor', leaderChange:'army', disband:'army', characterDeath:'illHealth', characterIllHealth:'illHealth', rulerChange:'ruler', election:'ruler', mission:'mission', milestone:'milestone', peace:'act.peace', bot:'act.bot', draw:'act.draw', keep:'act.draw', focus:'monarchPower', subjugate:'vassal', surrender:'act.peace', colony:'act.colonize', relocate:'act.move', retreat:'act.retreat', papal:'catholic', cardinal:'cardinal', powerStruggle:'secondaryPowerStruggle', eventAction:'event', eventBattle:'battleAction', botPeace:'act.peace', alliedReturn:'alliance', botNaval:'act.naval', nprBattle:'npr', occupied:'occupation', scenarioResolution:'event', imperialSolidarity:'hre', nprEmperor:'hre', ruleProcedure:'ruleProcedure', peaceAftermath:'act.peace', movementResolution:'act.move', phase:'act.phase', round:'act.phase', income:'act.collect', prestige:'prestige', refresh:'influence', refreshManpower:'manpower', peaceStep:'act.peace', peacePass:'act.peace', over:'act.end', peaceDeclined:'act.peace', peaceWithdrawn:'act.peace', diplomacyDeclined:'diplomacy', diplomacyWithdrawn:'diplomacy'};
         const botTerms = { War:'act.declareWar', Siege:'act.siege', March:'act.move', Recruit:'act.recruit', Research:'idea', Alliance:'alliance', Marriage:'marriage', Claim:'claim', Influence:'influence', Convert:'act.convert', Core:'core', Focus:'monarchPower', ExploreClaim:'act.explore', ExploreSail:'act.naval', NavalTrade:'act.trade', Pass:'act.pass', Covert:'covertAction', Spy:'covertAction', Event:'event', EventPending:'event', Military:'act.fight', Battle:'act.fight', Diplomacy:'diplomacy', Diplomatic:'diplomacy', Naval:'act.naval', Trade:'act.trade', Idea:'idea', Explore:'act.explore', Colonize:'act.colonize', Admin:'adm', Peace:'act.peace', Mission:'mission', Loan:'loan',
             Defend:'act.fight', Score:'prestige', Card:'actionCard', EndChart:'act.phase', 'Papal Curia':'cardinal', Unrest:'unrest',
             Annex:'npr', SpendInfluence:'influence', ScoreFocus:'monarchPower', Turn:'act.phase', ExploreQuest:'act.explore',
@@ -4301,6 +4302,30 @@ const EUHud = {
             this.root.querySelector('[data-prompt-title]').textContent = 'Поход флота';
             this.root.querySelector('[data-prompt-note]').textContent = 'Выберите свой флот, затем подсвеченное море или порт. Esc — отмена.';
         }
+    },
+    clearMortalityNotices() {
+        const stack = this._els?.mortalityNotices;
+        if (!stack) return;
+        stack.replaceChildren(); stack.hidePopover?.(); stack.hidden = true;
+    },
+    showMortalityNotice(dead, character) {
+        const stack = this._els?.mortalityNotices;
+        if (!stack) return;
+        const P = EUPresentation, el = document.createElement('div');
+        const roles = { ruler: 'ruler', general: 'general', admiral: 'admiral', advisors: 'advisor' };
+        const role = t('mortality.' + (roles[character.role] || 'hero'));
+        const name = P.characterName(character.name || '');
+        el.className = 'mortality-notice' + (dead ? ' is-death' : '');
+        el.setAttribute('role', dead ? 'alert' : 'status');
+        el.innerHTML = `${P.icon('skull')}<div><strong>${P.esc(t(dead ? 'mortality.death' : 'mortality.token'))}</strong><span>${P.esc([role, name].filter(Boolean).join(' · '))}</span></div>`;
+        if (dead) stack.prepend(el); else stack.appendChild(el);
+        stack.hidden = false;
+        // A non-modal top-layer notice remains visible over an open card dialog.
+        stack.showPopover?.();
+        setTimeout(() => {
+            el.remove();
+            if (!stack.childElementCount) { stack.hidePopover?.(); stack.hidden = true; }
+        }, dead ? 12000 : 7000);
     },
     toast(message, bottom = false) {
         this._els.toast.textContent = message; this._els.toast.classList.toggle('is-bottom', !!bottom);

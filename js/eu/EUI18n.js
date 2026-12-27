@@ -7,6 +7,13 @@ const EUI18n = {
     lang: 'ru',
     table: {
         ru: {
+            'mortality.token': 'Получен жетон смертности',
+            'mortality.death': 'Ваш персонаж умер',
+            'mortality.ruler': 'Правитель',
+            'mortality.general': 'Генерал',
+            'mortality.admiral': 'Адмирал',
+            'mortality.advisor': 'Советник',
+            'mortality.hero': 'Персонаж',
             'door.lede': 'Партия идёт на сервере: он держит состояние, историю и откат. Один и тот же код комнаты открывает место за столом с другого устройства в сети.',
             'door.name': 'Ваше имя',
             'door.code': 'Код комнаты',
@@ -501,6 +508,13 @@ const EUI18n = {
             'info.army': 'Войско', 'info.fleet': 'Флот', 'info.port': 'порт',
         },
         en: {
+            'mortality.token': 'Ill Health token received',
+            'mortality.death': 'Your character has died',
+            'mortality.ruler': 'Ruler',
+            'mortality.general': 'General',
+            'mortality.admiral': 'Admiral',
+            'mortality.advisor': 'Advisor',
+            'mortality.hero': 'Character',
             'door.lede': 'The game runs on the server: it keeps the state, the history and the undo. The same room code opens a seat at the table from another device.',
             'door.name': 'Your name', 'door.code': 'Room code', 'door.join': 'Join table',
             'door.scenario': 'Scenario', 'door.create': 'Create party', 'door.hint': 'no server connection',

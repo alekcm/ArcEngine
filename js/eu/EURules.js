@@ -7346,14 +7346,20 @@ function discardCharacterRole(state, mat, role, character = mat[role]) {
         if (!wasInterregnum) queueImperialElection(state, mat);
     }
 }
+// Journal the result at the point where the token is placed, not by inferring a
+// death from a missing portrait (a character can also retire or be replaced).
+function logCharacterHealth(state, mat, role, character, dead = false) {
+    const seat = seatOfRealm(state, mat.id);
+    EURules.log(state, { kind: dead ? 'characterDeath' : 'characterIllHealth',
+        data: { seat, role, name: character.name || '', health: Number(character.illHealth) } }, seat);
+}
 function woundCharacter(state, mat, role, tokens, character = mat[role]) {
     if (role === 'general' && character?.ruler) { role = 'ruler'; character = mat.ruler || character; }
     if (!character) return null;
     character.illHealth = (character.illHealth || 0) + tokens;
     const health = character.illHealth, dead = health >= EURulesData.CHARACTERS.ILL_HEALTH_LIMIT;
+    logCharacterHealth(state, mat, role, character, dead);
     if (dead) {
-        const seat = seatOfRealm(state, mat.id);
-        EURules.log(state, { kind: 'characterDeath', data: { seat, role, name: character.name || '' } }, seat);
         discardCharacterRole(state, mat, role, character);
     } else if (role === 'ruler' && mat.general?.ruler) mat.general.illHealth = health;
     return { health, dead, role };
@@ -19634,7 +19640,14 @@ EURules.mercenaryLeaderEligible = mercenaryLeaderEligible;
 /** Scenario Book IV effects that no earlier op covers. Returns false when `task.step.op` is not one of them. */
 function scriptDdEffect(state, task) {
     const s = task.step, mat = matOf(state, task.who), p = state.contentEvent, mem = scriptMemory(state, task);
-    if (s.op === 'rulerIll') { if (mat?.ruler && !mat.interregnum) mat.ruler.illHealth = (mat.ruler.illHealth || 0) + (s.amount ?? 1); return true; }
+    if (s.op === 'rulerIll') {
+        if (mat?.ruler && !mat.interregnum) {
+            const amount = s.amount ?? 1;
+            mat.ruler.illHealth = (mat.ruler.illHealth || 0) + amount;
+            if (amount > 0) logCharacterHealth(state, mat, 'ruler', mat.ruler);
+        }
+        return true;
+    }
     if (s.op === 'govForm') {
         if (!mat) return true;
         if (s.lose) { if (!s.form || mat.governmentForm === s.form) mat.governmentForm = null; }
@@ -19654,6 +19667,7 @@ function scriptDdEffect(state, task) {
         if (!roles.includes(role)) throw new Error('недопустимая роль лидера');
         discardCharacterRole(state, mat, role);
         mat[role] = { name: r.name, skills: r.abilities ? { ...r.abilities } : { adm: 0, dip: 0, mil: 0 }, dice: r.battleDice || '', mortality: r.mortality, event: face.id, illHealth: r.illHealth || 0, where: s.where || null, mercenary: true };
+        if (mat[role].illHealth) logCharacterHealth(state, mat, role, mat[role]);
         p.steps.push({ op: 'eventLeader', who: mat.id, role, name: r.name });
         return true;
     }
@@ -19977,6 +19991,7 @@ function scriptSimpleEffect(state, task) {
                 dice: ruler.battleDice || '', illHealth: s.illHealth ?? p.rulerHealth?.[mat.id] ?? ruler.illHealth ?? 0, event: face.id,
                 ...(ruler.council ? { council: true, noWar: !!ruler.noWar, noMarriage: !!ruler.noMarriage } : {}) };
             mat.interregnum = false;
+            if (mat.ruler.illHealth) logCharacterHealth(state, mat, 'ruler', mat.ruler);
             if (p.unpicked && face.id !== p.id) state.eventDisplay = state.eventDisplay.filter(row => row.id !== face.id);
         } return true;
     }
@@ -27546,7 +27561,9 @@ function scriptBattleWindow(state,task) {
         if(picks.length>EURulesData.CARD.MIL02_REROLL)throw new Error('MIL-02 перебрасывает не больше '+EURulesData.CARD.MIL02_REROLL+' кубиков');
         if(picks.length){
             leader.illHealth=(leader.illHealth||0)+1;
-            if(leader.illHealth>=EURulesData.CHARACTERS.ILL_HEALTH_LIMIT){discardContentCharacter(state,leader);}
+            const dead = leader.illHealth >= EURulesData.CHARACTERS.ILL_HEALTH_LIMIT;
+            logCharacterHealth(state, roller, leader.ruler ? 'ruler' : role, leader, dead);
+            if(dead){discardContentCharacter(state,leader);}
             for(const at of picks)b.pendingRoll[i].rolls[at]=rollDie(state,b.pendingRoll[i].kinds?.[at]||(b.sea?'artillery':'infantry'));
             const roll=b.pendingRoll[i],units=b.sides[i].factions.filter(f=>factionUnits(state,b,f)>0).flatMap(f=>factionArmy(state,b,f));
             // The same double-Infantry rule the roll itself used.

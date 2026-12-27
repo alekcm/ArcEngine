@@ -312,3 +312,31 @@ test('claiming a milestone refreshes the feed with its resource reward, not miss
         assert.match(entry.detailHtml, /\+3/);
     }
 });
+
+test('personal mortality alerts come from committed results, once per character, not from replacements or replayed history', () => {
+    const T = contentTable(['castile','france']), mat = T.s.mats[0], other = T.s.mats[1];
+    for (const m of [mat, other]) m.ruler.mortality = 'круг';
+    mat.advisors = [{name:'A', mortality:'квадрат', illHealth:0}, {name:'B', mortality:'квадрат', illHealth:1}];
+    other.general = {name:'C', mortality:'квадрат', illHealth:1};
+    const card = T.get('EU_DATA').events.cards.find(c => c.id === '11A-4');
+    T.R.add('testHealthNotice', { fields: { fail:'bool?' }, apply(state,cmd) {
+        T.R.secondary(state,card,1,{}); return cmd.fail ? {ok:false,reason:'rollback'} : {ok:true};
+    }});
+    const seen = [], client = Object.assign(Object.create(Game), { _feedSeen:null, hud:{ showMortalityNotice:(dead,d) => seen.push([dead,d.name]) } });
+    const sync = () => client._emitBotFeed(T.View.build(T.s,0));
+    sync(); assert.equal(T.run({t:'testHealthNotice',fail:true}).ok,false); sync(); assert.deepEqual(seen,[]);
+    assert.equal(T.run({t:'testHealthNotice'}).ok,true); sync(); sync();
+    assert.deepEqual(seen,[[false,'A'],[true,'B']]);
+    client._feedSeen = null; sync(); assert.equal(seen.length,2);
+});
+
+test('death alert is assertive, longer lived, and does not replace another character’s alert', () => {
+    const nodes = [], timers = [];
+    const document = { createElement: () => ({ setAttribute(k,v){ this[k]=v; }, remove(){nodes.splice(nodes.indexOf(this),1);} }) };
+    const env = loadScripts(['js/eu/EUI18n.js','js/eu/EUPresentation.js','js/eu/EUHud.js'], { document, setTimeout:(fn,ms)=>timers.push({fn,ms}) });
+    const hud = env.get('EUHud'); hud._els = {mortalityNotices:{ appendChild:el=>nodes.push(el), prepend:el=>nodes.unshift(el), get childElementCount(){return nodes.length;} }};
+    hud.showMortalityNotice(false,{role:'general',name:'Иван'}); hud.showMortalityNotice(true,{role:'advisors',name:'Анна'});
+    assert.deepEqual(nodes.map(n=>n.role), ['alert','status']); assert.match(nodes[0].innerHTML,/персонаж умер.*Советник · Анна/); assert.match(nodes[1].innerHTML,/жетон смертности.*Генерал · Иван/);
+    assert.ok(timers[1].ms > timers[0].ms); timers[0].fn(); assert.equal(nodes.length,1); assert.equal(hud._els.mortalityNotices.hidden,false);
+    timers[1].fn(); assert.equal(hud._els.mortalityNotices.hidden,true);
+});

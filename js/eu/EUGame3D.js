@@ -837,6 +837,11 @@ const EUGame3D = {
         this.player = seat && seat.realm || null;
         if (view.planning && this.player) { view = { ...view, ...view.planning, planningMode: true }; this.view = view; }
         const noticeRoom = EUNet.code && (EUNet.token ? EUNet.code + ':' + EUNet.token.split('.').pop() : EUNet.code);
+        const feedContext = JSON.stringify([noticeRoom, seat?.seat ?? -1]);
+        if (feedContext !== this._feedContext || view.phase === 'lobby') {
+            this._feedContext = feedContext; this._feedSeen = null;
+            this.hud.clearMortalityNotices?.();
+        }
         if (this.hud.setPlanningNoticeContext) this.hud.setPlanningNoticeContext(noticeRoom, view.phase);
         if (this.hud.setPlanningMode) this.hud.setPlanningMode(!!view.planningMode);
         if (view.phase === 'lobby' && this._pendingStart) this._advanceStart();
@@ -1001,7 +1006,7 @@ const EUGame3D = {
 
     _emitBotFeed(view) {
         const log = view && view.log || [];
-        const interesting = new Set(['bot', 'covert', 'draw', 'keep', 'event', 'eventPending', 'influence', 'move', 'recruit', 'naval', 'declareWar', 'warOnNpr', 'diplomacy', 'alliance', 'marriage', 'peace', 'playCard', 'trade', 'pass', 'research', 'swapIdea', 'claim', 'core', 'convert', 'religion', 'focus', 'siege', 'fight', 'subjugate', 'displayAction', 'surrender', 'colonize', 'colony', 'explore', 'exploreRoll', 'appoint', 'relocate', 'fire', 'retire', 'characterDeath', 'rulerChange', 'leaderChange', 'battleEnd', 'retreat', 'disband', 'mission', 'milestone', 'loan', 'repay', 'stability', 'rebels', 'unrest', 'election', 'papal', 'cardinal', 'tradePay', 'tradeDecline', 'tradePending', 'fabricateClaims', 'powerStruggle', 'eventAction', 'eventBattle', 'botPeace', 'alliedReturn', 'war', 'botNaval', 'nprBattle', 'occupied', 'tradeGold', 'tradeDraw', 'scenarioResolution', 'imperialSolidarity', 'nprEmperor', 'ruleProcedure', 'peaceAftermath', 'stabilityOverflow', 'battle', 'movementResolution', 'phase', 'round', 'income', 'prestige', 'refresh', 'refreshManpower', 'peaceStep', 'peacePass', 'over', 'peaceDeclined', 'peaceWithdrawn', 'diplomacyDeclined', 'diplomacyWithdrawn']);
+        const interesting = new Set(['bot', 'covert', 'draw', 'keep', 'event', 'eventPending', 'influence', 'move', 'recruit', 'naval', 'declareWar', 'warOnNpr', 'diplomacy', 'alliance', 'marriage', 'peace', 'playCard', 'trade', 'pass', 'research', 'swapIdea', 'claim', 'core', 'convert', 'religion', 'focus', 'siege', 'fight', 'subjugate', 'displayAction', 'surrender', 'colonize', 'colony', 'explore', 'exploreRoll', 'appoint', 'relocate', 'fire', 'retire', 'characterDeath', 'characterIllHealth', 'rulerChange', 'leaderChange', 'battleEnd', 'retreat', 'disband', 'mission', 'milestone', 'loan', 'repay', 'stability', 'rebels', 'unrest', 'election', 'papal', 'cardinal', 'tradePay', 'tradeDecline', 'tradePending', 'fabricateClaims', 'powerStruggle', 'eventAction', 'eventBattle', 'botPeace', 'alliedReturn', 'war', 'botNaval', 'nprBattle', 'occupied', 'tradeGold', 'tradeDraw', 'scenarioResolution', 'imperialSolidarity', 'nprEmperor', 'ruleProcedure', 'peaceAftermath', 'stabilityOverflow', 'battle', 'movementResolution', 'phase', 'round', 'income', 'prestige', 'refresh', 'refreshManpower', 'peaceStep', 'peacePass', 'over', 'peaceDeclined', 'peaceWithdrawn', 'diplomacyDeclined', 'diplomacyWithdrawn']);
         // Entries created by a single command share a sequence number. Count
         // each occurrence, not just seq, so an Event and the Bot card that
         // triggered it both survive duplicate broadcasts and reconnects.
@@ -1018,6 +1023,10 @@ const EUGame3D = {
             if (n <= (this._feedSeen.get(seq) || 0) || !interesting.has(row.kind)) continue;
             if (this.hud?._isNestedBotPass?.(row, index, log)) continue;
             const d = row.data || {};
+            if (row.kind === 'characterDeath' || row.kind === 'characterIllHealth') {
+                const me = view.you?.seat ?? this.playerSeat;
+                if (Number.isInteger(me) && me >= 0 && row.seat === me) this.hud?.showMortalityNotice?.(row.kind === 'characterDeath', d);
+            }
             // A bot's naval trade: tell each human who earned income from it, once, at the bottom.
             if (row.kind === 'bot' && d.action === 'NavalTrade' && Array.isArray(d.notices)) {
                 const me = Number.isInteger(view.you?.seat) ? view.you.seat : this.playerSeat;
