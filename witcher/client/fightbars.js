@@ -5,9 +5,14 @@ import { isMage } from '/shared/data/rules-data.mjs';
 import { maxShield } from '/shared/engine/util.mjs';
 
 // Portrait art: crops of the character plates (witchers and the five mages). Two cuts of the same
-// art: the square bust (face in the middle) for the fight window, and the tall full stand for the
-// betting tiles — a narrow stand in a wide window showed only the top of the head.
+// art: the square bust for the fight window, and the tall full stand for the betting tiles.
 const SIDE_ART = { wolf: 'wolf', cat: 'cat', bear: 'bear', viper: 'viper', griffin: 'griffin', ciri: 'ciri', manticore: 'manticore', alzur: 'alzur', ardea: 'ardea', gehira: 'gehira', otar: 'otar', philippa: 'philippa' };
+
+// Where the head sits in each bust. The fight window is wider than it is tall (cover keeps the
+// width and cuts the height), so the art is pinned by this percentage: the head lands in the middle
+// of the window instead of the chest. On the plates every head stands at the very top of the art,
+// hence the small numbers (Manticore and Otar have no room above the head at all).
+const HEAD_POS = { wolf: 27, cat: 43, bear: 13, viper: 35, griffin: 38, ciri: 42, manticore: 0, alzur: 0, ardea: 50, gehira: 13, otar: 6, philippa: 46 };
 
 /** URL of the plate art of a school, or null (mages and the rest have no plate art yet). */
 export function sideArt(school, variant = '') {
@@ -50,7 +55,10 @@ export function fbar({ kind, cur, max, dmg = 0, gain = 0, barrier = 0, label = '
 /** Portrait block: the plate art or, without one, the school's colour. */
 export function fartHtml({ id = '', cls = '', school, color, name, sub = '', tall = false }) {
     const src = sideArt(school, tall ? 'tall' : '');
-    const bg = src ? `background-image:url('${src}')` : `background:linear-gradient(160deg,${color || '#3a2a20'},#120d0a)`;
+    const head = !tall && HEAD_POS[school] != null ? `background-position:center ${HEAD_POS[school]}%` : '';
+    const bg = src
+        ? `background-image:url('${src}')${head ? ';' + head : ''}`
+        : `background:linear-gradient(160deg,${color || '#3a2a20'},#120d0a)`;
     return `<div ${id ? `id="${id}"` : ''} class="fart ${cls}" style="${bg};border-color:${color || '#6b5a43'}">`
         + `<span class="fart-name">${esc(name)}${sub ? ` <small>${esc(sub)}</small>` : ''}</span></div>`;
 }

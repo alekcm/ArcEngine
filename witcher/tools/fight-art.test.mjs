@@ -20,9 +20,27 @@ test('бой: портрет монстра того же размера, что
     assert.match(rule('#fight, #fight.vuln'), /grid-template-columns: var\(--col-me\) minmax\(0, 1fr\)/);
 });
 
-test('бой: арт моего ведьмака кадрирован по центру, а не по макушке', () => {
-    assert.match(rule('#fight .fart, #fight .fart.fart-mon'), /background-position: center;/, 'портрет по центру бокса');
-    assert.doesNotMatch(rule('#fight .fart, #fight .fart.fart-mon'), /background-position: center top/);
+const bars = readFileSync(new URL('../client/fightbars.js', import.meta.url), 'utf8');
+const map = (name) => {
+    const at = bars.indexOf(`const ${name} = {`);
+    assert.notEqual(at, -1, `нет таблицы ${name}`);
+    const body = bars.slice(bars.indexOf('{', at) + 1, bars.indexOf('}', at));
+    return new Map(body.split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
+        const [k, v] = x.split(':').map((y) => y.trim());
+        return [k.replace(/^'|'$/g, ''), Number(v.replace(/^'|'$/g, ''))];
+    }));
+};
+
+test('бой: у каждого портрета своя привязка по голове, а не по верхнему краю', () => {
+    const art = map('SIDE_ART');
+    const head = map('HEAD_POS');
+    assert.ok(art.size >= 12, 'все школы с планшетами');
+    for (const school of art.keys()) {
+        assert.ok(head.has(school), `нет головы в кадре для школы ${school}`);
+        assert.ok(head.get(school) >= 0 && head.get(school) <= 100, `кривая привязка у ${school}`);
+    }
+    // Позиция уходит в инлайновый стиль: она нужна только окну боя, у плиток ставок своя высокая картинка.
+    assert.match(bars, /background-position:center \$\{HEAD_POS\[school\]\}%/);
 });
 
 test('бой: оба портрета по центру своей колонки', () => {
