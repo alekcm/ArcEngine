@@ -23,6 +23,7 @@ import { MONSTERS, POTIONS, LEGENDS, LEGATTACKS, LEGMOVES, RUINS } from '../shar
 import { EVENTS } from '../shared/data/events-data.mjs';
 import { BOMBS } from '../shared/data/bombs-data.mjs';
 import { MASTERS, UNIQUES, MUTAGENS } from '../shared/data/trail-data.mjs';
+import { monsterBox } from './monster-layout.mjs';
 import { MAGE_COMMON, MAGE_START, MAGES, MAGE_TROPHIES, MAGE_UNIQUES } from '../shared/data/mages-data.mjs';
 
 const require = createRequire(import.meta.url);
@@ -80,14 +81,8 @@ async function actions() {
     }
     console.log('карты действий:', n);
 }
-// The small monster card is 579 × 899: the illustration fills it down to y ≈ 547, and under that comes
-// the parchment panel with the ability text. Cutting at 600 dragged the top of the panel into the fight
-// window — a strip of paper under the monster's chin. Cutting just above the panel keeps every drawing
-// whole and leaves the printed text out of the portrait.
-const MON_H = 538;
-
 async function monsters() {
-    for (const m of MONSTERS) await cut('MON', m.cell, { x: 0, y: 0, w: W, h: MON_H }, `${m.id}.webp`, 420);
+    for (const m of MONSTERS) await cut('MON', m.cell, monsterBox(m.id), `${m.id}.webp`, 420);
     console.log('монстры:', MONSTERS.length);
 }
 async function bombs() {
@@ -149,7 +144,7 @@ async function mages() {
     for (const c of MAGE_COMMON) await cut(c.id.startsWith('M-A-') ? 'MA' : 'MB', c.cell, { x: 0, y: 0, w: W, h: H }, `${c.id}.webp`, 480);
     for (const c of MAGE_START) await cut('MS', c.cell, { x: 0, y: 0, w: W, h: H }, `${c.id}.webp`, 480);
     for (const t of MAGE_TROPHIES) await cut('MT-' + t.mage, t.cell, { x: 0, y: 0, w: W, h: H }, `${t.id}.webp`, 420);
-    for (const m of MONSTERS.filter(m => m.id === 'MON-29')) await cut('MON', m.cell, { x: 0, y: 0, w: W, h: MON_H }, `${m.id}.webp`, 420);
+    for (const m of MONSTERS.filter(m => m.id === 'MON-29')) await cut('MON', m.cell, monsterBox(m.id), `${m.id}.webp`, 420);
     console.log('чародеи:', MAGE_COMMON.length + MAGE_START.length + MAGE_TROPHIES.length, '+ Кащей');
 }
 const only = process.argv[2];
