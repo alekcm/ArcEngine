@@ -60,7 +60,7 @@ test('бой: рамка монстра облегает арт, а не сто�
     assert.match(hug, /align-self: center/);
     const art = rule('#fight .fart .fart-art');
     // Высота та же, что у моего портрета; ширина — от пропорций картинки, по ней и облегает рамка.
-    assert.match(art, /height: var\(--fart-h/, 'портреты одной высоты');
+    assert.match(art, /height: calc\(var\(--fart-h[^)]*\)[^)]*\) - 4px\)/, 'портреты одной высоты (за вычетом рамки)');
     assert.match(art, /width: auto/);
     assert.match(art, /object-fit: contain/);
     // Общая ширина остаётся у моего портрета: его бюст режется 4:3 под эту рамку.
