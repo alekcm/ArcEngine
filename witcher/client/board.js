@@ -385,7 +385,10 @@ export class Board {
         // for one city no longer lands on the next one up or down the map.
         const segments = 48;
         const hitShape = CITY_HIT_OVERRIDES[n] || {};
-        const rx = hitShape.rx ?? 1.0, rz = hitShape.rz ?? 0.92;
+        // «Скеллиге»: an event island's chip is a small round piece (Ø1.06) standing on its pin, so
+        // its hit area is the chip itself and not the wide oval of a city on the map.
+        const island = n > 30;
+        const rx = island ? 0.56 : hitShape.rx ?? 1.0, rz = island ? 0.56 : hitShape.rz ?? 0.92;
         const disc = new BABYLON.Mesh('pin' + n, scene);
         const positions = [0, 0, 0], indices = [];
         for (let i = 0; i < segments; i++) {
@@ -403,7 +406,10 @@ export class Board {
         // Start just above the printed board. resnap() later places in-board hit areas at the
         // actual foundation height under their city center; off-board Skellige pins stay here.
         disc.position.set(hitCenter.x, 0.006, hitCenter.z + (hitShape.shiftZ || 0));
-        disc.visibility = 0.0001; disc.isPickable = true; disc.metadata = { loc: n };
+        // The Skellige pins of the event islands (and Dagon's location) stand far off the continent:
+        // until the island's chip is laid on the table there is nothing under them to point at, so
+        // they are built unpickable and switched on by syncSkellige when the island really appears.
+        disc.visibility = 0.0001; disc.isPickable = n < 30; disc.metadata = { loc: n };
         // Invisible picking surfaces must not write depth: at visibility 0.0001 they still render,
         // and their depth (above the flat decals) hid school crests and ability decals under them.
         if (!this.pinMat) {
@@ -424,7 +430,7 @@ export class Board {
     onPointer(pi) {
         if (this.terrainEditor?.active && this.terrainEditor.handlePointer(pi)) return;
         if (pi.type === BABYLON.PointerEventTypes.POINTERMOVE) {
-            const pick = this.scene.pick(this.scene.pointerX, this.scene.pointerY, m => !!(m.metadata && (m.metadata.loc != null || m.metadata.monSlot != null || m.metadata.monLegend)));
+            const pick = this.scene.pick(this.scene.pointerX, this.scene.pointerY, m => !!(m.isPickable && m.isEnabled() && m.metadata && (m.metadata.loc != null || m.metadata.monSlot != null || m.metadata.monLegend)));
             let loc = pick && pick.hit ? pick.pickedMesh.metadata.loc : null;
             if (loc == null && pick && pick.hit) {
                 const md = pick.pickedMesh.metadata;
@@ -436,7 +442,9 @@ export class Board {
             }
             this.h.onHover && this.h.onHover(loc, pi.event.clientX, pi.event.clientY);
         } else if (pi.type === BABYLON.PointerEventTypes.POINTERTAP && pi.event.button === 0) {
-            const pick = this.scene.pick(this.scene.pointerX, this.scene.pointerY, m => !!(m.metadata && (m.metadata.loc != null || m.metadata.seat != null || m.metadata.monSlot != null || m.metadata.monLegend || m.metadata.monDagon)));
+            // A predicate replaces Babylon's own filter, so the mesh's own pickability is repeated here:
+            // an off-board Skellige pin that carries no island must not answer the pointer at all.
+            const pick = this.scene.pick(this.scene.pointerX, this.scene.pointerY, m => !!(m.isPickable && m.isEnabled() && m.metadata && (m.metadata.loc != null || m.metadata.seat != null || m.metadata.monSlot != null || m.metadata.monLegend || m.metadata.monDagon)));
             if (pick && pick.hit) {
                 const md = pick.pickedMesh.metadata;
                 if (md.seat != null) this.h.onPlayer && this.h.onPlayer(md.seat);
@@ -714,7 +722,8 @@ export class Board {
     /** «Скеллиге»: ships, Dagon on his track or in his location, the event islands. */
     async syncSkellige(sk, fight = null) {
         const st = this.sk || (this.sk = { ships: [], tiles: {}, mini: null, marker: null });
-        for (const n of [30, 31, 32, 33, 34, 35]) if (this.pins[n]) this.pins[n].isPickable = !!sk && (n === 30 || sk.islands.includes(n));
+        const islands = (sk && sk.islands) || [];
+        for (const n of [30, 31, 32, 33, 34, 35]) if (this.pins[n]) this.pins[n].isPickable = !!sk && (n === 30 || islands.includes(n));
         st.active = !!sk;
         if (!sk) {
             if (st.mini?.root) st.mini.root.setEnabled(false);
@@ -728,7 +737,7 @@ export class Board {
         st.desiredTrack = sk.track;
         // Ships: a little longship next to the badge; slides from port to island.
         while (st.ships.length > sk.ships.length) { disposeOwned(st.ships.pop().node); this.invalidateShadows(); }
-        for (const [n, tile] of Object.entries(st.tiles)) if (!sk.islands.includes(Number(n))) { disposeOwned(tile); delete st.tiles[n]; }
+        for (const [n, tile] of Object.entries(st.tiles)) if (!islands.includes(Number(n))) { disposeOwned(tile); delete st.tiles[n]; }
         while (st.ships.length < sk.ships.length) st.ships.push({ node: this.makeShip('ship' + st.ships.length), loc: null });
         const at = (loc) => {
             const [dx, dy] = shipOffset(loc), scale = MAP_W / 4096;
@@ -750,7 +759,7 @@ export class Board {
             else if (BABYLON.Vector3.Distance(s.node.position, to) > 0.01) this.slide(s.node, to);
         }
         // The event islands: a parchment tile with the island's name.
-        for (const n of sk.islands) if (!st.tiles[n]) { st.tiles[n] = this.makeIslandToken(n); this.appear(st.tiles[n]); }
+        for (const n of islands) if (!st.tiles[n]) { st.tiles[n] = this.makeIslandToken(n); this.appear(st.tiles[n]); }
         // Dagon advances along the four track spaces, then stands on the printed location.
         const fightingDagon = !!(fight && fight.kind === 'monster' && fight.mon === 'DAGON');
         const target = track => this.ground(dagonSpot(track));
