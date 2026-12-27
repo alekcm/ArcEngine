@@ -328,3 +328,26 @@ test('map hint bindings show the codex without selecting the underlying city', (
     handlers.keydown.fn({...event,type:'keydown',key:'Enter'});
     assert.equal(selected.length,2);
 });
+
+test('colonize dock badge tracks the local seat’s full pool, including zero when disabled', () => {
+    const actions = setup(); actions.colonize = {};
+    hud._view.you = { seat: 1 }; hud._view.mats = { 0: { colonists: 2 }, 1: { colonists: 7 } };
+    const count = hud.root.querySelector('[data-colonist-count]');
+    hud.setControls({ phase: 'action', canAct: true, canColonize: true });
+    assert.equal(count.textContent, '7');
+    hud._view.mats[1].colonists = 0;
+    hud.setControls({ phase: 'action', canAct: true, canColonize: false });
+    assert.equal(count.textContent, '0'); assert.equal(actions.colonize.disabled, true);
+});
+
+test('ideas mark only their researchers; milestones mark only scorers, in award order', () => {
+    const view = { mats: { 0: { id: 'england', ideas: ['a'] }, 1: { id: 'france', ideas: [] },
+        2: { id: 'castile', ideas: ['a'] } }, milestones: [{ id: 'm', title: 'Test', scored: [1, 0] }] };
+    const marks = hud._ideaShields(view, 'a');
+    const P = globalThis.EUPresentation;
+    for (const id of ['england', 'castile']) assert.ok(marks.includes(P.shield(id)));
+    assert.ok(!marks.includes(P.shield('france'))); assert.equal(hud._ideaShields(view, 'b'), '');
+    const milestone = hud._milestonesHtml(view, 0);
+    assert.ok(milestone.includes(P.shield('france')) && milestone.indexOf(P.shield('england')) > milestone.indexOf(P.shield('france')));
+    assert.ok(!milestone.includes(P.shield('castile')));
+});

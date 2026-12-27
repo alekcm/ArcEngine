@@ -129,7 +129,7 @@ const EUHud = {
                         ['siege', 'act.siege', `<button data-act="siege">${icon('castle')}<span data-i18n="action.siege">${esc(L('action.siege'))}</span></button>`],
                         ['trade', 'act.trade', `<button data-act="trade">${icon('coin')}<span data-i18n="action.trade">${esc(L('action.trade'))}</span><kbd>T</kbd></button>`],
                         ['explore', 'act.explore', `<button data-act="explore">${icon('compass')}<span data-i18n="action.explore">${esc(L('action.explore'))}</span></button>`],
-                        ['colonize', 'act.colonize', `<button data-act="colonize">${icon('town')}<span data-i18n="action.colonize">${esc(L('action.colonize'))}</span></button>`],
+                        ['colonize', 'act.colonize', `<button data-act="colonize"><span data-i18n="action.colonize">${esc(L('action.colonize'))}</span><span class="colonist-pool"><span class="visually-hidden" data-i18n="stat.colonists">${esc(L('stat.colonists'))}</span>${icon('colonist')}<b data-colonist-count>0</b></span></button>`],
                         ['catalog', 'act.catalog', `<button data-act="catalog" class="catalog-btn">${icon('list')}<span data-i18n="action.catalog">${esc(L('action.catalog'))}</span><kbd>A</kbd></button>`],
                         ['fight', 'act.fight', `<button data-act="fight" class="urgent-btn">${icon('swords')}<span data-i18n="action.fight">${esc(L('action.fight'))}</span></button>`],
                         ['retreat', 'act.retreat', `<button data-act="retreat" class="urgent-btn"><span data-i18n="action.retreat">${esc(L('action.retreat'))}</span></button>`],
@@ -1283,7 +1283,7 @@ const EUHud = {
         if (!face) return this.toast('Описание идеи не найдено');
         const loc = P.idea(face);
         this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogKind = null;
-        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Идея · ${P.esc(face.id)}</span><h2 id="eu-dialog-title">${P.esc(loc.title)} ${face.basic ? '<span class="idea-basic" data-term="basicIdea" tabindex="0">Базовая идея ⓘ</span>' : ''}</h2><div class="rules-text">${P.ideaSectionsHtml(face)}</div></div>`;
+        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Идея · ${P.esc(face.id)}</span><h2 id="eu-dialog-title">${P.esc(loc.title)} ${face.basic ? '<span class="idea-basic" data-term="basicIdea" tabindex="0">Базовая идея ⓘ</span>' : ''}</h2>${this._ideaShields(this._view, face.id)}<div class="rules-text">${P.ideaSectionsHtml(face)}</div></div>`;
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
     pushBotFeed(entry) {
@@ -2462,7 +2462,7 @@ const EUHud = {
                 ${general ? `<div class="char-row-single"><span><b>${P.esc(P.characterName(general.name))}</b><small>${P.esc(L('hand.leader'))}</small></span></div>` : ''}
             </section>
             <section class="realm-card"><div class="realm-card-head"><h4>${P.icon('book')} ${P.esc(L('realm.ideas'))}</h4></div>
-                ${adopted.length ? `<div class="idea-list">${adopted.map(face => `<article class="idea-item done"><div class="idea-head"><b>${P.esc(P.idea(face).title)}</b><span>${P.esc(L('realm.researched'))}</span></div>${P.ideaSectionsHtml(face)}</article>`).join('')}</div>` : `<p class="muted small-note">Идей пока нет.</p>`}
+                ${adopted.length ? `<div class="idea-list">${adopted.map(face => `<article class="idea-item done"><div class="idea-head"><b>${P.esc(P.idea(face).title)}</b><span>${P.esc(L('realm.researched'))}</span></div>${this._ideaShields(view, face.id)}${P.ideaSectionsHtml(face)}</article>`).join('')}</div>` : `<p class="muted small-note">Идей пока нет.</p>`}
             </section>
             <section class="realm-card"><div class="realm-card-head"><h4>${P.icon('shield')} ${P.esc(L('realm.religion'))}</h4></div>
                 <div class="realm-kv"><span data-term="stateReligion">${P.esc(L('realm.stateFaith'))}</span><b${this._faithTermAttr(mat.religion)}>${P.esc(faith)}</b></div>
@@ -2746,7 +2746,7 @@ const EUHud = {
         const mat = Number.isInteger(seat) && view.mats ? view.mats[seat] : null;
         const lang = typeof EUI18n !== 'undefined' ? EUI18n.lang : 'ru';
         const key = JSON.stringify([view.missions, view.milestones, view.eventResolution, view.preparedEvent, view.displayActions, view.trade, view.peace, view.diplo,
-            view.battles, view.ideas, view.economy, view.army?.reserve, view.characters, view.religion?.religion, view.religion?.areas, view.empire?.emperor,
+            view.battles, view.ideas, Object.values(view.mats || {}).map(m => [m.id, m.ideas]), view.economy, view.army?.reserve, view.characters, view.religion?.religion, view.religion?.areas, view.empire?.emperor,
             view.empire?.mine, view.curia?.controller, view.npr?.enemies, view.powerStruggles, view.battleground, view.battlegroundProvinces, view.turn?.phase, view.turn?.seat,
             mat?.ducats, mat?.stability, mat?.monarch, mat?.ruler, mat?.interest?.length, mat?.hasPassed, view.action?.events, lang,
             view.eventResolution?.id, view.eventResolution?.decision?.token, view.eventResolution?.preview?.token]);
@@ -2880,6 +2880,18 @@ const EUHud = {
             ${notices}
         </section>`;
     },
+    _achievementShields(realms, label, withNames = false) {
+        const P = EUPresentation, ids = [...new Set(realms.filter(Boolean))];
+        if (!ids.length) return '';
+        return `<span class="achievement-shields"><span class="${withNames ? '' : 'visually-hidden'}">${P.esc(label)}:</span>${ids.map(id => {
+            const name = P.esc(P.realm(id));
+            return `<span class="achievement-realm" title="${name}">${P.shield(id)}<span${withNames ? '' : ' class="visually-hidden"'}>${name}</span></span>`;
+        }).join('')}</span>`;
+    },
+    _ideaShields(view, id) {
+        const owners = Object.values(view?.mats || {}).filter(mat => mat.ideas?.includes(id));
+        return this._achievementShields(owners.map(mat => mat.id), t('realm.researchedBy'));
+    },
     _milestonesHtml(view, seat) {
         const P = EUPresentation, marks = view.milestones || [];
         return `<section class="realm-card" data-realm-card="milestones">
@@ -2892,7 +2904,7 @@ const EUHud = {
                 return `<article class="realm-card">
                     <h4>${P.esc(text.title)}</h4><p>${P.rich(text.req)}</p>
                     <small>${P.esc(t('milestone.reward'))}: ${P.esc(t('stat.prestige'))} +${prestige}${unit ? ` · ${P.esc(t('stat.' + unit))} +${P.esc(reward.amount)}` : ''}</small>
-                    ${scored.length ? `<p>${P.esc(t('milestone.scorers'))}: ${scored.map(i => P.esc(P.realm(view.mats?.[i]?.id))).join(', ')}</p>` : ''}
+                    ${this._achievementShields(scored.map(i => view.mats?.[i]?.id), t('milestone.scorers'), true)}
                     ${mine ? `<p>${P.esc(t('milestone.done'))}</p>` : ''}
                 </article>`;
             }).join('')}
@@ -3040,7 +3052,7 @@ const EUHud = {
                         const loc = P.idea(it);
                         return `<article class="idea-item ${it.done ? 'done' : ''}">
                         <div class="idea-head"><b>${P.esc(loc.title)}</b><span>${it.basic ? `<span class="idea-basic" data-term="basicIdea" tabindex="0">Базовая идея ⓘ</span>` : ''}${it.done ? P.esc(L('realm.researched')) : ''}</span></div>
-                        ${P.ideaSectionsHtml(it)}
+                        ${this._ideaShields(view, it.id)}${P.ideaSectionsHtml(it)}
                         ${it.done ? '' : `<div class="idea-action">${reasonHtml(!active ? turnReason : '')}<button type="button" data-realm-cmd="research" data-idea="${P.esc(it.id)}" ${active && pool >= Number(it.cost || 0) ? '' : 'disabled'}>${P.esc(L('realm.research'))} ${P.mpChip(deck, it.cost)}</button></div>`}
                     </article>`;
                     }).join('')}</div></details>`;
@@ -4177,6 +4189,8 @@ const EUHud = {
         const tradeView = this._view?.trade, tradeMark = `${this._view?.turn?.age}.${this._view?.turn?.round}`;
         const tradeMerchants = tradeView?.merchants || [], tradePower = tradeView?.numbers?.power ?? 1;
         const myMatNow = this._view?.mats?.[this._mySeat(this._view)];
+        const colonistCount = this.root.querySelector('[data-colonist-count]');
+        if (colonistCount) colonistCount.textContent = String(myMatNow?.colonists ?? 0);
         const tradeClear = !this._view?.eventResolution && !(this._view?.battles || []).some(b => b.open) && !tradeView?.pending?.length && !(myMatNow?.hasPassed);
         const tradeTip = canTrade ? `${L('action.trade')} (T)`
             : tradeClear && tradeMerchants.length && tradeMerchants.every(m => m.usedRound && m.usedRound === tradeMark) ? 'Все купцы уже использованы в этом раунде.'

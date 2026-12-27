@@ -2034,3 +2034,9 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
     .action-group button { font-size: 13px; }
 }
 #eu-hud #eu-toast.is-bottom { top: auto; bottom: 25px; }
+
+.achievement-shields { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin-block: 4px; }
+.achievement-realm, .colonist-pool { display: inline-flex; align-items: center; gap: 3px; }
+.achievement-realm .realm-shield { width: 18px; height: 21px; }
+.colonist-pool { color: #e4d1a3; font-variant-numeric: tabular-nums; }
+.army-actions button .colonist-pool svg { display: block; width: 15px; height: 15px; }
