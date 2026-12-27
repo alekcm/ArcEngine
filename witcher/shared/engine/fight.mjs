@@ -2046,7 +2046,10 @@ STEPS.hurtWitcher = (state, step) => {
         if (handN) log(state, 'Кладбищенская баба: урон сначала сбрасывает карты из руки');
     }
     // A mage's combat damage goes straight to the cards: energy is not lowered (Чародеи p. 6).
+    // The shield takes the hit first and the log says so: without this line the player sees the
+    // damage and the silently dropped shield, and cannot tell the shield was spent at all.
     const fromShield = isMage(p) ? 0 : Math.min(n, p.shield); p.shield -= fromShield; n -= fromShield;
+    if (fromShield) log(state, `${p.name}: щит −${fromShield} (осталось ${p.shield})`);
     let fromDeck = 0;
     const deckIds = [];
     while (n > 0 && p.deck.length) { const id = p.deck.shift(); p.discard.push(id); deckIds.push(id); n--; fromDeck++; }

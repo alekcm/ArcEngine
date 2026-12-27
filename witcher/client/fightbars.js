@@ -41,8 +41,8 @@ export function fbar({ kind, cur, max, dmg = 0, gain = 0, barrier = 0, label = '
     const barrierN = Math.min(barrier, cur);
     const barrierHtml = kind === 'hp' && barrierN > 0 ? `<span class="barrier" style="width:${pct(barrierN, top)}%" data-tip="Барьер: снижает урон следующего хода противника"></span>` : '';
     const txt = kind === 'hp' ? `${cur} из ${max}` : `${cur} / ${max}`;
-    const gainLabel = gainN > 0 ? `<span class="fbar-gain" data-tip="Восполнится за этот ход">+${gainN}</span>` : (gain < 0 ? `<span class="fbar-gain down">${gain}</span>` : '');
-    return `<div class="fbar-row">${label ? `<small class="fbar-label">${esc(label)}</small>` : ''}<div class="fbar ${kind}" data-tip="${esc(kind === 'hp' ? 'Здоровье: осталось карт (колода + рука)' : kind === 'en' ? 'Энергия' : 'Броня (щит)')}"><span class="fill" style="width:${fillW}%"></span>${gainHtml}${dmgHtml}${barrierHtml}<span class="txt">${txt}</span></div>${gainLabel}</div>`;
+    const gainLabel = gainN > 0 ? `<span class="fbar-gain" data-tip="Столько прибавит текущая комбинация">+${gainN}</span>` : (gain < 0 ? `<span class="fbar-gain down">${gain}</span>` : '');
+    return `<div class="fbar-row">${label ? `<small class="fbar-label">${esc(label)}</small>` : ''}<div class="fbar ${kind}" data-tip="${esc(kind === 'hp' ? 'Здоровье: осталось карт (колода + рука)' : kind === 'en' ? 'Энергия: урон в бою её не понижает — он идёт сразу в карты (Чародеи, с. 6). Защищает барьер' : 'Броня (щит): урон атаки сначала списывается с неё')}"><span class="fill" style="width:${fillW}%"></span>${gainHtml}${dmgHtml}${barrierHtml}<span class="txt">${txt}</span></div>${gainLabel}</div>`;
 }
 
 /** Portrait block: the plate art or, without one, the school's colour. */

@@ -3,7 +3,7 @@
 // trophy abilities, fight log and the result screen.
 import { S, $, cmd, me, btn, toast } from './ctx.js';
 import { icon, traceToken } from './icons.js';
-import { actionCard, monsterCard, monsterDetails, attackCard, mutagenCard, fightMonsterPortrait, specialCard, esc, trophyLabel, monsterText, artCss, elixirCard, bombCard } from './cards.js';
+import { actionCard, monsterCard, monsterDetails, attackCard, mutagenCard, fightMonsterPortrait, specialCard, esc, trophyLabel, monsterText, artCss, elixirCard, bombCard, potionTip } from './cards.js';
 import { restrictError } from '/shared/engine/vuln.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { bombOf } from '/shared/data/bombs-data.mjs';
@@ -211,7 +211,7 @@ export function renderFight() {
 
     const fbtns = [];
     if (myStage && o) {
-        for (const e of o.elixirs) { const po = POTION[e.id.split('#')[0]]; const up = (p.recipes || []).includes(e.id.split('#')[0]); fbtns.push(btn({ label: `${esc(potionName(v, p, e.id))}`, icon: icon('elixir', 'c-forest'), why: e.err, data: `data-el="${esc(e.id)}"`, small: true }).replace('<button', `<button data-tip="${esc(po.text + (up ? ' (улучшенный рецепт)' : ''))}"`)); }
+        for (const e of o.elixirs) fbtns.push(btn({ label: `${esc(potionName(v, p, e.id))}`, icon: icon('elixir', 'c-forest'), why: e.err, data: `data-el="${esc(e.id)}"`, small: true }).replace('<button', `<button data-tip="${esc(potionTip(p, e.id))}"`));
         for (const e of o.vulnElixir || []) { const po = POTION[e.id.split('#')[0]]; fbtns.push(btn({ label: `${esc(po.name)} → верхняя карта сброса`, why: e.err, data: `data-vel="${esc(e.id)}"`, small: true }).replace('<button', `<button data-tip="Уязвимость: сбросьте неиспользованный эликсир, чтобы взять верхнюю карту своего сброса (считается в лимит алхимии)"`)); }
         for (const b of o.bombs || []) { const bd = bombOf(b.id); fbtns.push(btn({ label: `Бомба: ${esc(bd.name)}`, icon: icon('bomb', 'c-bomb'), why: b.err, data: `data-bomb="${esc(b.id)}"`, small: true }).replace('<button', `<button data-tip="${esc(bd.text)}"`)); }
         const sc = SCHOOLS[p.school];
@@ -274,6 +274,7 @@ export function renderFight() {
         <span class="turnbadge ${f.stage === 'witcher' && (!duel || mine) ? 'me' : ''}">${duel ? `Ходит ${esc(v.players[f.seat].name)} · ход ${Math.max(1, f.wTurns)}` : f.stage === 'witcher' ? `Ход ${isMage(v.players[f.seat]) ? 'чародея' : 'ведьмака'} ${Math.max(1, f.wTurns)}` : 'Ход монстра'}</span>
         ${duel && (f.bets || []).length ? `<span class="turnbadge" data-tip="Ставки игроков, не участвующих в битве">${icon('coin')} ставки: ${f.bets.map(b => `${esc(v.players[b.seat].name)} → ${esc(v.players[b.on === 'att' ? f.att : f.def].name)}`).join(', ')}</span>` : ''}
         ${f.track ? `<span class="turnbadge">${traceToken(f.terrain)} жетон следа: ведьмак ходит первым</span>` : ''}
+        ${!f.track && !f.legend && !(f.vt && f.vt.first) && !f.wTurns ? `<span class="turnbadge" data-tip="Правило первого хода: без жетона следа этого монстра первым ходит он, а не ведьмак (База.md, с. 21). Щиты из комбинации успеют встать только к его следующей атаке">${icon('strike')} первым бьёт монстр: жетона следа нет</span>` : ''}
         ${f.legend ? `<span class="turnbadge" data-tip="Урон за каждый ход битвы игрока снижается на уровень брони (памятка «Легендарной охоты», по шкале трофеев)">${icon('shield')} броня ${f.armorBase}${f.cur && f.turn === 'witcher' && f.cur.armor !== f.armorBase ? ` (в этом ходу ${f.cur.armor})` : ''}</span>` : ''}
         <span class="turnbadge" data-tip="Лимит по навыку алхимии">${(trailOn(v, 'bombs') ? elixirCategory(v, p) + ' и бомбы' : elixirCategory(v, p))}: ${f.elixirsUsed}</span>
         ${f.noAbility ? '<span class="turnbadge">Чёртов гриб: способность монстра не действует</span>' : ''}${f.moonDust ? '<span class="turnbadge">Лунная пыль: тип следующей атаки можно сменить</span>' : ''}
