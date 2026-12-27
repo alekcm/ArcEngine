@@ -47,11 +47,14 @@ const { Scene3D } = await import('../client/scene3d.js');
 // The method only needs the material cache, the shadow list, a merger and the two colour lookups;
 // everything else is geometry. `accentFor`/`styleFor` read the ruleset off the view, so the host
 // reports a Redux table (no view) here and the original one where a test asks for it.
+// `showModel` stays a no-op: the miniatures load asynchronously, and a geometry test must not wait
+// for a download — the stand-in parts are then simply left visible.
 const host = {
     scene: {}, shadows: { addShadowCaster() {} }, M: (hex, e) => material(hex, e), mergeStatic: (list) => list,
     origRules() { return false; },   // a Redux table unless a test flips it
     accentFor(tile) { return Scene3D.prototype.accentFor.call(this, tile); },
     styleFor(tile) { return Scene3D.prototype.styleFor.call(this, tile); },
+    showModel() {},
 };
 const TILES = ['archives', 'comms', 'emergency', 'evacA', 'evacB', 'fireControl', 'generator', 'laboratory', 'nest',
     'surgery', 'repository', 'airlock', 'armory', 'cafeteria', 'commandCenter', 'containment', 'contaminated', 'decon',

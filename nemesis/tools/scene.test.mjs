@@ -1500,6 +1500,20 @@ test('DLC scene: original user model replaces its fallback without losing pickin
     delete sandbox.fetch;
 });
 
+test('SCN: the Carcass miniature replaces its stand-in, stays clickable and shares its geometry between rebuilds', async () => {
+    const { loadOriginalModel }=await import('../client/intruder-models.js');
+    sandbox.fetch=async()=>({ok:true,text:async()=> 'v 0 0 0\nv 1 1 0\nv 0 1 1\nvt 0 0\nvt 1 0\nvt 0 1\nf 1/1 2/2 3/3\n'});
+    const root=scene.roomNodes['011'].root, find=()=>root.getChildMeshes().filter(m=>m.name==='original_carcass');
+    const place=async()=>{scene.addObject('carcass',root,2,'011',2);await loadOriginalModel('carcass');await new Promise(r=>setTimeout(r,0));};
+    await place();
+    const [first]=find();
+    assert.ok(first);assert.equal(first.isPickable,true);assert.equal(first.metadata.roomId,'011');assert.equal(first.metadata.objectIndex,2);
+    assert.equal(first.parent.getChildMeshes().length,1,'the stand-in is gone');assert.ok(scene.dynamic.includes(first));
+    const geometry=first.geometry;for(const d of scene.dynamic)d.dispose();scene.dynamic=[];
+    await place();assert.equal(find().length,1);assert.equal(find()[0].geometry,geometry);
+    for(const d of scene.dynamic)d.dispose();scene.dynamic=[];delete sandbox.fetch;
+});
+
 test('SCN: Laika is an independent board figure following her public room and movement', () => {
     const game = createGame({ seed: 'laika-scene', mode: 'original', draft: false, players: [{ name: 'Hunter', charId: 'bounty' }] });
     const hunter = game.players[0];

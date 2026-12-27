@@ -9,7 +9,7 @@
 // only the half next to an explored room is shown, LEDs turn yellow when the corridor has noise.
 
 import { buildCharacter, buildIntruder, buildBody, flatMat } from './characters.js';
-import { loadOriginalModel, originalModelMesh } from './intruder-models.js';
+import { MODEL_SOURCES, loadOriginalModel, modelKey, originalModelCopy, originalModelMesh } from './intruder-models.js';
 import { characterParts } from '../shared/appearance.mjs';
 import { ORIGINAL_ROOM_INFO } from '../shared/ship.mjs';
 import { detailKey } from '../shared/paint.mjs';
@@ -779,6 +779,7 @@ export class Scene3D {
         // Wall furniture is authored where it stands (world units, no PROP_SPREAD and no push out of the
         // standing zone) so a long shelf keeps its shape; `fix` parks those meshes until after the spread.
         const fixed = [];
+        let sleeper = null;   // stand-in for the intruder in the containment cell, see showModel
         const fix = (f) => {
             const before = statics.length, prev = gs; gs = 1;   // wall pieces are already in room coordinates
             try { f(); } finally { gs = prev; }
@@ -3207,7 +3208,12 @@ export class Scene3D {
                     cy(0.22, 0.22, 0.2, 0, 2.94, 0, M('#e05252', 1), 8);                // red status lamp
                     bx(0.08, 0.56, 0.44, 1.26, 1.5, 1.05, panel);                       // readout bolted to the front post
                     bx(0.05, 0.4, 0.32, 1.31, 1.5, 1.05, screen);
-                    // sleeping intruder: curled body, tail wrapped round, head tucked under the chest
+                });
+                // The sleeping intruder is a miniature (the 'sleeper' model). These parts are its
+                // stand-in: they are kept out of the merged shell, so that they can make way for it.
+                const rig = fixed.length;
+                fix(() => {
+                    // curled body, tail wrapped round, head tucked under the chest
                     const hide = M('#2a3330'), hideD = M('#1b211f'), sheen = M('#3f4a42'), acid = M('#9cff3b', 0.7);
                     ball(1.0, 0, 0.62, 0.05, hide, 1.25, 0.78, 1.0);                    // torso
                     ball(0.78, 0.55, 0.56, 0.42, hide, 1.0, 0.72, 1.15);                // abdomen
@@ -3228,6 +3234,7 @@ export class Scene3D {
                     }
                     bx(1.0, 0.03, 0.5, 0.15, 0.27, 0.05, M('#4a5a42', 0.1));            // slime under the sleeper
                 });
+                sleeper = fixed.splice(rig);
                 // monitoring station: the whole footprint (desk + screen arm + the pipe run beside it)
                 // is reserved as one stretch of wall, so no part of it can reach a doorway
                 wall([-2.5, -2.9, 2.5, 2.9], 3.4, (p, fr) => fix(() => {
@@ -4381,6 +4388,11 @@ export class Scene3D {
             node.cpuSpots = isComputer ? spots : null;
         }
         this.mergeStatic(statics, root);
+        if (sleeper) {
+            const pad = new (B().TransformNode)('sleeper', S);
+            pad.parent = root; pad.position.y = 0.255;   // the top of the pad inside the cell
+            this.showModel(pad, 'sleeper', this.mergeStatic(sleeper, root));
+        }
         return root;
     }
 
@@ -5345,6 +5357,26 @@ export class Scene3D {
         node.metadata = Object.assign({}, meta);
         node.isPickable = false;
         this.dynamic.push(node);
+        if (type === 'carcass') this.showModel(node, 'carcass', node.getChildMeshes(), (m) => {
+            m.isPickable = objIndex !== undefined; m.metadata = Object.assign({}, meta); this.dynamic.push(m);
+        });
+    }
+
+    /** Put a miniature in place of its rough stand-in as soon as it is loaded. Until then the stand-in
+     *  is invisible (yet clickable), and it comes back only if the model cannot be loaded. */
+    showModel(parent, key, standIn, ready) {
+        const loading = loadOriginalModel(key);
+        if (!loading) return;
+        for (const m of standIn) m.visibility = 0;
+        loading.then(data => {
+            if (parent.isDisposed()) return;
+            if (!data) { for (const m of standIn) m.visibility = 1; return; }
+            const mesh = originalModelCopy(this.scene, key, data);
+            for (const m of standIn) { this.shadows.removeShadowCaster(m); m.dispose(); }
+            mesh.parent = parent; mesh.isPickable = false; mesh.receiveShadows = true;
+            this.shadows.addShadowCaster(mesh);
+            if (ready) ready(mesh);
+        });
     }
 
     /** Where a room / an intruder sits on screen, for popups anchored above it. */
@@ -5522,14 +5554,22 @@ export class Scene3D {
                     this.shadows.addShadowCaster(m);
                     m.isPickable = true; m.metadata = Object.assign({}, m.metadata, { intruder: it.uid, roomId: it.room });
                 }
-                const loading = loadOriginalModel(it.type);
+                const model = modelKey(it.type, it.uid), loading = loadOriginalModel(model);
+                // The rough stand-in is shown only if the miniature cannot be loaded: until then it
+                // stays invisible (yet clickable), so a figure never flashes as a pile of boxes.
+                const standIn = loading ? n.root.getChildMeshes().filter(m => m !== n.label) : [];
+                for (const m of standIn) m.visibility = 0;
                 if (loading) loading.then(data => {
-                    if (!data || this.intr[it.uid] !== n || n.root.isDisposed()) return;
-                    const mesh = originalModelMesh(S, it.type, data);
+                    if (this.intr[it.uid] !== n || n.root.isDisposed()) return;
+                    if (!data) { for (const m of standIn) m.visibility = 1; return; }
+                    const mesh = originalModelMesh(S, model, data);
                     for (const oldMesh of n.root.getChildMeshes()) {
                         if (oldMesh === n.label) continue;
                         this.shadows.removeShadowCaster(oldMesh); oldMesh.dispose();
                     }
+                    // The stand-in scales its root to fit; a miniature is already at table size.
+                    n.root.scaling.setAll(1);
+                    n.label.position.y = Math.max(3, MODEL_SOURCES[model].height + 0.6);
                     mesh.parent=n.root; mesh.isPickable=true; mesh.metadata={intruder:it.uid,roomId:n.room};
                     this.shadows.addShadowCaster(mesh);
                 });

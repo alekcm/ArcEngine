@@ -1,4 +1,5 @@
 // Original user-supplied miniatures. Loaded lazily; procedural figures remain as a fallback.
+// The base-game Intruders and the Chytrids are built by nemesis/tools/build-intruder-models.py.
 export const MODEL_SOURCES = {
   "metagorger": {
     "obj": "/Nemesis/dlc/Карноморфы/Глодатель/5D40483050EBCF4FD26F59BE65D28BB88F04D038_httpcloud3steamusercontentcomugc17614516147823090715D40483050EBCF4FD26F59BE65D28BB88F04D038.obj",
@@ -46,15 +47,38 @@ export const MODEL_SOURCES = {
     "height": 1.4
   }
 };
+const INTR = '/client/art/intruders/models/', CHY = '/client/art/chytrids/models/';
+const sculpt = (dir, key, height, bump) => ({ obj: dir + key + '.obj', texture: dir + key + '.jpg', ...(bump ? { bump: dir + key + '-normal.jpg' } : {}), height, pivot: true });
 Object.assign(MODEL_SOURCES, {
-    stinkhorn: { obj:'/client/art/chytrids/models/stinkhorn.obj', bump:'/client/art/chytrids/models/stinkhorn-normal.jpg', height:1.7 },
-    deathcap: { obj:'/client/art/chytrids/models/deathcap.obj', bump:'/client/art/chytrids/models/deathcap-normal.jpg', height:2.2 },
-    chyQueen: { obj:'/client/art/chytrids/models/chyQueen.obj', bump:'/client/art/chytrids/models/chyQueen-normal.jpg', height:3.0 },
+    larva: sculpt(INTR, 'larva', 0.95),
+    crawler: sculpt(INTR, 'crawler', 1.06, true),
+    adult: sculpt(INTR, 'adult', 2.55),
+    adult2: sculpt(INTR, 'adult2', 2.45),
+    adult3: sculpt(INTR, 'adult3', 1.75),
+    drone: sculpt(INTR, 'drone', 2.85),
+    queen: sculpt(INTR, 'queen', 3.6),
+    // not enemies: the dead Intruder lying in a room and the one asleep in the containment cell
+    carcass: sculpt(INTR, 'carcass', 0.589, true),
+    sleeper: sculpt(INTR, 'sleeper', 0.731, true),
+    stinkhorn: sculpt(CHY, 'stinkhorn', 1.785, true),
+    deathcap: sculpt(CHY, 'deathcap', 2.285, true),
+    chyQueen: sculpt(CHY, 'chyQueen', 3.085, true),
 });
+// One enemy type, several sculpts: a pack of Adults is not a row of clones.
+const POSES = { adult: ['adult', 'adult2', 'adult3'], fleshbeast: ['breeder'] };   // Fleshbeast is the Redux name of the same miniature
+/** Which sculpt a figure uses. It depends on the figure's own id only, so every player at the table
+ * sees the same pose and a reload does not reshuffle them. */
+export function modelKey(type, uid = '') {
+    const poses = POSES[type]; if (!poses) return type;
+    let h = 0; for (const c of String(uid)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return poses[h % poses.length];
+}
 const cache = new Map();
 /** Parse the OBJ subset used by these supplied meshes, retaining independent UV/normal seams.
+ * With `pivot` the origin of the file is the middle of the figure's base and stays where it is;
+ * otherwise the bounding box is centred, which a long tail or a raised blade pulls aside.
  * Babylon textures already use invertY, so OBJ V coordinates must not be flipped a second time. */
-export function parseObj(text, height = 2) {
+export function parseObj(text, height = 2, pivot = false) {
     const verts=[], uv=[], normals=[], positions=[], uvs=[], norms=[], indices=[], seen=new Map();
     let min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity], completeNormals=true;
     const index=(s,n)=> { const i=Number(s); if(!Number.isInteger(i)||i===0) throw new Error('Invalid OBJ index'); return i<0?n+i:i-1; };
@@ -80,14 +104,14 @@ export function parseObj(text, height = 2) {
         }
     }
     if(!positions.length || !indices.length || !(max[1]>min[1]))throw new Error('Empty OBJ');
-    const scale=height/(max[1]-min[1]), cx=(min[0]+max[0])/2, cz=(min[2]+max[2])/2;
+    const scale=height/(max[1]-min[1]), cx=pivot?0:(min[0]+max[0])/2, cz=pivot?0:(min[2]+max[2])/2;
     for(let i=0;i<positions.length;i+=3) { positions[i]=(positions[i]-cx)*scale; positions[i+1]=(positions[i+1]-min[1])*scale; positions[i+2]=(positions[i+2]-cz)*scale; }
     return {positions, uvs, normals: completeNormals ? norms : null, indices};
 }
 export function loadOriginalModel(type) {
     const source=MODEL_SOURCES[type]; if(!source || typeof window==='undefined' || typeof window.fetch!=='function')return null;
     if(!cache.has(type)) {
-        const promise=window.fetch(encodeURI(source.obj)).then(r=>{if(!r.ok)throw new Error('OBJ HTTP '+r.status);return r.text();}).then(text=>parseObj(text,source.height)).catch(()=>null);
+        const promise=window.fetch(encodeURI(source.obj)).then(r=>{if(!r.ok)throw new Error('OBJ HTTP '+r.status);return r.text();}).then(text=>parseObj(text,source.height,source.pivot)).catch(()=>null);
         cache.set(type,promise);
     }
     return cache.get(type);
@@ -105,4 +129,13 @@ export function originalModelMesh(scene, type, data) {
         if(!source.texture)mat.diffuseColor=new B.Color3(.58,.64,.48);
         mat.backFaceCulling=false;mat.specularColor=new B.Color3(.18,.18,.18);perScene.set(type,mat);}
     mesh.material=mat;return mesh;
+}
+const templates=new WeakMap();
+/** Another copy of a model that shares its geometry with the first one. Room objects are rebuilt on
+ * every update of the table, so uploading their vertices each time is not an option. */
+export function originalModelCopy(scene, type, data) {
+    let perScene=templates.get(scene);if(!perScene){perScene=new Map();templates.set(scene,perScene);}
+    let first=perScene.get(type);
+    if(!first || first.isDisposed()){first=originalModelMesh(scene,type,data);first.setEnabled(false);first.isPickable=false;perScene.set(type,first);}
+    const mesh=first.clone('original_'+type,null);mesh.setEnabled(true);return mesh;
 }
