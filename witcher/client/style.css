@@ -1170,9 +1170,9 @@ body.in-fight #players, body.in-fight #tools, body.in-fight #monsters { display:
 #fight .me, #fight .mon { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 /* Both portraits are the same box: one width (--fart-w) and one height (--fart-h), so my witcher
    and the opponent/monster are mirror images of each other, each centred in its own column. */
-/* The portrait is a bust with the head at the top, so the window is pinned to the top edge: a wide
-   window cuts the height, and with "center" it would show the chest instead of the head. */
-#fight .fart, #fight .fart.fart-mon { position: relative; flex-shrink: 0; width: min(100%, var(--fart-w, 100%)); margin-inline: auto; height: var(--fart-h, clamp(160px, 28vh, 300px)); border: 2px solid #6b5a43; border-radius: 10px; background-size: cover; background-position: center top; overflow: hidden; }
+/* The portrait is fitted whole over a darkened copy of itself: the window can be any shape, the
+   head is always in frame and never cut. */
+#fight .fart, #fight .fart.fart-mon { position: relative; flex-shrink: 0; width: min(100%, var(--fart-w, 100%)); margin-inline: auto; height: var(--fart-h, clamp(160px, 28vh, 300px)); border: 2px solid #6b5a43; border-radius: 10px; background-size: contain, cover, cover; background-position: center, center, center; background-repeat: no-repeat; overflow: hidden; }
 #fight .fart .fart-name { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 10px 6px; background: linear-gradient(transparent, #000d); color: #f3e7c9; font: 600 17px var(--serif); text-shadow: 0 1px 2px #000; }
 #fight .fart .fart-name small { font-size: 12px; color: var(--gold); }
 /* Чужой бой не закрывает экран: сверху висит маленькая плашка с тем, кто дерётся, сколько у
@@ -1220,7 +1220,7 @@ body.in-fight #players, body.in-fight #tools, body.in-fight #monsters { display:
 #modal .bet-side { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 #modal .bet-name { font: 600 22px var(--serif); color: var(--gold2); }
 #modal .bet-tile { all: unset; cursor: pointer; border-radius: 12px; }
-#modal .bet-tile .fart { background-size: cover; background-repeat: no-repeat; background-position: center top; width: min(330px, 40vw); height: min(520px, 60vh); border-width: 3px; transition: transform .12s, box-shadow .12s; }
+#modal .bet-tile .fart { background-size: contain, cover, cover; background-repeat: no-repeat; background-position: center, center, center; width: min(330px, 40vw); height: min(520px, 60vh); border-width: 3px; transition: transform .12s, box-shadow .12s; }
 #modal .bet-tile:hover .fart, #modal .bet-tile:focus-visible .fart { transform: translateY(-3px); box-shadow: 0 0 0 3px var(--gold2), 0 0 26px #e5bd5480; }
 #modal .bet-vs { font: italic 600 18px var(--serif); color: var(--dim); align-self: center; }
 #modal .bet-foot { margin-top: 14px; display: flex; justify-content: center; }

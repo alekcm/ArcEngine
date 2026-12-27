@@ -11,9 +11,13 @@ import { maxShield } from '/shared/engine/util.mjs';
 const SIDE_ART = { wolf: 'wolf', cat: 'cat', bear: 'bear', viper: 'viper', griffin: 'griffin', ciri: 'ciri', manticore: 'manticore', alzur: 'alzur', ardea: 'ardea', gehira: 'gehira', otar: 'otar', philippa: 'philippa' };
 
 /** URL of the plate art of a school, or null (mages and the rest have no plate art yet). */
+// Browser cache: the server gives pictures max-age=3600, so a redrawn arte gets stuck in the
+// browser for an hour. The version in the URL makes every new cut a new address.
+const ART_V = '3';
+
 export function sideArt(school, variant = '') {
     if (!SIDE_ART[school]) return null;
-    return `assets/planshets/${SIDE_ART[school]}${variant === 'tall' ? '-tall' : ''}.webp`;
+    return `assets/planshets/${SIDE_ART[school]}${variant === 'tall' ? '-tall' : ''}.webp?v=${ART_V}`;
 }
 
 /** Health pool maximum: the cards the witcher had when the life pools were formed. */
@@ -51,7 +55,11 @@ export function fbar({ kind, cur, max, dmg = 0, gain = 0, barrier = 0, label = '
 /** Portrait block: the plate art or, without one, the school's colour. */
 export function fartHtml({ id = '', cls = '', school, color, name, sub = '', tall = false }) {
     const src = sideArt(school, tall ? 'tall' : '');
-    const bg = src ? `background-image:url('${src}')` : `background:linear-gradient(160deg,${color || '#3a2a20'},#120d0a)`;
+    // The fight window is any shape it likes, so the portrait is fitted whole (background-size:
+    // contain) over a darkened copy of itself — the head is never cut, whatever the window is.
+    const bg = src
+        ? `background-image:url('${src}'),linear-gradient(#0a0c10b8,#0a0c10b8),url('${src}')`
+        : `background:linear-gradient(160deg,${color || '#3a2a20'},#120d0a)`;
     return `<div ${id ? `id="${id}"` : ''} class="fart ${cls}" style="${bg};border-color:${color || '#6b5a43'}">`
         + `<span class="fart-name">${esc(name)}${sub ? ` <small>${esc(sub)}</small>` : ''}</span></div>`;
 }

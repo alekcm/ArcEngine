@@ -22,12 +22,17 @@ test('бой: портрет монстра того же размера, что
 
 const bars = readFileSync(new URL('../client/fightbars.js', import.meta.url), 'utf8');
 
-test('бой: портрет прижат к верху окна — бюст с головой сверху, а не грудь по центру', () => {
-    // Окно боя шире, чем выше: cover держит ширину и режет высоту, поэтому «center» показал бы
-    // середину бюста. Прижимаем к верху, где стоит голова.
-    assert.match(rule('#fight .fart, #fight .fart.fart-mon'), /background-position: center top/);
+test('бой: портрет вписан целиком, окно его не режет', () => {
+    // Окно боя любой формы: арт вписывается целиком (contain) поверх затемнённой копии себя,
+    // поэтому голова не может оказаться за краем кадра.
+    const r = rule('#fight .fart, #fight .fart.fart-mon');
+    assert.match(r, /background-size: contain, cover, cover/);
+    assert.match(r, /background-position: center, center, center/);
+    assert.doesNotMatch(r, /center top/);
     // Кадр одинаков для всех школ: никаких отдельных сдвигов на школу.
     assert.doesNotMatch(bars, /HEAD_POS/);
+    // Картинки версионированы: сервер отдаёт их с max-age=3600, без ?v новый арт залипнет в браузере.
+    assert.match(bars, /\?v=\$\{ART_V\}/);
 });
 
 test('бой: оба портрета по центру своей колонки', () => {
