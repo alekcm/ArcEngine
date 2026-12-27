@@ -351,3 +351,18 @@ test('ideas mark only their researchers; milestones mark only scorers, in award 
     assert.ok(milestone.includes(P.shield('france')) && milestone.indexOf(P.shield('england')) > milestone.indexOf(P.shield('france')));
     assert.ok(!milestone.includes(P.shield('castile')));
 });
+
+test('recruit preview prices allied and exhausted cubes and enforces money and mercenary limits', () => {
+    const army = { reserve: { available: 2, regularAvailable: 1 }, mercenaryPerTurn: 2,
+        prices: { infantry:{regular:2, allied:0, mercenary:4}, artillery:{regular:6, allied:null} },
+        recruitLimits: { land:{A:5}, ports:{}, cannons:false, mercDiscount:1 } };
+    const mat = { ducats: 3, monarch:{mil:1} };
+    const quote = (type, count, mercenary=false, exhausted=0) => hud._recruitQuote(army, mat, [{type,count,mercenary}], 'A','',exhausted,1);
+    assert.equal(quote('infantry',2).cost,2); assert.equal(quote('infantry',2).reason,'');
+    assert.equal(quote('infantry',2,false,1).reason,'recruit.needDucats');
+    assert.equal(quote('infantry',1,true).cost,3); assert.equal(quote('infantry',3,true).reason,'recruit.mercLimit');
+    assert.equal(quote('artillery',1).reason,'recruit.needCannons');
+    army.recruitLimits.cannons = true; assert.equal(quote('artillery',2).reason,'recruit.reserveLimit');
+    mat.ducats = 10; assert.equal(quote('artillery',1).reason,'');
+    mat.monarch.mil = 0; assert.equal(quote('infantry',1,true).reason,'recruit.needMil');
+});

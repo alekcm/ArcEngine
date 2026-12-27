@@ -1140,7 +1140,10 @@ button.guide-step:hover:not(:disabled) { border-color: #c8b07480; background: #2
 .mini-link-list .mini-link-static { display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 7px; font-size: 9.5px; border: 1px solid #8f9e8344; background: #162c31; border-radius: 2px; }
 
 /* Recruit, Catalog, War Confirm, and upgraded Help modals. */
-.recruit-dialog, .catalog-dialog { max-width: 740px; padding: 26px 28px; }
+#eu-card-dialog:has(.recruit-dialog) { width: min(1160px, calc(100vw - 36px)); }
+.recruit-dialog { max-width: none; }
+.catalog-dialog { max-width: 740px; }
+.recruit-dialog, .catalog-dialog { padding: 26px 28px; }
 .war-confirm-dialog { max-width: 460px; padding: 26px 28px; }
 .war-confirm-target { font: 600 26px var(--serif); color: #f6b09a; margin: 10px 0; }
 .recruit-summary-strip { display: flex; flex-wrap: wrap; gap: 12px 24px; padding: 10px 14px; margin: 12px 0 16px; background: #0e1f24; border: 1px solid #8f9e8340; font-size: 11px; }

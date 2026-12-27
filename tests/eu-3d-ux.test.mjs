@@ -1229,3 +1229,31 @@ test('S2-01: Muscovy starts with four subjects, not fourteen owned towns in its 
         assert.equal(dossier.cities.map(p => p.name).join(), name);
     }
 });
+
+test('Recruit dialog stops all rows sharing a spent reserve or port and unlocks them on minus', () => {
+    const env = loadScripts(['js/eu/EUI18n.js', 'js/eu/EUPresentation.js', 'js/eu/EUHud.js'], { document: { activeElement: null } });
+    const hud = env.get('EUHud'), view = sampleActionView(), army = view.army;
+    army.reserve.available = 2;
+    army.prices = { infantry: {regular: 2, mercenary: 3}, cavalry: {regular: 5}, lightShip: {regular: 3}, galley: {regular: 2} };
+    army.recruitLimits = {land: {A: 3, B: 1}, ports: {P: {max: 1}}, cannons: false};
+    const unit = (type, sea, merc) => {
+        const count = {textContent: '0'}, button = n => ({ dataset: {rStep: String(n)},
+            closest: s => s === '[data-r-step]' ? (n > 0 ? plus : minus) : null, parentElement: { querySelector: () => count } });
+        const plus = button(1), minus = button(-1);
+        return { dataset: {rType:type, rSea: String(+sea), rMerc: String(+merc)}, plus, minus, count,
+            querySelector: s => s.includes('count') ? count : s.includes('-1') ? minus : plus };
+    };
+    const rows = [unit('infantry',false,false), unit('cavalry',false,false), unit('infantry',false,true), unit('lightShip',true,false), unit('galley',true,false)];
+    const handlers = {}, land = {value:'A'}, submit = {}, dlg = { addEventListener: (k,fn) => handlers[k] = fn };
+    const selectors = { '.recruit-dialog':dlg, '[data-r-land-where]':land, '[data-r-sea-where]':{value:'P'}, '[data-r-submit]':submit };
+    hud._els = { dialog:{open:true}, dialogBody:{ querySelector:s => selectors[s], querySelectorAll:() => rows } };
+    hud.openRecruit(view);
+    const click = target => handlers.click({target});
+    click(rows[0].plus); click(rows[1].plus);
+    assert.ok(rows[0].plus.disabled && rows[1].plus.disabled); assert.equal(rows[2].plus.disabled,false);
+    click(rows[0].plus); assert.equal(rows[0].count.textContent,'1');
+    click(rows[3].plus); assert.ok(rows[4].plus.disabled); click(rows[3].minus); assert.equal(rows[4].plus.disabled,false);
+    land.value = 'B'; handlers.change(); assert.ok(submit.disabled);
+    click(rows[1].minus); assert.ok(rows[0].plus.disabled); assert.equal(submit.disabled,false);
+    land.value = 'A'; handlers.change(); assert.equal(rows[0].plus.disabled,false);
+});

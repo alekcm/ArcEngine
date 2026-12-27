@@ -3457,6 +3457,38 @@ const EUHud = {
         return true;
     },
 
+    // Price the complete draft in command order: once the regular reserve runs
+    // out, the rules use allied cubes (different prices, no allied artillery).
+    _recruitQuote(army, mat, lines, land, port, exhausted, mpCost) {
+        const limits = army.recruitLimits, res = army.reserve || {};
+        let regular = (res.regularAvailable ?? res.available ?? 0) + exhausted;
+        let men = 0, mercs = 0, ships = 0, cost = 0, reason = '';
+        for (const { type, count, mercenary } of lines) {
+            const prices = army.prices[type];
+            if (type === 'artillery' && limits?.cannons === false) reason ||= 'recruit.needCannons';
+            if (['lightShip', 'galley', 'heavyShip'].includes(type)) {
+                ships += count; cost += count * prices.regular;
+                if (!port || (limits?.ports[port]?.lightOnly && type !== 'lightShip')) reason ||= 'recruit.portLimit';
+            } else {
+                if (!land) reason ||= 'recruit.areaLimit';
+                if (mercenary) {
+                    mercs += count; cost += count * Math.max(0, prices.mercenary - (limits?.mercDiscount || 0));
+                } else {
+                    const own = Math.min(count, regular), allied = count - own;
+                    regular -= own; men += count;
+                    if (allied && prices.allied == null) reason ||= 'recruit.reserveLimit';
+                    cost += own * prices.regular + allied * (prices.allied || 0);
+                }
+            }
+        }
+        if (men > (res.available || 0) + exhausted) reason ||= 'recruit.reserveLimit';
+        if (limits && men > (limits.land[land] || 0)) reason ||= 'recruit.areaLimit';
+        if (limits && ships > (limits.ports[port]?.max || 0)) reason ||= 'recruit.portLimit';
+        if (mercs > (army.mercenaryPerTurn ?? 3)) reason ||= 'recruit.mercLimit';
+        if (cost > mat.ducats) reason ||= 'recruit.needDucats';
+        if ((mat.monarch?.mil || 0) < mpCost) reason ||= 'recruit.needMil';
+        return { cost, reason, incomplete: exhausted > men };
+    },
     openRecruit(view, opts = {}) {
         const v = view || this._view;
         const seat = this._mySeat(v), mat = seat != null && v?.mats?.[seat];
@@ -3469,8 +3501,8 @@ const EUHud = {
         const ducats = Number(mat.ducats) || 0, mil = Number(mat.monarch?.mil) || 0;
         const map = typeof EUGame3D !== 'undefined' ? EUGame3D.map : null;
         const ownedProvs = (v.sieges?.provinces || []).filter(p => p.owner === mat.id);
-        const areas = [...new Set(ownedProvs.map(p => p.area).filter(Boolean))].sort();
-        const ports = (army.ports && army.ports.length ? army.ports
+        const areas = (army.recruitLimits ? Object.keys(army.recruitLimits.land) : [...new Set(ownedProvs.map(p => p.area).filter(Boolean))]).sort();
+        const ports = (army.recruitLimits ? Object.keys(army.recruitLimits.ports) : army.ports && army.ports.length ? army.ports
             : ownedProvs.map(p => p.name).filter(n => map?.provinceByName?.[n]?.port)).slice().sort();
         const defaultArea = opts.area && areas.includes(opts.area) ? opts.area : areas[0] || '';
         const defaultPort = opts.province && ports.includes(opts.province) ? opts.province
@@ -3482,7 +3514,7 @@ const EUHud = {
         // same MIL, but no Manpower and a dearer coin.
         const renderRow = (type, isSea, merc = false) => {
             const pr = prices[type] || {};
-            const price = merc ? pr.mercenary : pr.regular;
+            const price = merc && pr.mercenary != null ? Math.max(0, pr.mercenary - (army.recruitLimits?.mercDiscount || 0)) : merc ? null : pr.regular;
             if (merc && price == null) return '';
             const role = L('recruit.' + type + 'Role');
             const qBtn = P.helpBtn ? P.helpBtn(type, 'eu-help-inline') : '';
@@ -3532,53 +3564,48 @@ const EUHud = {
             </div>
         </div>`;
         const body = this._els.dialogBody;
-        const read = () => {
-            const landWhere = /** @type {HTMLSelectElement} */ (body.querySelector('[data-r-land-where]'))?.value || '';
-            const seaWhere = /** @type {HTMLSelectElement} */ (body.querySelector('[data-r-sea-where]'))?.value || '';
-            const lines = []; let cost = 0, regularMen = 0, mercs = 0;
-            for (const row of body.querySelectorAll('.recruit-row')) {
-                const count = Math.max(0, Math.min(20, Number(row.querySelector('[data-r-count]').textContent) || 0));
-                if (!count) continue;
-                const type = row.dataset.rType, isSea = row.dataset.rSea === '1';
-                const merc = row.dataset.rMerc === '1';
-                if (merc) mercs += count;
-                const where = isSea ? (seaWhere ? 'port:' + seaWhere : '') : landWhere;
-                if (!where) continue;
-                const unitPrice = Number(merc ? prices[type]?.mercenary : prices[type]?.regular) || 0;
-                cost += unitPrice * count;
-                if (!isSea && !merc) regularMen += count;
-                lines.push({ type, where, count, mercenary: merc });
-            }
-            return { lines, cost, regularMen, mercs };
+        const rows = [...body.querySelectorAll('.recruit-row')];
+        const draft = (extra = null) => {
+            const land = body.querySelector('[data-r-land-where]')?.value || '';
+            const port = body.querySelector('[data-r-sea-where]')?.value || '';
+            const input = body.querySelector('[data-r-exhausted]');
+            const exhausted = cardRecruit ? Number(input?.value || 0) : 0;
+            const lines = rows.map(row => ({ type: row.dataset.rType, mercenary: row.dataset.rMerc === '1',
+                where: row.dataset.rSea === '1' ? 'port:' + port : land,
+                count: Number(row.querySelector('[data-r-count]').textContent) + (row === extra ? 1 : 0) })).filter(l => l.count > 0);
+            const quote = this._recruitQuote(army, mat, lines, land, port, exhausted, mpCost);
+            if (!Number.isInteger(exhausted) || exhausted < 0 || exhausted > Math.min(3, res.exhausted || 0)) quote.reason = 'recruit.exhaustedLimit';
+            return { ...quote, lines, exhausted };
         };
+        const message = key => key ? L(key, { n: mercMax }) : '';
         const update = () => {
-            const { lines, cost, regularMen, mercs } = read();
-            for (const row of body.querySelectorAll('.recruit-row')) {
-                const n = Number(row.querySelector('[data-r-count]').textContent) || 0;
-                const minus = row.querySelector('[data-r-step="-1"]'); if (minus) minus.disabled = n <= 0;
-                const plus = row.querySelector('[data-r-step="1"]'); if (plus) plus.disabled = n >= 20 || (row.dataset.rMerc === '1' && mercs >= mercMax);
+            const { lines, cost, reason, incomplete } = draft();
+            for (const row of rows) {
+                const n = Number(row.querySelector('[data-r-count]').textContent);
+                row.querySelector('[data-r-step="-1"]').disabled = n <= 0;
+                const plus = row.querySelector('[data-r-step="1"]');
+                const why = !active ? 'recruit.notActive' : draft(row).reason;
+                plus.disabled = !!why; plus.title = message(why);
             }
             const tot = body.querySelector('[data-r-total]');
-            const warn = body.querySelector('[data-r-warn]');
-            const submit = /** @type {HTMLButtonElement} */ (body.querySelector('[data-r-submit]'));
             if (tot) tot.innerHTML = `${P.mpChip('ducats', cost)} ${P.mpChip('mil', mpCost)}`;
-            const err = !active ? L('recruit.notActive')
-                : !lines.length ? L('recruit.noUnits')
-                : mercs > mercMax ? L('recruit.mercLimit', { n: mercMax }) : '';
-            if (warn) warn.textContent = err;
-            if (submit) submit.disabled = !active || !lines.length;
+            const error = !active ? 'recruit.notActive' : reason || (!lines.length ? 'recruit.noUnits' : incomplete ? 'recruit.exhaustedLimit' : '');
+            const warn = body.querySelector('[data-r-warn]'); if (warn) warn.textContent = message(error);
+            const submit = body.querySelector('[data-r-submit]'); if (submit) submit.disabled = !!error;
         };
         const dlg = body.querySelector('.recruit-dialog') || body;
         dlg.addEventListener('click', ev => {
-            const stepBtn = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (ev.target).closest('[data-r-step]'));
-            if (stepBtn) {
+            const target = /** @type {HTMLElement} */ (ev.target);
+            const stepBtn = /** @type {HTMLButtonElement} */ (target.closest('[data-r-step]'));
+            if (stepBtn && !stepBtn.disabled) {
                 const out = stepBtn.parentElement.querySelector('[data-r-count]');
-                out.textContent = String(Math.max(0, Math.min(20, (Number(out.textContent) || 0) + Number(stepBtn.dataset.rStep))));
+                out.textContent = String(Math.max(0, Number(out.textContent) + Number(stepBtn.dataset.rStep)));
                 update();
             }
-            if (/** @type {HTMLElement} */ (ev.target).closest('[data-r-submit]')) {
-                const { lines } = read();
-                if (lines.length && this._onContent) this._onContent(cardRecruit ? { t: 'playCard', instance: opts.cardInstance, reward: 'recruit', action: { t: 'recruit', lines, exhausted: Number(body.querySelector('[data-r-exhausted]')?.value || 0) } } : { t: 'recruit', lines });
+            if (target.closest('[data-r-submit]')) {
+                const { lines, exhausted, reason, incomplete } = draft();
+                if (!active || !lines.length || reason || incomplete) return;
+                if (this._onContent) this._onContent(cardRecruit ? { t: 'playCard', instance: opts.cardInstance, reward: 'recruit', action: { t: 'recruit', lines, exhausted } } : { t: 'recruit', lines });
                 this.closeDialog();
             }
         });

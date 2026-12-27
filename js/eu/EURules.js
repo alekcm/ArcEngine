@@ -254,6 +254,7 @@ const EURules = {
     pendingEventView: null,
     retreatOptions: null,
     recruitSources: null,
+    recruitLimits: null,
 
     /**
      * M8 (solo-bot §p. 1-3): a bot's own pieces — deck, difficulty row, Power and
@@ -4400,9 +4401,7 @@ EURules.add('recruit', {
         // user's unsplit request (which may consume the last Regular cube).
         // "Deus Vult": at War with a Realm of another faith (not a fellow Christian
         // Realm when the PR is Christian), Mercenary Units cost 1 Ducat less.
-        const deusVult = hasContentIdea(mat, 'Deus Vult') && (state.wars || []).some(w => !w.ended && [w.attacker, w.defender].includes(mat.id) && (() => {
-            const enemy = w.attacker === mat.id ? w.defender : w.attacker, mine = missionRealmFaith(state, mat.id), theirs = missionRealmFaith(state, enemy);
-            return !!theirs && theirs !== mine && !(scriptChristian(mine) && scriptChristian(theirs)); })());
+        const deusVult = discountedMercenaries(state, mat);
         for (const line of planned) {
             let price = EUBudget.unitPrice(line.type, line.allied ? 'allied' : line.mercenary ? 'mercenary' : 'regular');
             if (price === null) return { ok: false, reason: 'такой тип отряда нельзя набрать из выбранного запаса' };
@@ -4430,7 +4429,6 @@ EURules.add('recruit', {
             // DD p. 17: an Off-map PR "may always Recruit Land Units in the unnamed Area
             // with their Main Flag"; in the Areas adjacent to it its Base Manpower joins the MC.
             const atFlag = !!flag && areaKey(area) === areaKey(flag.area);
-            const nearFlag = !!flag && !atFlag && (flag.land || []).some(a => areaKey(a) === areaKey(area));
             const home = own.has(areaKey(area)) || override || atFlag;
             const active = (mat.activeAllies || []).map(a => a.realm || a)
                 .filter(id => EUNpr.areaNames(state, id).some(a => areaKey(a) === areaKey(area)));
@@ -4440,15 +4438,11 @@ EURules.add('recruit', {
                 return { ok: false, reason: 'набор вне своих и вассальных областей разрешён только союзным отрядам в областях Активного союзника' };
             }
             const provRows = EUSiege.provinces(state);
-            const sources = override ? [{ name: 'override:' + area, capacity: Number(state.mcOverride[area]) }]
-                : (home ? [mat.id] : active).flatMap(id => EUNpr.mcSources(state, id, area, name => occupiedByAnyone(state, name, provRows)));
+            const sources = recruitAreaSources(state, mat, area, home ? [mat.id] : active, provRows);
             const count = rows.filter(r => !r.mercenary).reduce((n, r) => n + r.count, 0);
             const selections = lines.filter(l => l.where === area && !l.mercenary).flatMap(l => l.sources || []);
             if (lines.some(l => l.sources != null && (!Array.isArray(l.sources) || l.sources.some(n => typeof n !== 'string')))) return { ok: false, reason: 'источники Military Capacity должны быть списком провинций' };
             const explicit = [...new Set(selections)];
-            // DD "Grand Army": MC counts as 4 higher — one extra pooled source per Recruit.
-            if (grandArmy) sources.push({ name: 'idea:Grand Army', capacity: EURulesData.ARMY.GRAND_ARMY_MC });
-            if (atFlag || nearFlag) sources.push({ name: 'off-map:flag:' + mat.id, capacity: flag.manpower || 0 });
             capacityRequests.push({ area, count, sources, explicit });
         }
         const capacity = allocateRecruitMC(state, capacityRequests);
@@ -4527,12 +4521,51 @@ function allocateRecruitMC(state, requests) {
     }
     return solve(0, pending.map(r => r.count)) ? assigned : null;
 }
-EURules.recruitSources = (state, seat) => {
+function discountedMercenaries(state, mat) {
+    return hasContentIdea(mat, 'Deus Vult') && (state.wars || []).some(w => {
+        if (w.ended || ![w.attacker, w.defender].includes(mat.id)) return false;
+        const enemy = w.attacker === mat.id ? w.defender : w.attacker;
+        const mine = missionRealmFaith(state, mat.id), theirs = missionRealmFaith(state, enemy);
+        return !!theirs && theirs !== mine && !(scriptChristian(mine) && scriptChristian(theirs));
+    });
+}
+
+// Shared by the command's multi-area allocator and the single-area recruit dialog.
+function recruitAreaSources(state, mat, area, realms, provRows) {
+    const override = state.mcOverride && Number.isFinite(state.mcOverride[area]);
+    const flag = offMapFlagOf(state, mat), areaKey = n => String(EUGeography.areaName(n, state) || n).toUpperCase();
+    const atFlag = !!flag && areaKey(area) === areaKey(flag.area);
+    const nearFlag = !!flag && !atFlag && (flag.land || []).some(a => areaKey(a) === areaKey(area));
+    const sources = override ? [{ name: 'override:' + area, capacity: Number(state.mcOverride[area]) }]
+        : realms.flatMap(id => EUNpr.mcSources(state, id, area, name => occupiedByAnyone(state, name, provRows)));
+    // DD "Grand Army": MC counts as 4 higher — one extra pooled source per Recruit.
+    if (hasContentIdea(mat, 'Grand Army')) sources.push({ name: 'idea:Grand Army', capacity: EURulesData.ARMY.GRAND_ARMY_MC });
+    if (atFlag || nearFlag) sources.push({ name: 'off-map:flag:' + mat.id, capacity: flag.manpower || 0 });
+    return sources;
+}
+
+EURules.recruitLimits = (state, seat, rows) => {
+    const mat = state.mats[seat]; if (!mat) return null;
+    const land = {}, ports = {};
+    for (const area of new Set(rows.filter(p => p.owner === mat.id).map(p => p.area).filter(Boolean))) {
+        if (EURules.isOffLimits(state, area)) continue;
+        land[area] = recruitAreaSources(state, mat, area, [mat.id], rows)
+            .reduce((n, p) => n + (Object.hasOwn(state.turn.recruitMC || {}, p.name) ? 0 : p.capacity), 0);
+    }
+    for (const t of [...(mat.towns || []), ...(mat.vassals || [])]) {
+        const port = EUGeography.port(t.name, state), token = buildPort(state, mat, port, true);
+        if (!token) continue;
+        const nc = token.size === 'large' ? EURulesData.ARMY.SHIPS_PER_LARGE_PORT : EURulesData.ARMY.SHIPS_PER_PORT;
+        ports[port.province] = { lightOnly: !buildPort(state, mat, port), max: Math.max(0, Math.min(
+            nc - (state.turn.recruitNC?.[port.province] || 0), portRoom(mat, port) - shipCount(mat, portKeyOf(port), null))) };
+    }
+    return { land, ports, cannons: hasContentIdea(mat, 'Cannons'), mercDiscount: discountedMercenaries(state, mat) ? 1 : 0 };
+};
+EURules.recruitSources = (state, seat, rows = EUSiege.provinces(state)) => {
     const mat = state.mats[seat]; if (!mat) return [];
     const realms = [mat.id, ...(mat.activeAllies || []).map(a => a.realm || a)];
     // One Province table for every candidate name — occupiedByAnyone used to
     // rebuild it per Province (tens of rebuilds per build).
-    const rows = EUSiege.provinces(state);
     return [...new Set(realms.flatMap(id => EUNpr.allProvinces(state, id).map(p => p.name)))].filter(name => !occupiedByAnyone(state, name, rows) && !state.turn.recruitMC?.[name]);
 };
 

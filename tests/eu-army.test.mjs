@@ -249,3 +249,14 @@ test('армия: вид отдаёт резерв, свои армии и пе�
     assert.ok(Array.isArray(v.army.mine));
     assert.ok(v.actions.includes('recruit'));
 });
+
+test('recruit view excludes already spent MC and port build slots', () => {
+    const P = page(), s = party(P);
+    const limits = () => P.View.build(s, 0).army.recruitLimits;
+    const initial = limits(), area = Object.keys(initial.land)[0], port = Object.keys(initial.ports).find(k => initial.ports[k].max > 0);
+    assert.ok(area && port);
+    s.mcOverride = { [area]: 2 };
+    assert.equal(limits().land[area], 2);
+    s.turn.recruitMC = { ['override:' + area]: area }; s.turn.recruitNC = { [port]: 2 };
+    assert.equal(limits().land[area], 0); assert.equal(limits().ports[port].max, 0);
+});

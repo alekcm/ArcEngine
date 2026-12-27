@@ -122,6 +122,7 @@ const EUView = {
             const realm = v.realm || subject?.id || bookOwners[v.name];
             subjects.set(v.name, realm && realm !== mat.id ? realm : null);
         }
+        const boardProvinces = EUSiege.provinces(state);
         const result = {
             seq: state.seq,
             phase: state.phase,
@@ -275,7 +276,7 @@ const EUView = {
             })(),
             sieges: (() => {
                 const mat = state.mats[seat] || {};
-                const rows = EUSiege.provinces(state);
+                const rows = boardProvinces;
                 const areas = [...new Set(rows.map(p => p.area).filter(Boolean))].sort();
                 return {
                     provinces: rows.map(p => ({ name: p.name, area: p.area, owner: p.owner,
@@ -726,7 +727,8 @@ const EUView = {
                 recruitMP: EURulesData.ARMY.RECRUIT_MP,
                 mercenaryPerTurn: EURulesData.ARMY.MERCENARY_PER_TURN,
                 refreshPerPower: EURulesData.ARMY.REFRESH_PER_POWER,
-                recruitSources: EURules.recruitSources(state, seat),
+                recruitSources: EURules.recruitSources(state, seat, boardProvinces),
+                recruitLimits: EURules.recruitLimits(state, seat, boardProvinces),
                 ports: ((state.mats[seat] && state.mats[seat].towns) || [])
                     .map(t => t && t.name).filter(name => name && EUGeography.port(name, state)),
                 mercenaryMax: EURulesData.ARMY.MERCENARY_PER_TURN,
