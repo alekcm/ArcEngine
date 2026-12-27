@@ -1180,7 +1180,7 @@ function renderTopbar() {
 
     // Engines: per engine, what I have seen myself and what the table was told. Nothing announced is
     // ever verified, so the two lines may contradict each other — and that is the point.
-    const engineNos = [1, 2, 3, 4];
+    const engineNos = [1, 2, 3];
     const known = (mine && mine.knownEngines) || {};
     const announced = (v.claims && v.claims.engines) || {};
     const knownCount = engineNos.filter(n => known[n] !== undefined).length;
@@ -1190,7 +1190,7 @@ function renderTopbar() {
         const said = announced[n] ? ' · объявлено: ' + (announced[n].working ? 'исправен' : 'повреждён') + ' (' + (playerName(announced[n].by) || 'игрок') + ')' : '';
         return '<span class="tbrow">№' + n + ': ' + esc(seen) + esc(said) + '</span>';
     }).join('');
-    $('tbEngines').innerHTML = (knownCount ? knownWorking + '/4' : '?/4') + '<span class="ipop"><b>Двигатели · исправных ' + knownWorking + ' из 4</b>' +
+    $('tbEngines').innerHTML = (knownCount ? knownWorking + '/3' : '?/3') + '<span class="ipop"><b>Двигатели · исправных ' + knownWorking + ' из 3</b>' +
         engineRows + '<span class="tbrow">??? — вы ещё не проверяли</span></span>';
     $('tbEngines').classList.add('itag');
     $('tbEngines').title = 'Двигатели: что вы видели сами и что было объявлено остальным';
