@@ -1220,30 +1220,30 @@ function renderTopbar() {
         const chip = (text, pop) => '<span class="itag chytag">' + text + '<span class="ipop">' + pop + '</span></span>';
         const color = c => (c === 'green' ? 'зелёный' : 'фиолетовый');
         const dot = c => '<i class="chydot ' + (c === 'green' ? 'green' : 'purple') + '"></i>';
+        const sep = '<span class="sep"> · </span>';
         const cubes = (v.chyGermSlots || []).filter(s => s.cube).map(s => s.cube);
         const next = cubes[0] || null;
         const germ = next
             ? chip('следующий нарост: ' + dot(next.color) + color(next.color) + ', ур. ' + next.level,
                 '<b>Следующий нарост — ' + color(next.color) + ', ур. ' + next.level + '</b>' +
                 '<span>Кубики снимают с трека слева направо, поэтому на корабль уйдёт именно этот. Уровень — стойкость нароста: попадание снижает её на 1, на нуле кубик возвращается на трек. Нарост, которому положено вырасти выше третьего уровня, становится мицелием.</span>' +
-                '<span class="tbrow tbhead">Трек наростов, осталось ' + cubes.length + ' из ' + L.germinator + '</span>' +
+                '<span class="tbrow tbhead">Трек наростов, осталось ' + cubes.length + '/' + L.germinator + '</span>' +
                 cubes.map((c, k) => '<span class="tbrow"><span>' + (k + 1) + '. ' + color(c.color) + '</span><span class="lv">ур. ' + c.level + '</span></span>').join(''))
             : chip('следующий нарост: трек пуст',
                 '<b>Трек наростов пуст</b><span>Новых наростов на корабле не будет: спора в отсеке сразу превратится в мицелий. Наросты уже на корабле по-прежнему получают рост и становятся мицелием на третьем уровне.</span>');
         const queen = (v.chyQueenSlots || []).filter(Boolean).length;
-        const spores = 'споры: ' + (v.chySporesLeft || 0) + ' из ' + L.spore;
-        const mycel = 'мицелий: ' + (v.chyMyceliumLeft || 0) + ' из ' + L.mycelium;
+        const spores = 'споры: ' + (v.chySporesLeft || 0) + '/' + L.spore;
+        const mycel = 'мицелий: ' + (v.chyMyceliumLeft || 0) + '/' + L.mycelium;
         const vul = wk.length
-            ? wk.map(k => CHYTRID_WEAKNESSES[k] ? '<span class="itag adapt">' + esc(CHYTRID_WEAKNESSES[k].name) + '<span class="ipop"><b>🔬 ' + esc(CHYTRID_WEAKNESSES[k].name) + '</b><span>' + esc(CHYTRID_WEAKNESSES[k].text) + '</span></span></span>' : '').join(' · ')
+            ? wk.map(k => CHYTRID_WEAKNESSES[k] ? '<span class="itag adapt">' + esc(CHYTRID_WEAKNESSES[k].name) + '<span class="ipop"><b>🔬 ' + esc(CHYTRID_WEAKNESSES[k].name) + '</b><span>' + esc(CHYTRID_WEAKNESSES[k].text) + '</span></span></span>' : '').join(sep)
             : chip('уязвимости не раскрыты',
                 '<b>Уязвимости хитридов</b><span>Их открывает анализ: труп, туша и яйцо хитридов дают по одной уязвимости, и до анализа её текст не знает никто — сейчас не раскрыто: ' + (hidden.join(', ') || 'все') + '.</span>');
         const rest = hidden.length && wk.length
             ? chip('не раскрыто: ' + hidden.join(', '), '<b>Что ещё не раскрыто</b><span>Уязвимость открывает анализ того, что осталось: труп, туша или яйцо хитрида.</span>')
             : '';
-        const sep = '<span class="sep"> · </span>';
         $('tbAdapt').innerHTML = vul + (rest ? sep + rest : '') + sep + germ + sep +
-            chip('отростки: ' + queen + ' из ' + L.stinkhorn,
-                '<b>Отростки на планшете королевы — ' + queen + ' из ' + L.stinkhorn + '</b>' +
+            chip('отростки: ' + queen + '/' + L.stinkhorn,
+                '<b>Отростки на планшете королевы — ' + queen + '/' + L.stinkhorn + '</b>' +
                 '<span>Столько отростков ещё можно выставить на корабль. «Опутывание» наносит по лёгкой ране за каждого отростка, оставшегося на планшете: сейчас это ' + queen + ' ран. Пустой планшет — новых отростков взять негде.</span>') + sep +
             chip(spores, '<b>Фишки спор в запасе</b><span>Их ставят в отсеки и на персонажей. Когда запас кончится, спора в отсеке сразу станет наростом, а вторая спора на персонаже убьёт его.</span>') + sep +
             chip(mycel, '<b>Фишки мицелия в запасе</b><span>Мицелий ставится, когда нарост должен вырасти, а расти ему уже некуда. Когда кончится запас мицелия, корабль захвачен: все, кто остался на борту, проигрывают.</span>');

@@ -81,10 +81,10 @@ test('CHY-UI-01: the coloured-square strip is gone', () => {
     assert.ok(!/chyGermSlots[\s\S]{0,200}▫️/.test(app), 'no placeholder squares for an empty slot');
 });
 
-test('CHY-UI-02: every number names what it counts, with «из» for its total', () => {
+test('CHY-UI-02: every number names what it counts, and its total is «N/M»', () => {
     const cells = chytridCell(midGame());
     const plain = text(cells.tbAdapt.innerHTML);
-    for (const want of ['следующий нарост', 'отростки: 6 из 8', 'споры: 12 из 15', 'мицелий: 5 из 8']) {
+    for (const want of ['следующий нарост', 'отростки: 6/8', 'споры: 12/15', 'мицелий: 5/8']) {
         assert.ok(plain.includes(want), 'the bar must read «' + want + '», got «' + plain + '»');
     }
     // The germinator is named by colour and level, never by a bare square.
@@ -100,9 +100,9 @@ test('CHY-UI-03: the totals are the engine reserves, not typed twice', () => {
     assert.equal(s.chyGermSlots.length, CHYTRID_LIMITS.germinator);
     assert.equal(s.chyQueenSlots.length, CHYTRID_LIMITS.stinkhorn);
     // …and the branch reads those totals off CHYTRID_LIMITS instead of hard-coding them.
-    assert.match(app, /'споры: ' \+ \(v\.chySporesLeft \|\| 0\) \+ ' из ' \+ L\.spore/);
-    assert.match(app, /'мицелий: ' \+ \(v\.chyMyceliumLeft \|\| 0\) \+ ' из ' \+ L\.mycelium/);
-    assert.match(app, /'отростки: ' \+ queen \+ ' из ' \+ L\.stinkhorn/);
+    assert.match(app, /'споры: ' \+ \(v\.chySporesLeft \|\| 0\) \+ '\/' \+ L\.spore/);
+    assert.match(app, /'мицелий: ' \+ \(v\.chyMyceliumLeft \|\| 0\) \+ '\/' \+ L\.mycelium/);
+    assert.match(app, /'отростки: ' \+ queen \+ '\/' \+ L\.stinkhorn/);
 });
 
 test('CHY-UI-04: each number explains what it does on hover', () => {
@@ -112,7 +112,7 @@ test('CHY-UI-04: each number explains what it does on hover', () => {
     assert.match(all, /Кубики снимают с трека слева направо/, 'the track order is the actionable fact');
     assert.match(all, /Уровень — стойкость нароста/, 'a level is the growth\'s toughness');
     assert.match(all, /становится мицелием/, 'level three and a growth ends in mycelium');
-    assert.match(all, /Трек наростов, осталось 8 из 10/, 'the popup lists what is left on the track');
+    assert.match(all, /Трек наростов, осталось 8\/10/, 'the popup lists what is left on the track');
     assert.match(all, /«Опутывание» наносит по лёгкой ране за каждого отростка/, 'offshoots are the Entangle wounds');
     assert.match(all, /запас кончится, спора[^.]*наростом/, 'an empty spore reserve turns a spore into a growth');
     assert.match(all, /корабль захвачен/, 'an empty mycelium reserve ends the game');
@@ -128,7 +128,7 @@ test('CHY-UI-05: an empty track and sealed weaknesses say so in words', () => {
     const plain = text(chytridCell(v).tbAdapt.innerHTML);
     assert.ok(plain.includes('уязвимости не раскрыты'), 'three sealed weaknesses are one plain sentence');
     assert.ok(plain.includes('следующий нарост: трек пуст'));
-    assert.ok(plain.includes('отростки: 0 из 8') && plain.includes('споры: 0 из 15') && plain.includes('мицелий: 0 из 8'));
+    assert.ok(plain.includes('отростки: 0/8') && plain.includes('споры: 0/15') && plain.includes('мицелий: 0/8'));
     // The popup for an empty track says what happens instead (mycelium, not «ничего»).
     const all = pops(chytridCell(v).tbAdapt.innerHTML).map(p => p.replace(/<[^>]+>/g, ' ')).join(' ');
     assert.match(all, /спора в отсеке сразу превратится в мицелий/);
@@ -171,4 +171,23 @@ test('CHY-UI-08: «следующий нарост» is the cube the engine real
     // …and the bar prints it as the next one.
     const v = midGame(); v.chyGermSlots = s.chyGermSlots;
     assert.match(text(chytridCell(v).tbAdapt.innerHTML), /следующий нарост: зелёный, ур\. 1/);
+});
+
+test('CHY-UI-09: «7/7», and a real gap between one entity and the next', () => {
+    // A reserve is a fraction, not a sentence: «споры: 12/15» reads faster than «споры: 12 из 15».
+    const plain = text(chytridCell(midGame()).tbAdapt.innerHTML);
+    assert.match(plain, /отростки: 6\/8/);
+    assert.match(plain, /споры: 12\/15/);
+    assert.match(plain, /мицелий: 5\/8/);
+    assert.ok(!plain.includes(' из '), 'no «N из M» left in the bar');
+    // Every entity is its own chip and the separator carries the gap, so nothing runs together.
+    assert.match(app, /const sep = '<span class="sep"> · <\/span>';/);
+    const chips = [...chytridCell(midGame()).tbAdapt.innerHTML.matchAll(/<span class="itag chytag">/g)].length;
+    assert.equal(chips, 5, 'the sealed-weakness line and the four counters, each in its own chip');
+    const rule = css.slice(css.indexOf('#tbAdapt .chytag {'), css.indexOf('}', css.indexOf('#tbAdapt .chytag {')));
+    assert.match(rule, /padding: 2px 8px/, 'a chip has a plate, so two chips do not read as one word');
+    assert.match(rule, /border-radius: 7px/);
+    const sepRule = css.slice(css.indexOf('#tbAdapt .sep {'), css.indexOf('}', css.indexOf('#tbAdapt .sep {')));
+    assert.match(sepRule, /margin: 0 6px/, 'the gap between entities is a margin on the separator');
+    assert.match(css, /#tbAdapt \.chytag:hover \{/, 'a chip answers the pointer, because it carries a popup');
 });
