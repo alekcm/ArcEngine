@@ -264,8 +264,10 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card.trophy-card { --cw: 150px; --ch: 250px; }
 .card.trophy-card .txt:not(.trophy) { display: none; }
 .card.trophy-card .art { top: 0; height: 44%; }
-.card.trophy-card .name { top: 45%; font-size: 14px; }
-.card.trophy-card .txt.trophy { top: 49%; bottom: 6px; left: 8px; right: 8px; z-index: 2; max-height: 48%; overflow: auto; text-align: center; padding: 3px 5px; border-radius: 5px; background: #090705c9; color: #f1cf7a; font-size: 8.5px; line-height: 1.12; }
+/* The trophy's name is one line with an ellipsis and its text starts below the name's band, so a
+   long name never runs into the trophy text. */
+.card.trophy-card .name { top: 44%; font-size: 14px; -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; }
+.card.trophy-card .txt.trophy { top: 55%; bottom: 6px; left: 8px; right: 8px; z-index: 2; max-height: 40%; overflow: auto; text-align: center; padding: 3px 5px; border-radius: 5px; background: #090705c9; color: #f1cf7a; font-size: 8.5px; line-height: 1.12; }
 .card.elixir { --cw: 112px; --ch: 210px; border-color: #2e6b5c; }
 /* Potions, bombs, mutagens and skill trophies: the illustration takes whatever height the text
    leaves free and melts into the dark panel below — the card background is exactly the colour
@@ -432,6 +434,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .die.sel { outline: 2px solid #f1cf7a; outline-offset: 3px; }
 .die.sel::after { content: ''; position: absolute; left: 50%; bottom: -14px; width: 8px; height: 8px; border-radius: 50%; background: #f1cf7a; transform: translateX(-50%); }
 #poker .res { text-align: center; font: 600 22px var(--serif); color: var(--gold2); min-height: 30px; }
+#poker .res.gain { font-size: 17px; color: #f3ead8; margin-top: -2px; }
 #poker .foot { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
 #poker .ranks { margin-top: 10px; }
 #poker .ranks-head { font-size: 11.5px; color: #cfe3c8; text-align: center; opacity: .85; }
@@ -440,6 +443,8 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .poker-hints { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
 .ph-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px; border-radius: 8px; border: 1px solid #ffffff22; background: #0007; }
 .ph-item.cur { border-color: var(--gold2); background: #f1cf7a26; box-shadow: 0 0 0 1px var(--gold2) inset; }
+/* The opponent's combination reads red, so both hands are visible in the hierarchy at once. */
+.ph-item.opp { border-color: var(--red); background: #c9483c26; box-shadow: 0 0 0 1px var(--red) inset; }
 .ph-name { font-size: 11px; line-height: 1.15; color: #eef4e2; text-align: center; }
 .ph-dice { display: flex; gap: 3px; }
 .pk-face { width: 18px; height: 18px; flex: none; border-radius: 4px; background: linear-gradient(145deg, #f7f0e1, #d9ccb1); border: 1px solid #a8987a; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 2px; box-sizing: border-box; }
@@ -502,6 +507,9 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #viewer .player-actions .btn { flex: 0 0 auto; }
 #skill-tip { position: fixed; z-index: 300; max-width: 320px; padding: 8px 11px; border-radius: 8px; border: 1px solid var(--gold); background: #171208f2; color: #f3ead8; font: 400 13px/1.35 var(--font); box-shadow: 0 10px 28px #000c; pointer-events: none; }
 #skill-tip b { color: var(--gold2); font-family: var(--serif); }
+/* Card hints: the effect reads yellow like the card text, the combo label is white. */
+#skill-tip .ef { color: var(--gold2); }
+#skill-tip .lk { color: #fbf7ef; }
 .growth-skills { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .growth-skills span { padding: 5px 8px; border: 1px solid #ffffff18; border-radius: 6px; }
 .growth-skills .behind { color: #f0c783; background: #80602b22; }

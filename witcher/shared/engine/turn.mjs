@@ -55,10 +55,12 @@ STEPS.closeTurn = (state) => {
  */
 export function phase3Blockers(state, t) {
     if (!t || t.seq == null) return [];
-    // Mages wait only for mages, witchers only for witchers: a mage's open turn does not hold a witcher.
-    const mine = isMage(state.players[t.seat]);
-    return allBoxes(state).filter(c => c.turn && c.turn !== t && c.turn.seq != null && c.turn.seq < t.seq && !c.turn.ended
-        && isMage(state.players[c.turn.seat]) === mine).map(c => c.turn.seat);
+    // Фаза III идёт строго в том порядке, в каком игроки передали ход: покупка из ряда меняет ряд
+    // и снимает карту той же позиции из другого ряда («Чародеи», с. 5), поэтому никто не покупает,
+    // пока не купил тот, кто передал ход раньше. Заказчик: «бот не ждёт, пока я куплю карту в
+    // фазу III… не дожидаясь своей очереди».
+    return allBoxes(state).filter(c => c.turn && c.turn !== t && c.turn.seq != null && c.turn.seq < t.seq && !c.turn.ended)
+        .map(c => c.turn.seat);
 }
 function resumePhase3(state) {
     for (const c of ctxs(state)) {

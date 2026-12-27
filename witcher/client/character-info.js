@@ -217,18 +217,24 @@ export function installSkillTip() {
             tip.id = 'skill-tip';
             document.body.appendChild(tip);
         }
+        // data-tip-html: ready-made markup (card hints colour the combo label white and its
+        // effect yellow). It is built in the client with escaped text, never from the wire.
+        const html = cell.dataset.tipHtml;
         const text = cell.dataset.tip || '';
         // An empty hint renders no box at all — a blank tooltip over a plain cell reads as a bug.
-        if (!text.trim()) { tip.style.display = 'none'; return; }
-        const head = text.split(':')[0], body = text.slice(text.indexOf(':') + 1).trim();
-        tip.innerHTML = head && text.includes(':') ? `<b>${esc(head)}</b>: ${esc(body)}` : esc(text);
+        if (!html && !text.trim()) { tip.style.display = 'none'; return; }
+        if (html) tip.innerHTML = html;
+        else {
+            const head = text.split(':')[0], body = text.slice(text.indexOf(':') + 1).trim();
+            tip.innerHTML = head && text.includes(':') ? `<b>${esc(head)}</b>: ${esc(body)}` : esc(text);
+        }
         tip.style.display = 'block';
         const w = tip.offsetWidth || 280, h = tip.offsetHeight || 60;
         tip.style.left = Math.min(x + 16, window.innerWidth - w - 8) + 'px';
         tip.style.top = Math.min(y + 18, window.innerHeight - h - 8) + 'px';
     };
     document.addEventListener('mouseover', (e) => {
-        const cell = e.target.closest?.('[data-tip]');
+        const cell = e.target.closest?.('[data-tip], [data-tip-html]');
         if (cell) show(cell, e.clientX, e.clientY);
     });
     document.addEventListener('mousemove', (e) => {
@@ -240,7 +246,7 @@ export function installSkillTip() {
         }
     });
     document.addEventListener('mouseout', (e) => {
-        const cell = e.target.closest?.('[data-tip]');
+        const cell = e.target.closest?.('[data-tip], [data-tip-html]');
         if (cell && !cell.contains(e.relatedTarget)) {
             const tip = document.getElementById('skill-tip');
             if (tip) tip.style.display = 'none';

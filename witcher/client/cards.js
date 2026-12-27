@@ -5,7 +5,7 @@
 import { S } from './ctx.js';
 import { CARDS, MONSTER, ATTACK, POTION, LOC } from '/shared/engine/util.mjs';
 import { bombOf } from '/shared/data/bombs-data.mjs';
-import { COLOR_NAME, COLOR_SHORT, TERRAIN_NAME, SKILL_NAME, SCHOOLS, potionName, mutagenName, isMage, altOn , mageCond } from '/shared/data/rules-data.mjs';
+import { COLOR_NAME, SKILL_NAME, SCHOOLS, potionName, mutagenName, isMage, altOn , mageCond } from '/shared/data/rules-data.mjs';
 import { SKILLTROPHIES, WITCHERTROPHIES } from '/shared/data/gen-data.mjs';
 import { MAGE_TROPHY_TEXT } from '/shared/data/mages-data.mjs';
 import { EVENTS, SORCERER_EVENTS } from '/shared/data/events-data.mjs';
@@ -96,14 +96,26 @@ export function fxText(f) {
     return p.join(', ') || 'нет эффекта';
 }
 
-/** Buy-row hover: only what the card does — its own effect, then combo effects by colour name
- *  (no card name, no artistic link names, no cost/terrain prose; no combos — no combo line). */
-function rowTip(c) {
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+/**
+ * Hover of every card — one format for all of them: the card's own effect, then the effects of its
+ * combos. Nothing else: no name, no colour, no cost, no terrain, no prose off the face. The combo
+ * label («Связка (фиолетовая)») is white, its effect yellow like the main text (`#skill-tip`),
+ * and a combo that does nothing is not mentioned at all. Returns HTML (see data-tip-html).
+ */
+export function cardTip(c) {
     const links = (c.links || []).filter(l => l.fx && Object.keys(l.fx).length);
     const own = fxText(c.fx);
-    const parts = (own !== 'нет эффекта' || !links.length) ? [own] : [];
-    for (const l of links) parts.push(`Связка (${COLOR_SHORT[l.color] || 'любая'}): ${fxText(l.fx)}${l.cond ? `; условие: ${fxText(l.cond.fx)}` : ''}`);
-    return parts.join('. ');
+    // Printed cards (masters, uniques, mage uniques) carry their rule as text: that text *is* the effect.
+    const ownText = own === 'нет эффекта' && c.text ? c.text : own;
+    const out = [];
+    if (ownText !== 'нет эффекта' || !links.length) out.push(`<span class="ef">${esc(cap(ownText))}${/[.!?]$/.test(ownText) ? '' : '.'}</span>`);
+    if (c.extra && !c.extra.all && c.extra.fx && Object.keys(c.extra.fx).length)
+        out.push(`<span class="ef">Доплата ${c.extra.cost} энергии: ${esc(fxText(c.extra.fx))}.</span>`);
+    for (const l of links) {
+        out.push(`<span class="lk">Связка (${esc(COLOR_NAME[l.color] || 'любая')})</span><span class="ef">: ${esc(fxText(l.fx))}${l.cond ? `; условие: ${esc(fxText(l.cond.fx))}` : ''}.</span>`);
+    }
+    return out.join(' ');
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -156,14 +168,13 @@ export function actionCard(id, opts = {}) {
     const cost = opts.cost != null ? opts.cost : c.cost;
     const tabs = c.links.map((l, i) => {
         const [x, y] = TAB[l.color] || TAB.red;
-        return `<div class="tab ${opts.linkHi === i ? 'hi' : ''}" style="left:${x}px;top:${y}px" data-tip="Связка: следующая ${esc(COLOR_NAME[l.color] || 'любая').toLowerCase()} → ${esc(fxText(l.fx))}">
+        return `<div class="tab ${opts.linkHi === i ? 'hi' : ''}" style="left:${x}px;top:${y}px" data-tip-html="<span class=&quot;lk&quot;>Связка (${esc(COLOR_NAME[l.color] || 'любая')})</span><span class=&quot;ef&quot;>: ${esc(fxText(l.fx))}.</span>" data-tip="Связка (${esc(COLOR_NAME[l.color] || 'любая')}): ${esc(fxText(l.fx))}">
             <i style="background-image:url('${A}tab-${l.color}.webp')"></i>
             <div class="ic ${l.color === 'green' ? 'up' : ''}">${fxGlyphs(l.fx)}</div></div>`;
     }).join('');
-    // Short hover text: name, colour and the printed effect; each link has its own tab tip.
-    const tip = opts.rowTip ? rowTip(c) : `${c.name} — ${COLOR_NAME[c.color]}. ${fxText(c.fx)}.`;
+    const tip = cardTip(c);
     const cc = cost < c.cost ? 'down' : cost > c.cost ? 'up' : '';
-    return `<div class="card action ${c.mageCard ? 'mage-card' : ''} ${c.color === 'grey' && c.illustratedExtra ? 'mage-grey' : ''} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${col}" data-tip="${esc(tip)}">
+    return `<div class="card action ${c.mageCard ? 'mage-card' : ''} ${c.color === 'grey' && c.illustratedExtra ? 'mage-grey' : ''} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${col}" data-tip-html="${esc(tip)}">
         <div class="face">
             <div class="art" style="background-image:${artCss(id, col)}"></div>
             ${tabs}
@@ -185,11 +196,9 @@ export function actionCard(id, opts = {}) {
 function printedAction(c, opts) {
     const col = CARD_COLOR[c.color] || '#777';
     const cost = opts.cost != null ? opts.cost : c.cost;
-    const tip = `${c.name} — ${COLOR_NAME[c.color]}. ${fxText(c.fx)}. ${c.burn ? 'Стоимость: убрать из игры 1 карту из руки' : 'Стоимость ' + c.cost}. Местность: ${TERRAIN_NAME[c.terrain]}.`
-        + (c.extra && !c.extra.all ? ` Доп. эффект за ${c.extra.cost} энергии: ${fxText(c.extra.fx)}.` : '')
-        + c.links.map(l => ` Связка (${COLOR_NAME[l.color]}): ${fxText(l.fx)}${l.cond ? ' / при 2 картах этого цвета дальше — ещё урон 3' : ''}.`).join('') + (c.text ? ' ' + c.text : '');
+    const tip = cardTip(c);
     const cc = !c.burn && cost !== c.cost ? (cost < c.cost ? 'down' : 'up') : '';
-    return `<div class="card action printed ${c.mageCard ? 'mage-card' : ''} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(c.id)}" style="--cc:${col}" data-tip="${esc(tip)}">
+    return `<div class="card action printed ${c.mageCard ? 'mage-card' : ''} ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(c.id)}" style="--cc:${col}" data-tip-html="${esc(tip)}">
         <div class="face"><div class="art" style="background-image:${artCss(c.id, col)}"></div>${cc ? `<div class="cs over ${cc}">${cost}</div>` : ''}</div>
         ${opts.mod && !opts.hideMod && !c.burn ? `<div class="cmod ${opts.mod < 0 ? 'down' : 'up'}">${opts.mod > 0 ? '+' : '−'}${Math.abs(opts.mod)}</div>` : ''}
         ${opts.order ? `<div class="order">${opts.order}</div>` : ''}
@@ -219,7 +228,7 @@ export function mutagenCard(id, opts = {}) {
     // (the printed scan carries its text on parchment, so only its illustration is used).
     const rune = altOn(S.view) && isMage(ownerOf(opts));
     const art = rune ? artCss('MAGE-RUNE-' + { 'Руна Даждьбог': '01', 'Руна Девана': '02', 'Руна Зоря': '03', 'Руна Марена': '04', 'Руна Стрибог': '05' }[nm]) : artCss(id, CARD_COLOR[m.color] || '#555', 'alchemy');
-    return `<div class="card elixir mutagen mut-face ${rune ? 'mage-rune' : ''} ${opts.small ? 'small' : ''} ${opts.big ? 'big' : ''} ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${CARD_COLOR[m.color] || '#6b5a43'}" data-tip="${esc(`${nm}. ${cond}: ${fx}. Раз за битву.`)}">
+    return `<div class="card elixir mutagen mut-face ${rune ? 'mage-rune' : ''} ${opts.small ? 'small' : ''} ${opts.big ? 'big' : ''} ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${CARD_COLOR[m.color] || '#6b5a43'}" data-tip="${esc(`${cap(cond)}: ${fx}. Раз за битву.`)}">
         <div class="art" style="background-image:${art}"></div>
         <div class="name">${esc(nm)}</div><div class="txt">${esc(cond)}: ${effRow}. Раз за битву.</div></div>`;
 }
@@ -242,10 +251,13 @@ export function monsterCard(id, opts = {}) {
     const lv = ['', 'I', 'II', 'III'][m.level];
     const ability = monsterText(m.ability, isMage(ownerOf(opts)));
     const trophy = monsterText(m.trophy, isMage(ownerOf(opts)));
-    return `<div class="card monster lv${m.level} ${opts.big ? 'big' : ''} ${opts.cls || ''}" data-id="${esc(id)}" data-tip="${esc(m.name + '. ' + ability)}">
+    // A trophy card is not the monster any more: it shows the trophy text, so it carries neither
+    // the monster's life nor a hover with its ability.
+    const tip = opts.trophyFace || !ability.trim() ? '' : esc(cap(ability));
+    return `<div class="card monster lv${m.level} ${opts.big ? 'big' : ''} ${opts.cls || ''}" data-id="${esc(id)}"${tip ? ` data-tip="${tip}"` : ''}>
         <div class="art" style="background-image:${artCss(id, '#5a2a2a', 'skull')}"></div>
         <div class="lv">${lv}</div>
-        <div class="life">${icon('card')}<b>${opts.life != null ? opts.life : m.life}</b></div>
+        ${opts.trophyFace ? '' : `<div class="life">${icon('card')}<b>${opts.life != null ? opts.life : m.life}</b></div>`}
         <div class="txt ability"><b>Особая способность</b><br>${lines(ability)}</div>
         <div class="name">${esc(m.name)}</div>
         <div class="txt trophy"><i>${icon('trophy')}</i>${lines(trophy)}</div>
@@ -441,7 +453,7 @@ export function bombCard(inst, opts = {}) {
 
 const SCHOOL_GEN = { wolf: 'Волка', cat: 'Кота', bear: 'Медведя', viper: 'Змеи', griffin: 'Грифона', manticore: 'Мантикоры' };
 export function trophyCard(t, owner = null) {
-    if (t.kind === 'monster') return monsterCard(t.id, { trophy: true, cls: 'trophy-card' });
+    if (t.kind === 'monster') return monsterCard(t.id, { trophy: true, trophyFace: true, cls: 'trophy-card' });
     if (t.kind === 'skill') {
         const sk = SKILLTROPHIES.find(s => s.id === String(t.id).split('#')[0]);
         const wisdom = !!SCHOOLS[owner?.school]?.mage && sk?.id === 'SKILL-DEFENSE';

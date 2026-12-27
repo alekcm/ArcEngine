@@ -26,7 +26,18 @@ let min = false, donePrev = false, annRound = false;
 
 // Short result notice shown instead of the window: somebody else's dice poker — a bot's or a
 // human's — is never shown; only the outcome is announced.
+const goldText = (n) => (n === 1 ? '1 золото' : `${n} золота`);
+/** What *I* took from the hand — never the winner's reward: a lost stake pays the winner, me 0. */
+function myGain(v, pk) {
+    const mySide = pk.seat === S.you ? 'a' : pk.vsSeat === S.you ? 'b' : null;
+    if (!mySide || pk.vs === 'fixed' || pk.winner !== mySide) return 0;
+    if (v.solo) return (pk.reward || 0) + (pk.bonus || 0);
+    if (pk.vs === 'witcher') return pk.pot || 0;
+    return (pk.pot || 0) + (pk.bonus || 0);
+}
 function announce(v, p, pk) {
+    const part = pk.seat === S.you || pk.vsSeat === S.you;
+    if (part && pk.vs !== 'fixed') return `Вы получили: ${goldText(myGain(v, pk))}`;
     const pot = pk.pot ? ` — ${pk.pot} золота` : '';
     if (pk.winner === 'a') return `${p.name} выиграл в покер${pot || (pk.res && pk.res.includes('+') ? ` (${pk.res})` : '')}`;
     if (pk.vs === 'witcher') return pk.vsSeat === S.you ? `Вы выиграли в покер${pot}` : `${pk.opp} выиграл в покер${pot}`;
@@ -111,8 +122,8 @@ function comboDice(dice, rank) {
     if (rank === 7) return dice.filter(d => cnt[d] === 4);
     return dice.slice();
 }
-export function pokerHintHtml(curRank = -1) {
-    return `<div class="poker-hints" aria-label="Комбинации покера на костях">${POKER_EXAMPLES.map((dice, r) => `<div class="ph-item${r === curRank ? ' cur' : ''}" data-tip="${esc(POKER_NAMES[r])}: ${dice.join('–')}"><span class="ph-name">${esc(POKER_NAMES[r])}</span><span class="ph-dice">${comboDice(dice, r).map(flatFace).join('')}</span></div>`).join('')}</div>`;
+export function pokerHintHtml(curRank = -1, oppRank = -1) {
+    return `<div class="poker-hints" aria-label="Комбинации покера на костях">${POKER_EXAMPLES.map((dice, r) => `<div class="ph-item${r === curRank ? ' cur' : ''}${r === oppRank && r !== curRank ? ' opp' : ''}" data-tip="${esc(POKER_NAMES[r])}: ${dice.join('–')}"><span class="ph-name">${esc(POKER_NAMES[r])}</span><span class="ph-dice">${comboDice(dice, r).map(flatFace).join('')}</span></div>`).join('')}</div>`;
 }
 
 export function renderPoker(events = []) {
@@ -159,22 +170,26 @@ export function renderPoker(events = []) {
     const waitName = v.prompt && v.prompt.foreign && v.players[v.prompt.seat] ? v.players[v.prompt.seat].name : p.name;
     const va = pokerValue(pk.a)[0];
     const vb = pk.b ? pokerValue(pk.b)[0] : null;
-    // The result always names the winner (not only the gold): whose hand, and how much.
-    const winnerName = pk.done && pk.winner
-        ? pk.winner === 'a' ? p.name : pk.vs === 'witcher' ? (v.players[pk.vsSeat]?.name || pk.opp) : (pk.opp || 'Горожане')
-        : null;
+    // The result names the winner's hand; the gold is always my own sum, never the winner's reward.
+    const oppName = pk.vs === 'witcher' ? (v.players[pk.vsSeat]?.name || pk.opp) : (pk.opp || 'Горожане');
+    const winLine = !pk.done ? '' : pk.winner === 'a' ? `Вы победили: ${POKER_NAMES[va]}`
+        : pk.vs === 'witcher' ? `Победил ${oppName}: ${POKER_NAMES[vb]}`
+        : v.solo ? `${POKER_NAMES[va]}` : `Победили горожане: ${POKER_NAMES[vb]}`;
     const result = pk.done
-        ? winnerName ? `Победил ${winnerName}: ${POKER_NAMES[pk.winner === 'a' ? va : vb]}${pk.pot ? ` — ${pk.pot} золота` : pk.reward != null ? ` — +${pk.reward} золота` : ''}` : (pk.res || '')
+        ? (winLine || pk.res || '')
         : myPrompt ? 'Выберите кубики для переброса' : `${waitName} думает…`;
+    // The winner's reward is not my money: my own result always shows what *I* got.
+    const gain = pk.done && pk.vs !== 'fixed' ? `Вы получили: ${goldText(myGain(v, pk))}` : '';
     el.classList.remove('hidden');
     el.innerHTML = `<div class="tbl"><h2>Покер на костях</h2>
         ${pk.b ? `<div class="side"><div class="who">${esc(pk.opp || 'Горожане')}<small>${POKER_NAMES[vb]}</small></div><div class="dice" id="pkB"></div></div>` : ''}
         <div class="side"><div class="who">${esc(p.name)}<small>${POKER_NAMES[va]}</small></div><div class="dice" id="pkA"></div></div>
         <div class="res">${esc(result)}</div>
+        ${gain ? `<div class="res gain">${esc(gain)}</div>` : ''}
         <div class="foot">${myPrompt ? btn({ id: 'pkGo', label: sel.length ? `Перебросить ${sel.length}` : S.view.prompt?.min ? 'Выберите кубики' : 'Оставить как есть', primary: true, key: 'Enter' }) : ''}
             ${!myPrompt && !pk.done ? btn({ id: 'pkMin', label: 'Свернуть', key: 'Esc' }) : ''}
             ${pk.done ? btn({ id: 'pkClose', label: 'Закрыть', primary: true, key: 'Enter' }) : ''}</div>
-        <div class="ranks"><div class="ranks-head">Комбинации — от слабейшей к сильнейшей (подсвечена ваша):</div>${pokerHintHtml(iAmOpp ? vb : va)}<div class="ranks-rule">${pk.vs === 'fixed' ? 'Нужна комбинация строго лучше.' : pk.vs === 'witcher' ? 'Банк: по 1 золоту от игроков и 1 из запаса. Первым перебрасывает соперник; при полной ничьей побеждает активный игрок.' : v.solo ? 'Одиночная игра: выплата по комбинации.' : 'Ничья — в пользу игрока.'}</div></div></div>`;
+        <div class="ranks"><div class="ranks-head">Комбинации — от слабейшей к сильнейшей (ваша — золотом, соперника — красным):</div>${pokerHintHtml(iAmOpp ? vb : va, iAmOpp ? va : vb)}<div class="ranks-rule">${pk.vs === 'fixed' ? 'Нужна комбинация строго лучше.' : pk.vs === 'witcher' ? 'Банк: по 1 золоту от игроков и 1 из запаса. Первым перебрасывает соперник; при полной ничьей побеждает активный игрок.' : v.solo ? 'Одиночная игра: выплата по комбинации.' : 'Ничья — в пользу игрока.'}</div></div></div>`;
     if (pk.b) syncDice('b', pk.b, side === 'b', events);
     syncDice('a', pk.a, myPrompt && side === 'a', events);
     if (myPrompt) updateDiceSel(side);

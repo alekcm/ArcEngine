@@ -606,7 +606,7 @@ function locationsForSearch(p, action) {
 export function openPlayer(seat) {
     const p = S.view.players[seat];
     const sc = SCHOOLS[p.school];
-    const trophies = p.trophies.map(t => `<div style="display:flex;flex-direction:column;gap:4px;align-items:center">${t.kind === 'monster' ? monsterCard(t.id, { trophy: true, cls: 'trophy-card' }) : trophyCard(t, p)}</div>`).join('');
+    const trophies = p.trophies.map(t => `<div style="display:flex;flex-direction:column;gap:4px;align-items:center">${trophyCard(t, p)}</div>`).join('');
     const locationName = LOC[p.loc]?.name || 'выбирает начальную локацию';
     const school = schoolInfoHtml(p.school, { skills: p.skills, level: p.level, balance: S.view.balance || 'classic' });
     const own = seat === S.you;
