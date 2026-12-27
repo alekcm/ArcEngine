@@ -84,46 +84,28 @@ else:
 # as a blurred copy, and the painting itself sits a little inside — the islands used to be sliced by
 # the round border when the whole card was squeezed into the disc.
 def cut_painting(atlas, i):
-    art = atlas.crop((579 * i + 12, 10, 579 * i + 486, 470))
+    """The card's whole painted island: the artwork runs right to the card's edges, so the chip takes
+    the full picture — nothing of the island is lost at its western or eastern shore. The printed
+    joker sign sits in the card's bottom right corner; the chip wants open sea there, so that corner
+    of the sign is dissolved into the water around it."""
+    art = atlas.crop((579 * i + 2, 8, 579 * i + 574, 470))
     w, h = art.size
     px = art.load()
-    sx = sy = n = 0
-    for y in range(360, h):                     # the school emblem: a bright blue disc, bottom right
-        for x in range(320, w):
-            r, g, b = px[x, y]
-            if b > r + 28 and 0.3 * r + 0.59 * g + 0.11 * b > 100:
-                sx += x; sy += y; n += 1
-    if n > 200:                                 # diffuse the emblem away: the sea is what the disc shows
-        cx, cy, r = sx / n, sy / n, 88
-        disc = [(x, y) for y in range(max(0, int(cy - r)), min(h, int(cy + r) + 1))
-                for x in range(max(0, int(cx - r)), min(w, int(cx + r) + 1))
-                if (x - cx) ** 2 + (y - cy) ** 2 <= r * r]
-        for _ in range(90):
-            for x, y in disc:
-                near = [px[x + dx, y + dy] for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1))
-                        if 0 <= x + dx < w and 0 <= y + dy < h]
-                px[x, y] = tuple(sum(c[k] for c in near) // len(near) for k in range(3))
+    sign = [(x, y) for y in range(h - 60, h)
+            for x in range(w - 230, w)
+            if px[x, y][2] - px[x, y][0] > 22 and px[x, y][2] > 55]
+    for _ in range(140):
+        for x, y in sign:
+            near = [px[x + dx, y + dy] for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1))
+                    if 0 <= x + dx < w and 0 <= y + dy < h]
+            px[x, y] = tuple(sum(c[k] for c in near) // len(near) for k in range(3))
     return art
 
-def island_face(art, S=512, fit=0.70):
-    """The whole painting inside the round chip: the island is never cut by the border. 0.70 is the
-    largest square that fits a disc, so not a single islet is lost. The picture sits in deep water of
-    its own — one calm sea tone for every island chip, no frame, no painted ring around the artwork."""
-    art = art.resize((S, S), Image.Resampling.LANCZOS)
-    side = round(S * fit)
-    near, deep = (46, 56, 60), (20, 27, 31)   # open water at the island's feet, darker at the rim
-    n = 192
-    c = (n - 1) / 2
-    small = Image.new('RGB', (n, n))
-    small.putdata([tuple(int(near[k] + (deep[k] - near[k]) * min(1.0, (math.hypot(x - c, y - c) / c / 0.98) ** 1.2))
-                        for k in range(3)) for y in range(n) for x in range(n)])
-    sea = small.resize((S, S), Image.Resampling.BICUBIC)
-    land = art.resize((side, side), Image.Resampling.LANCZOS)
-    mask = Image.new('L', (side * 4, side * 4), 0)
-    ImageDraw.Draw(mask).ellipse((side * 4 * 0.02, side * 4 * 0.02, side * 4 * 0.98, side * 4 * 0.98), fill=255)
-    mask = mask.filter(ImageFilter.GaussianBlur(side * 4 * 0.13)).resize((side, side), Image.Resampling.LANCZOS)
-    sea.paste(land, ((S - side) // 2, (S - side) // 2), mask)
-    return sea
+def island_face(art, S=512):
+    """The painting fills the round chip edge to edge: no empty water, no ring around the picture. The
+    square is stretched to the chip's square and the disc cuts only its corners — the open sea there —
+    so the island itself stands in the chip whole."""
+    return art.resize((S, S), Image.Resampling.LANCZOS)
 
 islands=Path('witcher/client/assets/islands'); islands.mkdir(exist_ok=True)
 atlas=Image.open(root/'Скелиге/Скелиге events.jpg').convert('RGB')
