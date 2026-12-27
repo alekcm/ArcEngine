@@ -88,9 +88,17 @@ const SK_ISLAND_RING_SPOT = {
     20: [352, 2158],      // the Isle of Mists — the sculpted valley under the notch
     21: [660, 2840],      // Eyna — the open green between the huts
 };
+/** «Скеллиге»: where the joker chip of an event island stands, relative to the island chip: to the
+ *  right and below it on the table (east and south in world units). */
+const JOKER_OFFSET = [0.58, -0.58];
+const isEventIsland = n => n > 21 && !!PINS[n];
 const ringSpot = n => {
     const p = SK_ISLAND_RING_SPOT[n];
-    return p ? imageWorld([p[0], p[1]]) : badgeWorld(n);
+    if (p) return imageWorld([p[0], p[1]]);
+    // An event island's own chip carries the location; the terrain sign of the joker location stands
+    // beside it, and the move/search highlight frames that sign rather than the island picture.
+    if (isEventIsland(n)) return badgeWorld(n).add(new BABYLON.Vector3(JOKER_OFFSET[0], 0, JOKER_OFFSET[1]));
+    return badgeWorld(n);
 };
 /** Board pins are in the pixels of the original scan; continent.jpg is its crop (4096 × 3370). */
 const pxImage = ([x, y]) => [(x - 2050) * 4096 / 3375, (y - 270) * 3370 / 2777];
@@ -104,7 +112,9 @@ export function figureSpot(loc, size = 1) {
 }
 const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
 /** Edge colour of a printed chip (quest, hunt): the dark leather cardboard of the physical piece. */
-const CHIP_EDGE = '#4a3b28';
+const CHIP_EDGE = '#6d5837';
+/** «Скеллиге»: the edge of an island chip — dark leather, so no gold ring reads around the picture. */
+const ISLE_CHIP_EDGE = '#3b2f20';
 export const TERRAIN_HEX = { forest: '#3f9a3a', mountain: '#9aa0a8', water: '#2f86cf', joker: '#c49a3a' };
 
 export function pinWorld(n) {
@@ -806,8 +816,10 @@ export class Board {
         tex.hasAlpha = true;
         const body = BABYLON.MeshBuilder.CreateCylinder('isle' + n, { diameter, height, tessellation: 64 }, this.scene);
         const m = new BABYLON.StandardMaterial('islem' + n, this.scene);
-        m.diffuseColor = BABYLON.Color3.FromHexString('#6d5837');        // cardboard edge
-        m.emissiveColor = BABYLON.Color3.FromHexString('#6d5837').scale(0.18);
+        // Dark leather edge instead of the shop's gold cardboard: the gold read as a yellow ring
+        // painted around the island picture.
+        m.diffuseColor = BABYLON.Color3.FromHexString(ISLE_CHIP_EDGE);
+        m.emissiveColor = BABYLON.Color3.FromHexString(ISLE_CHIP_EDGE).scale(0.2);
         m.specularColor = BABYLON.Color3.Black();
         body.material = m; body.isPickable = false; body.receiveShadows = false;
         const face = BABYLON.MeshBuilder.CreateGround('isle' + n + '-face', { width: diameter * 0.99, height: diameter * 0.99 }, this.scene);
@@ -837,13 +849,14 @@ export class Board {
         chip.parent = island;
         chip.isPickable = false; chip.receiveShadows = false;
         const m = new BABYLON.StandardMaterial(island.name + '-jokerm', this.scene);
-        m.diffuseColor = BABYLON.Color3.FromHexString('#6d5837');
-        m.emissiveColor = BABYLON.Color3.FromHexString('#6d5837').scale(0.18);
+        m.diffuseColor = BABYLON.Color3.FromHexString(ISLE_CHIP_EDGE);
+        m.emissiveColor = BABYLON.Color3.FromHexString(ISLE_CHIP_EDGE).scale(0.2);
         m.specularColor = BABYLON.Color3.Black();
         chip.material = m;
         this.tokenFace(chip, 'joker', diameter, height);
-        // On the board, at the island chip's south-east rim: clear of the printed name band.
-        chip.position = new BABYLON.Vector3(0.56, -(island.metadata.dy) + height / 2 + 0.002, 0.56);
+        // On the board, below and to the right of the island chip (east and south on the table):
+        // clear of the printed name band, and the green highlight ring is drawn over this chip.
+        chip.position = new BABYLON.Vector3(JOKER_OFFSET[0], -(island.metadata.dy) + height / 2 + 0.002, JOKER_OFFSET[1]);
         this.addShadowCaster(chip);
         return chip;
     }

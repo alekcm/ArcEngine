@@ -104,14 +104,16 @@ def cut_painting(atlas, i):
                 px[x, y] = tuple(sum(c[k] for c in near) // len(near) for k in range(3))
     return art
 
-def island_face(art, S=512, fit=0.88):
+def island_face(art, S=512, fit=0.70):
+    """The whole painting inside the round chip: the island is never cut by the border. The sea
+    around it is the painting itself, blurred and dimmed, and the picture fades into it in a circle."""
     art = art.resize((S, S), Image.Resampling.LANCZOS)
-    sea = Image.eval(art.filter(ImageFilter.GaussianBlur(S / 22)), lambda v: int(v * 0.72))
+    sea = Image.eval(art.filter(ImageFilter.GaussianBlur(S / 14)), lambda v: int(v * 0.6))
     side = round(S * fit)
     land = art.resize((side, side), Image.Resampling.LANCZOS)
     mask = Image.new('L', (side * 4, side * 4), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, side * 4 - 1, side * 4 - 1), radius=side * 4 // 12, fill=255)
-    mask = mask.filter(ImageFilter.GaussianBlur(side * 4 / 28)).resize((side, side), Image.Resampling.LANCZOS)
+    ImageDraw.Draw(mask).ellipse((side * 4 * 0.05, side * 4 * 0.05, side * 4 * 0.95, side * 4 * 0.95), fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(side * 4 * 0.07)).resize((side, side), Image.Resampling.LANCZOS)
     sea.paste(land, ((S - side) // 2, (S - side) // 2), mask)
     return sea
 
@@ -129,7 +131,6 @@ joker=Image.new('RGBA',(350,350),(0,0,0,0))
 mask=Image.new('L',(350*4,350*4))
 ImageDraw.Draw(mask).ellipse((2,2,350*4-3,350*4-3),fill=255)
 joker.paste(joker_src.convert('RGB'),(0,0),mask.resize((350,350),Image.Resampling.LANCZOS))
-jd=ImageDraw.Draw(joker)
-jd.ellipse((1,1,348,348),outline=(58,44,28,235),width=7)
-jd.ellipse((14,14,335,335),outline=(196,158,92,120),width=3)
+# Only the printed circle's own dark rim: no gold ring painted around it.
+ImageDraw.Draw(joker).ellipse((1,1,348,348),outline=(58,44,28,235),width=7)
 joker.save(tokens/'joker.png',optimize=True)
