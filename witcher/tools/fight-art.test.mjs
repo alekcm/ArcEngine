@@ -21,26 +21,13 @@ test('бой: портрет монстра того же размера, что
 });
 
 const bars = readFileSync(new URL('../client/fightbars.js', import.meta.url), 'utf8');
-const map = (name) => {
-    const at = bars.indexOf(`const ${name} = {`);
-    assert.notEqual(at, -1, `нет таблицы ${name}`);
-    const body = bars.slice(bars.indexOf('{', at) + 1, bars.indexOf('}', at));
-    return new Map(body.split(',').map((x) => x.trim()).filter(Boolean).map((x) => {
-        const [k, v] = x.split(':').map((y) => y.trim());
-        return [k.replace(/^'|'$/g, ''), Number(v.replace(/^'|'$/g, ''))];
-    }));
-};
 
-test('бой: у каждого портрета своя привязка по голове, а не по верхнему краю', () => {
-    const art = map('SIDE_ART');
-    const head = map('HEAD_POS');
-    assert.ok(art.size >= 12, 'все школы с планшетами');
-    for (const school of art.keys()) {
-        assert.ok(head.has(school), `нет головы в кадре для школы ${school}`);
-        assert.ok(head.get(school) >= 0 && head.get(school) <= 100, `кривая привязка у ${school}`);
-    }
-    // Позиция уходит в инлайновый стиль: она нужна только окну боя, у плиток ставок своя высокая картинка.
-    assert.match(bars, /background-position:center \$\{HEAD_POS\[school\]\}%/);
+test('бой: портрет прижат к верху окна — бюст с головой сверху, а не грудь по центру', () => {
+    // Окно боя шире, чем выше: cover держит ширину и режет высоту, поэтому «center» показал бы
+    // середину бюста. Прижимаем к верху, где стоит голова.
+    assert.match(rule('#fight .fart, #fight .fart.fart-mon'), /background-position: center top/);
+    // Кадр одинаков для всех школ: никаких отдельных сдвигов на школу.
+    assert.doesNotMatch(bars, /HEAD_POS/);
 });
 
 test('бой: оба портрета по центру своей колонки', () => {
