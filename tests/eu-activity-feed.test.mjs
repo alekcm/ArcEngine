@@ -304,3 +304,11 @@ test('court projection includes mortality of appointed and hand characters', () 
     assert.equal(court.advisors[0].mortality,'круг');
     assert.equal(court.general.mortality,'крест');
 });
+
+test('claiming a milestone refreshes the feed with its resource reward, not mission steps', () => {
+    const { hud, view } = hudFixture();
+    for (const reward of [{ ducats: 5 }, { power: 'adm', amount: 2 }]) {
+        const entry = hud.formatLogEntry({ seat: 0, kind: 'milestone', data: { title: 'Full Cabinet', prestige: 3, reward } }, view.seats, view);
+        assert.match(entry.detailHtml, /\+3/);
+    }
+});

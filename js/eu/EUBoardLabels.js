@@ -41,13 +41,22 @@ const EUBoardLabels = {
         const tex = new BABYLON.DynamicTexture('boardStatus', { width: 1024, height: 64 }, this.world.scene, false);
         tex.hasAlpha = true;
         const ctx = tex.getContext();
-        const glyphs = ['⚔', 'S', '⚑', '!', 'R', '+1', '♛', '★', '◆', '♥'];
+        const glyphs = ['⚔', null, '⚑', null, null, '+1', '♛', '★', '◆', '♥'];
         glyphs.forEach((glyph, i) => {
+            if (i === 1) return; // Unused atlas slot.
             ctx.fillStyle = i === 3 || i === 4 ? '#9d3429' : '#dfcba0';
             ctx.fillRect(i * 64 + 3, 3, 58, 58);
             ctx.strokeStyle = i === 3 || i === 4 ? '#e6c797' : '#8f7448'; ctx.lineWidth = 3; ctx.strokeRect(i * 64 + 3, 3, 58, 58);
             ctx.fillStyle = i === 3 || i === 4 ? '#fff0cc' : '#443525'; ctx.font = 'bold 38px sans-serif';
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(glyph, i * 64 + 32, 34, 54);
+            if (glyph === null) {
+                // Use the same vector symbols as the city inspector, independent of installed fonts.
+                ctx.save(); ctx.translate(i * 64 - 4, 4); ctx.scale(3, 3);
+                ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1.45; ctx.lineJoin = 'round';
+                if (i === 4) { ctx.translate(2, 0); ctx.scale(.84, .84); }
+                ctx.stroke(new Path2D(i === 4 ? EUPresentation.fistPath : EUPresentation.flamePath)); ctx.restore();
+            } else {
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(glyph, i * 64 + 32, 34, 54);
+            }
         });
         tex.update();
         const mat = this.statusMat = new BABYLON.StandardMaterial('boardStatusMat', this.world.scene);
@@ -490,7 +499,7 @@ const EUBoardLabels = {
                 if(!rec.layout) showLabel=false; else ({x,z,width,height}=rec.layout);
             }
             const st=rec.status || {};
-            const icons=[st.war,st.siege,st.occupiedBy,st.unrest || st.rebel].filter(Boolean).length;
+            const icons=[st.war,st.occupiedBy,st.unrest || st.rebel].filter(Boolean).length;
             const extra=rec.province ? height*.9*icons : 0;
             entries.push({rec,x,z,width,height,extra,showLabel,important});
         }
@@ -600,13 +609,13 @@ const EUBoardLabels = {
                 const st = rec.status || {};
                 // Gold and manpower are physical tokens on the city disc, not
                 // duplicated as floating badges next to its name.
-                const icons = [st.war && 0, st.siege && 1, st.occupiedBy && 2,
+                const icons = [st.war && 0, st.occupiedBy && 2,
                     (st.unrest || st.rebel) && (st.rebel ? 4 : 3)].filter(v => v !== /** @type {any} */ (false) && v != null);
                 if (showLabel) icons.forEach((icon, j) => {
                     const size = height * .9, cx = x + width / 2 + size * (.55 + j);
                     // Each badge quad carries its own hover meta: a 1 s dwell on
                     // the mark explains the mark, not the whole city.
-                    const badge = icon === 0 ? 'war' : icon === 1 ? 'siege' : icon === 2 ? 'occupation' : icon === 4 ? 'rebel' : 'unrest';
+                    const badge = icon === 0 ? 'war' : icon === 2 ? 'occupation' : icon === 4 ? 'rebel' : 'unrest';
                     addQuad('cityStatus', this.statusMat, rec, cx, z, size, size, surfaceY + 2.7,
                         [icon / 16, 0, (icon + 1) / 16, 1], { ...meta, cityBadge: badge, badgeRealm: icon === 2 ? st.occupiedBy : null });
                 });

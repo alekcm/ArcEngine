@@ -1172,7 +1172,8 @@ test('the middle powers readout is static and the top rail boxes are uniform', (
     // The three rails share one box recipe: 48px tall, the same border/background.
     const css = env.get('EU_DATA') ? require('node:fs').readFileSync('assets/eu/eu3d.css', 'utf8') : '';
     const box = sel => css.match(new RegExp(sel.replace(/[.#]/g, m => '\\' + m) + '[^{}]*\\{[^}]*\\}'))[0];
-    for (const sel of ['#eu-realm', '.stat-btn', '#eu-realm-tools button', '.save-game-button', '.top-right-group .icon-button']) {
+    assert.match(box('#eu-realm'), /min-height:\s*56px/); // Three lines, including the ruler.
+    for (const sel of ['.stat-btn', '#eu-realm-tools button', '.save-game-button', '.top-right-group .icon-button']) {
         assert.match(box(sel), /height:\s*48px/, `${sel} is a 48px box like the rest of the rail`);
     }
     assert.doesNotMatch(box('.power-pills'), /cursor:\\s*pointer/, 'the powers readout shows no hand cursor');

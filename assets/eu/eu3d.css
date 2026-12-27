@@ -53,7 +53,7 @@ select option { background: #15272e; color: #eee6d2; }
 
 /* Compact, continuous top rail. The resource hierarchy stays stable in every phase. */
 #eu-top { position: absolute; inset: 0 0 auto; height: 76px; padding: 0 22px; display: flex; align-items: center; gap: 16px; background: #101e23f5; border-bottom: 1px solid #8e87614d; box-shadow: 0 4px 25px #06131840; pointer-events: auto; }
-#eu-realm { display: flex; align-items: center; gap: 12px; min-width: 180px; height: 48px; padding: 1px 12px 1px 6px; background: #14292ddc; border: 1px solid #9ca88c29; border-radius: 2px; text-align: left; box-shadow: 0 5px 15px #06151925; cursor: pointer; }
+#eu-realm { display: flex; align-items: center; gap: 12px; min-width: 180px; min-height: 56px; height: auto; padding: 3px 12px 3px 6px; background: #14292ddc; border: 1px solid #9ca88c29; border-radius: 2px; text-align: left; box-shadow: 0 5px 15px #06151925; cursor: pointer; }
 #eu-realm:hover { border-color: #d3b67988; }
 #eu-realm .realm-shield { width: 37px; height: 44px; }
 #eu-realm small { display: block; color: var(--gold-dim); font-size: 8px; letter-spacing: .18em; margin-bottom: 3px; }
@@ -290,14 +290,12 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .city-badges { display: inline-flex; align-items: center; gap: 1.5px; margin-left: 1px; flex: 0 0 auto; }
 .cb { display: inline-flex; align-items: center; justify-content: center; min-width: 11px; height: 11px; padding: 0 2px; border-radius: 2px; font: 700 7.5px/1 var(--sans); font-style: normal; border: 1px solid #f2e8c966; color: #fff6dc; text-shadow: none; box-shadow: 0 1px 2px #040d1099; }
 .cb-war { background: #8f221b; border-color: #f08a7e; color: #ffe3de; }
-.cb-siege { position: relative; width: 13px; min-width: 13px; height: 16px; padding: 0; border: 0; border-radius: 0; background: repeating-linear-gradient(0deg, transparent 0 3px, #d7a65d 3px 4.5px), linear-gradient(75deg, transparent 0 25%, #70431f 28% 40%, transparent 43% 58%, #70431f 61% 73%, transparent 76%); filter: drop-shadow(0 1px 1px #080806); transform: translateY(-1px); }
 .cb-occ { background: #964516; border-color: #f2ad6b; color: #ffebd6; }
 .cb-npr-manpower { gap: 1px; min-width: 19px; height: 16px; border-radius: 50%; background: linear-gradient(145deg,#f5d987,#a86e12 70%); border: 2px solid #ffe9a9; color: #382307; box-shadow: inset 0 1px 1px #fff7d4, 0 2px 0 #3c2b10, 0 3px 4px #0009; transform: translateY(-2px) rotate(-12deg); }
 .cb-npr-manpower svg { width: 9px; height: 9px; }
 .cb-unrest { background: #b54d12; border-color: #251714; color: #fff3d6; }
-.cb-fire { box-shadow: 0 1px 2px #070606; }
-.cb-fire svg { display:block; width:11px; height:14px; fill:#ff9b2e; stroke:#201411; stroke-width:1.2px; paint-order:stroke; filter:drop-shadow(0 1px 1px #090606); }
-.cb-fire { min-width: 13px; height: 16px; padding: 0; background: linear-gradient(180deg,#ffe45a 0%,#ff8a1d 48%,#ce311d 100%); border: 1px solid #17110e; color: #ff5a20; font-size: 12px; -webkit-text-stroke: .7px #15100e; text-shadow: 0 0 3px #ff9a25; border-radius: 60% 40% 55% 45%; }
+.cb-fire { background: #472017; color: #f7ad97; }
+.cb-unrest svg { display: block; width: 15px; height: 15px; }
 .cb-vassal { background: var(--bc, #344a63); border-color: #e8cf8e; color: #fff4d1; clip-path: polygon(50% 0, 96% 12%, 91% 61%, 75% 83%, 50% 100%, 25% 83%, 9% 61%, 4% 12%); }
 .province-relations { margin: 8px 0; padding: 8px 10px; border-left: 2px solid var(--gold, #c8ac70); background: #182725; color: #d8d4c5; font-size: 11px; line-height: 1.5; }
 .province-relations p { margin: 3px 0; }

@@ -173,7 +173,7 @@ test('NPR Manpower badge updates and disappears alongside other city statuses', 
     assert.match(el.innerHTML, /\+2<svg/);
     assert.match(el.innerHTML, /cb-unrest/);
     assert.match(el.innerHTML, /cb-fire/);
-    assert.match(el.innerHTML, /<svg viewBox="0 0 16 20"/);
+    assert.match(el.innerHTML, /data-icon="flame"/);
     w._syncCityLabel(label, 'poland', null);
     assert.doesNotMatch(el.innerHTML, /cb-npr-manpower/);
 });

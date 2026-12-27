@@ -127,9 +127,11 @@ test('city status badges carry codex terms so hover explains them', () => {
         overlord: 'novgorod', ally: 'denmark', allyKind: 'marriage',
     });
     const html = String(el.innerHTML);
-    for (const term of ['npr', 'act.declareWar', 'act.siege', 'occupation', 'unrest', 'vassal', 'marriage']) {
+    for (const term of ['npr', 'act.declareWar', 'occupation', 'rebels', 'vassal', 'marriage']) {
         assert.ok(html.includes(`data-term="${term}"`), `the badge carries data-term="${term}"`);
     }
+    assert.doesNotMatch(html, /cb-siege|data-term="act.siege"/);
+    assert.ok(html.includes(env.get('EUPresentation').icon('fist')));
     assert.ok(html.includes('data-codex-title="Оккупация: Польша"'), 'the occupation badge names the occupier');
     assert.ok(html.includes('data-codex-title="Сюзерен: Новгород"'), 'the vassal badge names the suzerain');
     // A plain owned town: the coat chip joins the codex map cards.
@@ -174,7 +176,7 @@ test('city status badges are separate hover targets with their own metas', () =>
         if (!mesh.metadata || mesh.metadata.kind !== 'boardLabelBatch') continue;
         for (const face of mesh.metadata.faces || []) if (face && face.cityBadge) badges.push(face.cityBadge + (face.badgeRealm ? ':' + face.badgeRealm : ''));
     }
-    assert.deepEqual([...new Set(badges)].sort(), ['occupation:poland', 'rebel', 'siege', 'war'], 'each badge quad names its mark and occupier: ' + badges.join(','));
+    assert.deepEqual([...new Set(badges)].sort(), ['occupation:poland', 'rebel', 'war'], 'each badge quad names its mark and occupier: ' + badges.join(','));
 });
 
 test('hovering a badge emits a badge popup, not the city panel', () => {

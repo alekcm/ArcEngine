@@ -710,10 +710,12 @@ const EUGlossary = {
         unrest: {
             icon: 'flame', tone: 'unrest', cat: ['Опасность', 'Hazard'],
             title: ['Беспорядки', 'Unrest'],
-            summary: ['Недовольство в городе, которое может перерасти в вооружённое восстание.', 'Dissent inside a town that can erupt into armed rebellion.'],
+            summary: ['Беспорядки — риск восстания в провинции. В фазе III за каждый город или вассала с беспорядками бросьте один кубик мятежников.', 'Unrest puts a province at risk of rebellion. In Phase III, roll one Rebel Die for each Town or Vassal with Unrest.'],
             rules: [
-                ['Появляется от событий, затяжных войн, чужой религии и низкой стабильности.', 'Caused by events, long wars, religious dissent, and low stability.'],
-                ['В фазе III (мир и повстанцы) города с беспорядками рискуют перейти к мятежникам.', 'In Phase III (Peace & Rebels), restless towns risk flipping to rebels.'],
+                ['Бросайте отдельно для каждой области. Не считайте жетоны, накрытые оккупантами или мятежниками.', 'Roll separately for each Area. Do not count tokens covered by occupiers or Rebels.'],
+                ['При восстании вы теряете отряд в этой области. Если отрядов не осталось, вы теряете контроль над одной провинцией с беспорядками.', 'A rebellion costs you one unit in that Area. If no units remain, you lose control of one province with Unrest.'],
+                ['Другие грани: потерять 1 очко власти или 2 дуката, истощить 1 рекрута, снять беспорядки с одного жетона или ничего не делать.', 'Other faces: lose 1 Monarch Power or 2 Ducats, exhaust 1 Manpower, clear Unrest from one token, or do nothing.'],
+                ['Подавление стоит 1 военную власть за провинцию. Она не должна быть оккупирована, а в её области не должно быть вражеских войск или мятежников.', 'Suppression costs 1 Military Power per province. It must be unoccupied, with no enemy or Rebel Units in its Area.'],
             ],
             related: ['rebels', 'stability', 'act.convert', 'town'],
         },

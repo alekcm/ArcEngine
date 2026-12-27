@@ -63,7 +63,7 @@ const EUHud = {
                     <button type="button" data-open-tab="missions" data-term="mission" data-i18n-title="hud.tabs.missions" title="${esc(L('hud.tabs.missions'))}">${icon('flag')}<span><b data-realm-tool="missions"></b><small data-i18n="hud.tabs.missions">${esc(L('hud.tabs.missions'))}</small></span><i class="tab-ready-dot" data-realm-tool-dot="missions" hidden></i></button>
                     <button type="button" data-realm-open="religion" data-term="stateReligion" data-i18n-title="realm.religion" title="${esc(L('realm.religion'))}">${icon('shield')}<span><b data-realm-tool="religion"></b><small data-i18n="realm.religion">${esc(L('realm.religion'))}</small></span></button>
                     <button type="button" data-realm-open="court" data-i18n-title="realm.court" title="${esc(L('realm.court'))}">${icon('crown')}<span><b data-realm-tool="court"></b><small data-i18n="realm.court">${esc(L('realm.court'))}</small></span></button>
-                    <button type="button" data-realm-open="diplomacy" data-i18n-title="hud.tabs.diplo" title="${esc(L('hud.tabs.diplo'))}">${icon('coin')}<span><b data-realm-tool="diplomacy"></b><small data-i18n="hud.tabs.diplo">${esc(L('hud.tabs.diplo'))}</small></span></button>
+                    <button type="button" data-realm-open="milestones" data-term="milestone" data-i18n-title="realm.milestones" title="${esc(L('realm.milestones'))}">${icon('laurel')}<span><small data-i18n="realm.milestones">${esc(L('realm.milestones'))}</small></span></button>
                 </nav>
                 <div class="top-right-group">
                 <button type="button" class="save-game-button" data-view-act="save-game" hidden>Сохранить</button>
@@ -1136,9 +1136,12 @@ const EUHud = {
             headline = 'Бой завершён'; detail = d.where || '';
             detailHtml = [d.where && (location(d.where) || P.esc(P.entity(d.where))), d.winner != null && 'Победитель: ' + P.esc(String(d.winner))].filter(Boolean).join(' · ');
         } else if (kind === 'mission' || kind === 'milestone') {
-            headline = kind === 'mission' ? 'Выполнил миссию' : 'Достиг рубежа';
+            headline = kind === 'mission' ? 'Выполнил миссию' : 'Достиг вехи';
             detail = P.title(d.title || d.id || '');
-            detailHtml = P.esc(detail) + (d.prestige != null ? ` · престиж +${P.esc(d.prestige)}` : '') + (eventTargets(d.reward) ? '<div class="activity-targets">' + eventTargets(d.reward) + '</div>' : '');
+            const targets = Array.isArray(d.reward) ? eventTargets(d.reward) : '';
+            const bonus = d.reward?.ducats ? ` · +${P.esc(d.reward.ducats)} ${P.icon('coin')}`
+                : d.reward?.power ? ' · ' + P.mpChip(d.reward.power, d.reward.amount) : '';
+            detailHtml = P.esc(detail) + (d.prestige != null ? ` · престиж +${P.esc(d.prestige)}` : '') + bonus + (targets ? '<div class="activity-targets">' + targets + '</div>' : '');
         } else if (kind === 'loan' || kind === 'repay') {
             headline = kind === 'loan' ? 'Взял заём' : 'Погасил заём'; detail = d.ducats != null ? `${d.ducats} дукатов` : '';
         } else if (kind === 'swapIdea') {
@@ -2595,7 +2598,6 @@ const EUHud = {
         set('ideas', '', active && affordable > 0);
         set('missions', '', false);
         set('religion', '', false);
-        set('diplomacy', '', false);
         // The Court button carries no figure: the hand's characters are visible
         // on the cards themselves, the number said nothing the table doesn't.
         set('court', '', false);
@@ -2744,7 +2746,7 @@ const EUHud = {
         const seat = this._mySeat(view);
         const mat = Number.isInteger(seat) && view.mats ? view.mats[seat] : null;
         const lang = typeof EUI18n !== 'undefined' ? EUI18n.lang : 'ru';
-        const key = JSON.stringify([view.missions, view.eventResolution, view.preparedEvent, view.displayActions, view.trade, view.peace, view.diplo,
+        const key = JSON.stringify([view.missions, view.milestones, view.eventResolution, view.preparedEvent, view.displayActions, view.trade, view.peace, view.diplo,
             view.battles, view.ideas, view.economy, view.army?.reserve, view.characters, view.religion?.religion, view.religion?.areas, view.empire?.emperor,
             view.empire?.mine, view.curia?.controller, view.npr?.enemies, view.powerStruggles, view.battleground, view.battlegroundProvinces, view.turn?.phase, view.turn?.seat,
             mat?.ducats, mat?.stability, mat?.monarch, mat?.ruler, mat?.interest?.length, mat?.hasPassed, view.action?.events, lang,
@@ -2879,6 +2881,24 @@ const EUHud = {
             ${notices}
         </section>`;
     },
+    _milestonesHtml(view, seat) {
+        const P = EUPresentation, marks = view.milestones || [];
+        return `<section class="realm-card" data-realm-card="milestones">
+            <div class="realm-card-head"><h4>${P.icon('laurel')} ${P.esc(t('realm.milestones'))}</h4></div>
+            <p>${P.esc(t(marks.length ? 'milestone.how' : 'milestone.empty'))}</p>
+            ${marks.map(m => {
+                const text = P.milestone(m), scored = m.scored || [], mine = scored.includes(seat);
+                const prestige = view.missions?.milestonePrestige?.[scored.length] ?? 0;
+                const reward = m.reward, unit = reward?.kind === 'ducats' ? 'ducats' : reward?.power;
+                return `<article class="realm-card">
+                    <h4>${P.esc(text.title)}</h4><p>${P.rich(text.req)}</p>
+                    <small>${P.esc(t('milestone.reward'))}: ${P.esc(t('stat.prestige'))} +${prestige}${unit ? ` · ${P.esc(t('stat.' + unit))} +${P.esc(reward.amount)}` : ''}</small>
+                    ${scored.length ? `<p>${P.esc(t('milestone.scorers'))}: ${scored.map(i => P.esc(P.realm(view.mats?.[i]?.id))).join(', ')}</p>` : ''}
+                    <div class="realm-btn-row"><button type="button" data-realm-cmd="scoreMilestone" data-id="${P.esc(m.id)}" ${mine ? 'disabled' : ''}>${P.esc(t(mine ? 'milestone.done' : 'milestone.claim'))}</button></div>
+                </article>`;
+            }).join('')}
+        </section>`;
+    },
     _renderRealmPanel(view) {
         const el = this._els.realmPanel;
         if (!el) return;
@@ -2940,6 +2960,7 @@ const EUHud = {
         };
         const html = `
             ${this._powerStrugglesHtml(view)}
+            ${this._milestonesHtml(view, seat)}
             <section class="realm-card" data-realm-card="diplomacy">
                 <div class="realm-card-head"><h4>${P.icon('coin')} ${P.esc(L('realm.diplomacy'))}</h4></div>
                 ${typeof EUContentUI !== 'undefined' ? (EUContentUI.relationForms ? EUContentUI.relationForms(view) : '') + EUContentUI.influenceAction(view) + EUContentUI.relationActions(view) : ''}
@@ -3687,7 +3708,7 @@ const EUHud = {
             const tags = [];
             if (st.war) tags.push(`<i class="cb cb-war" title="${P.esc(L('info.atWar'))}">⚔</i>`);
             if (st.occupiedBy) tags.push(`<i class="cb cb-occ" title="${P.esc(L('info.occupied'))}: ${P.esc(P.realm(st.occupiedBy))}">⚑</i>`);
-            if (st.rebel || st.unrest) tags.push(`<i class="cb cb-unrest" title="${P.esc(L(st.rebel ? 'info.rebel' : 'info.unrest'))}">!</i>`);
+            if (st.rebel || st.unrest) tags.push(`<i class="cb cb-unrest${st.rebel ? '' : ' cb-fire'}" data-term="${st.rebel ? 'rebels' : 'unrest'}" title="${P.esc(L(st.rebel ? 'info.rebel' : 'info.unrest'))}">${P.icon(st.rebel ? 'fist' : 'flame')}</i>`);
             if (st.overlord) tags.push(`<i class="cb cb-vassal" title="${P.esc(L('info.overlord'))}: ${P.esc(P.realm(st.overlord))}">♛</i>`);
             if (st.ally) tags.push(`<i class="cb cb-ally${st.allyMine ? ' mine' : ''}" title="${P.esc(L('info.allies'))}: ${P.esc(P.realm(st.ally))}">★</i>`);
             return tags.length ? `<span class="city-badges">${tags.join('')}</span>` : '';
@@ -3978,9 +3999,8 @@ const EUHud = {
             const ru = !P._isRu || P._isRu();
             const texts = {
                 war: { t: ru ? 'Война' : 'War', d: ru ? 'Держава города ведёт войну — вражеские города можно осаждать.' : "The city's realm is at war — enemy cities can be besieged." },
-                siege: { t: ru ? 'Осада' : 'Siege', d: ru ? 'Город осаждён: осаждающая армия ждёт штурма или сдачи.' : 'The city is besieged: the army around it awaits an assault or surrender.' },
                 occupation: { t: (ru ? 'Оккупация' : 'Occupation') + (province.occupier ? ': ' + P.realm(province.occupier) : ''), d: ru ? 'Город занят чужой армией — оккупированные города не дают дохода хозяину.' : 'The city is held by a foreign army — occupied cities pay no income to their owner.' },
-                unrest: { t: ru ? 'Беспорядки' : 'Unrest', d: ru ? 'Жетон беспорядков в городе: снимите беспокойство, иначе начнётся мятеж.' : 'An unrest token in the city: calm it before a rebellion breaks out.' },
+                unrest: { t: ru ? 'Беспорядки' : 'Unrest', d: ru ? 'В фазе III за каждый город или вассала с беспорядками бросьте кубик мятежников. При восстании вы теряете отряд в этой области, а если отрядов нет — контроль над провинцией.' : 'In Phase III, roll one Rebel Die for each Town or Vassal with Unrest. A rebellion costs you a unit in that Area, or control of a province if no units remain.' },
                 rebel: { t: ru ? 'Мятеж' : 'Rebellion', d: ru ? 'Город восстал: в нём поднялись мятежники.' : 'The city has risen in rebellion.' },
             };
             const row = texts[province.badge] || { t: province.badge, d: '' };

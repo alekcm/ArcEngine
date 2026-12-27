@@ -2330,7 +2330,6 @@ const EUWorld3D = {
         const badges = status ? [
             status.nprManpower ? 'M:' + status.nprManpower : '',
             status.war ? 'W' : '',
-            status.siege ? 'S' : '',
             status.occupiedBy ? 'O:' + status.occupiedBy : '',
             status.rebel ? 'R' : status.unrest ? 'U' : '',
             status.overlord || status.vassalRealm ? 'V:' + (status.overlord || '') + ':' + (status.vassalRealm || '') : '',
@@ -2349,10 +2348,9 @@ const EUWorld3D = {
                 parts.push(`<i class="cb cb-npr-manpower" data-term="npr" data-codex-title="${P.esc(tip)}" title="${P.esc(tip)}" aria-label="${P.esc(tip)}">+${P.esc(status.nprManpower)}${P.icon('reserve')}</i>`);
             }
             if (status.war) parts.push(`<i class="cb cb-war" data-term="act.declareWar" data-codex-title="${P.esc(this._t('info.atWar', 'Война'))}" title="${P.esc(this._t('info.atWar', 'Война'))}">⚔</i>`);
-            if (status.siege) parts.push(`<i class="cb cb-siege" data-term="act.siege" data-codex-title="${P.esc(this._t('action.siege', 'Осада'))}" aria-label="${P.esc(this._t('action.siege', 'Осада'))}" title="${P.esc(this._t('action.siege', 'Осада'))}"></i>`);
             if (status.occupiedBy) parts.push(`<i class="cb cb-occ" style="--bc:${P.esc(this.colorForRealm(status.occupiedBy))}" data-term="occupation" data-codex-title="${P.esc(this._t('info.occupied', 'Оккупация'))}: ${P.esc(P.realm(status.occupiedBy))}" title="${P.esc(this._t('info.occupied', 'Оккупация'))}: ${P.esc(P.realm(status.occupiedBy))}">⚑</i>`);
-            if (status.rebel) parts.push(`<i class="cb cb-unrest cb-fire" aria-hidden="true" data-term="unrest" data-codex-title="${P.esc(this._t('info.rebel', 'Мятежники'))}" title="${P.esc(this._t('info.rebel', 'Мятежники'))}"><svg viewBox="0 0 16 20" focusable="false"><path d="M8 1c1 4-2 4-1 7 1-.7 2-1.8 2-3 4 3 5 6 4 9a5 5 0 0 1-10 0c0-3 2-5 5-8-.4 2-.1 3 0 4C10 7 8 4 8 1Z"/></svg></i>`);
-            else if (status.unrest) parts.push(`<i class="cb cb-unrest cb-fire" aria-hidden="true" data-term="unrest" data-codex-title="${P.esc(this._t('info.unrest', 'Беспорядки'))}" title="${P.esc(this._t('info.unrest', 'Беспорядки'))}"><svg viewBox="0 0 16 20" focusable="false"><path d="M8 1c1 4-2 4-1 7 1-.7 2-1.8 2-3 4 3 5 6 4 9a5 5 0 0 1-10 0c0-3 2-5 5-8-.4 2-.1 3 0 4C10 7 8 4 8 1Z"/></svg></i>`);
+            if (status.rebel) parts.push(`<i class="cb cb-unrest" aria-hidden="true" data-term="rebels" data-codex-title="${P.esc(this._t('info.rebel', 'Мятежники'))}" title="${P.esc(this._t('info.rebel', 'Мятежники'))}">${P.icon('fist')}</i>`);
+            else if (status.unrest) parts.push(`<i class="cb cb-unrest cb-fire" aria-hidden="true" data-term="unrest" data-codex-title="${P.esc(this._t('info.unrest', 'Беспорядки'))}" title="${P.esc(this._t('info.unrest', 'Беспорядки'))}">${P.icon('flame')}</i>`);
             if (status.overlord) parts.push(`<i class="cb cb-vassal" style="--bc:${P.esc(this.colorForRealm(status.overlord))}" data-term="vassal" data-codex-title="${P.esc(this._t('info.overlord', 'Сюзерен'))}: ${P.esc(P.realm(status.overlord))}" title="${P.esc(this._t('info.overlord', 'Сюзерен'))}: ${P.esc(P.realm(status.overlord))}">♛</i>`);
             if (status.ally) parts.push(`<i class="cb cb-ally${status.allyMine ? ' mine' : ''}" aria-hidden="true" data-no-pick="1" style="--bc:${P.esc(this.colorForRealm(status.ally))}" data-term="${status.allyKind === 'marriage' ? 'marriage' : 'alliance'}" data-codex-title="${P.esc(this._t('info.allies', 'Союзник'))}: ${P.esc(P.realm(status.ally))}" title="${P.esc(this._t('info.allies', 'Союзник'))}: ${P.esc(P.realm(status.ally))}">★</i>`);
         }
@@ -3308,10 +3306,9 @@ const EUWorld3D = {
                     ally,
                     allyKind: alliance ? 'alliance' : marriage ? 'marriage' : null,
                     allyMine: !!(ally && ally === myId),
-                    siege: !!(owner && (view.sieges && view.sieges.armies || []).some(a => String(a.where).toLowerCase() === String(label.area).toLowerCase() && activeWarPairs.has([a.realm, owner].sort().join('|')))),
                 };
                 const shown = this._displayOwnerOf(label.province, owner);
-                if (st.nprManpower || st.war || st.siege || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.vassalRealm || st.ally) cityStatus.set(label.province, st);
+                if (st.nprManpower || st.war || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.vassalRealm || st.ally) cityStatus.set(label.province, st);
                 if (label.el) label.el.style.setProperty('--city-owner', this.colorForRealm(shown));
                 if (label.el && label.el.classList && typeof label.el.classList.toggle === 'function') {
                     label.el.classList.toggle('inactive', shown === 'inactive');

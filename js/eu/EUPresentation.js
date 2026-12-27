@@ -1,6 +1,11 @@
 // Presentation vocabulary shared by the atlas and HUD. No game decisions live here.
+const EU_FLAME_PATH = 'M12 2c2 3 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.2-4.6 2.6-6.2C9.4 7.8 10.6 9 12 9c-.4-2.5-.6-4.7 0-7Z';
+// Raised fist: knuckles, curled thumb and upright wrist.
+const EU_FIST_PATH = 'M7 21v-4l-3-4V8a1.6 1.6 0 0 1 3.2 0v2-5a1.6 1.6 0 0 1 3.2 0v4-5.5a1.6 1.6 0 0 1 3.2 0V9 4.6a1.6 1.6 0 0 1 3.2 0V10 6.4a1.6 1.6 0 0 1 3.2 0V13l-3 4v4ZM19 10h-6a2 2 0 0 0 0 4h2';
 /** @satisfies {Record<string, any>} */
 const EUPresentation = {
+    flamePath: EU_FLAME_PATH,
+    fistPath: EU_FIST_PATH,
     credits: ['assets/eu/CREDITS.md', 'assets/eu/fonts/OFL-Cormorant.txt', 'assets/eu/fonts/OFL-Manrope.txt'],
     realms: {
         england: ['Англия', '#aa5a50', 'Ланкастеры', 'Лондон'],
@@ -188,7 +193,8 @@ const EUPresentation = {
         // the printed emblem squashed onto the face (user sketch).
         influenceToken: '<path d="M3.7 9.9v3a8.3 4.5 0 0 0 16.6 0v-3"/><ellipse cx="12" cy="9.9" rx="8.3" ry="4.5"/><ellipse cx="12" cy="9.9" rx="5.8" ry="3.1"/><path d="M9.4 7.9h5.2v2.3c0 1.4-1.1 2.3-2.6 3-1.5-.7-2.6-1.6-2.6-3z"/>',
         cube: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m12 12 8-4.5M12 12v9M12 12 4 7.5"/>',
-        flame: '<path d="M12 2c2 3 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.2-4.6 2.6-6.2C9.4 7.8 10.6 9 12 9c-.4-2.5-.6-4.7 0-7Z"/>',
+        fist: `<path d="${EU_FIST_PATH}"/>`,
+        flame: `<path d="${EU_FLAME_PATH}"/>`,
         ring: '<circle cx="12" cy="14" r="6"/><path d="m9 6 3-3 3 3-3 2-3-2Z"/>',
         brokenRing: '<circle cx="12" cy="14" r="6"/><path d="m12 4-2 5 4 2-2 5"/>',
         alliance: '<path d="m8 12 3 3a2 2 0 0 0 3 0l4-4-3-3-3 1-4-2-4 4 4 4"/><path d="m16 12 2-2 2 2-4 4"/>',
