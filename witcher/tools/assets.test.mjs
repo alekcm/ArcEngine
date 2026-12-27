@@ -45,10 +45,10 @@ test('монстры: низ иллюстрации замерен, а арт н
         assert.ok(edge, `${m.id}: нет замера низа иллюстрации`);
         assert.ok(edge > 480 && edge < 720, `${m.id}: замер в разумных пределах (${edge})`);
         const box = monsterBox(m.id);
-        assert.deepEqual([box.x, box.y, box.w, box.h], [0, 0, 579, edge - 4], `${m.id}: кадр по замеру`);
+        assert.deepEqual([box.x, box.y, box.w, box.h], [0, 0, 579, edge - 26], `${m.id}: кадр по замеру`);
         const [w, h] = size(`${m.id}.webp`);
         assert.equal(w, 420, `${m.id}: ширина арта`);
-        assert.ok(Math.abs(h - Math.round(420 * (edge - 4) / 579)) <= 2,
+        assert.ok(Math.abs(h - Math.round(420 * (edge - 26) / 579)) <= 2,
             `${m.id}: арт обрезан по замеру (${h} px при замере ${edge}) — перезапустить tools/art.mjs monsters`);
     }
     // Кащей — та самая карта, под которой висела полоса текста: его иллюстрация кончается выше всех.

@@ -18,5 +18,7 @@ export const MON_PANEL = {
 
 /** The cut rectangle of a monster inside its 579 × 899 cell: everything above the printed panel. */
 export function monsterBox(id) {
-    return { x: 0, y: 0, w: 579, h: (MON_PANEL[id] || 640) - 4 };
+    // −26, not −4: under the illustration come the card's own dark frame line and then the panel's
+    // tan border, and a 4 px margin still left both of them at the bottom of the frame.
+    return { x: 0, y: 0, w: 579, h: (MON_PANEL[id] || 640) - 26 };
 }
