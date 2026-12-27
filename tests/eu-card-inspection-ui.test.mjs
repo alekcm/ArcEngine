@@ -78,6 +78,38 @@ test('authoritative view supplies private hand uses and even unavailable display
     assert.equal(T.View.build(T.s, 1).displayActions.length, 0);
 });
 
+test('played Development stays in the hand tray, inspects off-turn and updates after use', () => {
+    const { hud, body, dialog, env } = ui();
+    const face = env.get('EU_DATA').cards.cards.find(c => c.title === 'Development');
+    const card = { ...face, remaining: 2, decision: null };
+    hud._view.displayActions = [card];
+    const count = {}, note = {}, tray = { innerHTML: '' };
+    hud.root = { querySelector: s => ({ '[data-hand-count]': count, '[data-hand-note]': note })[s] };
+    hud._els.handCards = tray;
+    hud.setHand([{ ...face, instance: 'held', paid: true }]);
+    assert.match(tray.innerHTML, /data-card-open="held"[\s\S]+data-display-open=/);
+    assert.equal(count.textContent, '1');
+    hud.setHand([]);
+    assert.equal(count.textContent, '0');
+    assert.match(note.textContent, /На столе: 1/);
+    assert.match(tray.innerHTML, /Осмотреть/);
+    const button = { dataset: { displayOpen: card.id } };
+    hud._click({ target: { closest: sel => sel === 'button' ? button : null } });
+    assert.equal(dialog.open, true);
+    assert.match(body.innerHTML, /Осталось использований: <b>2 из/);
+    assert.doesNotMatch(body.innerHTML, /data-content-form|data-card-keep|data-card-play|data-card-discard/);
+    card.remaining = 1;
+    card.decision = { variants: [{ id: 'develop', label: 'Развитие', choices: [] }] };
+    hud.setHand([]);
+    assert.match(body.innerHTML, /Осталось использований: <b>1 из/);
+    assert.match(body.innerHTML, new RegExp(`data-content-form="useDisplay" data-content-id="${card.id}"`));
+    assert.match(tray.innerHTML, /Использовать/);
+    hud._view.displayActions = [];
+    hud.setHand([]);
+    assert.equal(dialog.open, false);
+    assert.match(tray.innerHTML, /empty-hand/);
+});
+
 test('button selection switches the active targets and submits the chosen action', () => {
     const { C } = ui(), sent = [], listeners = {};
     const select = { value: 'a', addEventListener() {} };
@@ -89,7 +121,7 @@ test('button selection switches the active targets and submits the chosen action
         querySelector(s) { return s === '[data-content-reward]' ? select : null; },
         querySelectorAll(s) { return s === '[data-content-variant]' ? fields : s === '[data-content-pick]' ? buttons : s === '[data-content-target]' ? [target] : []; },
         addEventListener(type, cb) { listeners[type] = cb; } };
-    const root = { querySelectorAll(s) { return s === '[data-content-form]' ? [form] : []; } };
+    const root = { querySelectorAll(s) { return s === '[data-content-form]:not([data-relation-action]):not([data-diplomatic-deal])' ? [form] : []; } };
     C.bind(root, cmd => sent.push(cmd));
     assert.equal(target.disabled, true);
     listeners.click({ target: { closest: () => buttons[1] } });
@@ -345,7 +377,7 @@ test('event translations explicitly state the original rounding direction', () =
             if (!match) continue;
             checked.push(card.id);
             const direction = match[1].toLowerCase() === 'up' ? 'вверх' : 'вниз';
-            assert.match(translated, new RegExp('\\(округляя ' + direction + '\\)'), card.id);
+            assert.match(translated, new RegExp('\\((?:округляя|с округлением) ' + direction + '\\)'), card.id);
         }
     }
     assert.deepEqual(checked.sort(), ['13A-1', '22A-1', '307-1', '33A-1'].sort());

@@ -295,12 +295,11 @@ test('204-1A: mandatory free Declare War cannot be declined or retargeted and do
     for (const seat of [0, 1]) { units(P, seat, []); P.s.mats[seat].alliances = []; }
     const mil = m.monarch.mil, mp = m.manpowerAvailable;
     beginEvent(P, '204-1', 'A');
-    // The printed step offers only "yes": §16.3 resolves it without a click, and
-    // the mandatory Declare War stays — the target realm is a real choice.
-    assert.deepEqual(plain(P.s.contentEvent.question.choices.map(c => c.id)), ['perform']);
-    assert.equal(P.R.pendingEventView(P.s, 0).decision.variants.some(v => v.id === 'decline'), false);
-    reject(P, decision(P, 'perform', { t: 'declareWar', realm: 'austria' }));
-    success(answer(P, 'perform', null, { t: 'declareWar', realm: 'venice' })); finishChoices(P);
+    // Venice is the printed target. With neither a decline nor a second target,
+    // the mandatory action is forced and resolves without asking for input.
+    assert.equal(P.s.contentEvent, null);
+    assert.equal(m.eventsTaken, 1);
+    assert.deepEqual(plain(P.s.wars.map(w => w.defender)), ['venice']);
     assert.equal(m.monarch.mil, mil + 1); assert.equal(m.manpowerAvailable, mp); assert.equal(m.armies.length, 0);
     assert.ok(m.claims.includes('LOMBARDY')); assert.ok(m.claims.includes('VENETIA'));
     assert.ok(P.s.wars.some(w => w.attacker === 'france' && w.defender === 'venice'));

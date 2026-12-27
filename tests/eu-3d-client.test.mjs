@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
-const EU_DATA = { realms: { realms: [
+const S2_REALMS = ['ottomans', 'france', 'castile', 'england', 'austria', 'poland'];
+const EU_DATA = { scenarios: { scenarios: [{ id: 'S2-01', realms: S2_REALMS }] }, realms: { realms: [
     { id: 'england', setup: { provinces: [{ name: 'London' }] } },
     { id: 'france', setup: { provinces: [{ name: 'Paris' }] } },
     { id: 'castile', setup: { provinces: [{ name: 'Toledo' }] } },
@@ -48,7 +49,6 @@ function setup() {
     return { map, world, hud, client, sent, calls };
 }
 
-const S2_REALMS = ['ottomans', 'france', 'castile', 'england', 'austria', 'poland'];
 function lobbyView(seats = [{ seat: 0, you: true, host: true, realm: 'england', ready: false }], chosen = ['mission-a', 'mission-b']) {
     return { phase: 'lobby', opts: { scenario: 'S2-01', maxSeats: 6 }, seats,
         missionChoice: { picks: 2, chosen, options: [] },

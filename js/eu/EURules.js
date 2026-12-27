@@ -18956,6 +18956,9 @@ let scriptProbing = false;
 function scriptIdleChoice(state, q) {
     const p = state.contentEvent;
     if (scriptProbing || q.kind !== 'choice' || q.choices.length < 2 || p.source && p.source !== 'event') return null;
+    // An Elector's recorded vote is itself a choice, even if every candidate
+    // for this ballot leaves the same Emperor on the throne.
+    if (q.task.step.op === 'imperialElection') return null;
     const seen = new Set();
     let answer = null;
     scriptProbing = true;

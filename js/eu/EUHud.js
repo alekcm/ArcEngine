@@ -476,6 +476,7 @@ const EUHud = {
         if ('planRestore' in d) { if (this._onPlan) this._onPlan('restore'); return; }
         if ('planConfirm' in d) { if (this._onPlan) this._onPlan('confirm'); return; }
         if ('planDecline' in d) { if (this._onPlan) this._onPlan('decline'); return; }
+        if (d.displayOpen) { this.openCard(d.displayOpen, 'display'); return; }
         if (d.cardOpen) this.openCard(d.cardOpen, 'hand');
         if (d.colonizeArea != null && d.colonizeCount != null) {
             const count = Number(d.colonizeCount);
@@ -762,7 +763,7 @@ const EUHud = {
         }
         this._renderLog(view, seats);
         if (this._els.dialog.open && this._dialogCard) {
-            const list = this._dialogKind === 'hand' ? view.hand || [] : view.events && view.events.cards || [];
+            const list = this._dialogKind === 'display' ? view.displayActions || [] : this._dialogKind === 'hand' ? view.hand || [] : view.events && view.events.cards || [];
             const isPendingEv = this._dialogKind === 'event' && view.eventResolution && view.eventResolution.id === this._dialogCard;
             if (!isPendingEv && !list.some(c => (this._dialogKind === 'hand' ? c.instance : c.id) === this._dialogCard)) this.closeDialog();
         }
@@ -3114,11 +3115,13 @@ const EUHud = {
         const list = Array.isArray(cards) ? cards : []; this._hand = list;
         const L = (k, v) => t(k, v);
         this.root.querySelector('[data-hand-count]').textContent = String(list.length);
+        const display = this._view?.phase === 'lobby' ? [] : this._view?.displayActions || [];
         const unpaid = list.filter(c => !c.paid).length;
         const playable = list.filter(c => c.paid && c.canPlay).length;
         const noteEl = this.root.querySelector('[data-hand-note]');
         if (noteEl) noteEl.textContent = unpaid ? `${unpaid} ${L('hand.unpaid')}` : playable ? `${playable} доступно` : list.length ? 'Нажмите на карту, чтобы прочитать' : 'Три колоды действий';
-        if (this.root.classList) this.root.classList.toggle('has-hand', list.length > 0);
+        if (noteEl && display.length) noteEl.textContent = `${list.length ? noteEl.textContent + ' · ' : ''}${L('hand.onTable')}: ${display.length}`;
+        if (this.root.classList) this.root.classList.toggle('has-hand', list.length + display.length > 0);
         const phase = this._view && this._view.turn && this._view.turn.phase;
         const flow = phase === 'draw' ? this._view?.draw?.flow : null;
         const selector = this.root.querySelector('[data-draw-selector]');
@@ -3141,11 +3144,16 @@ const EUHud = {
         const aptOpen = !!((this._view && this._view.battles) || []).some(b => b && b.open);
         const aptSetup = phase === 'draw' && (!flow || (flow.canKeep ?? (flow.stage === 'settle'))) && !!flow?.initial;
         const aptKey = JSON.stringify([aptOpen, aptMat ? [!!aptMat.hasPassed, aptMat.ducats, aptMat.monarch ? aptMat.monarch.mil : null, !!aptMat.general, !!aptMat.admiral, (aptMat.advisors || []).map(a => String((a && a.type) || '').toLowerCase()).sort().join('|')] : null]);
-        const key = JSON.stringify([list, this._keepCost, phase, lang, flow, aptKey]);
+        const key = JSON.stringify([list, display, this._keepCost, phase, lang, flow, aptKey]);
         if (key === this._handKey) return; this._handKey = key;
         const P = EUPresentation;
         const cleanup = phase === 'cleanup';
-        if (!list.length) {
+        if (this._dialogKind === 'display' && this._els.dialog.open) {
+            const current = display.find(c => c.id === this._dialogCard);
+            if (!current) this.closeDialog();
+            else if (JSON.stringify(current) !== this._displayDetailKey) this.openCard(current.id, 'display');
+        }
+        if (!list.length && !display.length) {
             this._els.handCards.innerHTML = `<div class="empty-hand"><div class="deck-stack" aria-hidden="true">${['ADM','DIP','MIL'].map(deck => `<div class="deck-back" style="--deck:${P.decks[deck][2]}">${P.icon(P.decks[deck][1])}<small>${P.esc(P.deckLabel(deck, true))}</small></div>`).join('')}</div><div><strong>Совет ждёт ваших решений</strong><span>Карты управления, дипломатии<br>и военного дела.</span></div></div>`;
             return;
         }
@@ -3181,6 +3189,14 @@ const EUHud = {
                         : `<button class="play-btn" data-card-play="${P.esc(card.instance)}">${P.icon('play')}${P.esc(L('hand.play'))}</button>`)
                     : `<span>${P.icon('check')} ${P.esc(L(battleOnly ? 'hand.battleOnly' : 'hand.inHand'))}</span>`}</div>
             </article>`;
+        }).join('') + display.map((card, i) => {
+            const deck = P.decks[card.deck] || ['', 'cards', '#7b7764'], art = P.art(card), id = P.esc(card.id);
+            const uses = `${card.remaining}/${card.uses}`, title = P.esc(P.title(card.title));
+            return `<article class="hand-card on-table ${card.decision ? 'playable' : ''}" style="--deck:${deck[2]};--card-index:${list.length + i}">
+                <button type="button" class="card-face" data-display-open="${id}"><span class="card-band">${P.icon(deck[1])}<small>${P.esc(L('hand.onTable'))}</small><b title="${P.esc(L('hand.usesLeft'))}">${uses}</b></span>
+                <span class="card-art ${art ? '' : 'engraved'}" ${art ? `style="background-image:url('${art}')"` : ''}>${art ? '' : P.icon(deck[1])}</span>
+                <strong class="card-name">${title}</strong><small class="card-character">${P.esc(L('hand.usesLeft'))}: ${uses}</small></button>
+                <div class="hand-card-actions"><button type="button" data-display-open="${id}" class="${card.decision ? 'play-btn' : ''}">${P.esc(L(card.decision ? 'hand.useDisplay' : 'hand.inspectDisplay'))}</button></div></article>`;
         }).join('');
     },
     _toggleHand() {
@@ -3206,7 +3222,7 @@ const EUHud = {
     openCard(id, kind) {
         if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide');
         const P = EUPresentation, L = k => t(k);
-        let card = (kind === 'hand' ? this._hand : this._events).find(c => (kind === 'hand' ? c.instance : c.id) === id);
+        let card = (kind === 'display' ? this._view?.displayActions || [] : kind === 'hand' ? this._hand : this._events).find(c => (kind === 'hand' ? c.instance : c.id) === id);
         let pendingReadOnly = false;
         if (!card && kind === 'event' && this._view?.eventResolution?.id === id && P.eventCard) {
             const raw = P.eventCard(id);
@@ -3218,7 +3234,8 @@ const EUHud = {
         const deckTitle = card.deck ? P.deckLabel(card.deck) : (P._isRu() ? 'Событие эпохи' : 'Age Event');
         this._hideReturnCard();
         this._lastFocus = document.activeElement; this._dialogCard = id; this._dialogKind = kind;
-        const rawText = kind === 'hand' ? P.cardText(card) : P.eventText(card);
+        if (kind === 'display') this._displayDetailKey = JSON.stringify(card);
+        const rawText = kind === 'event' ? P.eventText(card) : P.cardText(card);
         const lines = (Array.isArray(rawText) ? rawText : String(rawText || '').split('\n')).map(s => String(s || '').trim()).filter(Boolean);
         const locTitle = P.title(card.title || card.id);
         const options = card.collective ? [] : card.options || [];
@@ -3261,13 +3278,13 @@ const EUHud = {
         const secondaryHtml = kind === 'event' && P.eventSecondaryHtml ? P.eventSecondaryHtml(secondary,
             dnprs?.byColour || dnprs?.active || this._view?.dnprAssignments) : '';
         const rulesLine = line => {
-            if (kind === 'hand' && Number(card.uses) > 0) {
+            if (kind !== 'event' && Number(card.uses) > 0) {
                 const power = ({ ADM: 'adm', DIP: 'dip', MIL: 'mil' })[card.deck];
                 const match = line.match(/^(.*?)(?:\*\*(\d+|X)\*\*\*?\s*—\s*\*\*|\*\*(\d+|X)\s*—\s*)(.+)$/);
                 if (power && match) return P.rich(match[1]) + P.mpChip(power, match[2] || match[3]) + ' ' + P.rich('**' + match[4]);
             }
             // Some translations have plain action headings instead of Markdown.
-            if (kind === 'hand' && /^-\s/.test(line) && !line.includes('**') && line.includes(':')) {
+            if (kind !== 'event' && /^-\s/.test(line) && !line.includes('**') && line.includes(':')) {
                 const i = line.indexOf(':');
                 return P.rich('**' + line.slice(0, i + 1) + '**' + line.slice(i + 1));
             }
@@ -3278,11 +3295,11 @@ const EUHud = {
             }
             return rendered;
         };
-        const usesHtml = kind === 'hand' && Number(card.uses) > 0
+        const usesHtml = kind === 'display' ? EUContentUI.displayUses(card) : kind === 'hand' && Number(card.uses) > 0
             ? `<div class="card-uses"><b>Использований: ${P.esc(card.uses)}</b><span>Число использований считается отдельно от стоимости власти монарха.</span></div>` : '';
         this._els.dialogBody.innerHTML = `<div class="card-detail" style="--deck:${deck[2]}"><div class="detail-illustration ${art ? '' : 'engraved'}">${art ? `<img src="${P.esc(art)}" alt="">` : P.icon(deck[1])}<div class="detail-heading"><span class="detail-deck">${P.icon(deck[1])}${P.esc(deckTitle)}${cardCostHtml ? ' · ' + cardCostHtml : ''}</span><span class="eyebrow">${P.esc(card.id)}${card.type ? ' · ' + P.esc(P.cardType(card.type)) : ''}</span><h2 id="eu-dialog-title">${P.esc(locTitle)}</h2>${card.title && locTitle !== card.title ? `<p class="original-title">${P.esc(card.title)}</p>` : ''}</div></div><div class="detail-copy"><div class="rules-text">${lines.map(line => '<p>' + rulesLine(line) + '</p>').join('')}${locOpts.map(({ opt, loc, hasCrown }) => `<div class="event-option"><div><b>${P.esc(opt.choice || opt.key)}${hasCrown ? ' ' + P.tokenHtml('корона') : ''} · ${P.rich(loc.title, { areaFirst: kind === 'event' })}</b><p>${P.rich(loc.text, { areaFirst: kind === 'event' })}</p></div>${kind === 'event' && !pendingReadOnly && !card.collective ? `<button type="button" class="event-outcome" data-event-pick="${P.esc(id)}" data-event-outcome="${P.esc(opt.key || opt.choice)}" ${this._eventAvailable && !opt.blocked ? '' : 'disabled'}>Выбрать этот исход</button>${opt.blocked ? `<small class="muted">${P.esc(opt.blocked)}</small>` : ''}` : ''}</div>`).join('')}${!lines.length && !options.length ? '<p>Дополнительного текста в открытом состоянии карты нет.</p>' : ''}</div>
             ${usesHtml}${charBlockHtml}${secondaryHtml}
-            <div class="detail-actions">${kind === 'hand' ? !card.paid ? `<button class="primary" data-card-keep="true" data-instance="${P.esc(id)}" ${keepAllowed ? '' : 'disabled'}>Оставить · ${P.mpChip('ducats', this._keepCost)}</button><button data-card-keep="false" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Сбросить</button>${appointBtn}` : cleanup && !card.canPlay ? `<button data-card-discard="${P.esc(id)}">Сбросить карту</button>` : `${card.canPlay ? (card.group === 'MIL-10' || card.id?.startsWith('MIL-10-') ? `<button class="primary" data-card-recruit="${P.esc(id)}">Сыграть карту · Набор войск</button>` : card.play && typeof EUContentUI !== 'undefined' ? EUContentUI.form(card.play, 'playCard', card.instance) : `<button class="primary" data-card-play="${P.esc(id)}">Сыграть карту${cardCostHtml ? ' ' + cardCostHtml : ''}</button>`) : card.type === 'Battle Action' && card.group !== 'MIL-10' && !card.id?.startsWith('MIL-10-') ? `<span class="muted">${P.esc(L('hand.battleOnly'))}</span>` : '<span class="muted">Карта оплачена. Сейчас её нельзя сыграть.</span>'}${appointBtn}` : evActionsHtml}</div><small class="source-note">${P._isRu && !P._isRu() ? 'Hold cursor for 0.5s on an icon or underlined term for rules help. Click a realm or area name to locate it on the map.' : 'Удерживайте курсор 0,5 сек. на значке или подчёркнутом термине для справки. Нажмите на название страны или области, чтобы показать на карте.'}</small></div></div>`;
+            <div class="detail-actions">${kind === 'hand' ? !card.paid ? `<button class="primary" data-card-keep="true" data-instance="${P.esc(id)}" ${keepAllowed ? '' : 'disabled'}>Оставить · ${P.mpChip('ducats', this._keepCost)}</button><button data-card-keep="false" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Сбросить</button>${appointBtn}` : cleanup && !card.canPlay ? `<button data-card-discard="${P.esc(id)}">Сбросить карту</button>` : `${card.canPlay ? (card.group === 'MIL-10' || card.id?.startsWith('MIL-10-') ? `<button class="primary" data-card-recruit="${P.esc(id)}">Сыграть карту · Набор войск</button>` : card.play && typeof EUContentUI !== 'undefined' ? EUContentUI.form(card.play, 'playCard', card.instance) : `<button class="primary" data-card-play="${P.esc(id)}">Сыграть карту${cardCostHtml ? ' ' + cardCostHtml : ''}</button>`) : card.type === 'Battle Action' && card.group !== 'MIL-10' && !card.id?.startsWith('MIL-10-') ? `<span class="muted">${P.esc(L('hand.battleOnly'))}</span>` : '<span class="muted">Карта оплачена. Сейчас её нельзя сыграть.</span>'}${appointBtn}` : kind === 'display' ? (card.decision ? EUContentUI.form(card.decision, 'useDisplay', card.id) : `<small>${P.esc(L('hand.displayUnavailable'))}</small>`) : evActionsHtml}</div><small class="source-note">${P._isRu && !P._isRu() ? 'Hold cursor for 0.5s on an icon or underlined term for rules help. Click a realm or area name to locate it on the map.' : 'Удерживайте курсор 0,5 сек. на значке или подчёркнутом термине для справки. Нажмите на название страны или области, чтобы показать на карте.'}</small></div></div>`;
         if (typeof EUContentUI !== 'undefined') EUContentUI.bind(this._els.dialogBody, command => { if (this._onContent) this._onContent(command); });
         if (this._onDomSync) this._onDomSync();
         if (!this._els.dialog.open) this._els.dialog.showModal();

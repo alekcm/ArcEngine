@@ -7,6 +7,11 @@ const EUI18n = {
     lang: 'ru',
     table: {
         ru: {
+            'hand.onTable': 'На столе',
+            'hand.usesLeft': 'Осталось использований',
+            'hand.useDisplay': 'Использовать',
+            'hand.inspectDisplay': 'Осмотреть',
+            'hand.displayUnavailable': 'Сейчас у карты нет доступных действий.',
             'mortality.token': 'Получен жетон смертности',
             'mortality.death': 'Ваш персонаж умер',
             'mortality.ruler': 'Правитель',
@@ -508,6 +513,11 @@ const EUI18n = {
             'info.army': 'Войско', 'info.fleet': 'Флот', 'info.port': 'порт',
         },
         en: {
+            'hand.onTable': 'In play',
+            'hand.usesLeft': 'Uses remaining',
+            'hand.useDisplay': 'Use card',
+            'hand.inspectDisplay': 'Inspect',
+            'hand.displayUnavailable': 'This card has no available actions right now.',
             'mortality.token': 'Ill Health token received',
             'mortality.death': 'Your character has died',
             'mortality.ruler': 'Ruler',

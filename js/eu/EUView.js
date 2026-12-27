@@ -840,7 +840,7 @@ const EUView = {
                 const decisions = EURules.displayDecisions(state, seat);
                 return (state.mats[seat]?.display || []).map(d => {
                     const decision = decisions.find(row => row.id === d.id), face = EUPlayers.card(d.id);
-                    return { id: d.id, title: face?.title || d.id, remaining: Math.max(0, (d.uses || 0) - (d.used || 0)),
+                    return { id: d.id, title: face?.title || d.id, deck: face?.deck, type: face?.type, text: face?.text, remaining: Math.max(0, (d.uses || 0) - (d.used || 0)),
                         uses: d.uses || 0, decision: decision?.decision || null };
                 });
             })(),

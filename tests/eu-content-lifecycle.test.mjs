@@ -234,7 +234,11 @@ test('309-2B: Bot Military Activation attacks an invading Army, binds exactly th
     const battle = P.s.battles.find(b => b.open); assert.ok(battle);
     assert.deepEqual(plain(battle.eventDiceKinds), ['infantry', 'infantry', 'infantry']);
     assert.equal(battle.eventDice, undefined); assert.equal(P.s.turn.seat, 0); assert.equal(m.botPower, 5);
-    const Q = reload(P); success(P.run({ t: 'fight' })); success(Q.run({ t: 'fight' }));
+    const Q = reload(P);
+    for (const R of [P, Q]) {
+        assert.equal(R.s.contentEvent.question.task.step.op, 'battleRetreatChoice');
+        success(answer(R, 'continue'));
+    }
     assert.equal(battle.dice.attacker.rolls.length, 8, 'five Bot dice and exactly three Event dice');
     finishChoices(P); finishChoices(Q); assert.equal(JSON.stringify(P.s), JSON.stringify(Q.s));
     assert.equal(m.eventsTaken, 1); assert.equal(m.manpowerExhausted, 0); assert.equal(P.s.turn.seat, 1);

@@ -129,6 +129,7 @@ test('обход: четыре раунда всеми командами, ка�
     // The Scenario's own lobby (S2-01 prints all three): the walking table is
     // unnamed, so the DNPR and the variant answer that they need a Scenario page —
     // the refusal IS the answer the walk reaches. The roster deal works anywhere.
+    act(0, { t: 'setOptionalRules', codes: [] });
     act(0, { t: 'setDnprs', on: true }, { must: false, reached: true });
     act(0, { t: 'setVariant', on: true }, { must: false, reached: true });
     act(0, { t: 'setSeventh', realm: 'tunis' }, { must: false, reached: true });
