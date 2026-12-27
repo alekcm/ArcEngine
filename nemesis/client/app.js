@@ -12,6 +12,7 @@ import { characterColors } from './characters.js';
 import { characterPartSlots, characterParts } from '../shared/appearance.mjs';
 import { PAINT_PATTERNS, PAINT_SCALES, TRIM_PRESETS, TRIM_ZONE, detailKey, parseDetailKey } from '../shared/paint.mjs';
 import { DiceUI } from './dice.js';
+import { makeBannerQueue } from './banner-queue.mjs';
 import { TableFX } from './fx.js';
 // One icon on the table is drawn rather than typed: the chytrid spore verdict names a glyph of this
 // set (view.mjs sends `icon: 'spore'`), because a mushroom is the wrong picture for a spore.
@@ -112,6 +113,12 @@ const EVENT_BY_ID = Object.fromEntries([...EVENT_CARDS, ...ORIGINAL_EVENT_CARDS,
 const ATTACK_BY_ID = Object.fromEntries([...ATTACK_CARDS, ...ORIGINAL_ATTACK_CARDS, ...CARNOMORPH_ATTACK_CARDS, ...RX_CARNOMORPH_ATTACK_CARDS, ...VOID_ATTACK_CARDS, ...CHYTRID_ATTACK_CARDS].map(e => [e.id, e]));
 const PANIC_BY_ID = Object.fromEntries(VOID_PANIC_CARDS.map(c => [c.id, c]));
 let scene = null, preview = null, dice = null, tableFx = null;
+// Everything that answers a noise die queues behind it: the token banner (this queue), the room flip
+// (scene.setTokenHold) and the follow-up question (dice.onLanded). The gate is the die on the table.
+const exploreBanners = makeBannerQueue(text => showCenterTurnBanner(text));
+exploreBanners.setGate(() => !!(dice && dice.isVisible()));
+/** Is the noise die still on screen? While it is, nothing may answer it. */
+function dieOnTable() { return !!(dice && dice.isVisible()); }
 let galleryScene = null;   // lobby room gallery: its own small 3D scene, built on first open
 let cursorSent = 0, lastFloor = null;
 
@@ -160,7 +167,8 @@ function onMessage(m) {
                 const en = m.view.exploreNotice;
                 if (en && en.n > (app.exploreNoticeSeen || 0)) {
                     app.exploreNoticeSeen = en.n;
-                    showCenterTurnBanner('Жетон исследования: ' + explorationTokenLabel(en.token));
+                    // Held while the noise die of this very entry is still on the table.
+                    exploreBanners.push('Жетон исследования: ' + explorationTokenLabel(en.token));
                 }
             }
             if (app.gallery) closeGallery();       // the table started while the gallery was open
@@ -1046,7 +1054,13 @@ function renderGame() {
     }
     if (!dice) {
         dice = new DiceUI($('dice'), () => act('roll'));
-        dice.afterHide = () => { if (app.view) dice.update(app.view, app.me, playerName); };
+        dice.afterHide = () => {
+            // The die has left the table: the room it was hiding may now turn its token over, and the
+            // banner may say what it was, in that order — the flip first, the words on top of it.
+            if (scene) scene.setTokenHold(dieOnTable());
+            exploreBanners.flush();
+            if (app.view) dice.update(app.view, app.me, playerName);
+        };
         dice.onLanded = () => {
             app.rollHold = false; if (!app.view) return;
             const pr = app.view.prompt;
@@ -1086,7 +1100,7 @@ function renderGame() {
         tableFx.pause();
         // The token that this very move turned over keeps still until the die has left the table:
         // otherwise it lands on top of the noise result the table is still reading.
-        if (scene) scene.setTokenHold(v.rules === 'original');
+        if (scene) scene.setTokenHold(true);
         // While the die is being asked for, the scene is frozen: a room revealed by this very move is
         // still lying face down. The die must not name it before the tile has been turned over.
         dice.update(v, app.me, playerName, diceTitleMask(pr));
@@ -1106,8 +1120,10 @@ function renderGame() {
     }
     if (app.rollHold) return;   // die tumbling or just landed: keep the frozen scene until it is read
     app.rollHold = false;
-    // Release the token the moment the die is really gone from the table (the die's own frame).
-    if (scene) scene.setTokenHold(v.rules === 'original' && !!dice && dice.isVisible());
+    // Release the token and its banner on the same frame: the moment the die is really gone from the
+    // table. Only the die answers whether it is gone — the ruleset has nothing to do with it.
+    if (scene) scene.setTokenHold(dieOnTable());
+    exploreBanners.flush();
     // Rooms the engine is explicitly asking about light up with the orange ring. Neighbouring rooms
     // used to pulse on every turn as a "you can walk there" hint — that blinked non-stop, so it is gone;
     // clicking a neighbouring room still offers to go there.
