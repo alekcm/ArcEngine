@@ -125,28 +125,26 @@ function monsterReveals(st, card, tag) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 1. Static audit of the engine: the monster's controller is never asked for a decision by name.
+// 1. Static audit of the engine: the monster's side is never anybody's decision at the table.
 // ---------------------------------------------------------------------------------------------
-test('движок не строит запрос из контролёра напрямую: место всегда вычисляется с оглядкой на одиночную игру', () => {
+test('движок никого не спрашивает за монстра: решение монстра — всегда решение игры', () => {
     const dir = path.join(ROOT, 'shared/engine');
     const bad = [];
     for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.mjs'))) {
         const src = fs.readFileSync(path.join(dir, f), 'utf8');
-        // `ask(state, { … seat: f.chooser … })` would put the prompt nowhere in a solo game.
+        // A controlling seat is not a thing any more: the field itself must be gone.
+        if (/\bchooser\b/.test(src)) bad.push(`${f}: упоминает контролёра монстра (chooser)`);
+        // And no prompt may ask a player for the monster's own attack type.
         for (const m of src.matchAll(/ask\(\s*[\w.]+\s*,\s*\{[\s\S]{0,900}?\}\s*\)/g)) {
+            if (/ui:\s*'attack'/.test(m[0])) bad.push(`${f}: запрос «Атака монстра» на столе`);
             const seat = m[0].match(/seat:\s*([^,}]+)/);
-            if (seat && /\b(f\.)?(chooser|controller)\b/.test(seat[1])) bad.push(`${f}: seat: ${seat[1].trim()}`);
-        }
-        // Reading the controlling player directly must stay behind the same guard.
-        for (const m of src.matchAll(/state\.players\[[^\]]*\b(chooser|controller)\b[^\]]*\]/g)) {
-            const line = src.slice(0, m.index).split('\n').pop();
-            if (!/chooser == null|solo/.test(line)) bad.push(`${f}: ${line.trim()}`);
+            if (seat && /\b(controller)\b/.test(seat[1])) bad.push(`${f}: seat: ${seat[1].trim()}`);
         }
     }
-    assert.deepEqual(bad, [], 'запросы к контролёру монстра без проверки одиночной игры');
-    // The two cards the printed rules give a controller are the only monster-side decisions left.
+    assert.deepEqual(bad, [], 'решения монстра уходят игрокам за столом');
+    // The two cards the printed rules give a controller resolve by themselves in vuln.mjs.
     const vuln = fs.readFileSync(path.join(ROOT, 'shared/engine/vuln.mjs'), 'utf8');
-    assert.match(vuln, /state\.solo \|\| f\.chooser == null/, 'Пряха и Тролль решают сами, когда за монстра играет игра');
+    for (const op of ['vCheapDo', 'vPoolDo']) assert.match(vuln, new RegExp(`F\\('${op}'`), `${op}: решение не автоматическое`);
 });
 
 test('печатные тексты и движок сходятся: у каждой способности с контролёром есть автоматика', () => {
@@ -225,24 +223,13 @@ test('Тролль «Кожа как камень»: в одиночной иг�
     assert.ok(ids.includes(topOfLife(f)), 'на верх запаса жизни легла карта из сброса монстра');
 });
 
-test('Тролль «Кожа как камень»: контролёр-человек выбирает сам, бот и сданное место решают сами', () => {
-    // A live controller: the prompt belongs to that other seat and its answer is what happens.
-    let st = game('двое живых');
-    let f = fightWith(st, 'MON-30');
-    let ids = seedDiscard(st, f);
-    triggerDiscard(st);
-    assert.equal(st.prompt && st.prompt.op, 'vPoolDo');
-    assert.equal(st.prompt.seat, 1, 'решает игрок, контролирующий монстра');
-    assertLive(st, 'Тролль, живой контролёр');
-    ok(apply(st, 1, { t: 'answer', ids: [ids[1]] }));
-    assert.equal(topOfLife(f), ids[1]);
-    // The same ability with a bot (and with a seat handed to a bot): no prompt at all.
-    for (const mode of ['двое, контроль у бота', 'двое, контроль сдан боту']) {
-        st = game(mode);
-        f = fightWith(st, 'MON-30');
-        ids = seedDiscard(st, f);
+test('Тролль «Кожа как камень»: ни за одним столом контролёра не спрашивают', () => {
+    for (const mode of ['двое живых', 'трое живых', 'двое, контроль у бота', 'двое, контроль сдан боту']) {
+        const st = game(mode);
+        const f = fightWith(st, 'MON-30');
+        const ids = seedDiscard(st, f);
         triggerDiscard(st);
-        assert.equal(st.prompt, null, `${mode}: стол не ждёт хода`);
+        assert.equal(st.prompt, null, `${mode}: карта уже легла на запас жизни, стол не ждёт`);
         assert.ok(ids.includes(topOfLife(f)), `${mode}: карта выбрана сама`);
     }
 });
@@ -250,65 +237,39 @@ test('Тролль «Кожа как камень»: контролёр-чело
 // ---------------------------------------------------------------------------------------------
 // 4. The other two controller decisions: «Всевидящая» Пряхи and the type of attack after the reveal.
 // ---------------------------------------------------------------------------------------------
-test('Пряха «Всевидящая»: одиночная игра — самая дешёвая карта, контролёр — по запросу', () => {
+test('Пряха «Всевидящая»: за каждым столом карта уходит сама — самая дешёвая из руки', () => {
     // Big card MON-23 (Пряха), discard ability «Всевидящая»: only the cheapest cards may be taken.
-    let st = game('solo');
-    fightWith(st, 'MON-23');
-    let p = st.players[0];
-    const minCost = Math.min(...p.hand.map(x => CARDS[x].cost || 0));
-    const cheap = p.hand.filter(id => (CARDS[id].cost || 0) === minCost);
-    triggerDiscard(st);
-    if (st.prompt) {
-        assert.equal(st.prompt.seat, 0, 'в одиночной игре решает сам игрок');
-        assert.deepEqual(st.prompt.ids.slice().sort(), cheap.slice().sort(), 'выбрать можно только карту с наименьшей стоимостью');
-        ok(apply(st, 0, { t: 'answer', ids: [st.prompt.ids[0]] }));
-    }
-    const s2 = game('двое живых');
-    fightWith(s2, 'MON-23');
-    const q = s2.players[0];
-    const min2 = Math.min(...q.hand.map(x => CARDS[x].cost || 0));
-    const cheap2 = q.hand.filter(id => (CARDS[id].cost || 0) === min2);
-    triggerDiscard(s2);
-    if (s2.prompt) {
-        assert.equal(s2.prompt.seat, 1, 'решает контролёр монстра');
-        assert.deepEqual(s2.prompt.ids.slice().sort(), cheap2.slice().sort());
-        assertLive(s2, 'Пряха, живой контролёр');
-        ok(apply(s2, 1, { t: 'answer', ids: [s2.prompt.ids[0]] }));
-    }
-    for (const mode of ['двое, контроль у бота', 'двое, контроль сдан боту']) {
-        const s3 = game(mode);
-        fightWith(s3, 'MON-23');
-        triggerDiscard(s3);
-        assert.equal(s3.prompt, null, `${mode}: карту выбрали за контролёра`);
+    for (const mode of ['solo', 'двое живых', 'трое живых', 'двое, контроль у бота', 'двое, контроль сдан боту']) {
+        const st = game(mode);
+        fightWith(st, 'MON-23');
+        const p = st.players[0];
+        const before = p.discard.length;
+        const minCost = Math.min(...p.hand.map(x => CARDS[x].cost || 0));
+        const cheap = p.hand.filter(id => (CARDS[id].cost || 0) === minCost);
+        triggerDiscard(st);
+        assert.equal(st.prompt, null, `${mode}: игрока не спрашивают, карта сброшена игрой`);
+        assert.equal(p.discard.length, before + 1, `${mode}: в сброс ушла одна карта`);
+        assert.ok(cheap.includes(p.discard[p.discard.length - 1]), `${mode}: сброшена карта с наименьшей стоимостью`);
     }
 });
 
-test('тип атаки после открытия карты: соло решает сам, живой контролёр — по запросу', () => {
+test('тип атаки после открытия карты выбирает игра — за любым столом', () => {
     // «Подземные ходы» Гнезда накеров: the next monster turn picks the type after the reveal.
-    let st = game('solo');
-    let f = fightWith(st, 'MON-05');
-    triggerDiscard(st);
-    settle(st, 'Гнездо накеров соло');
-    assert.ok(f.nextM && f.nextM.chooseType, 'способность сброса назначила выбор типа');
-    const mark = st.log.length;
-    f.life.unshift('MON-ATK-01'); f.stage = 'busy';
-    step(st, { op: 'monsterTurn', fight: 1 });
-    assert.equal(st.prompt, null, 'соло: тип выбран сам, по урону');
-    assertLive(st, 'Гнездо накеров соло');
-    assert.match(st.log.slice(mark).map(l => l.t).join('\n'), /Тип атаки выбирается после открытия карты/);
-    settle(st, 'Гнездо накеров соло');
-
-    st = game('двое живых');
-    f = fightWith(st, 'MON-05');
-    triggerDiscard(st);
-    settle(st, 'Гнездо накеров, двое');
-    f.life.unshift('MON-ATK-02'); f.stage = 'busy';
-    step(st, { op: 'monsterTurn', fight: 1 });
-    assert.equal(st.prompt && st.prompt.op, 'lateTypeChosen');
-    assert.equal(st.prompt.seat, 1, 'решает контролёр монстра');
-    assertLive(st, 'Гнездо накеров, живой контролёр');
-    ok(apply(st, 1, { t: 'answer', choice: 'bite' }));
-    assert.equal(st.fight.lastAttack.type, 'bite', 'монстр атакует так, как выбрал контролёр');
+    for (const mode of ['solo', 'двое живых', 'трое живых', 'двое, контроль у бота']) {
+        const st = game(mode);
+        const f = fightWith(st, 'MON-05');
+        triggerDiscard(st);
+        settle(st, `Гнездо накеров ${mode}`);
+        assert.ok(f.nextM && f.nextM.chooseType, `${mode}: способность сброса назначила выбор типа`);
+        const mark = st.log.length;
+        f.life.unshift('MON-ATK-01'); f.stage = 'busy';
+        step(st, { op: 'monsterTurn', fight: 1 });
+        assert.equal(st.prompt, null, `${mode}: тип выбран сам, по урону`);
+        assertLive(st, `Гнездо накеров ${mode}`);
+        assert.match(st.log.slice(mark).map(l => l.t).join('\n'), /Тип атаки выбирается после открытия карты/);
+        assert.ok(['strike', 'bite'].includes(st.fight.lastAttack.type), `${mode}: тип записан в атаку`);
+        settle(st, `Гнездо накеров ${mode}`);
+    }
 
     // Туманник's own printed rule: the first monster turn is never a choice, whoever controls it.
     for (const mode of ['solo', 'двое живых', 'трое живых']) {
@@ -319,6 +280,27 @@ test('тип атаки после открытия карты: соло реш�
         step(s2, { op: 'monsterTurn', fight: 1 });
         assert.match(s2.log.map(l => l.t).join('\n'), /Туманник: применяется атака/, `${mode}: способность Туманника решена игрой`);
         settle(s2, `Туманник ${mode}`);
+    }
+});
+
+// ---------------------------------------------------------------------------------------------
+// 4b. Урон атаки всегда списывается со щита, а не с карт.
+// ---------------------------------------------------------------------------------------------
+test('урон атаки монстра списывает щит раньше карт — и у Лешего тоже', () => {
+    for (const mon of ['MON-01', 'MON-15', 'MON-30']) {
+        const st = game('solo');
+        const f = fightWith(st, mon);
+        const p = st.players[0];
+        p.shield = 2;
+        const deck0 = p.deck.length, hand0 = p.hand.length;
+        const mark = st.log.length;
+        monsterReveals(st, 'MON-ATK-01', `${mon}: урон и щит`);
+        const text = st.log.slice(mark).map(l => l.t).join('\n');
+        const n = Number((/получает (\d+) урона/.exec(text) || [])[1] || 0);
+        assert.ok(n > 0, `${mon}: атака должна нанести урон`);
+        assert.equal(p.shield, Math.max(0, 2 - n), `${mon}: щит списан первым`);
+        assert.equal(p.deck.length + p.hand.length, deck0 + hand0 - Math.max(0, n - 2), `${mon}: остаток урона — карты, не больше`);
+        void f;
     }
 });
 

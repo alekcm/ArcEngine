@@ -5,7 +5,7 @@
 import { S } from './ctx.js';
 import { CARDS, MONSTER, ATTACK, POTION, LOC } from '/shared/engine/util.mjs';
 import { bombOf } from '/shared/data/bombs-data.mjs';
-import { COLOR_SHORT, SKILL_NAME, SCHOOLS, potionName, mutagenName, isMage, altOn , mageCond } from '/shared/data/rules-data.mjs';
+import { COLOR_SHORT, SKILL_NAME, SCHOOLS, potionName, mutagenName, isMage, altOn, mageCond, trophyText, POTION_UP_TEXT } from '/shared/data/rules-data.mjs';
 import { SKILLTROPHIES, WITCHERTROPHIES } from '/shared/data/gen-data.mjs';
 import { MAGE_TROPHY_TEXT } from '/shared/data/mages-data.mjs';
 import { EVENTS, SORCERER_EVENTS } from '/shared/data/events-data.mjs';
@@ -250,7 +250,7 @@ export function monsterCard(id, opts = {}) {
     if (LEGEND[id]) return legendCard(id, opts);
     const lv = ['', 'I', 'II', 'III'][m.level];
     const ability = monsterText(m.ability, isMage(ownerOf(opts)));
-    const trophy = monsterText(m.trophy, isMage(ownerOf(opts)));
+    const trophy = monsterText(trophyText(S.view, id, m.trophy), isMage(ownerOf(opts)));
     // A trophy card is not the monster any more: it shows the trophy text, so it carries neither
     // the monster's life nor a hover with its ability.
     const tip = opts.trophyFace || !ability.trim() ? '' : esc(cap(ability));
@@ -296,7 +296,7 @@ export function monsterDetails(id, opts = {}) {
     if (!data) return '';
     const lv = ['', 'I', 'II', 'III'][data.level];
     const mage = isMage(ownerOf(opts));
-    const trophy = data.trophy || 'Трофей этого монстра.';
+    const trophy = trophyText(S.view, id, data.trophy || 'Трофей этого монстра.');
     // Dagon's own rewards are his five gifts (Дары Дагона.md); monster trophies are not listed.
     const gifts = id !== 'DAGON' ? '' : `<h3 class="md-sub">Трофеи Дагона</h3>${GIFTS.map((g, i) => {
         const holder = (opts.players || []).find(pl => (pl.gifts || []).includes(g.id));
@@ -421,6 +421,28 @@ export function attackCard(id, type, opts = {}) {
 /** The player an item card belongs to: `opts.owner`, else the current player (their own
  *  potions and mutagens are what the HUD and prompts show). */
 const ownerOf = (opts) => opts.owner || (S.view && S.you >= 0 ? S.view.players[S.you] : null);
+const stripTags = (h) => String(h).replace(/<[^>]*>/g, '');
+/** What a potion does for this reader: an improved recipe shows the improved effect, exactly as
+ *  the recipe window describes it, instead of the printed text plus a note. */
+export function potionEffect(owner, inst) {
+    const id = String(inst).split('#')[0];
+    const e = POTION[id];
+    if (!e) return '';
+    const v = S.view;
+    const up = !!(owner && (owner.recipes || []).includes(id));
+    const mageAlt = !!(v && v.balance === 'alt' && owner && SCHOOLS[owner.school]?.mage);
+    if (mageAlt && id === 'POTION-01') return `Получите ${up ? 3 : 2} барьера. В конце этого хода битвы возьмите на 1 карту меньше.`;
+    if (mageAlt && id === 'POTION-04') return `${up ? 'Без потери энергии' : 'Понизьте энергию на 1'}, затем возьмите 2 карты из своей колоды.`;
+    if (up && POTION_UP_TEXT[id]) return stripTags(POTION_UP_TEXT[id]);
+    return e.text;
+}
+/** The potion's hover: the effect it actually has (improved for a recipe) and the note about it. */
+export function potionTip(owner, inst) {
+    const id = String(inst).split('#')[0];
+    if (!POTION[id]) return '';
+    const up = !!(owner && (owner.recipes || []).includes(id));
+    return `${potionName(S.view, owner, inst)}: ${potionEffect(owner, inst)}${up ? ' (улучшенный рецепт)' : ''}`;
+}
 export function elixirCard(inst, opts = {}) {
     const id = String(inst).split('#')[0];
     const e = POTION[id];
@@ -431,12 +453,8 @@ export function elixirCard(inst, opts = {}) {
     const nm = potionName(v, owner, inst);
     const up = !!(owner && (owner.recipes || []).includes(id));
     const mageAlt = !!(v && v.balance === 'alt' && owner && SCHOOLS[owner.school]?.mage);
-    const effect = mageAlt && id === 'POTION-01'
-        ? `Получите ${up ? 3 : 2} барьера. В конце этого хода битвы возьмите на 1 карту меньше.`
-        : mageAlt && id === 'POTION-04'
-            ? `${up ? 'Без потери энергии' : 'Понизьте энергию на 1'}, затем возьмите 2 карты из своей колоды.`
-            : e.text;
-    return `<div class="card elixir ${opts.small ? 'small' : ''} ${up ? 'upgraded' : ''} ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" data-tip="${esc(nm + ': ' + effect + (up ? ' (улучшенный рецепт)' : ''))}">
+    const effect = potionEffect(owner, inst);
+    return `<div class="card elixir ${opts.small ? 'small' : ''} ${up ? 'upgraded' : ''} ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" data-tip="${esc(potionTip(owner, inst))}">
         <div class="art" style="background-image:${artCss(mageAlt ? id.replace('POTION-', 'MAGE-POTION-') : id, '#2c5a4a', 'potion')}"></div>
         <div class="name">${esc(nm)}</div><div class="txt">${effect}</div></div>`;
 }

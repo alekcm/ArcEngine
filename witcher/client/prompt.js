@@ -118,7 +118,7 @@ export function renderPrompt() {
         // Phase III discard: the hand as big as the purchase row (nearly touching).
         const big = pr.from === 'row' || pr.big;
         const o = { sel: s, cls: 'pick' + (big ? ' buy' : ''), small: !big && pr.ids.length > 8 };
-        if (String(id).startsWith('POTION')) return elixirCard(id, o);
+        if (String(id).startsWith('POTION')) return elixirCard(id, { ...o, owner: v.players[pr.seat] });
         if (String(id).startsWith('BOMB')) return bombCard(id, { ...o, cls: o.cls });
         if (SPECIAL[id]) return `<div class="pick ${s ? 'sel' : ''}" data-id="${esc(id)}" style="border-radius:9px">${specialCard(id, v.fight && v.fight.mon)}</div>`;
         if (ATTACK[id]) return `<div class="pick ${s ? 'sel' : ''}" data-id="${esc(id)}" style="border-radius:9px">${attackCard(id)}</div>`;

@@ -616,9 +616,9 @@ STEPS.vCheapAsk = (state) => {
     }
     const min = Math.min(...p.hand.map(id => CARDS[id].cost || 0));
     const ids = p.hand.filter(id => (CARDS[id].cost || 0) === min);
-    const who = state.solo || f.chooser == null ? p : state.players[f.chooser];
-    if (ids.length === 1 || who.bot || who.away) { push(state, F('vCheapDo', { ids: [ids.slice().sort((a, b) => who === p ? cardWorth(a) - cardWorth(b) : cardWorth(b) - cardWorth(a))[0]] })); return; }
-    ask(state, { seat: who.seat, kind: 'cards', from: 'hand', ui: 'hand', ids, min: 1, max: 1, title: 'Способность сброса «Всевидящая»', text: `Выберите из руки ${p.name} карту с наименьшей стоимостью — она уйдёт в сброс.`, op: 'vCheapDo', args: { fight: 1 } });
+    // The controlling player is never asked: the game takes the card by itself (the least useful of
+    // the cheapest ones), the same way it plays the monster in a solo game.
+    push(state, F('vCheapDo', { ids: [ids.slice().sort((a, b) => cardWorth(a) - cardWorth(b))[0]] }));
 };
 STEPS.vCheapDo = (state, step) => {
     const p = fp(state);
@@ -633,9 +633,8 @@ STEPS.vPoolPick = (state) => {
     if (!alive(state)) return;
     const f = state.fight;
     if (!f.monDiscard.length) return;
-    const who = state.solo || f.chooser == null ? null : state.players[f.chooser];
-    if (!who || who.bot || who.away) { push(state, F('vPoolDo', { ids: [f.monDiscard[randInt(state, f.monDiscard.length)]] })); return; }
-    ask(state, { seat: who.seat, kind: 'cards', from: 'monsterTop', ids: [...new Set(f.monDiscard)], min: 1, max: 1, title: 'Способность сброса «Кожа как камень»', text: 'Выберите 1 карту из сброса монстра: она ляжет на верх его запаса жизни.', op: 'vPoolDo', args: { fight: 1 } });
+    // Never a table decision: the monster's own side picks a random card of its discard.
+    push(state, F('vPoolDo', { ids: [f.monDiscard[randInt(state, f.monDiscard.length)]] }));
 };
 STEPS.vPoolDo = (state, step) => {
     const f = state.fight;

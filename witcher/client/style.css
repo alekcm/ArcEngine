@@ -395,7 +395,10 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #fight .fhand .hslot kbd { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); z-index: 2; }
 #fight .fhand .card { cursor: pointer; transition: transform .14s; }
 #fight .fhand .card:hover { transform: translateY(-12px) scale(1.04); }
-#fight .fhand .card.no { filter: grayscale(.8) brightness(.5); cursor: not-allowed; }
+/* A hand that cannot be played right now stays readable: the player must see their cards to
+   choose what to take (the Cat's «Прыть», an elixir, a discard). Only the green outline marks
+   what can be picked; the tooltip says why the rest cannot. */
+#fight .fhand .card.no { cursor: default; }
 #fight .fhand .card.no:hover { transform: none; }
 #fight .result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #000b; z-index: 5; }
 #fight .result > b { font: 600 52px var(--serif); color: var(--gold2); text-shadow: 0 0 40px #000; }
@@ -1005,7 +1008,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #fight .wit.combo-resolve .bigstat span:nth-child(2) { animation-delay: .12s; }
 @keyframes resourceGain { 0% { transform: translateY(0) scale(1); color: inherit; } 36% { transform: translateY(-12px) scale(1.18); color: #a9e59a; text-shadow: 0 0 18px #8fdf7d; } 100% { transform: none; color: inherit; text-shadow: none; } }
 #fight .fhand .card.pick.can { box-shadow: 0 0 0 1px #82c78366; }
-#fight .fhand .card.no { opacity: .62; filter: grayscale(.7) brightness(.58); }
+
 /* Use the unaltered grey frame scan, matching the neutral Witcher cards exactly. */
 .card.action.mage-card .extra-text { padding: 8px; border-width: 12px; border-image-width: 12px; font-family: 'WEv', 'Fira Sans Condensed', sans-serif; font-size: 19px; line-height: 1.08; white-space: pre-line; overflow: hidden; }
 .card.action.mage-card[data-id^="M-CHAOS-CONTROL"] .extra-text { font-size: 17px; line-height: 1.02; }

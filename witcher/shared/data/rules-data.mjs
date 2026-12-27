@@ -28,9 +28,17 @@ export const SCHOOLS = {
 /** A saved character name can be a stale mage hero after switching schools; carry the selection forward. */
 export const normalizeMageName = (name, school) => {
     const target = SCHOOLS[school];
-    const legacyMageName = Object.values(SCHOOLS).some(sc => sc.mage && sc.hero === name);
-    return target?.mage && legacyMageName ? target.hero : name;
+    const mageName = Object.values(SCHOOLS).some(sc => sc.mage && sc.hero === name);
+    return target?.mage && mageName ? target.hero : name;
 };
+/** A bot is named after the hero it plays: a mage bot is called by its mage, a witcher bot by a
+ *  free witcher name (never «Ламберт, чародей»). */
+export function botName(seats, school, idx = null) {
+    const target = SCHOOLS[school];
+    if (target?.mage) return target.hero;
+    const used = new Set(seats.filter((_, i) => i !== idx).map(s => s.name));
+    return BOT_NAMES.find(n => !used.has(n)) || BOT_NAMES[seats.length % BOT_NAMES.length];
+}
 export const MAGE_ORDER = ['alzur', 'ardea', 'gehira', 'otar', 'philippa'];
 export const isMage = (p) => !!(p && SCHOOLS[p.school] && SCHOOLS[p.school].mage);
 export const SCHOOL_ORDER = ['wolf', 'cat', 'bear', 'viper', 'griffin'];
@@ -258,6 +266,19 @@ export function elixirCategory(state, owner) {
 export function mutagenCategory(state, owner) {
     return altOn(state) && isMage(owner) ? 'Руны' : 'Мутагены';
 }
+/**
+ * The alternative balance's changed card texts. A trophy keeps its printed wording on the card
+ * unless the balance rewrites the effect itself (the reader sees what the card actually does).
+ */
+export const ALT_TROPHY_TEXT = {
+    // «Кладбищенская баба»: look at 3 elixirs and take 2 of them, not 1 (turn.mjs elixirLook3).
+    'MON-25': 'Каждый раз, когда вы должны взять эликсир, вместо этого посмотрите 3 верхние карты из колоды эликсиров и возьмите 2 из них. Остальные просмотренные карты поместите под низ колоды эликсиров.',
+};
+/** The trophy text a reader of this table should see: the alternative balance wins over print. */
+export function trophyText(state, id, base) {
+    return (altOn(state) && ALT_TROPHY_TEXT[id]) || base;
+}
+
 /** The alternative balance recipe upgrades: the improved potion text for the recipe-choice
  *  hover preview (client only). `<span class="upg">` marks what changes against print; green
  *  is applied nowhere else — ordinary potion cards always show the printed text plainly. */

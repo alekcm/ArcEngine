@@ -21,7 +21,7 @@ import { createGame, apply, options, actingSeats } from './shared/engine/core.mj
 import { viewFor } from './shared/view.mjs';
 import { planStateOf, applyPlanStep, replayPlan } from './shared/plan.mjs';
 import { botCommand } from './shared/bots.mjs';
-import { SCHOOLS, SCHOOL_ORDER, BOT_NAMES, normalizeRules, normalizeExp, normalizeLobbyExp, normalizeBalance, normalizeMageName } from './shared/data/rules-data.mjs';
+import { SCHOOLS, SCHOOL_ORDER, botName, normalizeRules, normalizeExp, normalizeLobbyExp, normalizeBalance, normalizeMageName } from './shared/data/rules-data.mjs';
 import { MONSTERS, LEGENDS } from './shared/data/gen-data.mjs';
 import { createTutorialGame, tutorialAfterCommand, tutorialScene } from './shared/tutorial.mjs';
 import { TUTORIAL_MONSTERS, TUTORIAL_VAMPIRE } from './shared/data/tutorial-data.mjs';
@@ -451,7 +451,7 @@ function onMessage(sock, m) {
                 }
                 if (m.addBot && room.seats.length < MAX_SEATS) {
                     const school = freeSchool();
-                    room.seats.push({ token: crypto.randomBytes(12).toString('hex'), name: BOT_NAMES[room.seats.length % BOT_NAMES.length], school, bot: 1, socket: null });
+                    room.seats.push({ token: crypto.randomBytes(12).toString('hex'), name: botName(room.seats, school), school, bot: 1, socket: null });
                 }
                 if (m.kick != null) {
                     const k = room.seats[m.kick];
@@ -464,7 +464,13 @@ function onMessage(sock, m) {
                         if (kicked) kicked.close();
                     }
                 }
-                if (m.botSchool && room.seats[m.botSchool.id]?.bot && schoolAllowed(m.botSchool.school) && !room.seats.some(o => o.school === m.botSchool.school)) room.seats[m.botSchool.id].school = m.botSchool.school;
+                if (m.botSchool && room.seats[m.botSchool.id]?.bot && schoolAllowed(m.botSchool.school) && !room.seats.some(o => o.school === m.botSchool.school)) {
+                    const bot = room.seats[m.botSchool.id];
+                    bot.school = m.botSchool.school;
+                    // The name follows the hero: a mage bot takes the mage's name, and a bot that
+                    // stops being a mage gets a witcher name back instead of keeping the mage's.
+                    bot.name = SCHOOLS[bot.school].mage ? SCHOOLS[bot.school].hero : (Object.values(SCHOOLS).some(sc => sc.mage && sc.hero === bot.name) ? botName(room.seats, bot.school, m.botSchool.id) : bot.name);
+                }
             }
             broadcastLobby();
             break;

@@ -54,7 +54,7 @@ STEPS.fightStart = (state, step) => {
     state.turn.phase = 2;
     state.fight = {
         kind: 'monster', seat: p.seat, slot: slotIdx, mon: mon.id, level: mon.level, terrain: slot.terrain,
-        controller, chooser: controller, life: [], monDiscard: [], turn: null, wTurns: 0, mTurns: 0,
+        controller, life: [], monDiscard: [], turn: null, wTurns: 0, mTurns: 0,
         elixirsUsed: 0, usedElixirs: [], usedBombs: [], once: {}, cur: null, lastCombo: null, lastAttack: null, stage: 'busy', over: null,
         track: !!p.trackTokens[slot.terrain], pendingHarpy: false,
         // «Уязвимости и особые атаки»: dice on the monster card, restrictions of the next witcher /
@@ -81,7 +81,7 @@ STEPS.legendFightStart = (state, step) => {
     state.turn.phase = 2;
     state.fight = {
         kind: 'monster', legend: true, seat: p.seat, slot: null, mon: mon.id, level: mon.level, terrain: LOC[L.loc].terrain, loc: L.loc,
-        controller, chooser: controller, life: [], monDiscard: [], turn: null, wTurns: 0, mTurns: 0,
+        controller, life: [], monDiscard: [], turn: null, wTurns: 0, mTurns: 0,
         elixirsUsed: 0, usedElixirs: [], usedBombs: [], once: {}, cur: null, lastCombo: null, lastAttack: null, stage: 'busy', over: null,
         track: false, pendingHarpy: false, vuln: false, dice: 0, nextW: null, nextM: null, mCur: null, whole: {},
         armorBase: legendArmor(state, p),
@@ -115,6 +115,9 @@ STEPS.preLife = (state) => {
         case 'MON-12': loseShield(state, p, 2, 'Волколак'); break;
         case 'MON-13': loseShield(state, p, p.hand.length, 'Стрыга'); break;
         case 'MON-23': push(state, { op: 'lowerSkill', seat: p.seat, skill: 'defense', fight: 1 }); break;
+        // Леший: «навык защиты временно снижен на 1 (понизьте уровень щита, если требуется)» — the
+        // reduced maximum (maxShield) has to bite at once, not only on the next shield gain.
+        case 'MON-15': clampShield(state, p); break;
     }
     // Trophies (auto when purely beneficial).
     const after = [];
@@ -869,6 +872,9 @@ export function specError(state, p) {
     if (f.once.spec) return 'Специализация уже использована в этой битве';
     // Skills start at 1, but a corrupted save must not crash `options()` (the tables index by level).
     if (!(p.skills.spec > 0)) return 'Специализация не изучена';
+    // The alternative balance replaces «Прыть» with the sequential mulligan, and that one starts
+    // by itself at the beginning of the fight (altStart) — there is no button to press.
+    if (p.school === 'cat' && altOn(state)) return 'Муллиган Кошки срабатывает сам в начале битвы';
     if (p.school === 'cat') { if (f.wTurns !== 1) return 'Прыть — только в первый ход битвы'; if (!p.deck.length) return 'Колода пуста'; return handRoom(p) ? null : HAND_FULL; }
     if (p.school === 'griffin') { if (!p.discard.length) return 'Сброс пуст'; return handRoom(p) ? null : HAND_FULL; }
     if (p.school === 'wolf') return 'Владение мечом срабатывает само после комбинации из 3+ карт';
@@ -1907,20 +1913,12 @@ STEPS.monsterAttack = (state, step) => {
     let type = step.type;
     if (type === 'late') {
         f.lastAttack = { id: top, type: null };
-        const cp = state.solo || f.chooser == null ? null : state.players[f.chooser];
-        if (!cp || cp.bot || cp.away) {
-            // Solo (and bots): the attack that deals more damage.
-            type = attackDamage(state, p, card.bite, f.level) > attackDamage(state, p, card.strike, f.level) ? 'bite' : 'strike';
-            log(state, `Тип атаки выбирается после открытия карты: ${type === 'strike' ? 'удар' : 'укус'}`);
-        } else {
-            log(state, `Открыта карта монстра: удар — ${card.strikeText}; укус — ${card.biteText}`, { kind: 'attack' });
-            ask(state, {
-                seat: cp.seat, kind: 'choice', ui: 'attack', title: 'Атака монстра',
-                text: `Карта уже открыта: удар — ${card.strikeText}; укус — ${card.biteText}. Выберите, как ${MONSTER[f.mon].name} атакует ${p.name}.`,
-                options: [{ id: 'strike', label: 'Удар' }, { id: 'bite', label: 'Укус' }], op: 'lateTypeChosen', args: { fight: 1 },
-            });
-            return;
-        }
+        // The type of the revealed attack is the monster's side, and the monster's side is the
+        // game itself: no other player is ever asked to decide for someone else's fight. The
+        // harder attack is applied and the log names the card's two sides.
+        log(state, `Открыта карта монстра: удар — ${card.strikeText}; укус — ${card.biteText}`, { kind: 'attack' });
+        type = attackDamage(state, p, card.bite, f.level) > attackDamage(state, p, card.strike, f.level) ? 'bite' : 'strike';
+        log(state, `Тип атаки выбирается после открытия карты: ${type === 'strike' ? 'удар' : 'укус'}`);
     }
     attackTyped(state, top, type);
 };
@@ -2144,9 +2142,6 @@ STEPS.afterMonsterTurn = (state) => {
     // Trophy MON-04: lost deck cards during the monster's turn → draw 1.
     if (hasTrophy(p, 'MON-04') && f.deckLossThisTurn && p.deck.length) { drawCards(state, p, 1); log(state, `${p.name}: трофей «Туманник» — +1 карта`); }
     f.deckLossThisTurn = 0;
-    // Next chooser: counter-clockwise, skipping the active player.
-    const n = state.players.length;
-    if (n > 1) { let c = f.chooser; do { c = (c - 1 + n) % n; } while (c === f.seat); f.chooser = c; }
     if (!p.hand.length && !p.deck.length) { endFight(state, 'ko'); return; }
     if (!f.life.length) { endFight(state, 'win'); return; }
     push(state, F('witcherTurn'));
@@ -2247,7 +2242,7 @@ STEPS.memoryFight = (state, step) => {
     state.turn.phase = 2;
     state.fight = {
         kind: 'monster', memory: true, seat: p.seat, slot: null, mon: mon.id, level: mon.level, terrain: LOC[p.loc].terrain, loc: p.loc,
-        controller: null, chooser: null, life: step.life.slice(), monDiscard: [], turn: null, wTurns: 0, mTurns: 0,
+        controller: null, life: step.life.slice(), monDiscard: [], turn: null, wTurns: 0, mTurns: 0,
         elixirsUsed: 0, usedElixirs: [], usedBombs: [], once: { spec: true }, cur: null, lastCombo: null, lastAttack: null, stage: 'busy', over: null,
         track: true, pendingHarpy: false, vuln: false, dice: 0, nextW: null, nextM: null, mCur: null, whole: {},
     };

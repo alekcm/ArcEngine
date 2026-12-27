@@ -403,7 +403,7 @@ function oppPanel(v, f, q, col, dmg = 0) {
         ${fartHtml({ id: 'fMonCard', cls: 'fart-opp', school: q.school, color: sc.color, name: q.name, sub: onTurn ? 'ходит' : '' })}
         ${fbar({ kind: 'hp', cur, max: lifeMaxOf(f, q.seat, cur), dmg, barrier: isMage(q) ? q.barrier || 0 : 0, label: 'Здоровье' })}
         ${fbar({ kind: isMage(q) ? 'en' : 'arm', cur: q.shield, max: armMax(v, q), label: isMage(q) ? 'Энергия' : 'Броня' })}
-        <div class="opp-items">${q.elixirs.map(id => elixirCard(id)).join('')}${(q.bombs || []).map(id => bombCard(id)).join('')}</div>
+        <div class="opp-items">${q.elixirs.map(id => elixirCard(id, { owner: q })).join('')}${(q.bombs || []).map(id => bombCard(id)).join('')}</div>
         ${tro ? `<div class="opp-tro">${tro}</div>` : ''}
         ${turn}
     </div>`;

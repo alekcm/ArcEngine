@@ -380,16 +380,20 @@ STEPS.elixirLook3 = (state, step) => {
     const look = [];
     for (let i = 0; i < 3; i++) { const e = drawElixir(state); if (e) look.push(e); }
     if (!look.length) return;
-    ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ids: look, min: 1, max: 1, title: 'Трофей «Кладбищенская баба»', text: 'Выберите 1 эликсир из 3 верхних. Остальные уходят под низ колоды.', op: 'elixirLook3Done', args: { seat: p.seat, look, ...(step.noLimit ? { noLimit: true } : {}) } });
+    // The alternative balance: the trophy gives two of the three looked at cards, not one.
+    const take = Math.min(look.length, altOn(state) ? 2 : 1);
+    ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ids: look, min: take, max: take, title: 'Трофей «Кладбищенская баба»', text: `Выберите ${take === 1 ? '1 эликсир' : `${take} эликсира`} из 3 верхних. Остальные уходят под низ колоды.`, op: 'elixirLook3Done', args: { seat: p.seat, look, take, ...(step.noLimit ? { noLimit: true } : {}) } });
 };
 STEPS.elixirLook3Done = (state, step) => {
     const p = state.players[step.seat];
-    const take = step.ids[0];
-    p.elixirs.push(take);
+    const look = step.look || state.elixirLook || [];
+    const ids = (step.ids || []).filter(id => look.includes(id));
+    if (!ids.length) return;
+    for (const take of ids) p.elixirs.push(take);
     // The revealed elixirs travel with the prompt: parallel turns must not overwrite each other's.
-    state.elixirDeck.push(...(step.look || state.elixirLook || []).filter(e => e !== take));
+    state.elixirDeck.push(...look.filter(e => !ids.includes(e)));
     delete state.elixirLook;
-    log(state, `${p.name} берёт ${elixirNoun(state, p)} «${potionName(state, p, take)}»`);
+    for (const take of ids) log(state, `${p.name} берёт ${elixirNoun(state, p)} «${potionName(state, p, take)}»`);
     if (!step.noLimit) push(state, { op: 'elixirLimit', seat: p.seat });
 };
 STEPS.elixirLimit = (state, step) => {

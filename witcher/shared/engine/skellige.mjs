@@ -381,7 +381,7 @@ function newFight(state, p, mon, extra) {
     state.turn.phase = 2;
     state.fight = {
         kind: 'monster', seat: p.seat, slot: null, mon: mon.id, level: mon.level, terrain: 'joker', loc: p.loc,
-        controller, chooser: controller, life: [], monDiscard: [], turn: null, wTurns: 0, mTurns: 0,
+        controller, life: [], monDiscard: [], turn: null, wTurns: 0, mTurns: 0,
         elixirsUsed: 0, usedElixirs: [], usedBombs: [], once: {}, cur: null, lastCombo: null, lastAttack: null, stage: 'busy', over: null,
         track: false, pendingHarpy: false, vuln: false, dice: 0, nextW: null, nextM: null, mCur: null, whole: {},
         ...extra,

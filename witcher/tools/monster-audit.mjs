@@ -1,13 +1,14 @@
 // «Ни одна способность монстра не ждёт хода, которого не будет».
 // node witcher/tools/monster-audit.mjs [--check]
 //
-// The printed rules give the *player controlling the monster* a few decisions, and the base rules
-// also say who takes them when nobody controls the monster (solo). Every such card must therefore be
-// automated for the side the game plays. This tool compares the printed texts with the engine:
+// The printed rules give the *player controlling the monster* a few decisions. The table has no such
+// thing any more: every monster-side decision belongs to the game itself, at every table (a window
+// asking another player for the monster's own attack type is not something the players should see).
+// This tool compares the printed texts with the engine:
 //   • which large cards mention the controlling player at all,
 //   • which of those decisions the engine implements,
-//   • who takes each of them in a solo game, with a bot controller, and at a live table.
-// A card that mentions the controller with no engine decision behind it (or the other way round)
+//   • what the engine does instead of asking a person.
+// A card that mentions the controller with no automatic resolution behind it (or the other way round)
 // breaks `--check` — the audit is the gate, the reasoning is printed for a human.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,7 +37,8 @@ function printedController() {
     return out;
 }
 
-/** The decisions the engine gives to the controlling player (engine/vuln.mjs, engine/fight.mjs). */
+/** The monster-side effects the print hands to a controlling player: all of them resolved by the
+ *  game itself now (engine/vuln.mjs, engine/fight.mjs). */
 export function engineDecisions() {
     const out = [];
     for (const [id, d] of Object.entries(DISCARD)) {
@@ -59,6 +61,13 @@ export function auditCards() {
     const printed = printedController();
     const decisions = engineDecisions();
     const problems = [];
+    // The table itself: no seat may ever be asked for the monster's own decision.
+    const dir = path.join(ROOT, 'witcher/shared/engine');
+    for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.mjs'))) {
+        const src = fs.readFileSync(path.join(dir, f), 'utf8');
+        if (/\bchooser\b/.test(src)) problems.push(`${f}: контролёр монстра (chooser) вернулся в движок`);
+        if (/ui:\s*'attack'/.test(src)) problems.push(`${f}: окно «Атака монстра» вернулось на стол`);
+    }
     const byName = new Map(Object.values(BIG).map(b => [b.name, b.id]));
     const rows = [];
     for (const p of printed) {
@@ -88,19 +97,19 @@ if (process.argv[1] && process.argv[1].endsWith('monster-audit.mjs')) {
         console.log(`  ${r.id} ${r.name}`);
         console.log(`    текст:   «${r.printed}»`);
         if (r.own.length) {
-            for (const d of r.own) console.log(`    движок:  ${d.where} — ${d.kind}; в одиночной игре / у бота / у сданного места: ${d.auto}`);
+            for (const d of r.own) console.log(`    движок:  ${d.where} — ${d.kind}; решает игра: ${d.auto}`);
         } else {
             console.log(`    движок:  ${NO_CHOICE_CARDS[r.id] || 'решения нет'}`);
         }
     }
-    console.log(`\nРешений контролёра в движке: ${decisions.length}`);
-    for (const d of decisions) console.log(`  ${d.id} · ${d.where} · ${d.kind} (соло/бот: ${d.auto})`);
+    console.log(`\nРешений монстра, которые игра берёт на себя: ${decisions.length}`);
+    for (const d of decisions) console.log(`  ${d.id} · ${d.where} · ${d.kind} (решает игра: ${d.auto})`);
     const legendary = Object.values(LEGEND).filter(L => L.id !== 'TUT-VAMPIRE').length;
-    console.log(`\nЛегендарные монстры: ${legendary} шт.; их способности и особые атаки решений контролёра не требуют (проверено тестами tools/monster-auto.test.mjs).`);
+    console.log(`\nЛегендарные монстры: ${legendary} шт.; их способности и особые атаки решаются игрой (проверено тестами tools/monster-auto.test.mjs).`);
     if (problems.length) {
         console.log('\nПроблемы:');
         for (const p of problems) console.log('  • ' + p);
         process.exit(1);
     }
-    console.log('\nВсе способности с контролёром автоматизированы: за монстра, которым играет игра, решает игра.');
+    console.log('\nВсе способности с контролёром решает игра: окон решений для чужого монстра за столом нет.');
 }

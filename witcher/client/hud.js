@@ -4,14 +4,14 @@ import { S, $, cmd, send, me, btn, toast, askText, askConfirm, fightOnScreen } f
 import { PLAN, stepBack } from './plan.js';
 import { bombOf } from '/shared/data/bombs-data.mjs';
 import { icon, traceToken, TERRAIN_COLOR, SKILL_ICON } from './icons.js';
-import { ruinToken, actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, monsterText, bigMonsterCard, bigMonsterBack, monsterDetails, legendCard, legendDetails } from './cards.js';
+import { ruinToken, actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, monsterText, bigMonsterCard, bigMonsterBack, monsterDetails, legendCard, legendDetails, potionTip } from './cards.js';
 import { BIG, ROMAN as VROMAN, vulnText } from '/shared/data/vuln-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { ARMOR, LEG_MOVE, SOLO_MOVES, RUIN } from '/shared/data/legend-data.mjs';
 import { GIFT, GIFT_SECOND, TRACK_TOP, calmRange, dangerRange } from '/shared/data/skellige-data.mjs';
 import { EVENTS, questLabel } from '/shared/data/events-data.mjs';
 import { SCHOOLS, SKILLS, SKILL_NAME, skillName, isMage, TERRAIN_NAME, COLOR_NAME, ROW_MODS, LOC_ACTION_TEXT, LOC_ACTIONS, TROPHIES_TO_WIN, GAME_MODES, HOUSE_RULES, trailOn, potionName, mutagenName, elixirCategory, mutagenCategory, altOn } from '/shared/data/rules-data.mjs';
-import { CARDS, LOC, MONSTER, POTION } from '/shared/engine/util.mjs';
+import { CARDS, LOC, MONSTER } from '/shared/engine/util.mjs';
 import { movePaymentError } from '/shared/engine/turn.mjs';
 import { isMuted, setMuted, sfx } from './sound.js';
 import { schoolInfoHtml } from './character-info.js';
@@ -427,7 +427,7 @@ function renderMine(v) {
     const locationName = LOC[p.loc]?.name || 'выбирает начальную локацию';
     el.innerHTML = `<div class="r" style="font-family:var(--serif);font-size:15px;color:${sc.color}"><b style="color:var(--gold2)">${esc(sc.school)}</b> · ${esc(locationName)}</div>
         <div class="r" style="margin-top:4px;color:var(--dim)">Специализация: ${esc(sc.spec)} (${p.skills.spec})</div>
-        <div class="elixirs">${p.elixirs.map(e => { const po = POTION[e.split('#')[0]]; const nm = potionName(v, p, e); const up = (p.recipes || []).includes(e.split('#')[0]); return `<span class="el" data-tip="${esc(nm + ': ' + po.text + (up ? ' (улучшенный рецепт)' : ''))}">${icon('elixir', 'c-forest')}${esc(nm)}</span>`; }).join('') || `<span style="color:var(--dim);font-size:12px">${altOn(v) && isMage(p) ? 'Алхимических составов нет' : 'Эликсиров нет'}</span>`}${(p.bombs || []).map(b => { const bd = bombOf(b); return `<span class="el bomb" data-bombcard="${esc(b)}" data-tip="${esc(bd.name + ': ' + bd.text)}">${icon('bomb', 'c-bomb')}${esc(bd.name)}</span>`; }).join('')}</div>
+        <div class="elixirs">${p.elixirs.map(e => { const nm = potionName(v, p, e); return `<span class="el" data-tip="${esc(potionTip(p, e))}">${icon('elixir', 'c-forest')}${esc(nm)}</span>`; }).join('') || `<span style="color:var(--dim);font-size:12px">${altOn(v) && isMage(p) ? 'Алхимических составов нет' : 'Эликсиров нет'}</span>`}${(p.bombs || []).map(b => { const bd = bombOf(b); return `<span class="el bomb" data-bombcard="${esc(b)}" data-tip="${esc(bd.name + ': ' + bd.text)}">${icon('bomb', 'c-bomb')}${esc(bd.name)}</span>`; }).join('')}</div>
         ${(p.mutagens || []).length ? `<div class="gear muts">${p.mutagens.map(id => `<span class="el" data-mutcard="${esc(id)}" data-tip="${esc(MUTAGEN[id].cond + ' ' + fxText(MUTAGEN[id].fx) + (MUTAGEN[id].alt ? ' или ' + fxText(MUTAGEN[id].alt) : ''))}">${icon('alchemy')}${esc(mutagenName(v, p, id))}</span>`).join('')}</div>` : ''}
         ${(p.vulns || []).length ? `<div class="gear vulns">${p.vulns.map(x => { const sl = v.slots.find(s2 => s2.terrain === x.terrain && s2.mon); return `<span class="el" data-vterrain="${x.terrain}" data-tip="${esc(sl && BIG[sl.mon] ? MONSTER[sl.mon].name + ': ' + monsterText(vulnText(sl.mon, x.n), isMage(p)) : '')}">${TERRAIN_NAME[x.terrain]} ${VROMAN[x.n - 1]}</span>`; }).join('')}</div>` : ''}
         ${p.gear.length ? `<div class="gear">${p.gear.map(id => `<span class="el" data-gear="${esc(id)}" data-tip="${esc(EVENTS[id].kind + ': ' + EVENTS[id].text)}">${icon(EVENTS[id].kind === 'Спутник' ? 'meditate' : 'combat')}${esc(EVENTS[id].name)}</span>`).join('')}</div>` : ''}

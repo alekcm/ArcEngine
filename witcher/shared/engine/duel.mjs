@@ -62,7 +62,7 @@ STEPS.duelStart = (state, step) => {
     state.turn.duelVs = d.seat;
     state.fight = {
         kind: 'duel', seat: a.seat, att: a.seat, def: d.seat, loc: a.loc, sides: { [d.seat]: freshSide() },
-        mon: null, slot: null, level: 0, terrain: null, controller: null, chooser: null, life: [], monDiscard: [], turn: null,
+        mon: null, slot: null, level: 0, terrain: null, controller: null, life: [], monDiscard: [], turn: null,
         mTurns: 0, lastAttack: null, stage: 'busy', over: null, track: false, pendingHarpy: false,
         vuln: false, dice: 0, nextM: null, mCur: null, whole: {}, bets: [], oppDeckLoss: 0,
         ...freshSide(),
