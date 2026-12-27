@@ -1256,3 +1256,12 @@ body.in-fight #players, body.in-fight #tools, body.in-fight #monsters { display:
   /* The lesson card keeps the upper left corner. */
   body.tutorial-on #fight .me { max-height: calc(100vh - max(200px, 100vh - 450px) - 30px); }
 }
+
+/* The monster's portrait is the picture itself, not a picture boxed into a window: the frame wraps
+   the art (its width and height follow the art's own proportions) instead of standing wider than the
+   illustration with dark bands on both sides. My own portrait keeps the shared box — its bust is cut
+   4:3 on purpose, and both panels stay centred in their columns. */
+/* align-self: без него колонка растягивает рамку на всю ширину (flex-item с auto-шириной и
+   align-items: stretch) и полосы по бокам возвращаются. */
+#fight .mon .fart.fart-mon, #fight .fart.fart-mon { flex: 0 0 auto; width: auto; height: auto; min-height: 0; align-self: center; background-image: none; }
+#fight .fart .fart-art { display: block; width: auto; height: auto; max-width: 100%; max-height: var(--fart-h, clamp(160px, 28vh, 300px)); }

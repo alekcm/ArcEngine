@@ -43,3 +43,26 @@ test('бой: оба портрета по центру своей колонк�
     assert.match(rule('#fight .fart, #fight .fart.fart-mon'), /margin-inline: auto/);
     assert.match(rule('#fight .me .fart, #fight .mon .fart, #fight .mon .fart.fart-mon'), /align-self: center/);
 });
+
+const fight = readFileSync(new URL('../client/fight.js', import.meta.url), 'utf8');
+
+test('бой: рамка монстра облегает арт, а не стоит шире него', () => {
+    // Иллюстрации монстров вырезаны по печатной карте и каждая своей пропорции: в общей рамке
+    // (ширина колонки, высота --fart-h) узкий арт стоял с чёрными полосами по бокам. Поэтому
+    // портрет монстра — сам <img>, а рамка берёт размер от него.
+    assert.match(fight, /class="fart-art"/);
+    assert.match(fight, /src="\$\{artUrl\(/);
+    const hug = rule('#fight .mon .fart.fart-mon, #fight .fart.fart-mon');
+    assert.match(hug, /width: auto/);
+    assert.match(hug, /height: auto/);
+    assert.match(hug, /background-image: none/, 'картинка — в <img>, фон не нужен');
+    // Иначе колонка растягивает рамку на всю ширину и полосы по бокам возвращаются.
+    assert.match(hug, /align-self: center/);
+    const art = rule('#fight .fart .fart-art');
+    assert.match(art, /max-width: 100%/);
+    assert.match(art, /max-height: var\(--fart-h/, 'выше общего портрета монстр не растёт');
+    // Общая ширина остаётся у моего портрета: его бюст режется 4:3 под эту рамку.
+    const desk = rule('#fight .me .fart, #fight .mon .fart, #fight .mon .fart.fart-mon');
+    assert.match(desk, /width: min\(100%, var\(--fart-w\)\)/);
+    assert.match(desk, /height: var\(--fart-h\)/);
+});

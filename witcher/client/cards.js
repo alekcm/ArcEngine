@@ -63,14 +63,19 @@ export function placeholder(id, base = '#666', emblem = null) {
 }
 function iconBody(name) { return icon(name).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, ''); }
 
-/** CSS background for a card's art window: real art if present, else the placeholder. */
-export function artCss(id, base, emblem) {
+/** URL of a card's art: the real file if there is one, else the generated placeholder (an SVG data
+ *  URI, so it also works as an <img> src). Carries the build stamp: art is replaced under the same
+ *  name, and the browser would keep the old picture for an hour without it. */
+export function artUrl(id, base, emblem) {
     const extra = /^(M-(?:PORTAL|ULMA-AVALANCHE|ALZUR-LIGHTNING|CHAOS-CONTROL|COUNTER-ATTACK))-\d+$/.exec(id);
     // Tutorial opponents borrow the art of a printed monster.
     const file = ART[id] || (extra && ART[extra[1]]) || ART[MONSTER[id]?.art];
-    // The build stamp: art is replaced under the same name (a re-cut monster, a new scan of a card),
-    // and the browser would keep the old picture for an hour without it.
-    return file ? `url('${stamped('art/' + encodeURI(file))}')` : `url('${placeholder(id, base, emblem)}')`;
+    return file ? stamped('art/' + encodeURI(file)) : placeholder(id, base, emblem);
+}
+
+/** CSS background for a card's art window: real art if present, else the placeholder. */
+export function artCss(id, base, emblem) {
+    return `url('${artUrl(id, base, emblem)}')`;
 }
 
 // ---------------------------------------------------------------------------------------------

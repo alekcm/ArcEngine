@@ -3,7 +3,7 @@
 // trophy abilities, fight log and the result screen.
 import { S, $, cmd, me, btn, toast } from './ctx.js';
 import { icon, traceToken } from './icons.js';
-import { actionCard, monsterCard, monsterDetails, attackCard, mutagenCard, fightMonsterPortrait, specialCard, esc, trophyLabel, monsterText, artCss, elixirCard, bombCard, potionTip } from './cards.js';
+import { actionCard, monsterCard, monsterDetails, attackCard, mutagenCard, fightMonsterPortrait, specialCard, esc, trophyLabel, monsterText, artCss, artUrl, elixirCard, bombCard, potionTip } from './cards.js';
 import { restrictError } from '/shared/engine/vuln.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { bombOf } from '/shared/data/bombs-data.mjs';
@@ -285,7 +285,7 @@ export function renderFight() {
     el.innerHTML = `
     ${foreign ? '<button type="button" class="fback" id="fBack" data-tip="Вернуться к столу — бой не ваш, он продолжится без вас">← К столу</button>' : ''}
     ${duel ? oppPanel(v, f, opp, monCol, hitOpp) : `<div class="mon" style="grid-column:${monCol};grid-row:2">
-        <div id="fMonCard" class="fart fart-mon" role="button" tabindex="0" aria-label="Открыть подробную карту монстра" style="background-image:${artCss(f.mon, '#5a2a2a', 'skull')}"><span class="fart-name">${esc(m.name)}</span></div>
+        <div id="fMonCard" class="fart fart-mon" role="button" tabindex="0" aria-label="Открыть подробную карту монстра"><img class="fart-art" src="${artUrl(f.mon, '#5a2a2a', 'skull')}" alt=""><span class="fart-name">${esc(m.name)}</span></div>
         ${fbar({ kind: 'hp', cur: f.lifeCount, max: Math.max(f.monLifeMax || m.life, f.lifeCount), dmg: hitMon, label: 'Здоровье' })}
         ${m.ability ? `<div class="fability${f.noAbility ? ' off' : ''}"><b>Способность</b>${esc(monsterText(m.ability, isMage(fighter)))}</div>` : ''}
     </div>`}
