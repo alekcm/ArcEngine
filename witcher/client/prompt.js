@@ -27,7 +27,7 @@ function renderBet(el, pr) {
     const key = [pr.title, pr.att, pr.def, pr.seat].join('|');
     if (key !== betKey) { betKey = key; betAt = Date.now(); }
     const left = () => Math.max(0, Math.ceil((pr.timer || 0) - (Date.now() - betAt) / 1000));
-    const tile = (p, id) => `<div class="bet-side"><div class="bet-name">${esc(p.name)}</div><button type="button" class="bet-tile" data-bet="${id}" data-tip="Поставить 1 золото на ${esc(p.name)}">${fartHtml({ cls: 'bet-art', school: p.school, color: SCHOOLS[p.school].color, name: '', sub: '' })}</button></div>`;
+    const tile = (p, id) => `<div class="bet-side"><div class="bet-name">${esc(p.name)}</div><button type="button" class="bet-tile" data-bet="${id}" data-tip="Поставить 1 золото на ${esc(p.name)}">${fartHtml({ cls: 'bet-art', school: p.school, color: SCHOOLS[p.school].color, name: '', sub: '', tall: true })}</button></div>`;
     el.className = 'passive';
     el.innerHTML = `<div class="box bigbet"><h2>Ставка на битву ведьмаков</h2>
         <div class="bet-timer">Осталось <b id="betTimer">${left()}</b> с</div>
