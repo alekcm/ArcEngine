@@ -126,16 +126,13 @@ export function itemArtHtml(inst, enemySet = 'redux') {
     return '<i class="ithumb" style="background-image:url(' + art + ')"></i><span class="ipop"><span class="ipart" style="background-image:url(' + art + ')"></span><b>' + esc(d.name) + '</b><span>' + esc(itemDescription(inst, enemySet)) + '</span></span>';
 }
 // Chytrid cards with the same name/effect share one illustration, even if their values differ.
-const CHY_EVENT_ART_ALIAS = { chyEvent4: 'chyEvent5', chyEvent14: 'chyEvent15' };
+const CHY_EVENT_ART_ALIAS = { chyEvent5: 'chyEvent4', chyEvent15: 'chyEvent14' };
 const CHY_ATTACK_ART_ALIAS = {
     chyAttack2: 'chyAttack1',
-    chyAttack3: 'chyAttack13', chyAttack7: 'chyAttack13', chyAttack8: 'chyAttack13', chyAttack9: 'chyAttack13',
-    chyAttack4: 'chyAttack6', chyAttack5: 'chyAttack6',
-    chyAttack10: 'chyAttack11',
-    chyAttack14: 'chyAttack15',
-    chyAttack16: 'chyAttack12',
-    chyAttack17: 'chyAttack18',
-    chyAttack19: 'chyAttack20',
+    chyAttack7: 'chyAttack3', chyAttack8: 'chyAttack3', chyAttack9: 'chyAttack3', chyAttack13: 'chyAttack3',
+    chyAttack5: 'chyAttack4', chyAttack6: 'chyAttack4',
+    chyAttack11: 'chyAttack10', chyAttack16: 'chyAttack12', chyAttack15: 'chyAttack14',
+    chyAttack18: 'chyAttack17', chyAttack20: 'chyAttack19',
 };
 /** Event cards with illustrations in client/art/events/<eventId>.jpg. */
 const ART_EVENTS = ['breakingIn', 'bulkheadsOpen', 'damage', 'damagingFire', 'eggProtection', 'podEjection', 'fireWave', 'flammable', 'generatorOverheats', 'hatching',
