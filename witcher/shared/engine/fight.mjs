@@ -227,45 +227,12 @@ STEPS.discardFromHandDo = (state, step) => {
     if (step.attack) onAttackDiscard(state, p, step.ids, false);
 };
 
-/**
- * Порядок боя (решение владельца правил): монстр бьёт первым всегда — сначала его атака, затем
- * комбинация ведьмака, и щиты комбинации ловят уже следующую атаку. Печатное «с жетоном следа
- * ведьмак ходит первым» этому подчиняется: иначе игрок видит удар монстра после своей комбинации
- * и ждёт, что её щиты этот удар погасят, хотя удар считается нанесённым до неё. Первый ход
- * сохраняют только прямые тексты «вы первым делаете ход в битве» (уязвимость) и «Кая: в битве с
- * монстром ведьмак всегда ходит первым» (снаряжение) — их покупают или тянут осознанно.
- */
-const MONSTER_FIRST = true;
-
+/** Порядок боя (указание владельца правил): сначала атака монстра, затем комбинация ведьмака. */
 STEPS.firstTurn = (state) => {
-    const f = state.fight;
     const p = fp(state);
     useWisdomTrophy(state, p);
-    if (MONSTER_FIRST) {
-        // Only effects that say «вы первым делаете ход в битве» (уязвимость) and «Кая: ведьмак
-        // всегда ходит первым» (снаряжение) keep the witcher's first turn: they are bought or
-        // drawn on purpose. The track token no longer grants it — the order is the same everywhere.
-        if (f.vt && f.vt.first) log(state, `Уязвимость ${['I', 'II', 'III', 'IV', 'V', 'VI'][f.vt.first - 1]}: ведьмак ходит первым`);
-        else if (hasGear(p, 'CONT79-23')) log(state, 'Кая: в битве с монстром ведьмак всегда ходит первым');
-        else {
-            log(state, 'Монстр бьёт первым: сначала его атака, затем комбинация ведьмака');
-            push(state, F('monsterTurn'));
-            return;
-        }
-        push(state, F('witcherTurn'));
-        return;
-    }
-    if (f.legend) {
-        const r = (fp(state).ruins || []).length;
-        if (r) { log(state, `Есть жетоны руин (${r}) — ведьмак ходит первым`); push(state, F('witcherTurn')); }
-        else if (hasGear(fp(state), 'CONT79-23')) { log(state, 'Кая: в битве с монстром ведьмак всегда ходит первым'); push(state, F('witcherTurn')); }
-        else { log(state, 'Жетонов руин нет — первым ходит легендарный монстр'); push(state, F('monsterTurn')); }
-        return;
-    }
-    if (f.track) { log(state, 'Есть жетон следа — ведьмак ходит первым'); push(state, F('witcherTurn')); }
-    else if (f.vt && f.vt.first) { log(state, `Уязвимость ${['I', 'II', 'III', 'IV', 'V', 'VI'][f.vt.first - 1]}: ведьмак ходит первым`); push(state, F('witcherTurn')); }
-    else if (hasGear(fp(state), 'CONT79-23')) { log(state, 'Кая: в битве с монстром ведьмак всегда ходит первым'); push(state, F('witcherTurn')); }
-    else { log(state, 'Жетона следа нет — первым ходит монстр'); push(state, F('monsterTurn')); }
+    log(state, 'Монстр бьёт первым: сначала его атака, затем комбинация ведьмака');
+    push(state, F('monsterTurn'));
 };
 
 // ---------------------------------------------------------------------------------------------

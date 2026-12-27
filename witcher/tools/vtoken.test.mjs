@@ -123,18 +123,14 @@ test('последствия: победа или изгнание — жето�
     assert.deepEqual(p.vulns, [{ terrain: f2.terrain, n: 3 }]);
 });
 
-test('битва: «вы первым делаете ход», жизнь монстра снижена, щит выше максимума, добор после запасов', () => {
+test('битва: жизнь монстра снижена, щит выше максимума, добор после запасов; первым бьёт монстр', () => {
     let st = game();
-    let f = fightWith(st, 'MON-27', [1, 2, 4, 5]);      // жизнь −2, щит +4, ходите первым, +2 карты
+    let f = fightWith(st, 'MON-27', [1, 2, 4, 5]);      // жизнь −2, щит +4, +2 карты
     const p = st.players[0];
     assert.equal(f.monDiscard.length + f.life.length, MONSTER['MON-27'].life - 2);
-    assert.equal(f.mTurns, 0, 'ведьмак ходит первым без жетона следа');
+    assert.equal(f.mTurns, 1, 'монстр бьёт первым и с уязвимостью «вы первым делаете ход»');
     assert.ok(p.shield > maxShield(st, p), 'щит выше максимума');
     assert.ok(logHas(st, /Уязвимость V: \+2 карт/));
-    // Without the tokens the monster goes first.
-    st = game();
-    f = fightWith(st, 'MON-27', []);
-    assert.ok(f.mTurns >= 1);
 });
 
 test('битва: игнорировать особую атаку всю битву; в первый ход монстра урон −2 и эффекты кроме урона игнорируются', () => {

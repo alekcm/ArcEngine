@@ -273,9 +273,8 @@ export function renderFight() {
     const topBadges = `
         <span class="turnbadge ${f.stage === 'witcher' && (!duel || mine) ? 'me' : ''}">${duel ? `Ходит ${esc(v.players[f.seat].name)} · ход ${Math.max(1, f.wTurns)}` : f.stage === 'witcher' ? `Ход ${isMage(v.players[f.seat]) ? 'чародея' : 'ведьмака'} ${Math.max(1, f.wTurns)}` : 'Ход монстра'}</span>
         ${duel && (f.bets || []).length ? `<span class="turnbadge" data-tip="Ставки игроков, не участвующих в битве">${icon('coin')} ставки: ${f.bets.map(b => `${esc(v.players[b.seat].name)} → ${esc(v.players[b.on === 'att' ? f.att : f.def].name)}`).join(', ')}</span>` : ''}
-        ${f.track ? `<span class="turnbadge" data-tip="У вас есть жетон следа этого монстра (он даёт трофеи и уязвимости, но не первый ход)">${traceToken(f.terrain)} жетон следа</span>` : ''}
-        ${!f.wTurns && !(f.vt && f.vt.first) ? `<span class="turnbadge" data-tip="Порядок боя: сначала атака монстра, затем ваша комбинация. Щиты из комбинации работают против следующей атаки">${icon('strike')} монстр бьёт первым</span>` : ''}
-        ${!f.wTurns && f.vt && f.vt.first ? `<span class="turnbadge" data-tip="Уязвимость: вы первым делаете ход в битве — комбинация до первой атаки монстра">${icon('shield')} вы ходите первым (уязвимость)</span>` : ''}
+        ${f.track ? `<span class="turnbadge">${traceToken(f.terrain)} жетон следа</span>` : ''}
+        ${!f.wTurns ? `<span class="turnbadge" data-tip="Порядок боя: сначала атака монстра, затем комбинация ведьмака">${icon('strike')} монстр бьёт первым</span>` : ''}
         ${f.legend ? `<span class="turnbadge" data-tip="Урон за каждый ход битвы игрока снижается на уровень брони (памятка «Легендарной охоты», по шкале трофеев)">${icon('shield')} броня ${f.armorBase}${f.cur && f.turn === 'witcher' && f.cur.armor !== f.armorBase ? ` (в этом ходу ${f.cur.armor})` : ''}</span>` : ''}
         <span class="turnbadge" data-tip="Лимит по навыку алхимии">${(trailOn(v, 'bombs') ? elixirCategory(v, p) + ' и бомбы' : elixirCategory(v, p))}: ${f.elixirsUsed}</span>
         ${f.noAbility ? '<span class="turnbadge">Чёртов гриб: способность монстра не действует</span>' : ''}${f.moonDust ? '<span class="turnbadge">Лунная пыль: тип следующей атаки можно сменить</span>' : ''}
