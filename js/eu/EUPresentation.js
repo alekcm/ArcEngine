@@ -947,7 +947,7 @@ const EUPresentation = {
     mission(m) {
         if (!m) return { title: '', req: '', rew: '' };
         const rawReq = m.requirement || m.req || '';
-        const rawRew = (m.reward && m.reward.text) || m.rew || '';
+        const rawRew = (typeof m.reward === 'string' ? m.reward : m.reward?.text) || m.rew || '';
         if (!this._isRu()) return { title: m.title || m.id || '', req: rawReq, rew: rawRew };
         const content = this._content();
         const entry = content && content.missions && content.missions[m.id];
@@ -1562,18 +1562,26 @@ const EUPresentation = {
                 });
         });
     },
-    eventSecondaryHtml(effects, dnprMap = null) {
-        if (!effects) return '';
-        const ids = { unrest: 'secondaryUnrest', native: 'secondaryNative', lostAtSea: 'secondaryLostAtSea',
+    secondaryTerm(key) {
+        return { mortality: 'mortality', unrest: 'secondaryUnrest', native: 'secondaryNative', lostAtSea: 'secondaryLostAtSea',
             pirates: 'secondaryPirates', cardinal: 'secondaryCardinal', attrition: 'secondaryAttrition',
             disloyal: 'secondaryDisloyal', dnpr: 'secondaryDnpr', religious: 'secondaryReligious',
-            revolution: 'secondaryRevolution', powerStruggle: 'secondaryPowerStruggle' };
+            revolution: 'secondaryRevolution', powerStruggle: 'secondaryPowerStruggle' }[key];
+    },
+    secondaryExplanation(symbol, cardId = null) {
+        const entry = this._glossary()?.get(this.secondaryTerm(symbol));
+        if (!entry) return '';
+        const lang = this._isRu() ? 0 : 1, card = this.eventCard(cardId);
+        return `<div class="secondary-explanation"><strong>${this.icon(entry.icon)} ${(lang ? 'Subsequent effect' : 'Последующий эффект')}: ${this.esc(entry.title[lang])}</strong>${card ? ` · ${this.esc(this.title(card.title))}` : ''}<p>${this.esc(entry.summary[lang])}</p></div>`;
+    },
+    eventSecondaryHtml(effects, dnprMap = null) {
+        if (!effects) return '';
         const G = this._glossary(), lang = this._isRu() ? 0 : 1;
         const keys = effects.keys || [], order = effects.order || [...keys, ...(effects.mortality ? ['mortality'] : [])];
         const missing = this._isRu() ? 'Нет державы в партии' : 'No realm in play';
         const symbols = order.map(key => {
             if (key === 'mortality') return this.mortalityIcon(effects.mortality);
-            const id = ids[key], entry = G?.get(id);
+            const id = this.secondaryTerm(key), entry = G?.get(id);
             if (!entry) return '';
             const groups = key === 'dnpr' ? (effects.colours || []).map(c => [].concat(dnprMap?.[c] || [])) : [];
             const name = r => this.realm(r);

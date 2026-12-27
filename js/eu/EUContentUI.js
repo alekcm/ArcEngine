@@ -145,6 +145,7 @@ const EUContentUI = {
             && (hasTargets || variants.length === 1)
             && !variants.some(v => v.action || (v.choices || []).some(c => c.optional));
         return `<form class="content-choice ${decision.kind === 'battleCasualties' ? 'battle-loss-choice' : ''}" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}${autoOk ? ' data-content-auto="1"' : ''}>
+            ${decision.effectSource ? this._P()?.secondaryExplanation?.(decision.effectSource.symbol, decision.effectSource.card) || '' : ''}
             ${shownText ? `<p class="content-instruction">${fmt(decision.text)}</p>` : ''}
             ${decision.kind === 'battleCasualties' ? '<p class="battle-loss-help">Выберите один отряд для текущего попадания. Доступные варианты учитывают обязательный порядок потерь; после подтверждения появится следующее попадание.</p>' : ''}
             ${variants.length > 1 ? `<div class="content-variant-list" role="group" aria-label="Выберите действие">${variants.map((v, i) => `<button type="button" data-content-pick="${esc(v.id)}" aria-pressed="${i === 0}" ${disabled ? 'disabled' : ''}><strong>${variantLabel(v)}</strong></button>${v.realm ? `<button type="button" class="eu-maplink variant-locate" data-map-kind="realm" data-map-id="${esc(v.realm)}" data-map-label="${esc(this._realm(v.realm, v.realm))}">${esc(this._realm(v.realm, v.realm))} · на карте</button>` : ''}`).join('')}</div>` : ''}
@@ -223,6 +224,15 @@ const EUContentUI = {
             ${missions.canReplace && missions.candidates.length ? `<form class="content-replace" data-mission-replace>
                 <label>Обмен / добор<select data-mission-out>${missions.hand.length < missions.size ? '<option value="">Заполнить свободное место</option>' : ''}${missions.hand.map(m => `<option value="${esc(m.id)}">Обменять: ${esc(this._title(m.title))}</option>`).join('')}</select></label>
                 <label>Новая миссия<select data-mission-in required><option value="">Выберите…</option>${missions.candidates.map(m => `<option value="${esc(m.id)}">${esc(this._title(m.title))} · +${m.prestige}</option>`).join('')}</select></label>
+                <details data-mission-preview><summary>Посмотреть полный текст миссии</summary>
+                    <p data-preview-empty>Сначала выберите новую миссию в списке.</p>
+                    ${missions.candidates.map(m => {
+                        const loc = P?.mission(m) || {title:m.title, req:m.requirement, rew:m.reward};
+                        return `<article class="content-mission" data-preview-mission="${esc(m.id)}" hidden><h4>${esc(m.mark || '')} ${esc(loc.title)} ${this._chip('prestige', '+' + m.prestige)}</h4>
+                            <p>${this._prose(loc.req)}</p>${loc.rew ? `<p><b>Награда:</b> ${this._prose(loc.rew)}</p>` : ''}
+                            ${m.chain?.before?.length ? `<small>После: ${esc(m.chain.before.join(' / '))}</small>` : ''}
+                            ${m.chain?.after?.length ? `<small> · Открывает: ${esc(m.chain.after.join(', '))}</small>` : ''}</article>`;
+                    }).join('')}</details>
                 <button type="submit">Выбрать миссию</button></form>` : ''}
         </section>`;
     },
@@ -295,6 +305,7 @@ const EUContentUI = {
         const openCardBtn = card ? `<button type="button" class="event-inspect-btn" data-card-open-event="${esc(pending.id)}">Открыть карту</button>` : '';
         return `<section class="content-event ${pending.decision ? 'needs-decision' : ''}" aria-live="polite"><div class="content-event-head"><div><h3>${esc(locTitle)}</h3>${pending.title && locTitle !== pending.title ? `<small class="original-title">${esc(pending.title)}</small>` : ''}</div>${openCardBtn}</div>
             ${actorHtml}
+            ${!pending.decision && pending.effectSource ? P?.secondaryExplanation?.(pending.effectSource.symbol, pending.effectSource.card) || '' : ''}
             <p class="event-status-line">${pending.waitingBattle ? 'Сначала завершите бой (кнопка «Бой»).' : pending.decision ? 'Ваше решение' : 'Ожидаем решение: ' + esc(seat && (seat.realm ? this._realm(seat.realm, seat.name) : seat.name) || pending.seat)}</p>
             ${pending.summary ? `<p class="content-instruction">${this._eventRules(pending.id, pending.summary, pending.option)}</p>` : ''}
             ${draftHtml}${previewHtml}
@@ -680,11 +691,19 @@ const EUContentUI = {
             form.addEventListener('submit', event => { event.preventDefault(); submitForm(); });
             change();
         }
-        for (const form of root.querySelectorAll('[data-mission-replace]')) form.addEventListener('submit', event => {
-            event.preventDefault();
-            const id = form.querySelector('[data-mission-out]').value;
-            send({ t: 'swapMission', ...(id ? { id } : {}), replacement: form.querySelector('[data-mission-in]').value });
-        });
+        for (const form of root.querySelectorAll('[data-mission-replace]')) {
+            const incoming = form.querySelector('[data-mission-in]');
+            const preview = () => {
+                for (const card of form.querySelectorAll('[data-preview-mission]')) card.hidden = card.dataset.previewMission !== incoming.value;
+                form.querySelector('[data-preview-empty]').hidden = !!incoming.value;
+            };
+            incoming.addEventListener('change', preview); preview();
+            form.addEventListener('submit', event => {
+                event.preventDefault();
+                const id = form.querySelector('[data-mission-out]').value;
+                send({ t: 'swapMission', ...(id ? { id } : {}), replacement: incoming.value });
+            });
+        }
     },
 };
 if (typeof module !== 'undefined') module.exports = EUContentUI;

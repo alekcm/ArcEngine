@@ -946,8 +946,19 @@ const EUHud = {
                 const who = rid && (step.op === 'dnpr' || step.op === 'townToDnpr' || step.op === 'nprToDnpr') ? linkRealm(rid) + ' → ' : '';
                 out.push(`${P.esc(verbs[step.op])}: ${who}${links.join(', ')}`);
             }
+            const explained = new Set();
             for (const sec of secondary || []) {
-                if (!sec || sec.symbol !== 'dnpr') continue;
+                if (!sec?.symbol) continue;
+                if (!explained.has(sec.symbol)) {
+                    const why = P.secondaryExplanation(sec.symbol);
+                    if (why) out.push(why);
+                    explained.add(sec.symbol);
+                }
+                if (sec.symbol === 'attrition') {
+                    const losses = sec.losses || [{ realm: sec.realm, lost: sec.removed }];
+                    for (const loss of losses) if (loss.realm && loss.lost) out.push(`${linkRealm(loss.realm)} · ${ru ? 'потери' : 'losses'}: ${P.esc(loss.lost)}`);
+                }
+                if (sec.symbol !== 'dnpr') continue;
                 const rows = Array.isArray(sec.rows) && sec.rows.length ? sec.rows : (sec.realm ? [sec] : []);
                 for (const row of rows) {
                     const links = [row.province || row.area].filter(Boolean).map(location).filter(Boolean);
@@ -2129,14 +2140,20 @@ const EUHud = {
     /** The whole Mission deck of my Realm as a readable chain, tier by tier
      *  (§17.2): what each Mission asks, what it pays and what it unlocks. */
     openMissionTree(tree) {
-        const P = EUPresentation, L = (k, v) => t(k, v);
         const choice = this._lobbyView?.missionChoice;
         const list = Array.isArray(tree) ? tree : choice && Array.isArray(choice.tree) ? choice.tree : [];
         if (!list.length) return;
         const mine = this._lobbyView?.seats.find(s => s.you);
+        this._els.dialogBody.innerHTML = this._missionTreeHtml(list, mine, choice);
+        if (this._els.dialog.classList && this._els.dialog.classList.add) this._els.dialog.classList.add('mission-tree-wide');
+        if (!this._els.dialog.open) this._els.dialog.showModal();
+        this._layoutMissionTree(list);
+    },
+    _missionTreeHtml(list, mine, choice, inGame = false) {
+        const P = EUPresentation, L = (k, v) => t(k, v);
         const tierOf = m => Number(String(m.mark || '').charAt(0)) || 0;
         const tiers = [...new Set(list.map(tierOf))].sort((a, b) => a - b);
-        const chosen = new Set(choice && choice.chosen || []);
+        const chosen = new Set(choice?.chosen || []);
         const optionIds = new Set((choice && choice.options || []).map(m => m.id));
         const card = m => {
             const loc = P.mission(m);
@@ -2147,17 +2164,17 @@ const EUHud = {
                 <p>${P.rich(loc.req)}</p>
                 ${loc.rew ? `<p class="mission-tree-reward">${P.rich(loc.rew)}</p>` : ''}
                 ${before || after ? `<small>${before ? `${P.esc(L('missions.treeAfter'))} ${P.esc(before)}` : ''}${before && after ? ' · ' : ''}${after ? `${P.esc(L('missions.treeUnlocks'))} ${P.esc(after)}` : ''}</small>` : ''}
-                ${chosen.has(m.id) ? `<small class="mission-tree-tag">${P.esc(L('missions.treeChosen'))}</small>` : optionIds.has(m.id) ? `<small class="mission-tree-tag">${P.esc(L('missions.treeOption'))}</small>` : ''}
+                ${chosen.has(m.id) ? `<small class="mission-tree-tag">${P.esc(L('missions.treeChosen'))}</small>` : optionIds.has(m.id) ? `<small class="mission-tree-tag">${P.esc(L(inGame ? 'missions.treeAvailable' : 'missions.treeOption'))}</small>` : ''}
             </article>`;
         };
         // Tiers run left to right; the arrows between cards are the printed
         // chains (`1A → 2A, 2B`), drawn once the cards have a layout.
-        this._els.dialogBody.innerHTML = `<div class="help-content mission-tree"><h2 id="eu-dialog-title">${P.esc(L('missions.treeTitle'))}${mine && mine.realm ? ' · ' + P.esc(this._lobbyRealmName(mine.realm)) : ''}</h2>
+        return `<div class="help-content mission-tree"><h2 ${inGame ? '' : 'id="eu-dialog-title"'}>${P.esc(L('missions.treeTitle'))}${mine && mine.realm ? ' · ' + P.esc(this._lobbyRealmName(mine.realm)) : ''}</h2>
             <p class="mission-tree-lede">${P.esc(L('missions.treeLede'))}</p>
             <div class="mission-tree-flow" data-mission-flow><svg class="mission-tree-links" aria-hidden="true"></svg>
             ${tiers.map(tier => `<section class="mission-tier"><h3>${P.esc(L('missions.treeTier', { n: tier }))}</h3><div class="mission-tier-cards">${list.filter(m => tierOf(m) === tier).map(card).join('')}</div></section>`).join('')}</div></div>`;
-        if (this._els.dialog.classList && this._els.dialog.classList.add) this._els.dialog.classList.add('mission-tree-wide');
-        if (!this._els.dialog.open) this._els.dialog.showModal();
+    },
+    _layoutMissionTree(list) {
         const edges = this.missionTreeEdges(list);
         const draw = () => this._drawMissionLinks(edges);
         if (typeof requestAnimationFrame === 'function') requestAnimationFrame(draw); else draw();
@@ -2515,7 +2532,8 @@ const EUHud = {
         if (!view || typeof EUContentUI === 'undefined') return false;
         this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogRealmCard = null;
         this._dialogKind = 'missions';
-        this._els.dialogBody.innerHTML = this._missionsWindowHtml(view);
+        this._els.dialogBody.innerHTML = this._missionsWindowCache = this._missionsWindowHtml(view);
+        this._bindMissionTree(view);
         EUContentUI.bind(this._els.dialogBody, cmd => { if (this._onContent) this._onContent(cmd); });
         if (this._onDomSync) this._onDomSync();
         if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide');
@@ -2528,8 +2546,13 @@ const EUHud = {
         return `<div class="help-content" data-missions-window="1">
             <span class="eyebrow">${P.esc(t('hud.tabs.missions'))}</span>
             <h2 id="eu-dialog-title" class="visually-hidden">${P.esc(t('hud.tabs.missions'))}</h2>
+            ${view.missions?.canReplace && view.missions.tree?.length ? `<details data-replacement-tree><summary class="mission-tree-open">${P.icon('book')} ${P.esc(t('missions.treeOpen'))}</summary>${this._missionTreeHtml(view.missions.tree, view.seats?.find(s => s.you), {chosen:view.missions.hand.map(m => m.id), options:view.missions.candidates}, true)}</details>` : ''}
             ${body}
         </div>`;
+    },
+    _bindMissionTree(view) {
+        const tree = this._els.dialogBody.querySelector('[data-replacement-tree]');
+        tree?.addEventListener('toggle', () => { if (tree.open) this._layoutMissionTree(view.missions.tree); });
     },
     /** Re-render the open missions window on every fresh view, like the deal window. */
     _refreshMissionsDialog() {
@@ -2537,11 +2560,19 @@ const EUHud = {
         const body = this._els.dialogBody;
         if (!body || !body.querySelector || !body.querySelector('[data-missions-window]')) { this._dialogKind = null; return; }
         const html = this._missionsWindowHtml(this._view);
-        if (html && html !== body.innerHTML) {
+        if (html && html !== this._missionsWindowCache) {
             const active = document.activeElement;
             const inBody = active && body.contains(active);
             const pos = inBody && ['INPUT', 'SELECT'].includes(active.tagName) ? [...body.querySelectorAll('input,select')].indexOf(active) : -1;
-            body.innerHTML = html;
+            const saved = ['[data-mission-out]', '[data-mission-in]'].map(sel => [sel, body.querySelector(sel)?.value]);
+            const expanded = ['[data-replacement-tree]', '[data-mission-preview]'].filter(sel => body.querySelector(sel)?.open);
+            body.innerHTML = this._missionsWindowCache = html;
+            for (const [sel, value] of saved) {
+                const field = body.querySelector(sel);
+                if (field && [...field.options].some(o => o.value === value)) field.value = value;
+            }
+            this._bindMissionTree(this._view);
+            for (const sel of expanded) { const section = body.querySelector(sel); if (section) section.open = true; }
             if (typeof EUContentUI !== 'undefined') EUContentUI.bind(body, cmd => { if (this._onContent) this._onContent(cmd); });
             if (pos >= 0) { const el = body.querySelectorAll('input,select')[pos]; if (el && el.focus) el.focus({ preventScroll: true }); }
             if (this._onDomSync) this._onDomSync();
@@ -2827,7 +2858,9 @@ const EUHud = {
         if (mySeat != null && Number(pending.seat) === Number(mySeat)) return '';
         const seat = (view.seats || []).find(s => Number(s.seat) === Number(pending.seat));
         const name = (seat && seat.name) || 'Игрок';
-        const what = pending.wait || pending.title || '';
+        const P = EUPresentation;
+        const entry = pending.effectSource && P._glossary()?.get(P.secondaryTerm(pending.effectSource.symbol));
+        const what = [entry && entry.title[P._isRu() ? 0 : 1], pending.wait || pending.title].filter(Boolean).join(' · ');
         return 'Ожидание: ' + name + ' принимает решение' + (what ? ': ' + what : '');
     },
     _renderWarsBlock(view) {

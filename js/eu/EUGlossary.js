@@ -1194,7 +1194,7 @@ const EUGlossary = {
         secondaryAttrition: {
             icon: 'swords', tone: 'gold', cat: ['Последующий эффект', 'Subsequent effect'],
             title: ['Истощение войск', 'Attrition'],
-            summary: ['Воющие державы, кроме действующей, теряют по одному сухопутному отряду за каждые четыре развёрнутых.', 'Realms at War other than the active Realm lose one Land Unit per four deployed.'],
+            summary: ['Каждая воюющая держава теряет один сухопутный отряд за каждые четыре развёрнутых. Держава, выбравшая событие, не несёт этих потерь.', 'Each Realm at War loses one Land Unit per four deployed. The Realm that chose the Event is exempt.'],
             rules: [], related: ['army', 'act.declareWar'],
         },
         secondaryDisloyal: {

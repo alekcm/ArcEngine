@@ -395,3 +395,31 @@ test('DNPR: no named colour substitutes for a realm in the text of any event in 
         }
     }
 });
+
+test('mission replacement window includes the realm tree and complete inspectable candidate faces', () => {
+    const T = contentTable(['austria','france']); T.s.turn.phase = 'draw';
+    const view = T.View.build(T.s,0), {hud,P,env} = ui();
+    env.get('EUI18n').lang = 'en';
+    const candidate = view.missions.candidates.find(m => m.chain.after.length && m.reward);
+    assert.ok(candidate); assert.equal(P.mission(candidate).rew, candidate.reward);
+    const html = hud._missionsWindowHtml(view);
+    assert.match(html,/data-replacement-tree/); assert.match(html,/data-mission-flow/);
+    assert.ok(html.includes(`data-preview-mission="${candidate.id}"`));
+    assert.ok(html.includes(P.rich(candidate.requirement,{areaFirst:true}))); assert.ok(html.includes(P.rich(candidate.reward,{areaFirst:true})));
+    assert.deepEqual(Object.keys(T.View.build(T.s,-1).missions.tree),[]);
+});
+
+test('attrition casualty decision explains its secondary source instead of unrelated primary event text', () => {
+    const T = contentTable(['austria','france']);
+    const card = T.get('EU_DATA').events.cards.find(c => c.effects?.keys?.includes('attrition') && c.options?.[0]?.text);
+    T.s.wars = [{attacker:'austria',defender:'france'}];
+    T.s.mats[1].armies = [{where:'SEINE',units:[{type:'infantry',count:2},{type:'cavalry',count:2}]}];
+    T.s.contentEvent = {version:T.get('EURulesData').EVENT.SCRIPT_VERSION,source:'event',actor:0,id:card.id,option:card.options[0].key,secondaryCard:card.id,secondary:{done:[],refused:[]},
+        tasks:[{who:'austria',scope:'root',step:{op:'secondarySymbol',symbol:'attrition'}}],memory:{root:{}},qseq:0,steps:[],affected:[]};
+    T.get('scriptRun')(T.s);
+    const pending = T.R.pendingEventView(T.s,1);
+    assert.equal(pending.decision.effectSource.card,card.id); assert.equal(pending.decision.text,'Выберите потери: 1');
+    const {C} = ui(); const html = C.event({eventResolution:pending,you:{seat:1},seats:T.s.seats});
+    assert.match(html,/Последующий эффект: Истощение войск/); assert.match(html,/один сухопутный отряд за каждые четыре/);
+    assert.doesNotMatch(C.form({text:'Выберите потери',variants:[]},'answerEvent','test'), /secondary-explanation/);
+});

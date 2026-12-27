@@ -858,7 +858,8 @@ const EUView = {
                 canReplace: state.phase === 'play' && state.turn.phase === 'draw' && !state.contentEvent && (!state.turn.cardDraw || !state.turn.cardDraw.initial && state.turn.cardDraw.stage === 'missions' && !state.turn.cardDraw.ready.includes(seat)) && !EURules.scenarioOf(state)?.rules?.tierMissions && !EURules.tableScenario(state)?.rules?.noMissions
                     && !((EURules.scenarioOf(state) || {}).missions || {}).noReplace,
                 candidates: state.turn.phase === 'draw' && state.mats[seat]
-                    ? EURules.missionCandidates(state, state.mats[seat]).map(m => ({ id: m.id, title: m.title, requirement: m.requirement, prestige: m.prestige })) : [],
+                    ? EURules.missionCandidates(state, state.mats[seat]).map(EURules.missionDisplayFace) : [],
+                tree: state.turn.phase === 'draw' && state.mats[seat] ? EURules.missionPool(state, state.mats[seat].id).map(EURules.missionDisplayFace) : [],
                 canScore: state.phase === 'play' && state.turn.phase !== 'draw' && !state.contentEvent,
                 tiered: !!EURules.scenarioOf(state)?.rules?.tierMissions,
                 size: EURules.scenarioOf(state)?.rules?.tierMissions ? (EURules.scenarioOf(state).tierMissions || []).length : EURulesData.CARDS.MISSIONS,

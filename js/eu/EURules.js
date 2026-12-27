@@ -118,6 +118,7 @@ const EURules = {
     startingMissions: null,
     missionRewards: null,
     missionFaces: null,
+    missionDisplayFace: null,
     missionHandView: null,
     ownsAllProvinces: null,
     /**
@@ -6397,16 +6398,15 @@ EURules.provinceChoiceOf = function provinceChoiceOf(state, seat) {
     };
 };
 
+function missionDisplayFace(m) {
+    return { id: m.id, title: m.title, prestige: m.prestige, requirement: m.requirement || '',
+        reward: m.reward?.text || '', mark: missionMark(m) || '', chain: missionChain(m.chain) };
+}
+EURules.missionDisplayFace = missionDisplayFace;
 EURules.missionChoiceOf = function missionChoiceOf(state, seat) {
     const me = EUState.seatOf(state, seat);
     if (!me || !me.realm) return null;
-    // A face as the lobby shows it: what to do, what it pays, and where it sits
-    // in the printed chain (§17.2) so a player can plan past the first pick.
-    const face = m => ({
-        id: m.id, title: m.title, prestige: m.prestige, requirement: m.requirement || '',
-        reward: (m.reward && m.reward.text) || '', mark: missionMark(m) || '', chain: missionChain(m.chain),
-    });
-    const tree = () => missionPool(state, me.realm).map(face);
+    const face = missionDisplayFace, tree = () => missionPool(state, me.realm).map(face);
     if (state.phase === 'play') {
         const mat = state.mats[seat];
         if (!mat || !mat.missionsPending) return null;
@@ -6447,7 +6447,7 @@ function missionChain(chain) {
     // completing this one unlocks ("1A → **2A** → 3A" = needs 1A, unlocks 3A).
     const parts = text.split(/→|->/);
     const markIndex = Math.max(0, parts.findIndex(p => /\*\*/.test(p)));
-    const ids = str => String(str || '').replace(/\*/g, '').split(/,| or /i)
+    const ids = str => String(str || '').replace(/\*/g, '').replace(/\.\s*$/, '').split(/,| or /i)
         .map(x => x.trim().toUpperCase()).filter(x => /^\d[A-Z]$/.test(x));
     return {
         before: ids(parts.slice(0, markIndex).join(',')),
@@ -18548,7 +18548,7 @@ function scriptQueue(state, steps, task, who = task.who, scope = task.scope) {
     // `block` ties the steps of one printed sentence together: when its price cannot
     // be paid, exactly those steps are dropped and the rest of the card goes on.
     const p = state.contentEvent, block = p.blockSeq = (p.blockSeq || 0) + 1;
-    const list = steps.filter(Boolean).map(step => ({ step, who, scope, block }));
+    const list = steps.filter(Boolean).map(step => ({ step, who, scope, block, ...(task.effectSource ? {effectSource: task.effectSource} : {}) }));
     p.tasks.splice(p.queueAt || 0, 0, ...list); p.queueAt = (p.queueAt || 0) + list.length;
 }
 function scriptRecipients(state, task, raw) {
@@ -19017,13 +19017,16 @@ function scriptRun(state) {
         const task = p.tasks.shift();
         if (!task) return scriptFinish(state);
         drainOr15Offers(state, task);
+        if (['secondarySymbol', 'secondaryMortality'].includes(task.step.op)) {
+            task.effectSource = { symbol: task.step.symbol || 'mortality', card: p.secondaryCard || p.id };
+        }
         const s = task.step, mat = matOf(state, task.who), mem = scriptMemory(state, task);
         if (s.op === 'each') {
             const ids = scriptRecipients(state, task, s.who);
             const group = p.scopeSeq = (p.scopeSeq || 0) + 1;
             p.tasks.unshift(...ids.flatMap((who, i) => {
                 const block = p.blockSeq = (p.blockSeq || 0) + 1;
-                return s.steps.map(step => ({ step, who, scope: task.scope + '/' + group + '-' + i, block }));
+                return s.steps.map(step => ({ ...task, step, who, scope: task.scope + '/' + group + '-' + i, block }));
             }));
             continue;
         }
@@ -19261,12 +19264,15 @@ function scriptView(state, seat) {
     if (p.source === 'diplomacy' && p.actor === seat && !p.offer.accepted) {
         Object.assign(out, { canWithdraw: true, summary: p.offer.contract === 1 ? diplomaticDealLabel(state, p.offer) : q?.task.step.label });
     }
+    const effectSource = q?.task.effectSource || (q?.task.step.secondary ? {symbol: q.task.step.secondary, card: p.secondaryCard || p.id} : null);
+    if (effectSource) Object.assign(out, {effectSource});
+    const effectPrompt = effectSource && (q.task.step.op === 'casualties' ? 'Выберите потери: ' + q.count : 'Выберите результат последующего эффекта');
     const label = (p.source === 'peaceOffer' && !p.offer.accepted ? peaceOfferLabel(state, p.offer)
-        : q && (q.task.step.label || card.options?.find(o => o.key === p.option)?.text)) || card.text || card.title;
+        : q && (q.task.step.label || effectPrompt || card.options?.find(o => o.key === p.option)?.text)) || card.text || card.title;
     // A target choice may carry its own staged instruction ("pick your Area…");
     // it rides as `goal` so the card text stays the decision's explanation.
     const goal = q && q.kind === 'targets' && q.task.step.op === 'select' ? (q.task.step.label || null) : null;
-    const text = goal ? (card.text || card.title) : label;
+    const text = goal && !effectSource ? (card.text || card.title) : label;
     if (!q || seat !== q.seat) {
         // A waiting player is told WHAT is being decided at the top of the screen,
         // while the private targets stay with the seat that answers.
@@ -19285,7 +19291,7 @@ function scriptView(state, seat) {
             : q.kind === 'legacy' ? [{ id: 'resolve', label, choices: q.targets }]
                 : scriptSpecialView(state, q);
     const group = String(q.task?.scope || '').match(/^(.*\/\d+)-\d+$/)?.[1];
-    return { ...out, decision: { token: q.token, text, variants, ...(group ? { group } : {}), ...(q.task.step.op === 'battleCasualties' ? { kind: 'battleCasualties', remaining: q.task.step.hits } : {}) } };
+    return { ...out, decision: { token: q.token, text, variants, ...(effectSource ? {effectSource} : {}), ...(group ? { group } : {}), ...(q.task.step.op === 'battleCasualties' ? { kind: 'battleCasualties', remaining: q.task.step.hits } : {}) } };
 }
 function diplomaticDealLog(offer) {
     if (offer.contract !== 1) return offer;
