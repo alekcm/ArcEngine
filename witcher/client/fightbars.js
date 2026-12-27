@@ -1,23 +1,20 @@
 // Fight table pieces shared by the battle screen and the bet window: the witcher art taken from
 // the character plates, and the bars (health, armour/energy) with their previews.
 import { esc } from './cards.js';
+import { stamped } from './ctx.js';
 import { isMage } from '/shared/data/rules-data.mjs';
 import { maxShield } from '/shared/engine/util.mjs';
 
-// Portrait art: crops of the character plates (witchers and the five mages). Two cuts of the same
-// art: the square bust for the fight window, and the tall full stand for the betting tiles.
-// The bust is cut the same way for every school — the top half of the plate's own art window, from
-// the character's head down to the chest, so the head sits at the same height in all portraits.
+// Portrait art: two cuts of the character plates (witchers and the five mages), made by
+// tools/planshets.mjs — the 4:3 bust centred on the head for the fight window, and the tall stand
+// for the betting tiles. The plate's own furniture (the 0…4 scale, the gold school emblem, the name
+// plate) is filled in by the cutter, so nothing of the board gets into the frame.
 const SIDE_ART = { wolf: 'wolf', cat: 'cat', bear: 'bear', viper: 'viper', griffin: 'griffin', ciri: 'ciri', manticore: 'manticore', alzur: 'alzur', ardea: 'ardea', gehira: 'gehira', otar: 'otar', philippa: 'philippa' };
 
-/** URL of the plate art of a school, or null (mages and the rest have no plate art yet). */
-// Browser cache: the server gives pictures max-age=3600, so a redrawn arte gets stuck in the
-// browser for an hour. The version in the URL makes every new cut a new address.
-const ART_V = '3';
-
+/** URL of the plate art of a school, or null (a school without a plate has no portrait). */
 export function sideArt(school, variant = '') {
     if (!SIDE_ART[school]) return null;
-    return `assets/planshets/${SIDE_ART[school]}${variant === 'tall' ? '-tall' : ''}.webp?v=${ART_V}`;
+    return stamped(`assets/planshets/${SIDE_ART[school]}${variant === 'tall' ? '-tall' : ''}.webp`);
 }
 
 /** Health pool maximum: the cards the witcher had when the life pools were formed. */

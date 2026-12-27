@@ -32,7 +32,11 @@ test('бой: портрет вписан целиком, окно его не �
     // Кадр одинаков для всех школ: никаких отдельных сдвигов на школу.
     assert.doesNotMatch(bars, /HEAD_POS/);
     // Картинки версионированы: сервер отдаёт их с max-age=3600, без ?v новый арт залипнет в браузере.
-    assert.match(bars, /\?v=\$\{ART_V\}/);
+    // Штамп сборки один на весь клиент (ctx.js), его же берут арты карт в cards.js.
+    assert.match(bars, /stamped\(`assets\/planshets\//);
+    const ctx = readFileSync(new URL('../client/ctx.js', import.meta.url), 'utf8');
+    assert.match(ctx, /export const stamped = \(url\) => `\$\{url\}\?v=\$\{BUILD\}`/);
+    assert.doesNotMatch(bars, /ART_V/);
 });
 
 test('бой: оба портрета по центру своей колонки', () => {

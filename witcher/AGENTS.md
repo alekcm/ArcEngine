@@ -43,6 +43,9 @@ tools/ciri.test.mjs     «Цири и доп. события»: жетоны з�
 tools/ciri-hero.test.mjs Цири: планшет, школа, «Старшая Кровь», боты
 tools/bombs.test.mjs    бомбы: получение, лимиты, эффекты, Чёртов гриб, восстановление, боты
 tools/art.mjs           арт карт из фото в Witcher/ → client/art/*.webp (нужен sharp: SHARP=путь)
+tools/planshets.mjs     портреты боя из планшетов героев → client/assets/planshets/*.webp (нужен sharp: SHARP=путь)
+tools/planshet-layout.mjs геометрия планшетов: окно арта, голова, печать — таблица без sharp (её читает тест)
+tools/planshets.test.mjs  кадр каждого героя: голова в центре, печать за кадром, файлы 4:3 на месте
 tools/frames.mjs        разовая нарезка лиц карт из сканов (нужен sharp, не зависимость игры)
 tools/monster-audit.mjs способности монстров: текст «контролирующий игрок» ↔ автоматика движка (в воротах, --check)
 tools/monster-auto.test.mjs способности монстров не ждут игрока, которого нет: соло/бот/away/столы 2–3, Дагон, легендарные

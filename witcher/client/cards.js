@@ -2,7 +2,7 @@
 // instead of the generated placeholder (the server lists the folder in /art-index.json, so
 // there are no 404 probes). Placeholders are deterministic vector compositions — every card
 // id gets its own sky, ridge line, emblem and pattern, so cards stay distinguishable.
-import { S } from './ctx.js';
+import { S, stamped } from './ctx.js';
 import { CARDS, MONSTER, ATTACK, POTION, LOC } from '/shared/engine/util.mjs';
 import { bombOf } from '/shared/data/bombs-data.mjs';
 import { COLOR_SHORT, SKILL_NAME, SCHOOLS, potionName, mutagenName, isMage, altOn, mageCond, trophyText, POTION_UP_TEXT } from '/shared/data/rules-data.mjs';
@@ -68,7 +68,9 @@ export function artCss(id, base, emblem) {
     const extra = /^(M-(?:PORTAL|ULMA-AVALANCHE|ALZUR-LIGHTNING|CHAOS-CONTROL|COUNTER-ATTACK))-\d+$/.exec(id);
     // Tutorial opponents borrow the art of a printed monster.
     const file = ART[id] || (extra && ART[extra[1]]) || ART[MONSTER[id]?.art];
-    return file ? `url('art/${encodeURI(file)}')` : `url('${placeholder(id, base, emblem)}')`;
+    // The build stamp: art is replaced under the same name (a re-cut monster, a new scan of a card),
+    // and the browser would keep the old picture for an hour without it.
+    return file ? `url('${stamped('art/' + encodeURI(file))}')` : `url('${placeholder(id, base, emblem)}')`;
 }
 
 // ---------------------------------------------------------------------------------------------

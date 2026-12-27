@@ -2,6 +2,7 @@
 // by the game), camera control, move highlights. Pure presentation — it never decides rules.
 /* global BABYLON */
 import { SCHOOLS } from '/shared/data/rules-data.mjs';
+import { BUILD, stamped } from './ctx.js';
 import { MONSTER, LOC } from '/shared/engine/util.mjs';
 import { toonMaterial } from './toon.js';
 import { markerArtwork } from './markers.mjs';
@@ -15,8 +16,6 @@ import { wipeLocalRelief } from './relief-cache.mjs';
 
 // Build stamp of the running page (injected by the server): the relief inputs are requested with it,
 // so a cached painting or sculpt from an earlier build can never be served again.
-const BUILD = (typeof window === 'undefined' ? '' : window.__BUILD) || 'dev';
-const stamped = (url) => `${url}?v=${BUILD}`;
 
 // Board pins: pixel coordinates of the location number badges on Игровой стол.jpg.
 const PINS = {

@@ -2,6 +2,12 @@
 import { Store } from './store.js';
 import { sfx } from './sound.js';
 
+// Pictures are served with an hour of caching, so every asset URL carries the build stamp the server
+// injects into the page (buildStamp() in server.mjs hashes the files of the client): a replaced or
+// re-cut file gets a new address and reaches the table at once instead of an hour later.
+export const BUILD = (typeof window === 'undefined' ? '' : window.__BUILD) || 'dev';
+export const stamped = (url) => `${url}?v=${BUILD}`;
+
 export const $ = (id) => document.getElementById(id);
 export const S = {
     ws: null, token: Store.get('token', null), name: Store.get('name', ''),
