@@ -1,6 +1,7 @@
 # Regenerate browser-sized textures and card/token art from the supplied Witcher sources.
 # Requires Pillow; run from the repository root.
-from PIL import Image, ImageDraw, ImageFilter
+import math
+from PIL import Image, ImageDraw, ImageFilter, ImageStat
 from pathlib import Path
 root=Path('Witcher'); dst=Path('witcher/client/assets/models');dst.mkdir(parents=True,exist_ok=True)
 models={'w-wolf':'Волк','w-cat':'Кот','w-bear':'Медведь','w-viper':'Змея','w-griffin':'Школа гриффона','w-ciri':'Цири','w-manticore':'Школа Мантикоры','w-alzur':'Альзур','w-ardea':'Ардея','w-gehira':'Гехира','w-otar':'Отар','w-philippa':'Филиппа',
@@ -105,15 +106,22 @@ def cut_painting(atlas, i):
     return art
 
 def island_face(art, S=512, fit=0.70):
-    """The whole painting inside the round chip: the island is never cut by the border. The sea
-    around it is the painting itself, blurred and dimmed, and the picture fades into it in a circle."""
+    """The whole painting inside the round chip: the island is never cut by the border. 0.70 is the
+    largest square that fits a disc, so not a single islet is lost. The picture sits in deep water of
+    its own — one calm sea tone for every island chip, no frame, no painted ring around the artwork."""
     art = art.resize((S, S), Image.Resampling.LANCZOS)
-    sea = Image.eval(art.filter(ImageFilter.GaussianBlur(S / 14)), lambda v: int(v * 0.6))
     side = round(S * fit)
+    near, deep = (46, 56, 60), (20, 27, 31)   # open water at the island's feet, darker at the rim
+    n = 192
+    c = (n - 1) / 2
+    small = Image.new('RGB', (n, n))
+    small.putdata([tuple(int(near[k] + (deep[k] - near[k]) * min(1.0, (math.hypot(x - c, y - c) / c / 0.98) ** 1.2))
+                        for k in range(3)) for y in range(n) for x in range(n)])
+    sea = small.resize((S, S), Image.Resampling.BICUBIC)
     land = art.resize((side, side), Image.Resampling.LANCZOS)
     mask = Image.new('L', (side * 4, side * 4), 0)
-    ImageDraw.Draw(mask).ellipse((side * 4 * 0.05, side * 4 * 0.05, side * 4 * 0.95, side * 4 * 0.95), fill=255)
-    mask = mask.filter(ImageFilter.GaussianBlur(side * 4 * 0.07)).resize((side, side), Image.Resampling.LANCZOS)
+    ImageDraw.Draw(mask).ellipse((side * 4 * 0.02, side * 4 * 0.02, side * 4 * 0.98, side * 4 * 0.98), fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(side * 4 * 0.13)).resize((side, side), Image.Resampling.LANCZOS)
     sea.paste(land, ((S - side) // 2, (S - side) // 2), mask)
     return sea
 

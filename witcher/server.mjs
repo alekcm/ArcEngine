@@ -57,7 +57,9 @@ function buildStamp() {
         for (const e of list.sort((a, b) => a.name.localeCompare(b.name))) {
             const p = path.join(dir, e.name);
             if (e.isDirectory()) walk(p);
-            else if (/\.(js|mjs|css|html)$/.test(e.name) || RELIEF_INPUTS.has(e.name)) { const st = fs.statSync(p); h.update(p + st.size + Math.round(st.mtimeMs)); }
+            // Pictures too: they are served with an hour of caching, and a replaced token or island
+            // painting must reach the table at once — a new file means a new URL (see stamped() in the client).
+            else if (/\.(js|mjs|css|html|jpg|jpeg|png|webp)$/.test(e.name) || RELIEF_INPUTS.has(e.name)) { const st = fs.statSync(p); h.update(p + st.size + Math.round(st.mtimeMs)); }
         }
     };
     walk(path.join(HERE, 'client')); walk(path.join(HERE, 'shared'));

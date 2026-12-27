@@ -114,7 +114,7 @@ const LOC_NAMES = new Proxy({}, { get: (_, n) => LOC[n] && LOC[n].name });
 /** Edge colour of a printed chip (quest, hunt): the dark leather cardboard of the physical piece. */
 const CHIP_EDGE = '#6d5837';
 /** «Скеллиге»: the edge of an island chip — dark leather, so no gold ring reads around the picture. */
-const ISLE_CHIP_EDGE = '#3b2f20';
+const ISLE_CHIP_EDGE = '#232323';
 export const TERRAIN_HEX = { forest: '#3f9a3a', mountain: '#9aa0a8', water: '#2f86cf', joker: '#c49a3a' };
 
 export function pinWorld(n) {
@@ -811,7 +811,7 @@ export class Board {
             g.fillText(LOC_NAMES[n] || '', S / 2, S * 0.905, S * 0.82);
             tex.update();
         };
-        image.src = `assets/islands/${n}.jpg`;
+        image.src = stamped(`assets/islands/${n}.jpg`);
         tex.update();
         tex.hasAlpha = true;
         const body = BABYLON.MeshBuilder.CreateCylinder('isle' + n, { diameter, height, tessellation: 64 }, this.scene);
@@ -866,7 +866,7 @@ export class Board {
         const face = BABYLON.MeshBuilder.CreateGround(parent.name + '-face', { width: diameter * 0.94, height: diameter * 0.94 }, this.scene);
         face.parent = parent; face.position.y = height / 2 + 0.002; face.isPickable = false;
         const mat = new BABYLON.StandardMaterial(parent.name + '-face-mat', this.scene);
-        mat.diffuseTexture = new BABYLON.Texture('assets/tokens/' + key + '.png', this.scene);
+        mat.diffuseTexture = new BABYLON.Texture(stamped('assets/tokens/' + key + '.png'), this.scene);
         mat.diffuseTexture.hasAlpha = true; mat.useAlphaFromDiffuseTexture = true;
         mat.specularColor = BABYLON.Color3.Black();
         face.material = mat;
@@ -884,7 +884,7 @@ export class Board {
             if (!c && mk.ciriSpec && ciriCell) {
                 c = BABYLON.MeshBuilder.CreateGround('mk' + key, { width: ciriCell.size / 256, height: ciriCell.size / 256 }, this.scene);
                 const fm = new BABYLON.StandardMaterial('mkfm' + key, this.scene);
-                fm.diffuseTexture = new BABYLON.Texture('assets/tokens/ciri-elderblood.png', this.scene);
+                fm.diffuseTexture = new BABYLON.Texture(stamped('assets/tokens/ciri-elderblood.png'), this.scene);
                 fm.diffuseTexture.hasAlpha = true; fm.useAlphaFromDiffuseTexture = true;
                 fm.specularColor = BABYLON.Color3.Black();
                 c.material = fm; c.isPickable = false; c.receiveShadows = true;
@@ -913,7 +913,7 @@ export class Board {
                 if (spec) {
                     const sm = BABYLON.MeshBuilder.CreateGround('mkspec' + key, { width: spec.size / 256, height: spec.size / 256 }, this.scene);
                     const sMat = new BABYLON.StandardMaterial('mkspecm' + key, this.scene);
-                    sMat.diffuseTexture = new BABYLON.Texture('assets/tokens/spec-' + mk.mage + '.png', this.scene);
+                    sMat.diffuseTexture = new BABYLON.Texture(stamped('assets/tokens/spec-' + mk.mage + '.png'), this.scene);
                     sMat.diffuseTexture.hasAlpha = true; sMat.useAlphaFromDiffuseTexture = true;
                     sMat.specularColor = BABYLON.Color3.Black();
                     sm.material = sMat; sm.isPickable = false; sm.receiveShadows = true;
