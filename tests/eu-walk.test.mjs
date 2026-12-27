@@ -36,7 +36,7 @@ const takeEventCommand = (state, P) => {
  * Age) is dropped rather than waited on.
  */
 const FIRST_ROUND = ['recruit', 'refreshManpower', 'disband', 'appoint', 'fireCharacter',
-    'royalMarriage', 'influence', 'explore', 'colonize', 'alliance', 'research', 'scoreMission', 'scoreMilestone',
+    'royalMarriage', 'influence', 'explore', 'colonize', 'alliance', 'research', 'scoreMission',
     'playCard', 'trade', 'tradePay',
     // V22 (§15): the Convert Area Action comes last, because it moves the Unrest
     // of the walk's Towns and is refused where the boards printed no faith.
@@ -210,10 +210,6 @@ test('обход: четыре раунда всеми командами, ка�
             case 'scoreMission': {
                 const mission = (mat.missions || [])[0];
                 return mission ? { t: 'scoreMission', id: mission.id } : null;
-            }
-            case 'scoreMilestone': {
-                const mark = (state.milestones || []).find(m => !m.scored.includes(seat));
-                return mark ? { t: 'scoreMilestone', id: mark.id } : null;
             }
             case 'playCard': {
                 const card = (state.hands[seat] || []).find(c => c.paid);

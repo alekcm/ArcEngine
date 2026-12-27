@@ -581,7 +581,6 @@ const EUHud = {
                 refreshManpower: { t: 'refreshManpower', count: Number(d.count || 3) },
                 research: { t: 'research', idea: d.idea },
                 convertArea: { t: 'convertArea', area: d.area },
-                scoreMilestone: { t: 'scoreMilestone', id: d.id },
                 declareWar: { t: 'declareWar', realm: d.realm },
                 warOnNpr: { t: 'warOnNpr', realm: d.realm },
             };
@@ -2894,7 +2893,7 @@ const EUHud = {
                     <h4>${P.esc(text.title)}</h4><p>${P.rich(text.req)}</p>
                     <small>${P.esc(t('milestone.reward'))}: ${P.esc(t('stat.prestige'))} +${prestige}${unit ? ` · ${P.esc(t('stat.' + unit))} +${P.esc(reward.amount)}` : ''}</small>
                     ${scored.length ? `<p>${P.esc(t('milestone.scorers'))}: ${scored.map(i => P.esc(P.realm(view.mats?.[i]?.id))).join(', ')}</p>` : ''}
-                    <div class="realm-btn-row"><button type="button" data-realm-cmd="scoreMilestone" data-id="${P.esc(m.id)}" ${mine ? 'disabled' : ''}>${P.esc(t(mine ? 'milestone.done' : 'milestone.claim'))}</button></div>
+                    ${mine ? `<p>${P.esc(t('milestone.done'))}</p>` : ''}
                 </article>`;
             }).join('')}
         </section>`;

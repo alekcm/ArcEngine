@@ -49,7 +49,7 @@ const EUView = {
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
             'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'diplomacy', 'withdrawDiplomacy', 'forgeAlliance', 'declareWar', 'surrender', 'peace', 'peacePass', 'callToArms', 'ctaAnswer', 'subjugate',
             'research', 'swapIdea', 'changeFocus', 'increaseStability', 'cutTies',
-            'scoreMission', 'swapMission', 'finishMissionChoice', 'coreToken', 'scoreMilestone', 'trade', 'tradePay',
+            'scoreMission', 'swapMission', 'finishMissionChoice', 'coreToken', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
             'warOnNpr', 'defendNpr', 'defendNprSea', 'nprInvade',
@@ -68,7 +68,7 @@ const EUView = {
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
             'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'diplomacy', 'withdrawDiplomacy', 'forgeAlliance', 'declareWar', 'surrender', 'peace', 'peacePass', 'callToArms', 'ctaAnswer', 'subjugate',
             'research', 'swapIdea', 'changeFocus', 'increaseStability', 'cutTies',
-            'scoreMission', 'swapMission', 'finishMissionChoice', 'coreToken', 'scoreMilestone', 'trade', 'tradePay',
+            'scoreMission', 'swapMission', 'finishMissionChoice', 'coreToken', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
             'warOnNpr', 'defendNpr', 'defendNprSea', 'nprInvade',
@@ -814,7 +814,7 @@ const EUView = {
             // Ideas and Missions (§08, §17): the display with the Tag chits on
             // it, this Realm's own Ideas, its Mission hand and the Milestones.
             ideas: this.ideaSheet(state, seat),
-            milestones: state.milestones || [],
+            milestones: (state.milestones || []).map(({ earned, ...publicFace }) => publicFace),
             // What the finished Rounds did at their Cleanup: the refresh of the
             // Reserve and the hand sizes, as §4.5 A3 and C print them.
             rounds: state.rounds || [],

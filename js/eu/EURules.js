@@ -1357,7 +1357,7 @@ EURules.add('start', {
         for (const mat of Object.values(state.mats)) {
             mat.missionStart = { taxes: startTax, areas: realmAreas(state, mat),
                 provinces: [...(mat.towns || []), ...(mat.vassals || []), ...(mat.colonies || [])].map(t => t.name || t.area),
-                small: smallAtStart,
+                small: smallAtStart, vassals: (mat.vassals || []).map(v=>v.name), marriages: (mat.marriages || []).map(marriageRealmOf),
                 alliances: (mat.alliances || []).slice(),
                 partners: [...new Set([...(mat.alliances || []), ...(mat.marriages || []).map(marriageRealmOf)])] };
             const labels = sc && sc.missions && sc.missions.completed && sc.missions.completed[mat.id] || [];
@@ -1390,6 +1390,7 @@ EURules.add('start', {
             seating: order.map(s => s.seat), // the clockwise order of play
         };
         snapshotMissionRound(state);
+        milestoneRank(state,'Deep Pockets',m=>m.ducats>=50 || Object.values(m.monarch||{}).reduce((n,v)=>n+v,0)>=20 ? -(m.interest||[]).length:null);
         // §19.1: the printed opening Curia of a named Scenario is laid out with the
         // table (S2-01: Castile C #1, Austria C #2, France C #3, England C #4,
         // Poland C #5). A Scenario that prints none leaves the track empty.
@@ -1670,6 +1671,9 @@ EURules.add('collect', {
             forcedLoans: forced.length,
             bankrupt: went,
         });
+        milestoneEvent(state,mat,'A Bright Generation',['adm','dip','mil'].every(k=>power[k]+Math.sign(power.bonus)*allocation.filter(p=>p===k).length>=5));
+        const expenses=budget.upkeep.ducats-budget.upkeep.advisors;
+        state.round[state.round.length-1].militaryExpenses=expenses;
         // Every seat collects in the same pass; the step closes when the last one has.
         const seats = state.seats.filter(s => s.realm).map(s => s.seat);
         const done = state.round.filter(r => r.age === state.turn.age && r.round === state.turn.round).map(r => r.seat);
@@ -1805,6 +1809,10 @@ EURules.add('nextPhase', {
             returnAlliedAtPeace(state);
         }
         if (next) {
+            if (state.turn.phase==='income') {
+                milestoneRank(state,'Formidable Armed Forces',(m,seat)=>{const n=state.round.find(r=>r.age===state.turn.age && r.round===state.turn.round && r.seat===seat)?.militaryExpenses;return n>=20?n:null;});
+                milestoneRank(state,'A Bright Generation',m=>state.milestones.find(f=>f.title==='A Bright Generation')?.earned?.[m.id]?0:null);
+            }
             if (state.turn.phase === 'income' && scenarioOf(state)?.rules?.phase4ePortAndSlotPrestige) {
                 const cfg = EURulesData.SCENARIO;
                 for (const mat of Object.values(state.mats || {})) {
@@ -1852,6 +1860,7 @@ EURules.add('nextPhase', {
         // Reserve and §4.5 C cuts the hand, and the report of the finished Round
         // is written once, here, so no screen has to remember it.
         const report = runCleanup(state);
+        if (state.turn.age===2 && report.endedAge) milestoneRank(state,'Religious Unity',m=>{const a=realmAreas(state,m).filter(a=>!EUGeography.area(a,state)?.distant);return a.length && a.every(n=>scriptFaithMatches(EURules.faithOf(n,state),missionRealmFaith(state,m.id)))?a.length:null;});
         const replacements = scenarioBotReplacementSteps(state, report.endedAge);
         // Solo §p. 3: the Cleanup Phase is also where a bot takes its Power and
         // deals its deck again, so the report names both.
@@ -1883,6 +1892,7 @@ EURules.add('nextPhase', {
         if (ageEnd) { runEndOfAge(state, state.turn.age); replacements.unshift(...endAgeDecisionSteps(state)); }
         syncPowerStruggleSchedule(state);
         snapshotMissionRound(state);
+        milestoneRank(state,'Deep Pockets',m=>m.ducats>=50 || Object.values(m.monarch||{}).reduce((n,v)=>n+v,0)>=20 ? -(m.interest||[]).length:null);
         // A new Round starts with the Draw Phase and a clean status mat.
         for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats))) {
             mat.hasPassed = false;
@@ -3574,18 +3584,20 @@ function payRebelResult(state, mat, result) {
  * @returns {{ok:boolean, reason?:string, area?:string, seats?:string[], rolls?:Array<any>,
  *            removed?:string[], taken?:string[], rebel?:number}}
  */
-function rollRebelArea(state, mat, area, limit = Infinity, province = null) {
+function rollRebelArea(state, mat, area, limit = Infinity, province = null, instigator = null) {
+    const actor=state.contentEvent;
+    if (instigator==null && actor?.source==='event') instigator=actor.actor;
     if(mat.bot){
         if((state.procedureQueue||[]).some(t=>t.who===mat.id&&t.step.op==='rebelRoll'&&t.step.botBatch))return {ok:false,reason:'все Rebel Dice бота уже включены в общий бросок'};
         const rows=rebelUnrestRows(state,mat).slice(0,Math.min(5,limit));if(!rows.length)return {ok:false,reason:'нет Unrest'};
         const rolls=rows.map(r=>({province:r.name,result:rollRebelDie(state)})),botBatch='botRebels:'+mat.id+':'+state.rng;
-        (state.procedureQueue||=[]).push({who:mat.id,scope:'root',step:{op:'rebelRoll',area:null,rolls,index:0,botBatch}});
+        (state.procedureQueue||=[]).push({who:mat.id,scope:'root',step:{op:'rebelRoll',area:null,rolls,index:0,botBatch,instigator}});
         return {ok:true,rolls,area:null};
     }
     const rows = rebelUnrestRows(state, mat, area).filter(r => !province || r.name === province).slice(0, limit);
     if (!rows.length) return { ok: false, reason: 'в этой области нет беспокойства' };
     const rolls = rows.map(row => ({ province: row.name, result: rollRebelDie(state) }));
-    (state.procedureQueue ||= []).push({ who: mat.id, scope: 'root', step: { op: 'rebelRoll', area: rows[0].area, rolls, index: 0 } });
+    (state.procedureQueue ||= []).push({ who: mat.id, scope: 'root', step: { op: 'rebelRoll', area: rows[0].area, rolls, index: 0, instigator } });
     return { ok: true, area: rows[0].area, seats: rows.map(r => r.name), rolls };
 }
 
@@ -3940,11 +3952,13 @@ function removeUnit(army, count) {
  * token on the new Owner's Capital; a Territory becomes a DNPR token.
  * @returns {{what:'rebel-town'|'liberated'|'nothing', province:string, area?:string|null, owner?:string}}
  */
-function rebelTake(state, mat, name, units, colour = null) {
+function rebelTake(state, mat, name, units, colour = null, instigator = null) {
     const row = EUSiege.provinces(state).find(p => p.name === name);
     if (!row) return { what: 'nothing', province: name };
     if (row.occupiedBy?.realm === mat.id || !missionIsCore(state, name, mat.id)) {
         const released = liberateProvince(state, row, colour);
+        const actor=state.mats[instigator ?? (state.contentEvent?.source==='event' ? state.contentEvent.actor : -1)];
+        milestoneEvent(state, actor, 'Encourage Independence', actor && actor!==mat && released.owner!==mat.id);
         if (released.owner && released.owner !== mat.id) {
             if(mat.bot)placePeaceClaim(state,mat,row.area);else placeGeneralCB(state, mat, released.owner);
         }
@@ -4110,6 +4124,7 @@ EURules.add('peaceStep', {
             const resolution = peaceResolutionInfo(state); state.turn.step = 'D';
             if (resolution.stage === 'aftermath') return beginPeaceAftermath(state);
             if (resolution.complete) {
+                for (const mark of state.milestones||[]) milestoneRank(state,mark.title,m=>mark.earned?.[m.id]?0:null);
                 returnAlliedAtPeace(state); state.peace.D = true; state.turn.step = 'E';
                 return { ok: true, log: { kind: 'peaceStep', data: { step: 'D', next: 'E', done: [] } } };
             }
@@ -4443,6 +4458,7 @@ EURules.add('recruit', {
         mat.ducats = round1(mat.ducats - total);
         if (men) mat.manpowerAvailable = reserve.available - men;
         if (allies) mat.alliedManpower = reserve.alliedAvailable - allies;
+        milestoneEvent(state,mat,'Build a Trade Fleet',milestoneCount(state,mat,'lightShips',planned.filter(u=>u.type==='lightShip').reduce((n,u)=>n+u.count,0))>=4);
         for (const line of planned) addUnits(mat, line.where, line.type, line.count, line.mercenary, line.allied);
         mat.hasTakenTurn = true;
         if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
@@ -7587,31 +7603,382 @@ EURules.add('rejoinHre', {
     },
 });
 
-/**
- * Score a Milestone — rules/17 §17.3: the first three players score 5/3/1, and
- * a Milestone is public, so anyone at the table may claim it.
- */
-EURules.add('scoreMilestone', {
-    hint: 'закрыть веху: чем раньше, тем больше престижа',
-    fields: { id: 'string' },
-    apply(state, cmd, ctx) {
-        const gate = myMat(state, ctx.seat);
-        if (!gate.mat) return { ok: false, reason: gate.error };
-        const mark = (state.milestones || []).find(m => m.id === cmd.id);
-        if (!mark) return { ok: false, reason: 'такой вехи нет' };
-        if (mark.scored.includes(ctx.seat)) return { ok: false, reason: 'вы уже закрыли эту веху' };
-        const place = mark.scored.length;
-        const table = EURulesData.MISSIONS.MILESTONE_PRESTIGE;
-        const prestige = place < table.length ? table[place] : 0;
-        mark.scored = mark.scored.concat([ctx.seat]);
-        gate.mat.prestige = (gate.mat.prestige || 0) + prestige;
-        // "All players completing a Milestone receive this same reward" (17.3):
-        // the corner of the card pays Monarch Power or Ducats to every scorer.
-        const reward = payMilestoneReward(gate.mat, mark);
-        return { ok: true, log: { kind: 'milestone', data: {
-            seat: ctx.seat, title: mark.title, place: place + 1, prestige, reward } } };
-    },
-});
+// Event conditions belong to the face currently on the table (not the rolling
+// 400-line journal). Deferred evidence survives a save, not a replacement deal.
+function milestoneEvent(state, mat, title, qualifies = true) {
+    if (!mat || mat.bot || !qualifies) return;
+    const mark = state.milestones?.find(m => m.title === title);
+    if (mark) (mark.earned ||= {})[mat.id] = true;
+}
+function milestoneCount(state, mat, key, amount) {
+    const all = (state.turn.milestoneCounts ||= {}),
+        counts = (all[mat.id] ||= {});
+    return (counts[key] = (counts[key] || 0) + amount);
+}
+function milestoneRank(state, title, metric) {
+    const mark = state.milestones?.find(m => m.title === title);
+    if (!mark) return;
+    const rows = playOrder(state)
+        .filter(s => state.mats[s] && !state.mats[s].bot && !mark.scored.includes(s))
+        .map(seat => ({ seat, n: metric(state.mats[seat], seat) }));
+    for (const { seat } of rows.filter(r => r.n != null).sort((a, b) => b.n - a.n)) awardMilestone(state, seat, mark);
+}
+function helpingHand(state, mat, partner) {
+    const ally = matOf(state, partner);
+    milestoneEvent(
+        state,
+        mat,
+        'A Helping Hand',
+        ally && mat.alliances?.includes(partner) && Object.values(state.mats).every(o => o.prestige >= ally.prestige)
+    );
+}
+function awardMilestone(state, seat, mark) {
+    const mat = state.mats[seat];
+    if (!mat || mat.bot || mark.scored.includes(seat)) return;
+    const prestige = EURulesData.MISSIONS.MILESTONE_PRESTIGE[mark.scored.length] || 0;
+    mark.scored.push(seat);
+    mat.prestige = (mat.prestige || 0) + prestige;
+    if (mark.title === 'Dismantle the HRE') moveAuthority(state, -(emperorMat(state)?.imperialAuthority || 0));
+    if (mark.title === 'Balance of Power' && mark.earned?.[mat.id]) {
+        const loser = matOf(state, mark.earned[mat.id]);
+        if (loser) addPrestige(loser, -3);
+    }
+    const reward = payMilestoneReward(mat, mark);
+    EURules.log(
+        state,
+        { kind: 'milestone', data: { seat, title: mark.title, place: mark.scored.length, prestige, reward } },
+        seat
+    );
+}
+function checkTurnMilestones(state, seat) {
+    const mat = state.mats[seat];
+    if (!mat || mat.bot) return;
+    // Determine all qualifiers before granting anything: the order cards were
+    // dealt must not let the reward for one qualify another on the same turn.
+    scriptReads.delete(state); // Some actions changed ownership after their last map query.
+    const earned = (state.milestones || []).filter(
+        m => !m.scored.includes(seat) && (m.earned?.[mat.id] || meetsMilestone(state, seat, m.title))
+    );
+    for (const mark of earned) awardMilestone(state, seat, mark);
+}
+function meetsMilestone(state, seat, title) {
+    const m = state.mats[seat],
+        towns = m.towns || [],
+        vassals = m.vassals || [],
+        allies = m.alliances || [];
+    const holdings = () => missionDistantHoldings(state, m),
+        marriages = () => (m.marriages || []).map(marriageRealmOf);
+    const units = () => (m.armies || []).filter(a => a.onMap !== false).flatMap(a => a.units || []);
+    const count = test =>
+        units()
+            .filter(test)
+            .reduce((n, u) => n + u.count, 0);
+    const inList = names => {
+        const owned = ownedProvinceNames(m, false),
+            territories = ownedTerritoryNames(m);
+        return names
+            .split(', ')
+            .filter(n => owned.has(EUGeography.provinceName(n, state)) || territories.has(EUGeography.areaName(n, state)))
+            .length;
+    };
+    const areas = () => realmAreas(state, m).filter(a => !EUGeography.area(a, state)?.distant);
+    const ownAreas = () => [...new Set(towns.map(t => t.area).filter(Boolean))];
+    let starting;
+    const newProvince = n => !(starting ||= struggleStartingProvinces(state, m)).has(n);
+    const faith = id => missionRealmFaith(state, id),
+        pr = id => !!matOf(state, id) && id !== m.id;
+    const seas = () => new Set(towns.flatMap(t => EUGeography.port(t.name, state)?.seas || []));
+    const ideas = m.ideas || [],
+        core = m.cores || [],
+        noDebt = !(m.interest || []).length;
+    const merchants = () => state.trade?.merchants?.[seat] || (m.merchants || []).map(node => ({ node, usedRound: null }));
+    const setup = () => EUPlayers.setupFor(EUPlayers.realm(m.id), state);
+    switch (title) {
+        case 'Focus Power':
+            return Object.values(m.monarch || {}).some(v => v >= 8);
+        case 'Reliable Government':
+            return m.stability >= 2;
+        case 'High Income':
+            return EUBudget.budget(m, state).total >= 15;
+        case 'Build to Force Limit': {
+            const r = EUBudget.reserve(m);
+            return !r.regularAvailable && !r.exhausted && r.deployed >= 9;
+        }
+        case 'Full Cabinet':
+            return (
+                m.ruler &&
+                !m.interregnum &&
+                (m.general || m.admiral) &&
+                ['adm', 'dip', 'mil'].every(p => m.advisors?.some(a => a.type === p))
+            );
+        case 'Italian Friends':
+            return (
+                ['LOMBARDY', 'VENETIA', 'CENTRAL ITALY', 'DALMATIA'].filter(a => electionInfluence(state, m, a) >= 3)
+                    .length >= 3
+            );
+        case 'Acquire Subjects': {
+            const initial =
+                m.missionStart?.vassals || EUPlayers.vassals(EUPlayers.realm(m.id), state, setup()).map(v => v.name);
+            return vassals.filter(v => !initial.includes(v.name)).length >= 4;
+        }
+        case 'Claims & Alliances': {
+            const claimed = effectiveClaims(m),
+                allied = new Set(allies.flatMap(id => scriptAreas(state, id)));
+            const values = [
+                'ARAGON',
+                'TUNISIA',
+                'NAPLES',
+                'LOMBARDY',
+                'FLANDERS & WALLONIA',
+                'LOWER SAXONY',
+                'BOHEMIA',
+                'PRUSSIA'
+            ]
+                .filter(a => claimed.includes(a) || allied.has(a))
+                .map(a => electionInfluence(state, m, a))
+                .sort((a, b) => b - a);
+            return values.length >= 2 && values[0] + values[1] >= 3;
+        }
+        case 'Dynastic Ties': {
+            const initial =
+                m.missionStart?.marriages ||
+                EUPlayers.relations(EUPlayers.realm(m.id), setup()).marriages.map(n => EUPlayers.realmIdOf(n));
+            return (
+                marriages().some(id => !initial.includes(id)) &&
+                marriages().filter(id => relationInfluence(state, m, id) >= 4).length >= 2
+            );
+        }
+        case 'Expand Nation':
+            return ownAreas().filter(a => !areaProvinces(state, a).some(n => missionIsCore(state, n, m.id))).length >= 2;
+        case 'Annex a Realm':
+            return ['portugal', 'naples', 'hungary', 'tunis', 'denmark', 'sweden'].some(id => {
+                if (id === m.id) return false;
+                const names = Object.keys(EUGeography.snapshot(state).provinces).filter(n =>
+                    missionIsCore(state, n, id, true)
+                );
+                return names.length && names.every(n => towns.some(t => t.name === n));
+            });
+        case 'Colonial Tension':
+            return effectiveClaims(m).some(
+                a =>
+                    EUGeography.area(a, state)?.distant &&
+                    Object.values(state.mats).some(o => o !== m && missionDistantHoldings(state, o).some(t => t.area === a))
+            );
+        case 'Create a Grand Fleet':
+            return count(u => u.type === 'heavyShip') >= 3 || count(u => u.type === 'galley') >= 10;
+        case 'Expand Overseas':
+            return (
+                new Set(
+                    holdings()
+                        .filter(t => newProvince(t.name))
+                        .map(t => t.continent)
+                ).size >= 2
+            );
+        case 'Fill the Coffers':
+            return m.ducats >= 35 && noDebt;
+        case 'Global Trade Network':
+            return (
+                new Set(
+                    merchants().flatMap(t => {
+                        const node = EUTrade.location(tradeNodeId(state, t.node));
+                        const a = node && EUTrade.nodeAreas(state, node).map(n => EUGeography.area(n, state));
+                        return a?.length && a.every(g => g?.distant) ? [a[0].region] : [];
+                    })
+                ).size >= 2
+            );
+        case 'Innovative Administration':
+            return ideas.length >= 4;
+        case 'Mare Nostrum':
+            return inList('Gibraltar, Malta, Genova, Pisa, Ragusa, Rhodes, Cyprus') >= 2;
+        case 'Gold Fever':
+            return towns.filter(t => EUGeography.province(t.name, state)?.gold).length >= 3;
+        case 'Wise Council':
+            return (m.advisors || []).filter(a => a.skill >= 3).length >= 2;
+        case 'Colonial Empire': {
+            const h = holdings();
+            return h.some(t => h.filter(s => s.continent === t.continent).length >= 5);
+        }
+        case 'Consolidate Borders':
+            return core.length >= 4;
+        case 'Trade Centers & Estuaries':
+            return (
+                inList(
+                    'Timbuktu, Benin, Kongo, Kilwa, Basra, Hormuz, Coromandel, Bengal, Samarkand, Malacca, Canton, Hangzhou, Kyushu'
+                ) >= 3
+            );
+        case 'Where the Sun Never Sets':
+            return new Set(holdings().map(t => t.continent)).size >= 4;
+        case 'Lead the Coalition Forces':
+            return count(u => u.allied) >= 8;
+        case 'Enemy of my Enemy':
+            return allies.some(pr) && missionEnemies(state, m).some(pr);
+        case 'Religious Diversity':
+            return (
+                new Set(
+                    areas()
+                        .map(a => EURules.faithOf(a, state))
+                        .filter(Boolean)
+                ).size >= 3 && !rebelUnrestRows(state, m).length
+            );
+        case 'Merchant Fleet': {
+            const slots = Object.entries(state.protection || {}).filter(([, v]) => v[seat] > 0);
+            const nodes = Object.values(EUTrade.SHIP_ZONES)
+                .map(zones => slots.filter(([z]) => zones.includes(z)))
+                .filter(rows => rows.reduce((n, [, v]) => n + v[seat], 0) >= 4);
+            return nodes.some((a, i) =>
+                nodes.slice(i + 1).some(b => [...new Map([...a, ...b]).values()].reduce((n, v) => n + v[seat], 0) >= 8)
+            );
+        }
+        case 'Dominate Europe': {
+            const zones = seas();
+            return (
+                [
+                    'BALTIC SEA',
+                    'NORTH SEA',
+                    'ENGLISH CHANNEL',
+                    'CENTRAL ATLANTIC',
+                    'CENTRAL MEDITERRANEAN',
+                    'EASTERN MEDITERRANEAN',
+                    'BLACK SEA'
+                ].filter(z => zones.has(z)).length +
+                    ['HUNGARIAN PLAIN', 'BAVARIA & SWABIA', 'WHITE RUTHENIA', 'KAZAN'].filter(a =>
+                        ownAreas().some(o => state.adjacency?.[o]?.includes(a))
+                    ).length >=
+                5
+            );
+        }
+        case 'Enlightened Rule':
+            return ideas.length >= 8;
+        case 'Revolutionary Profits':
+            return hasContentIdea(m, 'Revolutionary Regime') && m.ducats >= 30 && noDebt;
+        case 'Workshop of the World':
+            return (
+                hasContentIdea(m, 'Industrial Revolution') &&
+                towns.filter(t => t.size === 'large').length >= 3 &&
+                new Set(
+                    ['North America', 'Indian Ocean']
+                        .flatMap(n => provincesNearTradeNode(state, m, tradeNodeId(state, n)))
+                        .filter(n => towns.some(t => t.name === n))
+                ).size >= 2
+            );
+        case 'Grand Empire':
+            return holdings().length >= 12 || EUBudget.taxIncome(m).ducats >= 40;
+        case 'Jewel in the Crown':
+            return inList('Delhi, Doab, Bengal, Gujarat, Goa, Deccan, Coromandel') >= 4;
+        case 'Maritime Power':
+            return [...seas()].filter(z => shipCount(m, z, null) > 0).length >= 6;
+        case 'Terra Australis':
+            return inList('Eastern Australia, Southern Australia, Western Australia') >= 2;
+        case 'Turn of the Tide': {
+            const start = state.turn.startAllies?.[m.id];
+            return (
+                start && start.some(id => pr(id) && !allies.includes(id)) && allies.some(id => pr(id) && !start.includes(id))
+            );
+        }
+        case 'Diplomatic Ventures': {
+            const p = new Set([...allies, ...marriages()]);
+            return allies.length >= 3 && marriages().length >= 3 && p.size >= 4 && [...p].some(pr);
+        }
+        case 'Dismantle the HRE': {
+            const held = new Set([...towns, ...vassals, ...(m.occupied || [])].map(t => t.name));
+            return (
+                EURulesData.HRE.ELECTOR_AREAS.filter(a => {
+                    const names = areaProvinces(state, a);
+                    return names.length && names.every(n => held.has(n));
+                }).length >= 3
+            );
+        }
+        case 'Coastal Expansion':
+            return towns.filter(t => newProvince(t.name) && EUGeography.port(t.name, state)).length >= 3;
+        case 'Religious Assimilation':
+            return (
+                ownAreas().filter(
+                    a =>
+                        !scriptFaithMatches(printedFaith(state, a), faith(m.id)) &&
+                        scriptFaithMatches(EURules.faithOf(a, state), faith(m.id))
+                ).length >= 2
+            );
+        case 'Divine Favor':
+            return (
+                (EURules.curiaController(state).realm === m.id && m.cardinals >= 2) ||
+                (scriptFaithMatches(faith(m.id), 'muslim') &&
+                    allies.filter(id => scriptFaithMatches(faith(id), 'muslim')).length >= 3)
+            );
+        case 'Gunpowder Logistics':
+            return count(u => u.type === 'artillery') >= 3;
+        case 'Swords for Hire':
+            return count(u => u.mercenary) >= 4 && count(u => u.mercenary && ['artillery', 'cavalry'].includes(u.type)) > 0;
+        case 'Resourceful':
+            return state.hands?.[seat]?.length >= 4 && m.display?.length >= 2;
+        case 'Continental Powerhouse':
+            return realmAreas(state, m).some(
+                a =>
+                    !EUColonies.seasOfArea(a, state).size &&
+                    [...towns, ...vassals].filter(t => t.area === a && newProvince(t.name) && !t.occupiedBy && !t.rebel)
+                        .length >= 3
+            );
+        case 'Diplomatic Reputation': {
+            const v = [...new Set((m.influence || []).map(i => i.area))]
+                .map(a => ({ a, n: electionInfluence(state, m, a) }))
+                .filter(({ a, n }) => Object.values(state.mats).every(o => o === m || electionInfluence(state, o, a) < n));
+            return v.length >= 4 && v.reduce((n, x) => n + x.n, 0) >= 8;
+        }
+        case 'Tolerant Policies':
+            return (
+                hasContentIdea(m, 'Tolerance') && allies.filter(id => !sameStateFaith(faith(id), faith(m.id))).length >= 2
+            );
+        case 'Master of Commerce':
+            return (
+                merchants().filter(
+                    t =>
+                        t.usedRound === state.turn.age + '.' + state.turn.round &&
+                        state.trade?.expanded?.includes(tradeNodeId(state, t.node))
+                ).length >= 2
+            );
+        case 'European Hegemony':
+            return (
+                towns
+                    .filter(t => !EUGeography.area(t.area, state)?.distant)
+                    .reduce((n, t) => n + (t.size === 'large' ? 2 : 1), 0) >= 30
+            );
+        case 'Centralized Government':
+            return ideas.some(id => ideaFace(id)?.government) && m.stability >= 2 && core.length >= 2;
+        case 'Sphere of Influence':
+            return vassals.length >= 15;
+        case 'Unlimited Funds':
+            return m.ducats >= 70 && noDebt;
+        case 'Naval Superpower':
+            return (
+                towns.filter(
+                    t => t.size === 'large' && !EUGeography.area(t.area, state)?.distant && EUGeography.port(t.name, state)
+                ).length >= 6 &&
+                m.admiral?.where &&
+                shipCount(m, m.admiral.where, 'heavyShip') >= 4
+            );
+        case 'Assimilated Minorities':
+            return (
+                towns
+                    .filter(t => newProvince(t.name) && missionIsCore(state, t.name, m.id))
+                    .reduce((n, t) => n + (t.size === 'large' ? 2 : 1), 0) >= 15
+            );
+        case 'Embrace the Revolution':
+            return (
+                realmAreas(state, m).filter(a => state.revolution?.[a]).length >= 5 &&
+                allies.filter(id => faith(id) === 'revolutionary').length >= 2
+            );
+        case 'A Holy Alliance':
+            return (
+                !realmAreas(state, m).some(a => state.revolution?.[a]) &&
+                allies.filter(
+                    id =>
+                        sameStateFaith(faith(id), faith(m.id)) &&
+                        (pr(id) ? EUBudget.taxIncome(matOf(state, id)).ducats : EUNpr.baseTax(state, id)) >= 10
+                ).length >= 2
+            );
+        default:
+            return false; // Action/phase-specific conditions are recorded at resolution.
+    }
+}
 
 EURules.researchPrestige = researchPrestige;
 EURules.ideaDisplay = ideaDisplay;
@@ -7772,6 +8139,7 @@ function removeRegularInfluence(mat,area,count) {
     mat.influence=(mat.influence||[]).filter(i=>i.value>0);
 }
 function snapshotTurnRules(state) {
+    state.turn.startAllies=Object.fromEntries(Object.values(state.mats||{}).map(m=>[m.id,(m.alliances||[]).slice()]));
     state.turn.reach=Object.fromEntries(Object.values(state.mats||{}).map(m=>[m.id,influenceReach(state,m)]));
     state.turn.startForces=Object.values(state.mats||{}).flatMap(m=>(m.armies||[]).filter(a=>a.onMap!==false).map(a=>({realm:m.id,where:a.where,
         enemies:missionEnemies(state,m),land:a.units.filter(u=>EURulesData.ARMY.LAND.includes(u.type)).reduce((n,u)=>n+u.count,0),sea:a.units.filter(u=>EURulesData.ARMY.SEA.includes(u.type)).reduce((n,u)=>n+u.count,0)})));
@@ -8308,6 +8676,7 @@ EURules.add('explore', {
         // took the marked cards out (§12.6, the † of S2-01) gets them back here —
         // the Bot path has always done this, the player's Action has to as well.
         const first = !(mat.explored || []).includes(area);
+        milestoneEvent(state,mat,'Discover New Continents');
         mat.explored = (mat.explored || []).concat([area]);
         const cardsBack = openDistantTrade(state, area);
         // An Explore Action granted by a Display Card (DIP-02 Navigators) spends
@@ -9147,6 +9516,7 @@ function scriptCtaResolution(state,task) {
     }
     // Imperial Favors: accepting a CtA from ›Austria or an HRE member not at War with ›Austria earns a token.
     if (imperialFavorsOn(state) && imperialFavorAlly(state,s.from)) { const f=gainImperialFavor(state,mat); if (f) p.steps.push({op:'imperialFavor',who:mat.id,gained:true,favors:f.favors}); }
+    helpingHand(state,mat,s.from);
     scriptQueue(state,steps,task);p.steps.push({op:'ctaAccepted',who:mat.id,from:s.from,defensive:c.defensive});return true;
 }
 
@@ -10206,6 +10576,9 @@ EURules.add('peace', {
 function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = null) {
         const seat = seatOfRealm(state, mat.id);
         const victory = warVictory(state, war), other = matOf(state, enemy), allRows = EUSiege.provinces(state);
+        const higherPrestige = other && other.prestige>mat.prestige;
+        const distantAllies = (mat.activeAllies||[]).filter(a=>EUNpr.isDistant(state,a.realm||a)).length;
+        const enemyOriginalCores = state.milestones?.some(m=>m.title==='Share the Spoils') && other ? new Set(allRows.filter(r=>missionIsCore(state,r.name,enemy)).map(r=>r.name)) : new Set();
         const separate = !cmd.negotiated && (victory.kind === 'total' || !!hreProtectedSubject(state,mat.id,enemy)) || term === 'succession';
         const groups = separate ? [[mat.id], [enemy]] : alliedPeaceSides(state, war);
         const settledGroups = groups.map(group => group.slice());
@@ -10428,6 +10801,35 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
             moveAuthority(state,won?(ceded?0:1):-1);
         }
         if(emperor?.emperorDefence&&!hasExternalAggressor(state,emperor))emperor.emperorDefence=false;
+        if (!cmd.negotiated) {
+            milestoneEvent(state,mat,'Cleanse Heresy',term==='conversion');
+            milestoneEvent(state,mat,'Humiliate a Rival',other && term==='humiliation');
+            milestoneEvent(state,mat,'Our Man on the Throne',other && term==='succession');
+            milestoneEvent(state,mat,'Liberator',term==='board' && detail.liberatedRealms.length>0);
+            milestoneEvent(state,mat,'Native Support',other && distantAllies>=2);
+            const gov = m => (m.ideas||[]).map(id=>ideaFace(id)).find(f=>f?.government)?.id;
+            milestoneEvent(state,mat,'Clash of Ideas',other && gov(mat) && gov(other) && gov(mat)!==gov(other));
+            const balance=state.milestones?.find(m=>m.title==='Balance of Power');
+            if (balance && higherPrestige && term!=='white') (balance.earned ||= {})[mat.id] ||= enemy;
+            const liberated=allRows.filter(r=>detail.liberated.includes(r.name) && r.owner===enemy);
+            milestoneEvent(state,mat,'Cut Down to Size',other && liberated.some(r=>liberated.filter(q=>q.area===r.area).length>=4));
+            if (term==='board') {
+                const tax=captured.filter(r=>r.occupiedBy?.realm===mat.id && giveBack.has(r.name) && detail.returned.includes(r.name)).reduce((n,r)=>n+EUSiege.taxValue(r),0);
+                milestoneEvent(state,mat,'War Reparations',tax>=5 && detail.ducats>0);
+            }
+            milestoneEvent(state,mat,'Seize Colonies',other && detail.kept.some(n=>lawful.get(n)===enemy && EUGeography.area(EUGeography.province(n,state)?.area,state)?.distant && mat.towns.some(t=>t.name===n)));
+        }
+        if (state.turn.phase==='peace' && state.turn.step==='D') {
+            state.peace ||= {};
+            const peers = (state.peace.milestonePeers ||= {}), p = peers[mat.id] ||= [];
+            if (!p.includes(enemy)) p.push(enemy);
+            milestoneEvent(state,mat,'Peacemaker',p.length>=3 && p.some(id=>matOf(state,id)));
+            if (other && enemyOriginalCores.size) {
+                const gains = (state.peace.milestoneGains ||= {}), seats=gains[enemy] ||= [];
+                for (const m of Object.values(state.mats)) if (m!==other && !seats.includes(m.id) && detail.kept.some(n=>lawful.get(n)===enemy && enemyOriginalCores.has(n) && m.towns.some(t=>t.name===n))) seats.push(m.id);
+                if (seats.length>=2) for (const id of seats) milestoneEvent(state,matOf(state,id),'Share the Spoils');
+            }
+        }
         returnAlliedAtPeace(state);
         if (state.contentEvent) {
             state.contentEvent.peace = detail;
@@ -10706,6 +11108,10 @@ function finishBattle(state, battle, atk, def, opts = {}) {
     // that earns Military Power and passes the clock: its win is no one's win.
     else if (defLeft && !atkLeft) winner = battle.defender < 0 ? null : battle.defender;
     if (opts.retreated) winner = atkLeft ? battle.attacker : null;
+    for (const [seat, enemySeat] of [[battle.attacker,battle.defender],[battle.defender,battle.attacker]]) {
+        const m=state.mats[seat], enemy=state.mats[enemySeat]?.id || battle.npr;
+        if (!battle.sea && !battle.rebel && m?.general?.ruler && m.general.where===battle.where && enemy && !sameStateFaith(missionRealmFaith(state,enemy),missionRealmFaith(state,m.id))) milestoneEvent(state,m,'Crusader King');
+    }
     battle.winner = winner;
     // OR18: "Increase Imperial Authority by 1 if the defenders win the Battle."
     if (battle.solidarity && defLeft && !atkLeft && nprEmperorId(state)) battle.solidarityAuthority = moveAuthority(state, 1)?.after ?? null;
@@ -10719,6 +11125,13 @@ function finishBattle(state, battle, atk, def, opts = {}) {
         const loserSeat = winner === battle.attacker ? battle.defender : battle.attacker;
         const loserMat = loserSeat >= 0 ? state.mats[loserSeat] : null;
         // "Glorious Arms": 2 Prestige for winning a Land Battle where a PR Enemy fielded 3+ Units.
+        const victor = state.mats[winner], strength = battle.strength?.[loserSeat] ?? battle.nprUnits ?? 0;
+        milestoneEvent(state,victor,'Victorious in Battle',!battle.sea && !loserMat && strength>=3);
+        milestoneEvent(state,victor,'Epic Victory',loserMat && strength>=5);
+        milestoneEvent(state,victor,'Military Hubris',loserMat && strength>=7 && missionEnemies(state,victor).filter(id=>matOf(state,id)).length>=2);
+        milestoneEvent(state,victor,'Rule the Waves',loserMat && battle.sea && (battle.sunk?.[loserSeat]||0)>=4);
+        milestoneEvent(state,victor,'Bring it On!',milestoneCount(state,victor,'wins',1)>=2);
+        milestoneEvent(state,victor,'On a Distant Shore',battle.sea && !battle.rebel && EUColonies.distantZones(state).has(battle.where));
         const winnerMat = state.mats[winner];
         if (!battle.sea && loserMat && !battle.gloriousArms && hasContentIdea(winnerMat, 'Glorious Arms')
             && ((battle.strength || {})[loserSeat] || 0) >= EURulesData.WAR.GLORIOUS_ARMS_UNITS) {
@@ -11100,6 +11513,7 @@ function continueBattleRound(state, battle) {
     }
     // Step 6 reads the Round's Casualties (MIL-11); the resolution object itself
     // must not survive into the retreat window.
+    if (r.sea) for (const [seat,loss] of Object.entries(r.losses)) { battle.sunk ||= {}; battle.sunk[seat]=(battle.sunk[seat]||0)+(loss.sunk||0); }
     battle.roundLosses = Object.fromEntries(Object.entries(r.losses || {})
         .map(([seat, loss]) => [seat, (loss.rows || []).slice()]).filter(([, rows]) => rows.length));
     delete battle.resolution;
@@ -11827,6 +12241,8 @@ EURules.add('naval', {
             }
             const route = navalRoute(state, ctx.seat, mat, from, toKey);
             if (!route) return { ok: false, reason: 'путь длиннее двух пространств, через враждебное море или не найден' };
+            const path=[from,...route];
+            if (path.some((z,i)=>i && EU_DATA.geography.seas.connections.some(c=>['G','H','I'].includes(c.letter) && (c.from.includes(path[i-1]) && c.to.includes(z) || c.to.includes(path[i-1]) && c.from.includes(z))))) milestoneEvent(state,mat,'Circumnavigation');
             planned.push({ from, type, count });
         }
         const arriving = planned.reduce((n, p) => n + p.count, 0);
@@ -13801,6 +14217,8 @@ function advanceTurn(state, fromSeat) {
         state.alliedReturnQueue.push({ who: state.mats[fromSeat].id, scope: 'root', step: { op: 'finishAlliedTurn', seat: fromSeat } });
         return { kind: 'alliedReturn', data: { seat: fromSeat } };
     }
+    checkTurnMilestones(state, fromSeat);
+    delete state.turn.milestoneCounts;
     const done = state.mats[fromSeat];
     if (done && done.extraTurns > 0) done.extraTurns -= 1;
     delete state.turn.diplo; delete state.turn.naval; delete state.turn.charts; delete state.turn.recruitMC;
@@ -19359,6 +19777,7 @@ function scriptSimpleEffect(state, task) {
         const quote = planned.quote;
         const { contract, request, accepted, ...savedQuote } = offer;
         if (JSON.stringify(quote) !== JSON.stringify(savedQuote)) throw new Error('условия провинций или цена изменились: требуется новое предложение');
+        if (quote.support?.amount>=10) helpingHand(state,matOf(state,quote.support.from),quote.support.from===quote.target?quote.from:quote.target);
         commitDiplomaticDeal(state,quote);
         offer.accepted = true;
         p.steps.push({ op: 'diplomaticDeal', from: quote.from, target: quote.target, dip: quote.dip, adm: quote.adm, ducats: quote.ducats, prestige: quote.prestige,
@@ -23903,6 +24322,7 @@ EURules.add('useDisplay', {
             const uses = opts.uses ?? 1;
             display.used = (display.used || 0) + uses;
             if (display.used >= display.uses) {
+                milestoneEvent(state, mat, 'Prosperity', face.group === 'ADM-02' && !display.drained);
                 mat.display = mat.display.filter(d => d !== display);
                 const deck = deckOf(face);
                 if (deck && state.decks[deck]) state.decks[deck].discard.push(display.id);
@@ -23961,6 +24381,7 @@ EURules.add('useDisplay', {
                 return close({ town: town.name, area: town.area || null }, { power: cfg.DEVELOP_POWER, uses: cfg.DEVELOP_USES });
             }
             if (cmd.reward === 'integrate') {
+                milestoneEvent(state,mat,'Cultural Assimilation',mat.missionStart && !mat.missionStart.areas.includes(EUGeography.areaName(picks[0],state)));
                 const placed = placeCoreToken(state, mat, picks[0]);
                 if (!placed.ok) return placed;
                 return close({ area: picks[0], core: placed.cost }, { power: placed.cost });
@@ -24756,6 +25177,7 @@ function applyCovertEffect(state, seat, covert) {
     if (covert.kind === 'claims') {
         mat.claims = mat.claims || [];
         const count = Math.max(1, covert.count | 0 || 1);
+        milestoneEvent(state,mat,'Stake your Claim',count>=3);
         for (let i = 0; i < count; i++) mat.claims.push(covert.area);
         return { area: covert.area, count };
     }
@@ -24764,7 +25186,7 @@ function applyCovertEffect(state, seat, covert) {
         if (!other) return { refused: 'цель скрытого действия больше недоступна' };
         if (covert.reward === 'support') {
             const areas = EURebels.unrestAreas(other);
-            for (const a of areas) rollRebelArea(state, other, a.area);
+            for (const a of areas) rollRebelArea(state, other, a.area, Infinity, null, seat);
             return { realm: other.id, rebels: areas.length };
         }
         if (String(covert.reward).startsWith('discontent:')) {
@@ -24847,6 +25269,7 @@ function exhaustDisplayUses(state, mat, display, uses) {
     mat.display = (mat.display || []).filter(d => d !== display);
     const deck = deckOf(face);
     if (deck && state.decks[deck]) state.decks[deck].discard.push(display.id);
+    if (face?.group === 'ADM-02') display.drained = true; // Enemy sabotage is not a Development action.
     if (face?.group === 'DIP-05') mat.spyNetworksUsed = (mat.spyNetworksUsed || 0) + 1;
     return { id: display.id, discarded: true };
 }
@@ -25589,6 +26012,10 @@ EURules.add('trade', {
         }
         if (!cards.length) return { ok: false, reason: 'в торговой колоде не осталось карт' };
         mat.monarch.dip -= cost;
+        if (state.milestones?.some(m=>m.title==='Trade Expansion')) {
+            const eligible=new Set(cards.flatMap(id=>{const c=EUTrade.card(id); return (c.nodes||[]).flatMap(n=>[n,n.secondary].filter(Boolean)).filter(n=>{const sheet=EURules.tradeSheet(state,c,n.id,{active:ctx.seat,primary:EUTrade.isPrimary(c,n.id)}); return !sheet.refused && sheet.table.some(r=>r.seat===ctx.seat && r.ducats>0);}).map(n=>n.id);}));
+            milestoneEvent(state,mat,'Trade Expansion',eligible.size>=5);
+        }
         state.tradeSeq = (state.tradeSeq || 0) + 1;
         const tableNow = tradeTable(state);
         tableNow.seat = ctx.seat;
@@ -25739,6 +26166,11 @@ function payTradeSettlement(state, settlement, sheets) {
         mat.prestige = (mat.prestige || 0) - EURulesData.TRADE.SLAVES_PRESTIGE;
         slaves = { prestige: EURulesData.TRADE.SLAVES_PRESTIGE };
     }
+    const money=paid.filter(r=>r.prestige==null), keys=EUTrade.node(card,nodeId)?.provinces || [];
+    milestoneEvent(state,mat,'Lucrative Trade',money.filter(r=>r.seat===seat).reduce((n,r)=>n+r.ducats,0)>=15);
+    milestoneEvent(state,mat,'Trade Partnership',money.some(r=>r.seat!==seat && r.ducats>0) && money.reduce((n,r)=>n+r.ducats,0)>=15);
+    milestoneEvent(state,mat,'Acquire New Monopoly',mat.missionStart?.provinces && keys.filter(k=>mat.towns.some(t=>t.name===k.name) && !mat.missionStart.provinces.includes(k.name)).length>=2);
+    if (state.milestones?.some(m=>m.title==='Distant Monopolies') && EURulesData.TRADE.DISTANT_NODES.includes(nodeId)) milestoneEvent(state,mat,'Distant Monopolies',keys.length && keys.every(k=>[...mat.towns,...mat.vassals].some(t=>t.name===k.name) || mat.alliances.some(id=>EUNpr.isNpr(state,id) && EUNpr.provinces(state,id).some(t=>t.name===k.name))));
     mat.missionTrade = (mat.missionTrade || []).concat({ node: nodeId, power: sheets[0].table.find(r => r.seat === seat)?.power || 0 });
     settlement.data = { ...settlement.data, rows: sheets[0].table,
         nodes: sheets.map(sheet => ({ node: sheet.nodeId, rows: sheet.table, paid: paid.filter(row => row.node === sheet.nodeId) })),
@@ -26387,6 +26819,9 @@ EURules.add('siege', {
         // Battle will immediately take place." The Ships of the owner (a seat or an
         // NPR) leave harbour for the first Zone the Port faces and that is not
         // Hostile to them; otherwise the Ship is disbanded (09b, "Ships in Ports").
+        milestoneEvent(state,mat,'Conquer Enemy Lands',milestoneCount(state,mat,'sieges',taken.length)>=2);
+        const hreTax=taken.filter(t=>matOf(state,t.owner) && EUGeography.province(t.name,state)?.hre && !areaLeftHre(state,where)).reduce((n,t)=>n+EUSiege.taxValue(t),0);
+        milestoneEvent(state,mat,'Dominate the Empire',milestoneCount(state,mat,'hreTax',hreTax)>=2);
         const harbour = [];
         for (const row of taken) {
             const port = EUGeography.port(/** @type {string} */ (row.name), state);
@@ -26511,6 +26946,7 @@ function phase3Rows(state, mat, area, kind, remove = false) {
 function beginPhaseProcedure(state, step) {
     state.peace ||= {};
     const order = playOrder(state), actor = state.turn.first ?? order[0] ?? 0;
+    if (step==='I') milestoneRank(state,'Suppress Revolts',m=>!rebelUnrestRows(state,m).length?m.towns.length:null);
     const tasks = [{ who: state.mats[actor]?.id || state.mats[order[0]].id, scope: 'root', step: { op: 'phase3', stage: step } }];
     state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'phase3', id: 'PHASE3:' + state.turn.age + ':' + state.turn.round + ':' + step,
         title: 'Мир и повстанцы · ' + step, actor, phaseStep: step, tasks, qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [] };
@@ -26543,7 +26979,7 @@ function scriptPhaseProcedure(state, task) {
     if (s.op === 'rebelRoll') {
         if(!s.index)p.steps.push({op:'rebelDice',who:task.who,area:s.area,rolls:s.rolls});
         if (s.index >= s.rolls.length) return true;
-        q([{ op: 'rebelResult', area: s.area, result: s.rolls[s.index].result,botBatch:s.botBatch }, { ...s, index: s.index + 1 }]); return true;
+        q([{ op: 'rebelResult', area: s.area, result: s.rolls[s.index].result,botBatch:s.botBatch, instigator:s.instigator }, { ...s, index: s.index + 1 }]); return true;
     }
     if (s.op === 'rebelResult') {
         if (mat.bot) {
@@ -26597,7 +27033,7 @@ function scriptPhaseProcedure(state, task) {
                     scriptQuestion(state, task, 'choice', ['red', 'blue', 'green', 'yellow', 'pink'].map(colour => ({ id: colour, label: realmTitle(mat.id) + ' · ' + colour,
                         steps: [{ ...s, pick: selected.id, colour }] }))); return true;
                 }
-                rebelTake(state, mat, selected.id, 1, s.colour);
+                rebelTake(state, mat, selected.id, 1, s.colour, s.instigator);
             }
         }
         p.steps.push({ op: s.op, who: mat.id, area: s.area, result: s.result, choice: selected.id }); return true;

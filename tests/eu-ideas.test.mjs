@@ -221,23 +221,28 @@ test('миссии: миссии — свои у каждой державы', (
     assert.ok(theirs.every(id => id.startsWith('FRANCE')));
 });
 
-test('вехи: первые трое получают 5, 3 и 1 престижа, дальше ничего', () => {
-    const P = page();
-    const state = party(P);
-    state.milestones = [{ id: 'M1', title: 'Веха', scored: [] }];
-    const table = P.Data.MISSIONS.MILESTONE_PRESTIGE;
-    const gives = [];
-    for (const seat of [0, 1]) {
-        state.mats[seat].prestige = 0;
-        const res = P.Rules.apply(state, { t: 'scoreMilestone', id: 'M1' }, { seat });
-        assert.equal(res.ok, true, res.reason);
-        gives.push(state.mats[seat].prestige);
-    }
-    assert.equal(gives[0], table[0]);
-    assert.equal(gives[1], table[1]);
-    // The same seat cannot close it twice.
-    const twice = P.Rules.apply(state, { t: 'scoreMilestone', id: 'M1' }, { seat: 0 });
-    assert.equal(twice.ok, false);
+test('вехи автоматически проверяются для завершившего ход игрока, без ручных и повторных наград', () => {
+    const P = page(),
+        state = party(P);
+    const mark = { id: 'MS1-r02c05', title: 'Reliable Government', scored: [], reward: { kind: 'ducats', amount: 5 } };
+    state.milestones = [mark];
+    const end = seat => {
+        const r = P.Rules.apply(state, { t: 'endTurn' }, { seat });
+        assert.ok(r.ok, r.reason);
+    };
+    state.mats[0].stability = 1;
+    state.mats[1].stability = 2;
+    assert.equal(P.Rules.apply(state, { t: 'scoreMilestone', id: mark.id }, { seat: 0 }).ok, false);
+    end(0);
+    assert.deepEqual([...state.milestones[0].scored], []);
+    end(1);
+    state.mats[0].stability = 2;
+    end(0);
+    end(1);
+    assert.deepEqual([...state.milestones[0].scored], [1, 0]);
+    assert.deepEqual([state.mats[1].prestige, state.mats[0].prestige], [5, 3]);
+    assert.deepEqual([state.mats[1].ducats, state.mats[0].ducats], [35, 35]);
+    assert.equal(state.log.filter(e => e.kind === 'milestone').length, 2);
 });
 
 test('идеи и миссии: вид отдаёт витрину, руку и вехи, но не чужие идеи', () => {
@@ -256,5 +261,69 @@ test('идеи и миссии: вид отдаёт витрину, руку и 
     assert.equal(theirs.ideas.columns.adm.find(i => i.id === id).owners, 1, 'но число жетонов публично');
     assert.equal(mine.missions.hand.length, P.Data.CARDS.MISSIONS);
     assert.equal(mine.ideas.prestige, P.Data.IDEAS.PRESTIGE);
-    for (const name of ['research', 'scoreMission', 'scoreMilestone']) assert.ok(mine.actions.includes(name));
+    for (const name of ['research', 'scoreMission']) assert.ok(mine.actions.includes(name));
+});
+
+test('конец хода: проверяются только вехи стола, а награда не замыкает цепочку в тот же ход', () => {
+    const P = page(),
+        state = party(P),
+        mat = state.mats[0];
+    state.milestones = [
+        { id: 'stable', title: 'Reliable Government', scored: [], reward: { kind: 'power', power: 'adm', amount: 2 } },
+        { id: 'power', title: 'Focus Power', scored: [] }
+    ];
+    mat.stability = 2;
+    mat.monarch = { adm: 6, dip: 3, mil: 3 };
+    const end = () => P.Rules.apply(state, { t: 'endTurn' }, { seat: 0 });
+    assert.ok(end().ok);
+    assert.equal(mat.monarch.adm, 8);
+    assert.deepEqual([...state.milestones[1].scored], []);
+    turnBack(state);
+    assert.ok(end().ok);
+    assert.deepEqual([...state.milestones[1].scored], [0]);
+});
+
+test('вехи: пас тоже завершает ход, а многократное чтение панели ничего не начисляет', () => {
+    const P = page(),
+        s = party(P);
+    s.milestones = [{ id: 'p', title: 'Focus Power', scored: [] }];
+    s.mats[0].eventsTaken = 2;
+    P.View.build(s, 0);
+    P.View.build(s, 1);
+    assert.deepEqual([...s.milestones[0].scored], []);
+    const r = P.Rules.apply(s, { t: 'pass' }, { seat: 0 });
+    assert.ok(r.ok, r.reason);
+    assert.deepEqual([...s.milestones[0].scored], [0]);
+    assert.equal(s.mats[0].prestige, 5);
+});
+
+test('вехи с фазовым условием не выдаются в фазе действий; в шаге III.I важен размер державы', () => {
+    const P = page(),
+        s = party(P);
+    s.milestones = [{ id: 's', title: 'Suppress Revolts', scored: [] }];
+    assert.ok(P.Rules.apply(s, { t: 'endTurn' }, { seat: 0 }).ok);
+    assert.deepEqual([...s.milestones[0].scored], []);
+    s.turn.phase = 'peace';
+    s.turn.step = 'I';
+    s.peace = {};
+    for (const m of Object.values(s.mats)) for (const t of [...m.towns, ...m.vassals]) t.unrest = false;
+    s.mats[0].towns = s.mats[0].towns.slice(0, 1);
+    s.turn.first = 0;
+    const r = P.Rules.apply(s, { t: 'peaceStep' }, { seat: 0 });
+    assert.ok(r.ok, r.reason);
+    assert.deepEqual([...s.milestones[0].scored], [1, 0]);
+});
+
+test('все лица базового набора и DD безопасно проверяются на обычном игровом состоянии', () => {
+    const P = page(),
+        s = party(P);
+    s.milestones = [...P.Data0.ideas.milestones, ...P.Data0.ideas.ddMilestones].map(f => ({
+        ...f,
+        reward: null,
+        scored: []
+    }));
+    const r = P.Rules.apply(s, { t: 'endTurn' }, { seat: 0 });
+    assert.ok(r.ok, r.reason);
+    assert.ok(s.milestones.find(m => m.title === 'Focus Power').scored.includes(0));
+    assert.ok(!s.milestones.find(m => m.title === 'Epic Victory').scored.length);
 });

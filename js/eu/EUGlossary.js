@@ -287,7 +287,7 @@ const EUGlossary = {
         milestone: {
             icon: 'flag', tone: 'gold', cat: ['Победа', 'Victory'],
             title: ['Веха', 'Milestone'],
-            summary: ['Общая цель эпохи на столе: выполнив её условия, держава может получить награду.', 'A public Age objective; a Realm that meets its conditions can claim its reward.'],
+            summary: ['Общая цель эпохи. Игра проверяет её в конце вашего хода или в фазе, указанной на карте, и начисляет награду автоматически.', 'A public Age objective. The game checks it at the end of your turn or in its specified phase and awards the reward automatically.'],
             rules: [['Первые три державы получают соответственно 5, 3 и 1 престиж; указанную награду получает каждый выполнивший веху.', 'The first three Realms earn 5, 3 and 1 Prestige; every scorer gains the printed reward.'], ['Вехи доступны в общем списке; некоторые события заменяют их случайными вехами.', 'Milestones are public; some Events replace them with random Milestones.']],
             related: ['prestige', 'mission'],
         },

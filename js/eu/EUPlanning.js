@@ -18,7 +18,7 @@ const EUPlanning = {
     labels: { from:'Откуда', to:'Куда', where:'Область', area:'Область или территория', type:'Тип войск', count:'Количество',
         colonists:'Использовать колонистов', idea:'Идея', event:'Событие', option:'Вариант события', instance:'Карта из вашей руки',
         character:'Персонаж из вашей руки', as:'Должность', whereOptional:'Место назначения (необязательно)', realm:'Держава', other:'Другой игрок (если требуется)', religion:'Религия', focus:'Новый фокус', displayCard:'Выложенная карта', reward:'Действие карты', picks:'Цели через запятую (если нужны)', toSea:'Море или порт', json:'Команда в формате JSON' },
-    allowedCustom: new Set(['move','recruit','siege','naval','influence','fabricateClaims','convertArea','coreToken','explore','colonize','research','takeEvent','playCard','appoint','fireCharacter','declareWar','warOnNpr','trade','increaseStability','takeLoan','repayLoan','pass','useDisplay','swapIdea','subjugate','diplomacy','royalMarriage','alliance','forgeAlliance','stateReligion','changeFocus','cutTies','leaveHre','rejoinHre','papalAction','cardinal','disband','retire','shiaDevelop','activatePowerStruggle','refreshManpower','scoreMission','scoreMilestone','raiseAuthority','seatCuria']),
+    allowedCustom: new Set(['move','recruit','siege','naval','influence','fabricateClaims','convertArea','coreToken','explore','colonize','research','takeEvent','playCard','appoint','fireCharacter','declareWar','warOnNpr','trade','increaseStability','takeLoan','repayLoan','pass','useDisplay','swapIdea','subjugate','diplomacy','royalMarriage','alliance','forgeAlliance','stateReligion','changeFocus','cutTies','leaveHre','rejoinHre','papalAction','cardinal','disband','retire','shiaDevelop','activatePowerStruggle','refreshManpower','scoreMission','raiseAuthority','seatCuria']),
     build(kind, fields) {
         const spec = this.specs[kind]; if (!spec) throw Error('Выберите действие');
         if (kind === 'custom') {
@@ -48,7 +48,7 @@ const EUPlanning = {
     },
     fromCommand(cmd, view) {
         const P = typeof EUPresentation !== 'undefined' ? EUPresentation : null;
-        const desc = this.specs[cmd.t]?.[0] || ({useDisplay:'Использовать выложенную карту', scoreMission:'Выполнить миссию', scoreMilestone:'Достичь рубежа', diplomacy:'Дипломатия'})[cmd.t] || cmd.t;
+        const desc = this.specs[cmd.t]?.[0] || ({useDisplay:'Использовать выложенную карту', scoreMission:'Выполнить миссию', diplomacy:'Дипломатия'})[cmd.t] || cmd.t;
         const fieldLabels = {from:'Откуда',to:'Куда',where:'Где',area:'Область',realm:'Держава',idea:'Идея',event:'Событие',option:'Вариант',other:'Другой игрок', count:'Количество',colonists:'Колонисты',instance:'Карта',id:'Карта или цель',reward:'Выбор',targets:'Цели',lines:'Состав',type:'Тип',as:'Должность',via:'Маршрут',religion:'Религия',deck:'Колода', slots:'Ячейки', action:'Действие', t:'Тип действия', exhausted:'Из истощённого резерва'};
         const format = (key, value) => {
             if (value == null) return '';

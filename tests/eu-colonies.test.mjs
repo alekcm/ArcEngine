@@ -101,6 +101,7 @@ test('колонисты: Cleanup добавляет по одному на ка
 test('Explore: совпавшая территория рядом с державой получает щит', () => {
     const P = page();
     const state = party(P);
+    state.milestones = [{id: 'MS1-r01c07', title: 'Discover New Continents', scored: []}];
     const face = nextFace(P, state);
     const pick = territoryWith(P, face.n);
     assert.ok(pick, 'есть территория нужного числа с соседом по суше');
@@ -115,18 +116,21 @@ test('Explore: совпавшая территория рядом с держа�
         assert.equal(state.mats[0].monarch.dip, 6 - P.C.EXPLORE_DIP);
     }
     assert.equal(state.mats[0].monarch.mil, 6 - P.C.EXPLORE_MIL);
+    assert.deepEqual([...state.milestones[0].scored], [0], 'успешный Explore закрывает веху этим же ходом');
     assert.ok(state.mats[0].claims.includes(pick.territory), 'щит на открытой территории');
 });
 
 test('Explore: число на кубике не совпало — отказ, и бросок не сдвигает RNG', () => {
     const P = page();
     const state = party(P);
+    state.milestones = [{id: 'MS1-r01c07', title: 'Discover New Continents', scored: []}];
     const face = nextFace(P, state);
     const pick = territoryWith(P, face.n === 1 ? 2 : 1);
     state.mats[0].towns.push({ name: 'own', area: pick.neighbour });
     const before = state.rng;
     const res = P.R.apply(state, { t: 'explore', area: pick.territory, rerolls: 0 }, { seat: 0 });
     assert.equal(res.ok, false);
+    assert.deepEqual([...state.milestones[0].scored], []);
     assert.match(res.reason, /выпало/);
     assert.equal(state.rng, before, 'отказ не сдвигает бросок');
     assert.equal(state.mats[0].monarch.dip, 6, 'платы нет');

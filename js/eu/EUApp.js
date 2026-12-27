@@ -1236,7 +1236,7 @@ const EUApp = {
                     <p class="eu-milestone-req">${esc(CardText(m.requirement || ''))}</p>
                     <footer><span class="eu-hint">${esc(this.milestoneReward(m))}</span>
                         ${m.scored.includes(v.you.seat) ? '<span class="eu-idea-mine">закрыта вами</span>'
-                            : `<button type="button" class="eu-mini" data-milestone="${esc(m.id)}">Закрыть</button>`}</footer>
+                            : 'Автоматический зачёт'}</footer>
                 </article>`).join('') : '<p class="eu-hint">Вех в этой эпохе нет.</p>'}
             </section>`;
         for (const btn of this.all(wrap, '[data-research]')) {
@@ -1249,9 +1249,6 @@ const EUApp = {
             });
         }
         EUContentUI.bind(wrap, cmd => { const { t, ...payload } = cmd; this.cmd(t, payload); });
-        for (const btn of this.all(wrap, '[data-milestone]')) {
-            btn.addEventListener('click', () => this.cmd('scoreMilestone', { id: btn.dataset.milestone }));
-        }
         this.body.appendChild(wrap);
     },
 
