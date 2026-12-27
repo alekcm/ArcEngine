@@ -364,3 +364,34 @@ test('gold Territory inspector offers interactive help explaining the gold marke
     hud.showArea('AMAZONAS', [], [], {open:false, gold:false});
     assert.doesNotMatch(hud._els.info.innerHTML, /data-term="goldProvince"/);
 });
+
+test('DNPR: a placement names the realm it creates, but expansion follows this table’s actual roster', () => {
+    const { P, env } = ui();
+    const game = contentTable(['castile', 'france'], 'S1-04');
+    const effects = { keys: ['dnpr'], colours: ['pink'] };
+    const expansion = () => P.eventSecondaryHtml(effects, game.View.build(game.s, 0).scenarioLobby.dnprs.byColour);
+    const option = P.eventCard('158B').options.find(o => o.key === 'A');
+    assert.match(P.eventOption('158B', option).text, /жетоны Неаполя/);
+    assert.match(expansion(), />Дания</);
+    game.s.opts.dnprs = [{realm:'poland', colour:'pink'}];
+    assert.match(expansion(), />Польша</);
+    assert.doesNotMatch(expansion(), /Дания/);
+    game.s.dnpr.pink = 'naples'; // Event introduced another realm of this colour.
+    assert.match(expansion(), />Польша</);
+    assert.match(expansion(), />Неаполь</);
+    game.s.opts.dnprs = []; game.s.dnpr = {};
+    assert.match(expansion(), />Нет державы в партии</);
+    env.get('EUI18n').lang = 'en';
+    assert.match(P.resolveEventText('158B', option.text, 'A'), /\[DNPR tokens\] of Naples/);
+});
+
+test('DNPR: no named colour substitutes for a realm in the text of any event in RU or EN', () => {
+    const { P, env } = ui();
+    for (const lang of ['ru','en']) {
+        env.get('EUI18n').lang = lang;
+        for (const card of env.get('EU_DATA').events.cards) {
+            const text = [P.eventText(card), ...card.options.map(o=>P.eventOption(card.id,o).text)].join(' ');
+            assert.doesNotMatch(text, /(?:pink|green|blue|orange|розов[а-яё]*|оранжев[а-яё]*|зел[её]н[а-яё]*|сини[а-яё]*|синий)\s+\[DNPR tokens?\]/iu, card.id);
+        }
+    }
+});

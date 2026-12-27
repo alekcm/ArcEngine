@@ -937,6 +937,9 @@ const EUApp = {
         // §16.5: the symbols along the bottom edge of the card, in print order.
         const symbols = (sec) => {
             if (!sec || (!sec.keys.length && !sec.mortality)) return '';
+            if (typeof EUPresentation !== 'undefined' && EUPresentation._glossary()) {
+                return EUPresentation.eventSecondaryHtml(sec, v.scenarioLobby?.dnprs?.byColour || v.dnprAssignments);
+            }
             const said = sec.keys.map(k => secondaryLabel(k)).filter(Boolean)
                 .map(([title, off]) => `<li class="${off ? 'no' : ''}">${esc(title)}</li>`).join('');
             const shape = sec.mortality ? `<li>смертность персонажей: ${esc(sec.mortality)}</li>` : '';
@@ -946,9 +949,9 @@ const EUApp = {
                 <header><b>${c.faceUp ? esc(c.title) : 'Событие закрыто'}</b>
                     <span>${esc(c.id)}${c.mark ? ' · маркер ' + esc(c.mark) : ''}</span></header>
                 ${c.ducats ? `<p class="eu-event-ducats">на карте ${c.ducats} дукат(ов)</p>` : ''}
-                ${c.text ? `<p class="eu-event-text">${esc(c.text)}</p>` : ''}
+                ${c.text ? `<p class="eu-event-text">${esc(typeof EUPresentation !== 'undefined' ? EUPresentation.eventText(c) : c.text)}</p>` : ''}
                 ${c.options.length ? `<ol class="eu-event-opts">${c.options.map(o =>
-                    `<li><b>${esc(o.key || o.choice)}) ${esc(o.title)}</b> — ${esc(o.text)}
+                    `<li><b>${esc(o.key || o.choice)}) ${esc(o.title)}</b> — ${esc(typeof EUPresentation !== 'undefined' ? EUPresentation.eventOption(c.id, o).text : o.text)}
                         ${effects(o.preview)}</li>`).join('')}</ol>` : ''}
                 ${!c.options.length && c.preview ? effects(c.preview) : ''}
                 ${c.secondary ? symbols(c.secondary) : ''}
@@ -2371,7 +2374,7 @@ function secondaryLabel(key) {
         cardinal: ['Смерть кардинала: кардинал уходит с курии', false],
         attrition: ['Потери: 1 сухопутная единица на каждые 4 в войне', false],
         disloyal: ['Непослушные вассалы: беспокойство и повстанцы', false],
-        dnpr: ['Расширение DNPR: далёкие державы', true],
+        dnpr: ['Расширение малых держав', false],
         religious: ['Распространение заразной веры (§15.1)', false],
         revolution: ['Распространение революции', true],
         powerStruggle: ['Борьба за власть', true],

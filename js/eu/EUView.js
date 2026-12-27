@@ -155,6 +155,7 @@ const EUView = {
             // — `{ bohemia: ['Praha', …] }`, read from the same list the rules write.
             nprUnrest: state.nprUnrest,
             dnprLand: state.dnprLand || {},
+            dnprAssignments: { ...state.dnpr }, // Event-created realms also exist on tables without a scenario sheet.
             nprHoldings: state.nprHoldings || {},
             nprOverlords: state.nprOverlords || {},
             scenarioReplacements: state.scenarioReplacements || {},

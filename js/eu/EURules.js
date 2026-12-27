@@ -1209,7 +1209,13 @@ function openingIdeas(state, sc) {
 /** The printed name of a Realm id, for a refusal that has to say which Realm. */
 function realmTitle(id) {
     const hit = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : []).find(r => r.id === id || 'dnpr-' + r.id === id);
-    return hit ? String(hit.name).replace(/\*/g, '') : String(id);
+    if (hit) return String(hit.name).replace(/\*/g, '');
+    if (String(id).startsWith('dnpr-')) {
+        const base = id.slice(5);
+        if (dnprTokenColour(base) !== base) return 'Новая малая держава';
+        return base.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    }
+    return String(id);
 }
 
 /**
@@ -3969,6 +3975,15 @@ function rebelTake(state, mat, name, units, colour = null, instigator = null) {
     mat.rebels ||= [];
     if (!mat.rebels.some(r => r.name === name)) mat.rebels.push({ name, area: row.area, size: row.size });
     return { what: 'rebel-town', province: name, area: row.area };
+}
+
+function dnprTokenColour(colour) {
+    return { red: 'красный', blue: 'синий', green: 'зелёный', yellow: 'жёлтый', pink: 'розовый',
+        orange: 'оранжевый', violet: 'фиолетовый' }[colour] || colour;
+}
+function liberationTokenLabel(state, colour) {
+    const id = state.dnpr?.[colour]; // Same recipient as liberateProvince below.
+    return id && id !== 'dnpr-' + colour ? realmTitle(id) : 'Новая независимая держава · ' + dnprTokenColour(colour);
 }
 
 /** §14.3: occupation first, then the CURRENT Core owner, otherwise a DNPR.
@@ -20488,7 +20503,7 @@ function scriptDdExtra(state, task, h) {
         if (!realm || !freeColours.length) return true;
         const own = nprRows(realm).map(t => t.name);
         if (!own.length) return true;
-        if (!s.colour && freeColours.length > 1) { scriptQuestion(state, task, 'choice', freeColours.map(c => ({ id: c, label: realmTitle(realm) + ' · ' + c, steps: [{ ...s, colour: c }] }))); return true; }
+        if (!s.colour && freeColours.length > 1) { scriptQuestion(state, task, 'choice', freeColours.map(c => ({ id: c, label: realmTitle(realm) + ' · ' + dnprTokenColour(c), steps: [{ ...s, colour: c }] }))); return true; }
         const colour = s.colour || freeColours[0];
         const areas = [...new Set(nprRows(realm).map(t => t.area))], around = scriptAdjacent(state, areas, true);
         const extra = provinceRows().filter(t => t.owner === 'npr' && t.npr !== realm && around.includes(t.area));
@@ -22612,7 +22627,7 @@ function scriptRevolutionaryEffect(state, task) {
         }
         const selected = mem.independence || [];
         const affected = [...new Set(selected.concat(scriptAdjacent(state, selected, false)))].filter(a => scriptTownRows(state).some(t => t.area === a && t.kind !== 'vassal'));
-        const realm = 'dnpr-pink'; state.dnpr.pink = realm; state.dnprLand ||= {};
+        const realm = 'dnpr-united-states'; state.dnpr.pink = realm; state.dnprLand ||= {};
         for (const a of affected) {
             const rows = scriptTownRows(state).filter(t => t.area === a && t.kind !== 'vassal');
             const independence = rows.some(t => t.token.unrest || t.token.rebel);
@@ -23953,10 +23968,11 @@ EURules.secondary = function secondary(state, card, activeSeat, cmd) {
             // "Dynamic NPRs" line.
             const coloursMap = dnprByColour(state);
             const rows = [];
-            const missing = [];
+            const unassigned = [];
+            const blocked = [];
             for (const colour of effects.colours) {
                 const ids = [...new Set([...(tableScenario(state)?.dynamicNprs || []).filter(r => r.colour === colour).map(r => r.realm), coloursMap[colour]].filter(Boolean))];
-                if (!ids.length) { missing.push(colour); continue; }
+                if (!ids.length) { unassigned.push(dnprTokenColour(colour)); continue; }
                 const count = scenarioOf(state)?.rules?.dnprExpansionCount || 1;
                 for (const id of ids) for (let i = 0; i < count; i++) {
                     const one = dnprExpand(state, colour, id);
@@ -23965,7 +23981,7 @@ EURules.secondary = function secondary(state, card, activeSeat, cmd) {
                         const rollList = (scenarioOf(state)?.rules?.dnprDistantRolls || {})[id];
                         if (rollList?.length) { const extra = dnprDistantRoll(state, id, rollList); if (extra) rows.push(extra); }
                     }
-                    else if (!i) missing.push(colour);
+                    else if (!i) blocked.push(realmTitle(id));
                 }
             }
             const ottoman = expandOttomanBot(state);
@@ -23974,10 +23990,9 @@ EURules.secondary = function secondary(state, card, activeSeat, cmd) {
             // colour the Scenario has no DNPR for changes nothing, which is the
             // printed rule and not a missing mechanic. It is said, not refused.
             const said = [];
-            if (missing.length) said.push('DNPR этих цветов в партии нет: ' + missing.join(', '));
-            if (rows.length) done.push({ symbol: key, rows, said: missing.length ? said : '' });
-            else done.push({ symbol: key, rows: [],
-                said: said.concat(['расширяться некуда: у DNPR нет соседней провинции NPR']).join('; ') });
+            if (unassigned.length) said.push('Нет державы в партии для символа расширения: ' + unassigned.join(', '));
+            if (blocked.length) said.push('Нет соседней провинции для расширения: ' + [...new Set(blocked)].join(', '));
+            done.push({ symbol: key, rows, said: said.join('; ') });
             continue;
         }
         if (key === 'disloyal') {
@@ -27030,7 +27045,7 @@ function scriptPhaseProcedure(state, task) {
             } else {
                 const row = EUSiege.provinces(state).find(r => r.name === selected.id);
                 if (!row.occupiedBy && !missionCoreOwner(state, row.name) && !s.colour) {
-                    scriptQuestion(state, task, 'choice', ['red', 'blue', 'green', 'yellow', 'pink'].map(colour => ({ id: colour, label: realmTitle(mat.id) + ' · ' + colour,
+                    scriptQuestion(state, task, 'choice', ['red', 'blue', 'green', 'yellow', 'pink'].map(colour => ({ id: colour, label: liberationTokenLabel(state, colour),
                         steps: [{ ...s, pick: selected.id, colour }] }))); return true;
                 }
                 rebelTake(state, mat, selected.id, 1, s.colour, s.instigator);
@@ -27115,7 +27130,7 @@ function scriptPhaseProcedure(state, task) {
         const selected=owners.length===1||choosers.length>1 ? rows[0] : ruleChoice(state,task,rows.map(row=>({id:row.name,row})), 'Повстанческая осада · '+s.area)?.row;
         if (!selected) return true;
         const owner=matOf(state,selected.owner), row=EUSiege.provinces(state).find(r=>r.name===selected.name);
-        if (!row.occupiedBy && !missionCoreOwner(state,row.name) && !s.colour) { scriptQuestion(state,task,'choice',['red','blue','green','yellow','pink'].map(colour=>({id:colour,label:realmTitle(owner.id)+' · '+colour,steps:[{...s,pick:selected.name,colour}]}))); return true; }
+        if (!row.occupiedBy && !missionCoreOwner(state,row.name) && !s.colour) { scriptQuestion(state,task,'choice',['red','blue','green','yellow','pink'].map(colour=>({id:colour,label:liberationTokenLabel(state,colour),steps:[{...s,pick:selected.name,colour}]}))); return true; }
         rebelTake(state,owner,selected.name,max,s.colour);
         q([{...s,pick:null,colour:null,strength:s.strength-max}]); return true;
     }
@@ -27851,7 +27866,7 @@ function scriptBoardPlanner(state,task) {
             plan.returns.push({province:name,price:s.request.negotiated?s.price:EUSiege.taxValue(row)*3});
         }
         else if(action==='liberate'){
-            if(!missionCoreOwner(state,name)&&!s.colour){scriptQuestion(state,task,'choice',['red','blue','green','yellow','pink'].map(colour=>({id:colour,label:(dnprByColour(state)[colour]?realmTitle(dnprByColour(state)[colour])+' · '+colour:'DNPR · '+colour),steps:[{...s,colour}]})));return true;}
+            if(!missionCoreOwner(state,name)&&!s.colour){scriptQuestion(state,task,'choice',['red','blue','green','yellow','pink'].map(colour=>({id:colour,label:liberationTokenLabel(state,colour),steps:[{...s,colour}]})));return true;}
             plan.liberate.push({province:name,...(s.colour?{colour:s.colour}:{})});
         }else throw new Error('неизвестный пункт плана');
         scriptQueue(state,[{...s,pick:null,colour:null,price:null}],task);return true;

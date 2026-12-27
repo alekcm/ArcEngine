@@ -777,7 +777,7 @@ const EUHud = {
         const seen = new Map();
         const minorSource = Array.isArray(npr.printed) ? npr.printed : [...(npr.others || []), ...(npr.enemies || [])];
         for (const r of minorSource) if (r && r.id && !seen.has(r.id)) seen.set(r.id, r);
-        const nameOf = r => P.realm(String(r.id).startsWith('dnpr-') ? String(r.id).slice(5) : r.id);
+        const nameOf = r => P.realm(r.id);
         const rows = [...seen.values()].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
         if (!rows.length) return '';
         const minorLabel = L('roster.minor');
@@ -952,7 +952,7 @@ const EUHud = {
                     const links = [row.province || row.area].filter(Boolean).map(location).filter(Boolean);
                     if (links.length) out.push(`Расширение державы: ${row.realm ? linkRealm(row.realm) + ' → ' : ''}${links.join(', ')}`);
                 }
-                if (sec.said && !rows.length) out.push(`Расширение державы: ${P.esc(sec.said)}`);
+                if (sec.said) out.push(`Расширение державы: ${P.esc(sec.said)}`);
             }
             return out.join('<br>');
         };
@@ -3211,7 +3211,9 @@ const EUHud = {
             ? `<small class="muted">${P._isRu() ? 'Это событие сейчас активно — примите решение в панели «События».' : 'This event is currently resolving — make your choice in the Events panel.'}</small><button type="button" data-dialog-close>${P._isRu() ? 'Закрыть' : 'Close'}</button>`
             : `${otherPicker}${!options.length ? `<button class="primary" data-event-pick="${P.esc(id)}" ${this._eventAvailable ? '' : 'disabled'}>Разыграть событие ${P.icon('arrow')}</button>` : ''}${this._eventAvailable ? '' : '<small class="muted">Событие выбирается в ваш ход, в фазе действий.</small>'}`;
         const secondary = kind === 'event' ? (card.secondary || rawEv?.effects) : null;
-        const secondaryHtml = kind === 'event' && P.eventSecondaryHtml ? P.eventSecondaryHtml(secondary, this._view?.scenarioLobby?.dnprs?.byColour || (() => { const m = {}; const dn = this._view?.scenarioLobby?.dnprs; for (const r of dn?.printed || []) if (r.colour && r.realm) m[r.colour] = r.realm; Object.assign(m, dn?.active || {}); return m; })()) : '';
+        const dnprs = this._view?.scenarioLobby?.dnprs;
+        const secondaryHtml = kind === 'event' && P.eventSecondaryHtml ? P.eventSecondaryHtml(secondary,
+            dnprs?.byColour || dnprs?.active || this._view?.dnprAssignments) : '';
         const rulesLine = line => {
             if (kind === 'hand' && Number(card.uses) > 0) {
                 const power = ({ ADM: 'adm', DIP: 'dip', MIL: 'mil' })[card.deck];

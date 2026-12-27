@@ -181,6 +181,7 @@ test('Вторичные символы проведены по печатном
     // neither symbol is refused. What the card PRINTS decides what happens: a
     // colour this table has no DNPR for is said out loud ("/For each such symbol
     // that matches the colour of a DNPR IN PLAY/"), never silently expanded.
+    state.dnpr = { green: 'portugal' };
     const res = P.R.secondary(state, card(P, '11A-4'), 0, {});
     assert.equal(res.refused.some(r => r.symbol === 'dnpr'), false);
     const carried = res.done.find(r => r.symbol === 'dnpr');
@@ -189,7 +190,7 @@ test('Вторичные символы проведены по печатном
     // The card prints green and violet; this table's "Dynamic NPRs" line seats
     // green only, so violet is named as absent rather than expanded.
     const said = [].concat(carried.said || []).join(' ');
-    assert.match(said, /violet/, 'цвет без DNPR назван вслух');
+    assert.match(said, /Нет державы в партии для символа расширения: фиолетовый/, 'цвет без DNPR назван вслух');
     const native = P.Cards.find(c => c.effects.keys.includes('native'));
     const read = P.R.secondary(state, native, 0, {});
     assert.equal(read.refused.some(r => r.symbol === 'native'), false);
