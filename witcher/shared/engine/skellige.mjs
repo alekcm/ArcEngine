@@ -145,26 +145,20 @@ STEPS.skVoyage = (state, step) => {
         });
         return;
     }
-    // A real player rolls by their own button in the voyage window (the sea text is shown first);
-    // bots and away players roll at once.
+    // The die is rolled right away: its result shows on the island's own event card, so the voyage
+    // has one window (the card with the die on it), not a separate «roll the die» screen before it.
     if (p.bot || p.away) {
         const r = dice.slice().sort((a, b) => b - a)[0];
         push(state, { op: 'skVoyageRoll', seat: p.seat, r });
         return;
     }
-    ask(state, {
-        seat: p.seat, kind: 'choice', ui: 'event', stage: 'searoll', title: 'Скеллиге: море', text: seaText(sk.track),
-        options: [{ id: 'roll', label: 'Бросить кубик' }], op: 'skVoyageRoll', args: { seat: p.seat },
-    });
+    push(state, { op: 'skVoyageRoll', seat: p.seat });
 };
-/** The two sea outcomes before the roll, in the words of the table (calm from 2, danger from 1). */
-function seaText(track) {
-    return `${calmRange(track)} — море спокойное, преимущественно положительное событие. Дагон пробуждается.\n${dangerRange(track)} — море неспокойное, преимущественно негативное событие.`;
-}
 STEPS.skVoyageRoll = (state, step) => {
     const p = state.players[step.seat], sk = state.sk;
-    // The button roll ('roll') is made here; a spyglass choice and bots pass the number.
-    const rolled = step.r == null && step.choice === 'roll';
+    // A bare step (the voyage itself, or the old button) rolls here; a spyglass choice and bots
+    // pass the number.
+    const rolled = step.r == null && (step.choice == null || step.choice === 'roll');
     const r = step.r != null ? step.r : rolled ? d6(state) : Number(step.choice);
     if (rolled) fx(state, { k: 'd6', v: r, seat: p.seat });
     const plus = hasGear(p, 'SK-EV-06') ? 1 : 0;

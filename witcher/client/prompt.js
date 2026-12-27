@@ -298,17 +298,12 @@ function renderEvent(el, pr) {
     // House rule «Открытые последствия»: both outcomes are printed before the choice.
     // Only the bold effects are opened; flavour text stays covered until it is picked.
     const open = !!(S.view.rules && S.view.rules.openEvents);
-    // Skellige voyage before the roll: no card is drawn yet, the window shows the two sea outcomes.
-    const seaFirst = pr.stage === 'searoll';
-    const card = seaFirst
-        ? '<div class="evcard small" style="display:flex;align-items:center;justify-content:center;width:200px;min-height:280px;border-radius:10px;background:#1d2a33;color:#d8ccb7;text-align:center;padding:14px;font-family:var(--serif)">Карта исследования Скеллиге ещё не открыта</div>'
-        : eventCard(pr.card, { stage: choose ? (open ? 'open' : 'choose') : pr.stage === 'outcome' ? 'outcome' : 'full', pick: pr.pick, dice: pr.sum != null ? pr.sum : pr.dice, choose, open, mage: isMage(S.view.players[pr.seat]) });
+    const card = eventCard(pr.card, { stage: choose ? (open ? 'open' : 'choose') : pr.stage === 'outcome' ? 'outcome' : 'full', pick: pr.pick, dice: pr.sum != null ? pr.sum : pr.dice, choose, open, mage: isMage(S.view.players[pr.seat]) });
     const opts = pr.options.map((o, i) => btn({ label: esc(o.label), why: o.disabled ? (o.hint || 'Недоступно') : null, data: `data-c="${esc(o.id)}"`, key: String(i + 1), primary: !choose && i === 0 })).join('');
     const dieLine = pr.rollKind === 'sea' && pr.dice != null
         ? `<div style="display:flex;align-items:center;gap:12px"><span class="evdie" role="img" aria-label="куб ${pr.dice}">${Array.from({ length: 9 }, (_, i) => `<i class="${EV_PIPS[pr.dice]?.includes(i) ? 'on' : ''}"></i>`).join('')}</span><span style="color:var(--dim)">Скеллиге: результат сравнивается с делением Дагона на шкале</span></div>`
         : '';
-    const sub = seaFirst ? `<p style="white-space:pre-line">${esc(pr.text || '')}</p>`
-        : pr.stage === 'outcome' ? `<p class="eff" style="color:var(--gold2)">${esc(pr.effect || '')}</p>`
+    const sub = pr.stage === 'outcome' ? `<p class="eff" style="color:var(--gold2)">${esc(pr.effect || '')}</p>`
         : dieLine ? dieLine
         : pr.stage === 'roll' ? `<div style="display:flex;align-items:center;gap:12px"><span class="evdie" role="img" aria-label="куб ${pr.dice}">${Array.from({ length: 9 }, (_, i) => `<i class="${EV_PIPS[pr.dice]?.includes(i) ? 'on' : ''}"></i>`).join('')}</span>${pr.rollKind === 'sea' ? '<span style="color:var(--dim)">Скеллиге: результат сравнивается с делением Дагона на шкале</span>' : ''}</div>`
         : choose ? `<p style="color:var(--dim)">Выберите вариант: щёлкните строку на карте или кнопку.${open ? ' Эффекты последствий открыты (правило стола), описание — после выбора.' : ''}</p>` : '';

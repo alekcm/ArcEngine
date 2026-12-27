@@ -1,6 +1,6 @@
 # Regenerate browser-sized textures and card/token art from the supplied Witcher sources.
 # Requires Pillow; run from the repository root.
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 from pathlib import Path
 root=Path('Witcher'); dst=Path('witcher/client/assets/models');dst.mkdir(parents=True,exist_ok=True)
 models={'w-wolf':'Волк','w-cat':'Кот','w-bear':'Медведь','w-viper':'Змея','w-griffin':'Школа гриффона','w-ciri':'Цири','w-manticore':'Школа Мантикоры','w-alzur':'Альзур','w-ardea':'Ардея','w-gehira':'Гехира','w-otar':'Отар','w-philippa':'Филиппа',
@@ -77,8 +77,45 @@ if hunt_coin.exists():
 else:
     print('hunt tokens skipped: no', hunt_coin)
 
-# The first five event cards depict the discoverable Skellige islands.
+# The first five event cards depict the discoverable Skellige islands. The token is a round chip, so
+# the painting is framed for it: only the painting is cut out (the card's parchment frame, its name
+# band and the school emblem stay off), the sea around the island is carried out to the disc's edge
+# as a blurred copy, and the painting itself sits a little inside — the islands used to be sliced by
+# the round border when the whole card was squeezed into the disc.
+def cut_painting(atlas, i):
+    art = atlas.crop((579 * i + 12, 10, 579 * i + 486, 470))
+    w, h = art.size
+    px = art.load()
+    sx = sy = n = 0
+    for y in range(360, h):                     # the school emblem: a bright blue disc, bottom right
+        for x in range(320, w):
+            r, g, b = px[x, y]
+            if b > r + 28 and 0.3 * r + 0.59 * g + 0.11 * b > 100:
+                sx += x; sy += y; n += 1
+    if n > 200:                                 # diffuse the emblem away: the sea is what the disc shows
+        cx, cy, r = sx / n, sy / n, 88
+        disc = [(x, y) for y in range(max(0, int(cy - r)), min(h, int(cy + r) + 1))
+                for x in range(max(0, int(cx - r)), min(w, int(cx + r) + 1))
+                if (x - cx) ** 2 + (y - cy) ** 2 <= r * r]
+        for _ in range(90):
+            for x, y in disc:
+                near = [px[x + dx, y + dy] for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1))
+                        if 0 <= x + dx < w and 0 <= y + dy < h]
+                px[x, y] = tuple(sum(c[k] for c in near) // len(near) for k in range(3))
+    return art
+
+def island_face(art, S=512, fit=0.88):
+    art = art.resize((S, S), Image.Resampling.LANCZOS)
+    sea = Image.eval(art.filter(ImageFilter.GaussianBlur(S / 22)), lambda v: int(v * 0.72))
+    side = round(S * fit)
+    land = art.resize((side, side), Image.Resampling.LANCZOS)
+    mask = Image.new('L', (side * 4, side * 4), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, side * 4 - 1, side * 4 - 1), radius=side * 4 // 12, fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(side * 4 / 28)).resize((side, side), Image.Resampling.LANCZOS)
+    sea.paste(land, ((S - side) // 2, (S - side) // 2), mask)
+    return sea
+
 islands=Path('witcher/client/assets/islands'); islands.mkdir(exist_ok=True)
 atlas=Image.open(root/'Скелиге/Скелиге events.jpg').convert('RGB')
 for i in range(5):
- atlas.crop((579*i,0,579*(i+1),500)).resize((512,442),Image.Resampling.LANCZOS).save(islands/f'{31+i}.jpg',quality=90,optimize=True)
+ island_face(cut_painting(atlas,i)).save(islands/f'{31+i}.jpg',quality=90,optimize=True)
