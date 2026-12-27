@@ -121,3 +121,25 @@ test('ui: кнопки обучающей миссии в лобби нет — 
     assert.match(lobby, /\$\{isHost && solo && TUTORIAL_IN_LOBBY \? btn\(\{ id: 'lTutorial'/, 'кнопка показывается только при включённом переключателе');
     assert.match(lobby, /id: 'lStart', label: 'Начать партию'/, 'запуск обычной партии на месте');
 });
+
+// ---------------------------------------------------------------------------------------------
+// Эликсиры: улучшенный рецепт показывает улучшенный текст, а рука в бою не затемняется.
+// ---------------------------------------------------------------------------------------------
+test('ui: улучшенное зелье показывает текст улучшенного рецепта — и в карте, и в подсказке', () => {
+    const cards = read('cards.js');
+    assert.match(cards, /if \(up && POTION_UP_TEXT\[id\]\) return stripTags\(POTION_UP_TEXT\[id\]\);/, 'улучшенный текст берётся из общего источника, а не припиской');
+    assert.match(cards, /export function potionTip\(owner, inst\)/, 'подсказка собирается одним местом');
+    assert.match(cards, /const effect = potionEffect\(owner, inst\);/, 'карта печатает тот же текст, что и подсказка');
+    assert.doesNotMatch(cards, /const effect = mageAlt && id === 'POTION-01'/, 'старый печатный текст с припиской убран');
+    const prompt = read('prompt.js');
+    assert.match(prompt, /elixirCard\(id, \{ \.\.\.o, owner: v\.players\[pr\.seat\] \}\)/, 'окно возврата эликсиров знает их владельца');
+    const hud = read('hud.js');
+    assert.match(hud, /data-tip="\$\{esc\(potionTip\(p, e\)\)\}"/, 'чипы эликсиров в HUD берут ту же подсказку');
+});
+
+test('ui: карты в бою не затемняются, даже когда их нельзя разыграть', () => {
+    const css = read('style.css');
+    const rule = /#fight \.fhand \.card\.no \{([^}]*)\}/.exec(css);
+    assert.ok(rule, 'правило для недоступной карты есть');
+    assert.doesNotMatch(rule[1], /opacity|filter/, 'полупрозрачности и обесцвечивания нет — руку надо видеть');
+});

@@ -8,7 +8,7 @@ import { pokerValue, comparePoker, POKER_NAMES, POKER_EXAMPLES } from '../shared
 import { comboError, comboTotals, linkIndex } from '../shared/engine/fight.mjs';
 import { viewFor } from '../shared/view.mjs';
 import { CARDS, LOC, ADJ } from '../shared/engine/util.mjs';
-import { START_RES, ROW_MODS, SCHOOLS } from '../shared/data/rules-data.mjs';
+import { START_RES, ROW_MODS, SCHOOLS, botName, BOT_NAMES } from '../shared/data/rules-data.mjs';
 import { COMMON, STARTER, MONSTERS, ATTACKS, POTIONS, BOARD } from '../shared/data/gen-data.mjs';
 import { playGame } from './sim.mjs';
 
@@ -174,3 +174,14 @@ for (const n of [1, 2, 3, 4, 5]) {
         if (n > 1) assert.ok(wins >= 5, `побед: ${wins}/6`);
     });
 }
+
+// ---------------------------------------------------------------------------------------------
+// Лобби: имя бота следует за героем, которым он играет.
+// ---------------------------------------------------------------------------------------------
+test('имя бота — по его герою: чародей называется чародеем, ведьмак — свободным ведьмачьим именем', () => {
+    const seats = [{ name: 'Я' }];
+    assert.equal(botName(seats, 'otar'), SCHOOLS.otar.hero);
+    assert.equal(botName(seats, 'philippa'), SCHOOLS.philippa.hero);
+    assert.equal(botName(seats, 'wolf'), BOT_NAMES[0], 'ведьмачьей школе достаётся обычное имя');
+    assert.equal(botName([{ name: BOT_NAMES[0] }], 'wolf'), BOT_NAMES[1], 'занятое имя не повторяется');
+});
