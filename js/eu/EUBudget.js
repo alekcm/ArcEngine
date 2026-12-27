@@ -66,7 +66,8 @@ const EUBudget = {
     /**
      * Manpower Capacity of the mat: the town track, position by position
      * (boards/status-and-player-mats.md). A Small Town gives 1 Manpower per two
-     * positions of Base Tax, a Large Town 1 per position, a Vassal 1.
+     * positions of Base Tax, a Large Town 1 per position. The Vassal Track
+     * holds one token in its first slot, then two in each later slot (§3).
      * The Capital counts as its Large Town track position — the setup card
      * prints it with the same 2 Ducats / 1 Manpower as any Large Town.
      * @param {any} realm the per-seat realm record of the state
@@ -75,7 +76,7 @@ const EUBudget = {
         const tax = this.taxIncome(realm);
         const small = EURulesData.MAT.smallManpower(tax.small);
         const large = EURulesData.MAT.largeManpower(tax.large);
-        const vassals = tax.vassals;
+        const vassals = Math.ceil(tax.vassals / EURulesData.ECONOMY.VASSAL_PAIR);
         // A mat never shows an empty Manpower Reserve: the printed floor is 3,
         // and only then does the Emperor's own Imperial Authority add on top —
         // it is a bonus to the Realm's Manpower value, not part of the floor.

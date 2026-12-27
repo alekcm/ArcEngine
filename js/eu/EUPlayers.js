@@ -148,7 +148,7 @@ const EUPlayers = {
             // Small Towns this Realm has set on Territories (`{area, type}`).
             colonists: s.colonists || 0,
             colonies: (s.distantProvinces || []).filter(p => !EUGeography.province(p.name, stateOrYear)
-                && EUGeography.area(p.name, stateOrYear)?.territory).map(p => ({ area: EUGeography.areaName(p.name, stateOrYear), type: p.large ? 'large' : 'small', unrest: !!p.unrest })),
+                && EUGeography.area(p.name, stateOrYear)?.territory && this.setupPlaceOpen(realm, stateOrYear, p.name)).map(p => ({ area: EUGeography.areaName(p.name, stateOrYear), type: p.large ? 'large' : 'small', unrest: !!p.unrest })),
             // V7: Idea faces this Realm has Researched, its Targets and the
             // Missions in its hand `[{ id, scored }]`.
             ideas: [],
@@ -235,7 +235,7 @@ const EUPlayers = {
             // Cards for Areas that are not in play are ignored and not placed on the
             // map board"). Such a name is dropped, not a typo of a real one: a
             // misspelling of a Province that IS on the board still throws below.
-            if (EUGeography.province(p.name, stateOrYear)) return true;
+            if (EUGeography.province(p.name, stateOrYear)) return this.setupPlaceOpen(realm, stateOrYear, p.name);
             const sc = typeof EURules !== 'undefined' && EURules.scenarioOf
                 ? EURules.scenarioOf(stateOrYear) : null;
             if (EUGeography.area(p.name, stateOrYear)?.territory) return false;
@@ -312,6 +312,12 @@ const EUPlayers = {
         return hit ? hit.id : null;
     },
 
+    setupPlaceOpen(realm, state, name) {
+        // The HRE/Italy variants explicitly keep certain PRs' off-board tax towns.
+        if (!state?.opts || typeof EURules === 'undefined') return true;
+        return EURules.scenarioOf(state)?.rules?.offMapPlayers?.includes(realm.id) || !EURules.isOffLimits(state, name);
+    },
+
     /** Vassals as separate mats tokens. */
     vassals(realm, stateOrYear, card) {
         const s = card || this.setupOf(realm, EUGeography.year(stateOrYear)) || {};
@@ -319,6 +325,7 @@ const EUPlayers = {
         return (s.vassals || []).concat(s.distantVassals || []).flatMap(v => {
             const p = EUGeography.province(v.name, stateOrYear);
             if (!p) throw new Error(realm.id + ': неизвестная вассальная провинция ' + v.name);
+            if (!this.setupPlaceOpen(realm, stateOrYear, p.name)) return [];
             const size = v.large ? 'large' : p.size;
             return Array.from({ length: size === 'large' ? EURulesData.ECONOMY.VASSAL_PAIR : 1 }, () => ({ name: p.name, area: p.area, size, unrest: !!v.unrest }));
         });

@@ -55,11 +55,17 @@ const EUNpr = {
 
     /** Every Realm record of the transcription: playable (a setup card) or NPR. */
     /** @returns {Array<any>} */
+    // Named minor realms printed only on scenario pages, not in the general Realm aid.
+    scenarioRealms: {
+        quillacos: 'Quillacos', charcas: 'Charcas', mapuche: 'Mapuche',
+        'dnpr-peru': 'Viceroyalty of Peru', 'dnpr-new-spain': 'Viceroyalty of New Spain',
+        'dnpr-united-states': 'United States of America', 'dnpr-two-sicilies': 'Two Sicilies',
+    },
     realms(state) {
         const printed = (typeof EU_DATA !== 'undefined' && EU_DATA.realms ? EU_DATA.realms.realms : []) || [];
         const added = this._scenario(state)?.rules?.asianBoardExtra?.realms || [];
         return [...printed, ...added.filter(r => !printed.some(p => p.id === r.id)),
-            ...[...new Set(Object.values(state?.dnpr || {}))].filter(id => String(id).startsWith('dnpr-')).map(id => ({ ...this.realmById(id), capitalArea: state?.dnprCapital?.[id] || null }))];
+            ...[...new Set([...Object.values(state?.dnpr || {}), ...Object.values(state?.dnprLand || {})])].filter(id => String(id).startsWith('dnpr-') || Object.hasOwn(this.scenarioRealms, id)).map(id => ({ ...this.realmById(id), capitalArea: state?.dnprCapital?.[id] || null }))];
     },
 
     /**
@@ -95,6 +101,9 @@ const EUNpr = {
         // different book printed (S2-01 is six seats, and Aragon's S3-07 card is
         // no part of it).
         const seated = sc && Array.isArray(sc.realms) ? new Set(sc.realms) : null;
+        // S1-05 separates the two Spanish flags. The red-bordered NPR is
+        // Spain II even without a player mat; its provinces are on card 018-2.
+        if (sc?.id === 'S1-05') seated?.add('aragon');
         for (const realm of this.realms()) {
             if (seated && !seated.has(realm.id)) continue;
             const card = (sc && sc.setups && sc.setups[realm.id]) || (year === 1618 ? realm.setup1618 : realm.setup) || null;
@@ -159,6 +168,7 @@ const EUNpr = {
     /** The Realm record of an NPR, or null. */
     /** @returns {any} */
     realmById(id) {
+        if (Object.hasOwn(this.scenarioRealms, id)) return { id, name: this.scenarioRealms[id], capitalArea: null };
         if (String(id).startsWith('dnpr-')) return { id, name: 'Independent DNPR · ' + id.slice(5), capitalArea: null, tax1444: null, tax1618: null };
         // The printed record never depends on the live State — only on the
         // imported data — so it is resolved once per id. The entry is dropped
@@ -402,7 +412,9 @@ const EUNpr = {
     },
 
     liveContext(state) {
-        const mats = Object.values(state.mats || {}).filter(Boolean), sc = this._scenario(state);
+        const mats = Object.values(state.mats || {}).filter(Boolean);
+        // Live boundaries follow the chosen variant, not just the base scenario ID.
+        const sc = (typeof EURules !== 'undefined' && EURules.scenarioOf?.(state)) || this._scenario(state);
         return { players: new Map(mats.map(m => [m.id, m])),
             closed: new Set(sc?.offLimitsAreas || []), excluded: sc?.rules?.closedProvinces || [],
             held: new Set(mats.flatMap(m => (m.towns || []).concat(m.vassals || []).map(t => t.name).concat((m.colonies || []).map(c => c.area)))),
@@ -566,7 +578,9 @@ const EUNpr = {
             if (!p || claims.has(name.toLowerCase()) && claims.get(name.toLowerCase()) !== id) continue;
             out.set(name, { name, area: p.area, size: p.size, tax: p.tax });
         }
-        const card = this._scenario(state)?.setups?.[id] || this.realmById(id)?.setup1618;
+        // A PR setup card from a different table cannot overwrite the printed 1618 flags.
+        const sc = this._scenario(state);
+        const card = sc?.setups?.[id] || (sc?.id === 'S1-05' && id === 'aragon' ? this.realmById(id)?.setup1618 : null);
         for (const raw of [...(card?.provinces || []), ...(card?.distantProvinces || []),
             ...(card?.areas || []).flatMap(a => (EUGeography.area(a, state)?.provinces || []).map(name => ({ name })))]) {
             const p = EUGeography.province(raw.name, state);

@@ -98,10 +98,10 @@ const EUSiege = {
             if (seated.has(realm.id)) continue;
             const provinces = EUNpr.provinces(state, realm.id, read);
             const setup = EUNpr._scenario(state);
-            const named = setup?.rules?.capitals?.[realm.id] || setup?.setups?.[realm.id]?.capital || EUNpr.capitalProvince(realm.id);
+            const named = setup?.dynamicNprs?.find(d => d.realm === realm.id)?.capital || setup?.rules?.capitals?.[realm.id] || setup?.setups?.[realm.id]?.capital || EUNpr.capitalProvince(realm.id);
             // The name resolves ONCE: the predicate used to normalize it for
             // every Province row of the Realm (an unknown name scanned all).
-            const namedRow = EUGeography.provinceName(named, state);
+            const namedRow = EUGeography.provinceName(named, state) || EUGeography.areaName(named, state);
             const marked = provinces.find(p => p.name === namedRow)
                 || provinces.find(p => EUGeography.province(p.name, state)?.capital === true);
             // §13: only a KNOWN natural Capital that was lost may be replaced

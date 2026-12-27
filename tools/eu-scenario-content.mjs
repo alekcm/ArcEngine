@@ -45,7 +45,7 @@ export const HRE_ITALY_1444 = {
         'AQUITAINE', 'BRITTANY & NORMANDY', 'LOIRE',
         'FINLAND', 'OSTROBOTHNIA', 'SVEALAND', 'NORRLAND', 'GÖTALAND & SKÅNE', 'SJÆLLAND & FYN',
         'ØSTLANDET', 'VESTLANDET', 'TRØNDELAG',
-        'ESTONIA & LIVONIA', 'LITHUANIA', 'MAZOVIA & MALOPOLSKA', 'WIELKOPOLSKA',
+        'ESTONIA & LIVONIA', 'LITHUANIA', 'MAZOVIA & MALOPOLSKA',
         'TRANSYLVANIA', 'MOLDAVIA', 'WALLACHIA & BULGARIA', 'SERBIA & ALBANIA',
         'MACEDONIA & THRACE', 'GREECE', 'AEGEAN ARCHIPELAGO',
         // Distant areas outside the 11 printed HRE & Italy strip boxes:
@@ -63,6 +63,7 @@ export const HRE_ITALY_1444 = {
     closedSeas: ['NORTHEASTERN ATLANTIC', 'NORWEGIAN SEA', 'GULF OF BOTHNIA', 'BAY OF BISCAY',
         'EASTERN ATLANTIC', 'CENTRAL ATLANTIC', 'EASTERN MEDITERRANEAN', 'AEGEAN SEA', 'BLACK SEA',
         'EASTERN PACIFIC', 'SOUTHEASTERN PACIFIC', 'SEA OF JAPAN', 'GREAT AUSTRALIAN BIGHT', 'SEA OF OKHOTSK'],
+    closedProvinces: ['Vestjylland', 'Østjylland', 'Lyon', 'Toulouse', 'Montpellier', 'Paris', 'Champagne', 'Malta', 'Poznań', 'Kalisz', 'Sieradz', 'Szabolcs', 'Szepes'],
     hreItalyOffMap: HRE_ITALY_OFFMAP,
     offMapFlags: HRE_ITALY_FLAGS,
 };
@@ -153,7 +154,7 @@ export const SCENARIO_CONTENT = {
             'KAZAN', 'SARATOV', 'WHITE RUTHENIA', 'RED RUTHENIA'],
         closedSeas: ['NORWEGIAN SEA', 'NORTHEASTERN ATLANTIC', 'NORTH SEA', 'DOGGERBANK', 'SKAGERRAK', 'BALTIC SEA', 'GULF OF BOTHNIA'],
     },
-    'S2-04': { startingPrestige: { 'brandenburg-prussia': 10 }, manpowerBonus: { 'brandenburg-prussia': 2 }, noMissions: true, extraPower: 4, powerCap: 5, eventDisplay: 6,
+    'S2-04': { dnprColourCapacity: { pink: 2 }, startingPrestige: { 'brandenburg-prussia': 10 }, manpowerBonus: { 'brandenburg-prussia': 2 }, noMissions: true, extraPower: 4, powerCap: 5, eventDisplay: 6,
         closedRegions: ['Северная и Центральная Азия'],
         closedAreas: ['AYDIN', 'NORTHERN ANATOLIA', 'KARAMAN', 'RUM', 'TRANSCAUCASIA', 'KURDISTAN', 'IRAQ'] },
     'S2-05': { normalEndTriggers: false, realmNames: { castile: 'Habsburgs', brandenburg: 'Protestant League' },

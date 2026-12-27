@@ -2333,7 +2333,7 @@ const EUWorld3D = {
             status.siege ? 'S' : '',
             status.occupiedBy ? 'O:' + status.occupiedBy : '',
             status.rebel ? 'R' : status.unrest ? 'U' : '',
-            status.overlord ? 'V:' + status.overlord : '',
+            status.overlord || status.vassalRealm ? 'V:' + (status.overlord || '') + ':' + (status.vassalRealm || '') : '',
             status.ally ? 'A:' + status.ally + (status.allyMine ? '*' : '') : '',
         ].filter(Boolean).join('|') : '';
         const key = `${name}#${owner || ''}#${badges}#${!!label.gold}`;
@@ -3311,7 +3311,7 @@ const EUWorld3D = {
                     siege: !!(owner && (view.sieges && view.sieges.armies || []).some(a => String(a.where).toLowerCase() === String(label.area).toLowerCase() && activeWarPairs.has([a.realm, owner].sort().join('|')))),
                 };
                 const shown = this._displayOwnerOf(label.province, owner);
-                if (st.nprManpower || st.war || st.siege || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.ally) cityStatus.set(label.province, st);
+                if (st.nprManpower || st.war || st.siege || st.occupiedBy || st.unrest || st.rebel || st.overlord || st.vassalRealm || st.ally) cityStatus.set(label.province, st);
                 if (label.el) label.el.style.setProperty('--city-owner', this.colorForRealm(shown));
                 if (label.el && label.el.classList && typeof label.el.classList.toggle === 'function') {
                     label.el.classList.toggle('inactive', shown === 'inactive');

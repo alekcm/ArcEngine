@@ -1778,7 +1778,7 @@ const EUHud = {
     /** The DNPRs the Scenario page prints, with the ticked variants applied:
      *  variant-forced DNPRs are always on the board, removed ones are gone. */
     _lobbyDnprList(sc, picked) {
-        const out = new Map(((sc && sc.dynamicNprs) || []).map(r => [r.realm, { realm: r.realm, forced: false }]));
+        const out = new Map(((sc && sc.dynamicNprs) || []).map(r => [r.realm, { realm: r.realm, forced: !!r.forced, alternativeTo: r.alternativeTo }]));
         for (const id of picked || []) {
             const v = ((sc && sc.variants) || []).find(x => x.id === id);
             if (!v || v.manual) continue;
@@ -1806,7 +1806,7 @@ const EUHud = {
         this._dnprPrinted = sc.dynamicNprs || [];
         this._dnprScenario = sc;
         if (!this._dnprChoice || this._dnprFor !== sc.id) {
-            this._dnprChoice = new Set(list.map(d => d.realm));
+            this._dnprChoice = new Set(list.filter(d => !d.alternativeTo).map(d => d.realm));
             this._dnprFor = sc.id;
             this._dnprTouched = false;
         } else {
@@ -1815,7 +1815,7 @@ const EUHud = {
             const keep = new Set(list.map(d => d.realm));
             const seen = this._dnprSeen || new Set();
             this._dnprChoice = new Set([...this._dnprChoice].filter(r => keep.has(r)));
-            for (const d of list) if (d.forced || !seen.has(d.realm)) this._dnprChoice.add(d.realm);
+            for (const d of list) if (d.forced || !d.alternativeTo && !seen.has(d.realm)) this._dnprChoice.add(d.realm);
         }
         this._dnprSeen = new Set(list.map(d => d.realm));
         if (box) { box.hidden = true; box.innerHTML = ''; }
@@ -1824,9 +1824,14 @@ const EUHud = {
         const entry = (this._dnprListNow || []).find(d => d.realm === realm);
         if (!entry || entry.forced || !this._dnprChoice) return;
         if (this._dnprChoice.has(realm)) this._dnprChoice.delete(realm); else this._dnprChoice.add(realm);
+        if (this._dnprChoice.has(realm)) for (const d of this._dnprListNow) {
+            if (d.alternativeTo === realm || entry.alternativeTo === d.realm) this._dnprChoice.delete(d.realm);
+        }
         this._dnprTouched = true;
-        const on = this._dnprChoice.has(realm), L = key => t(key);
-        this.root.querySelectorAll(`[data-realm-pick="${realm}"]`).forEach(b => {
+        const L = key => t(key);
+        this.root.querySelectorAll(`[data-realm-pick]`).forEach(b => {
+            if (!this._dnprListNow.some(d => d.realm === b.dataset.realmPick)) return;
+            const on = this._dnprChoice.has(b.dataset.realmPick);
             b.classList.toggle('dnpr-on', on);
             b.classList.toggle('dnpr-off', !on);
             b.setAttribute('aria-pressed', String(on));
@@ -3186,7 +3191,7 @@ const EUHud = {
             ? `<small class="muted">${P._isRu() ? 'Это событие сейчас активно — примите решение в панели «События».' : 'This event is currently resolving — make your choice in the Events panel.'}</small><button type="button" data-dialog-close>${P._isRu() ? 'Закрыть' : 'Close'}</button>`
             : `${otherPicker}${!options.length ? `<button class="primary" data-event-pick="${P.esc(id)}" ${this._eventAvailable ? '' : 'disabled'}>Разыграть событие ${P.icon('arrow')}</button>` : ''}${this._eventAvailable ? '' : '<small class="muted">Событие выбирается в ваш ход, в фазе действий.</small>'}`;
         const secondary = kind === 'event' ? (card.secondary || rawEv?.effects) : null;
-        const secondaryHtml = kind === 'event' && P.eventSecondaryHtml ? P.eventSecondaryHtml(secondary, (() => { const m = {}; const dn = this._view?.scenarioLobby?.dnprs; for (const r of dn?.printed || []) if (r.colour && r.realm) m[r.colour] = r.realm; Object.assign(m, dn?.active || {}); return m; })()) : '';
+        const secondaryHtml = kind === 'event' && P.eventSecondaryHtml ? P.eventSecondaryHtml(secondary, this._view?.scenarioLobby?.dnprs?.byColour || (() => { const m = {}; const dn = this._view?.scenarioLobby?.dnprs; for (const r of dn?.printed || []) if (r.colour && r.realm) m[r.colour] = r.realm; Object.assign(m, dn?.active || {}); return m; })()) : '';
         const rulesLine = line => {
             if (kind === 'hand' && Number(card.uses) > 0) {
                 const power = ({ ADM: 'adm', DIP: 'dip', MIL: 'mil' })[card.deck];
@@ -3688,6 +3693,7 @@ const EUHud = {
             return tags.length ? `<span class="city-badges">${tags.join('')}</span>` : '';
         };
         this._els.info.innerHTML = `<div class="province-heading"><span class="eyebrow">${P.esc(L('info.areaEyebrow') + count + P.esc(L('info.areaCities')))}</span><h3 class="area-title">${P.esc(P.area(name))}</h3>${badges}</div>
+            ${meta.territoryRealm ? `<button class="province-owner" data-realm-go="${P.esc(meta.territoryRealm)}">${P.shield(meta.territoryRealm)}${P.esc(P.realm(meta.territoryRealm))}</button>` : ''}
             ${meta.offLimits ? `<p class="area-closed">${P.esc(L('info.areaClosed'))}</p>` : ''}
             ${this._renderInspectorActions(meta.actions)}
             ${infHtml}

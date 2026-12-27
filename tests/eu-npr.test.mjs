@@ -711,7 +711,9 @@ test('DNPR land: a Province in a closed Area is never recorded as held land', ()
     setDnprLand(state, 'Edirne', 'ottomans');
     assert.equal(state.dnprLand?.Paris, undefined);
     assert.equal(state.dnprLand?.Edirne, undefined);
-    // BURGUNDY is in play: the same write records the land as usual.
+    // Burgundy is in play, but the HRE & Italy board prints Bourgogne, not Lyon.
     setDnprLand(state, 'Lyon', 'france');
-    assert.equal(state.dnprLand?.Lyon, 'france');
+    assert.equal(state.dnprLand?.Lyon, undefined);
+    setDnprLand(state, 'Bourgogne', 'france');
+    assert.equal(state.dnprLand?.Bourgogne, 'france');
 });

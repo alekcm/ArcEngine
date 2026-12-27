@@ -109,6 +109,19 @@ const EUView = {
             if (!victories.has(w)) victories.set(w, EURules.warVictory(state, w));
             return victories.get(w);
         };
+        // Setup tokens (including older saves) name the Province, not always its
+        // Realm. Give the UI the subject's identity without changing siege ownership.
+        const bookOwners = EU_DATA['holdings' + EUGeography.year(state)]?.provinces || {};
+        const subjects = new Map();
+        for (const mat of Object.values(state.mats || {})) for (const v of mat.vassals || []) {
+            // In 1618 Denmark's flag is printed on Holstein, but 008-2
+            // explicitly places a vassal there. Use the same-named subject
+            // only when the realm aid also confirms this very overlord.
+            const subject = bookOwners[v.name] === mat.id && !v.realm
+                ? EU_DATA.realms.realms.find(r => r.name === v.name && r['overlordId' + EUGeography.year(state)] === mat.id) : null;
+            const realm = v.realm || subject?.id || bookOwners[v.name];
+            subjects.set(v.name, realm && realm !== mat.id ? realm : null);
+        }
         const result = {
             seq: state.seq,
             phase: state.phase,
@@ -134,7 +147,8 @@ const EUView = {
             // printed tokens. Hidden information arrives with the card hand (V2).
             mats: Object.fromEntries(Object.entries(state.mats || {}).map(([key, mat]) => {
                 const { missions, missionsAside, botDeck, ...publicMat } = mat;
-                return [key, { ...publicMat, missionCount: (missions || []).length,
+                return [key, { ...publicMat, vassals: (mat.vassals || []).map(v =>
+                    !v.realm && subjects.get(v.name) ? { ...v, realm: subjects.get(v.name) } : v), missionCount: (missions || []).length,
                     ...(Number(key) === seat ? { missions: missions || [] } : {}) }];
             })),
             // §13: the Unrest the table has laid on the Towns of Realms without a mat
@@ -265,6 +279,7 @@ const EUView = {
                 return {
                     provinces: rows.map(p => ({ name: p.name, area: p.area, owner: p.owner,
                         npr: p.npr || null,
+                        ...(p.kind === 'vassal' ? { vassal: true, vassalRealm: subjects.get(p.name) || null } : {}),
                         size: p.size, capital: p.capital,
                         occupiedBy: p.occupiedBy ? p.occupiedBy.realm : null,
                         occupiedByMe: !!(p.occupiedBy && p.occupiedBy.realm === mat.id),
@@ -495,7 +510,9 @@ const EUView = {
                     canChoose: state.phase === 'lobby' && EURules.roleOf(state, seat) === 'host',
                     // "we suggest using ›Denmark (pink), ›Portugal (green), and
                     // ›Mamluks (orange)" — the suggested set, and the chosen one.
-                    dnprs: { printed, active: dnprActive, chosen: [...chosen].map(([realm, colour]) => ({ realm, colour })),
+                    dnprs: { printed, active: dnprActive,
+                        byColour: Object.fromEntries(Object.entries(dnprActive).map(([colour, realm]) => [colour,
+                            [...new Set([...printed.filter(d => d.colour === colour).map(d => d.realm), realm])]])), chosen: [...chosen].map(([realm, colour]) => ({ realm, colour })),
                         on: !!(opts.dnprs && opts.dnprs.length) },
                     // Optional Rules из книг (OR8–OR15; S4-05 печатает OR17–OR19):
                     // напечатанные сценарием и выбор хоста из лобби.

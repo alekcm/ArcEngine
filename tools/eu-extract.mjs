@@ -957,6 +957,73 @@ function parseCuria(all) {
  * are closed; the Novgorod and Astrakhan Trade Nodes remain open.
  */
 const SCENARIO_OVERRIDES = {
+    'S2-07': {
+        dynamicNprs: [
+            { realm: 'ferrara', colour: 'green' },
+            { realm: 'siena', colour: 'orange' },
+            { realm: 'the-palatinate', colour: 'blue' },
+            { realm: 'frankfurt', colour: 'pink' },
+        ],
+    },
+    'S2-06': {
+        dynamicNprs: [
+            { realm: 'hungary', colour: 'green', includeVassals: true },
+            { realm: 'mamluks', colour: 'orange' },
+        ],
+    },
+    'S2-04': {
+        dynamicNprs: [
+            { realm: 'dnpr-united-states', colour: 'pink', provinces: ['VIRGINIA', 'NEW ENGLAND'], forced: true, capital: 'VIRGINIA' },
+            { realm: 'netherlands', colour: 'orange', provinces: ['Amsterdam', 'Gent', 'Antwerpen', 'Brugge', 'Namur', 'Luxembourg', 'CAPE OF GOOD HOPE'], forced: true, capital: 'Amsterdam' },
+            { realm: 'sweden', colour: 'blue', provinces: ['Stockholm', 'Lund', 'Gotland', 'Stralsund'], forced: true, capital: 'Stockholm' },
+            { realm: 'dnpr-two-sicilies', colour: 'green', provinces: ['Napoli', 'Salerno', 'Bari', 'Palermo', 'Mesina'], forced: true, capital: 'Napoli' },
+            { realm: 'savoy', colour: 'pink', provinces: ['Savoie', 'Piemonte', 'Sardenya', 'Milano', 'Cremona'], forced: true, capital: 'Savoie' },
+        ],
+    },
+    'S2-02': {
+        dynamicNprs: [
+            { realm: 'hungary', colour: 'green' },
+            { realm: 'denmark', colour: 'pink' },
+            { realm: 'mamluks', colour: 'orange' },
+        ],
+    },
+    'S1-06': {
+        dynamicNprs: [
+            { realm: 'france', colour: 'blue' },
+        ],
+    },
+    'S1-05': {
+        dynamicNprs: [
+            { realm: 'hungary', colour: 'pink', provinces: ['Pozsony', 'Sopron', 'Zagreb', 'Rijeka'], capital: 'Pozsony' },
+            { realm: 'dnpr-peru', colour: 'green', provinces: ['Cuzco', 'Quito', 'New Grenada', 'Charcas', 'Chile', 'La Plata'], capital: 'Cuzco' },
+            { realm: 'dnpr-new-spain', colour: 'orange', provinces: ['Mexico', 'Central America', 'FLORIDA', 'ANTILLES'], capital: 'Mexico' },
+        ],
+    },
+    'S1-04': {
+        dynamicNprs: [
+            { realm: 'portugal', colour: 'green', provinces: ['Lisboa', 'Porto', 'Beira', 'Ceuta', 'Madeira', 'Tangiers', 'ANGOLA', 'GOA', 'Malacca'], forced: true },
+            { realm: 'venice', colour: 'blue' },
+            { realm: 'denmark', colour: 'pink', provinces: ['Slesvig', 'Holstein'] },
+            { realm: 'poland', colour: 'pink', provinces: ['Danzig', 'Kulm'], alternativeTo: 'denmark' },
+        ],
+    },
+    'S1-03': {
+        dynamicNprs: [
+            { realm: 'austria', colour: 'blue' },
+        ],
+    },
+    'S1-02': {
+        dynamicNprs: [
+            { realm: 'france', colour: 'blue', includeVassals: true },
+            { realm: 'denmark', colour: 'pink', includeVassals: true },
+        ],
+    },
+    'S1-01': {
+        dynamicNprs: [
+            { realm: 'portugal', colour: 'green', includeVassals: true },
+            { realm: 'denmark', colour: 'pink', includeVassals: true },
+        ],
+    },
     'S2-01': {
         offLimitsAreas: [
             'KARELIA', 'POMORYE', 'NOVGOROD', 'MOSCOW & RYAZAN', 'CENTRAL RUSSIA', 'VOLOGDA', 'PERM', 'KAZAN', 'SARATOV', 'ASTRAKHAN',
@@ -1003,13 +1070,15 @@ const SCENARIO_OVERRIDES = {
     },
     'S3-01': {
         dynamicNprs: [
-            { realm: 'england', colour: 'pink' },
-            { realm: 'france', colour: 'blue' },
-            { realm: 'castile', colour: 'orange' },
+            { realm: 'england', colour: 'pink', capital: 'London', provinces: ['London'] },
+            { realm: 'france', colour: 'blue', capital: 'Paris', provinces: ['Paris'] },
+            { realm: 'castile', colour: 'orange', capital: 'Madrid', provinces: ['Madrid'] },
         ],
     },
     'S3-02': {
-        dynamicNprs: [{ realm: 'austria', colour: 'pink' }],
+        dynamicNprs: [
+            { realm: 'austria', colour: 'pink', markCoreProvinces: true },
+        ],
     },
     'S3-03': {
         // Printed 007-2 erratum lists Kazan under PolandBot; Russia holds Kazan in 1618.
@@ -1034,7 +1103,7 @@ const SCENARIO_OVERRIDES = {
             { realm: 'quillacos', colour: 'pink', area: 'QUITO' },
             { realm: 'charcas', colour: 'orange', area: 'CHARCAS' },
             { realm: 'mapuche', colour: 'blue', area: 'CHILE' },
-            { realm: 'portugal', colour: 'green' },
+            { realm: 'portugal', colour: 'green', markCoreProvinces: true },
         ],
     },
     'S3-06': {
@@ -1048,7 +1117,9 @@ const SCENARIO_OVERRIDES = {
         },
     },
     'S3-07': {
-        dynamicNprs: [{ realm: 'austria', colour: 'blue' }],
+        dynamicNprs: [
+            { realm: 'austria', colour: 'blue', markCoreProvinces: true },
+        ],
     },
     'S3-08': {
         powerStruggles: ['Thirty Years’ War', 'Great Northern War', 'The Italian Wars'],
@@ -1082,13 +1153,18 @@ const SCENARIO_OVERRIDES = {
     },
     'S4-02': {
         dynamicNprs: [
-            { realm: 'france', colour: 'blue' },
-            { realm: 'england', colour: 'orange' },
+            { realm: 'france', colour: 'blue', includeVassals: true },
+            { realm: 'england', colour: 'orange', includeVassals: true },
             { realm: 'denmark', colour: 'pink', includeVassals: true },
         ],
         powerStruggles: ['Seven Years’ War', 'Distant Trade'],
     },
     'S4-03': {
+        dynamicNprs: [
+            { realm: 'lithuania', colour: 'pink', includeVassals: true },
+            { realm: 'hungary', colour: 'green', includeVassals: true },
+            { realm: 'muscovy', colour: 'orange', includeVassals: true },
+        ],
         excludeSetupInfluence: { mamluks: ['TRIPOLITANIA'] },
         powerStruggles: ['Lord of the Pontic Steppes', 'Silk Route Rivalry'],
     },
@@ -1096,19 +1172,19 @@ const SCENARIO_OVERRIDES = {
         rounds: 6,
         tradeDeck: { dagger: true, star: true },
         dynamicNprs: [
-            { realm: 'france', colour: 'blue' },
-            { realm: 'austria', colour: 'green' },
-            { realm: 'aragon', colour: 'orange' },
-            { realm: 'ottomans', colour: 'pink' },
+            { realm: 'france', colour: 'blue', includeVassals: true, markCoreProvinces: true },
+            { realm: 'austria', colour: 'pink', includeVassals: true, markCoreProvinces: true },
+            { realm: 'aragon', colour: 'orange', includeVassals: true, markCoreProvinces: true },
+            { realm: 'ottomans', colour: 'green', includeVassals: true, markCoreProvinces: true },
         ],
         powerStruggles: ['Defying Destiny'],
     },
     'S4-05': {
         tradeDeck: { dagger: true, star: true },
         dynamicNprs: [
-            { realm: 'france', colour: 'blue' },
-            { realm: 'austria', colour: 'green' },
-            { realm: 'denmark', colour: 'pink' },
+            { realm: 'france', colour: 'blue', includeVassals: true, markCoreProvinces: true },
+            { realm: 'austria', colour: 'green', includeVassals: true, markCoreProvinces: true },
+            { realm: 'denmark', colour: 'pink', includeVassals: true, markCoreProvinces: true },
         ],
         powerStruggles: ['Defying Destiny'],
     },
@@ -1128,7 +1204,7 @@ const SCENARIO_OVERRIDES = {
     'S4-08': {
         tradeDeck: { dagger: true, star: false },
         dynamicNprs: [
-            { realm: 'poland', colour: 'pink' },
+            { realm: 'poland', colour: 'pink', includeVassals: true },
             { realm: 'tunis', colour: 'orange', includeVassals: true },
         ],
     },
@@ -1458,6 +1534,7 @@ function EUGeographyNames(raw) {
     const key = String(raw || '').trim().toUpperCase()
         .replace(/\s+/g, ' ').replace(/[.]$/, '');
     if (!key) return null;
+    if (key === 'BRITTANY & NORMANDIE') return 'BRITTANY & NORMANDY';
     if (AREA_KEYS.has(key)) return AREA_KEYS.get(key);
     // "Westph." and "Bav. & Swab.": the printed word is cut short, so each word of
     // it must begin a word of exactly one Area's name.

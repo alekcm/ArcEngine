@@ -819,8 +819,9 @@ const EUGame3D = {
             || (this._eventDraft.sent && (!view.eventResolution?.decision || view.eventResolution.decision.token !== this._eventDraft.sentToken)))) this._eventDraft = null;
         if (view.phase !== 'lobby' && this._pendingStart) this._cancelStart();
         const year = Number(view.opts?.startYear || 1444);
-        if (this.map.year !== year) {
-            this.map = EUMap.build(year);
+        const asianBoard = typeof EUGeography !== 'undefined' && !!EUGeography.scenarioRules(view).asianBoardExtra;
+        if (this.map.year !== year || !!this.map.asianBoard !== asianBoard) {
+            this.map = EUMap.build(view);
             if (this.world.setMap) this.world.setMap(this.map);
             this.selected = null; this.selectedArea = null; this.selectedArmy = null;
             if (this.hud.setMapLayer) this.hud.setMapLayer(this.world._layer || 'political', this.map);
@@ -860,7 +861,7 @@ const EUGame3D = {
         }
         const mat = view.mats && view.mats[String(this.playerSeat)] || {};
         const provinces = view.sieges && view.sieges.provinces || [];
-        const myProvinces = provinces.filter(p => p.owner === this.player).length;
+        const myProvinces = provinces.filter(p => p.owner === this.player && !p.vassal).length;
         // «Войска 4/8»: land units in armies on the map over that plus the units
         // standing in Supply and the Reserve available to recruit. Ships are no
         // part of the troop count the board prints as Army strength. The numbers
@@ -956,7 +957,7 @@ const EUGame3D = {
             canExplore: !!canAct && (!!view.explore?.number || ((mat.monarch?.dip || 0) >= (view.economy?.exploreDip ?? 0) && (mat.monarch?.mil || 0) >= (view.economy?.exploreMil ?? 0))),
             canColonize: !!canAct && (mat.monarch?.adm || 0) >= Math.max(0, (view.economy?.colonizeCost ?? 4) - Math.min(view.economy?.colonizeCost ?? 4, mat.colonists || 0)),
             canBuild: canBuildHere,
-            canRecruitAny: !!canAct && myProvinces > 0,
+            canRecruitAny: !!canAct && provinces.some(p => p.owner === this.player),
             hasArmy: ownArmies.length > 0,
             hasNavy: ownNavies.length > 0,
             canBot,
@@ -1985,7 +1986,7 @@ const EUGame3D = {
         const rows = this.view?.sieges?.provinces || [];
         const cities = this.map.provinces.filter(p => p.area === area).map(p => {
             const row = rows.find(r => r.name === p.name);
-            return { ...p, owner: row ? (row.owner === 'npr' ? row.npr : row.owner) : p.owner,
+            return { ...p, owner: row ? EUPresentation.provinceRealm(row) : this.view?.phase === 'play' ? null : p.owner,
                 size: row ? (row.size === 'large' ? 'large' : 'small') : (p.size ? 'large' : 'small') };
         });
         const armies = (this.view?.sieges?.armies || []).filter(a => String(a.where).toLowerCase() === area.toLowerCase());
@@ -1993,6 +1994,7 @@ const EUGame3D = {
         if (this.hud.showArea) this.hud.showArea(area, cities, armies, { open,
             faith: EUPresentation.areaFaith(area, this.view, printed?.religion), hre: printed?.hre, gold: !!(printed?.territory && printed?.gold),
             hreLeft: EUPresentation.leftHre(area, this.view), offLimits: (this.view?.scenarioLobby?.offLimitsAreas || []).includes(area),
+            territoryRealm: printed?.territory ? EUPresentation.provinceRealm(rows.find(r => r.name === area)) : null,
             actions: this._areaActions(area, null, null), badges: this._areaBadges(area) });
     },
 
@@ -2001,8 +2003,8 @@ const EUGame3D = {
         const province = this.map.provinceByName[name];
         if (!province) return;
         const row = this.view && this.view.sieges && this.view.sieges.provinces.find(p => p.name === name);
-        const owner = row ? (row.owner === 'npr' ? row.npr : row.owner) : province.owner;
-        const ownerCities = owner && this.view?.sieges?.provinces ? this.view.sieges.provinces.filter(p => EUPresentation.owner(p) === owner).length : 0;
+        const owner = row ? EUPresentation.provinceRealm(row) : this.view?.phase === 'play' ? null : province.owner;
+        const ownerCities = owner && this.view?.sieges?.provinces ? this.view.sieges.provinces.filter(p => EUPresentation.provinceRealm(p) === owner).length : 0;
         const st = EUPresentation.cityStatus ? EUPresentation.cityStatus(this.view, name, owner, row) : {};
         // The live size wins: action cards develop towns and events shrink them,
         // so the panel must read the table, not the printed atlas.
@@ -2025,12 +2027,12 @@ const EUGame3D = {
         // the city exits to.
         if (hasPort && seaText) rows.push(['Порт', 'Выход в: ' + seaText]);
         // Only a capital says so; other cities carry no capital line at all.
-        if (province.capital) rows.push(['Столица', 'Является столицей']);
+        if (row ? row.capital : province.capital) rows.push(['Столица', 'Является столицей']);
         if (province.gold) rows.push([this._T('info.goldProvince', null, 'Золотая провинция'), this._T('info.goldPresent', null, 'Есть'), 'goldProvince']);
         const nprManpower = Math.max(0, Number(this.view?.nprManpower?.[province.name]) || 0);
         if (nprManpower) rows.push([this._T('info.nprManpowerToken', null, 'Жетон военной мощи малой державы'), '+' + nprManpower, 'nprManpowerToken']);
         if (st.overlord) rows[0] = [this._T('info.overlord', null, 'Сюзерен'), EUPresentation.realm(st.overlord)];
-        if (st.overlord) rows.push([this._T('info.vassal', null, 'Вассал'), EUPresentation.realm(owner)]);
+        if (st.overlord && owner) rows.push([this._T('info.vassal', null, 'Вассал'), EUPresentation.realm(owner)]);
         if (st.allies && st.allies.length) rows.push([this._T('info.allies', null, 'Союзник'), st.allies.map(a => EUPresentation.realm(a)).join(', ')]);
         const ownerMat = Object.values(this.view?.mats || {}).find(m => m?.id === owner);
         const marriedTo = (ownerMat?.marriages || []).map(m => typeof m === 'object' ? m.realm : m).filter(Boolean);
@@ -2044,8 +2046,9 @@ const EUGame3D = {
         if (st.occupiedBy) tags.push('Оккупация: ' + EUPresentation.realm(st.occupiedBy));
         if (st.rebel) tags.push(this._T('info.rebel', null, 'Мятежники'));
         else if (st.unrest) tags.push(this._T('info.unrest', null, 'Беспорядки'));
-        const atWar = owner && owner !== this.player && ((this.view?.diplo?.wars || []).some(w => !w.ended && (w.attacker === owner || w.defender === owner) && (w.attacker === this.player || w.defender === this.player))
-            || (this.view?.npr?.enemies || []).some(e => e.id === owner));
+        const warRealm = st.overlord || owner;
+        const atWar = warRealm && warRealm !== this.player && ((this.view?.diplo?.wars || []).some(w => !w.ended && (w.attacker === warRealm || w.defender === warRealm) && (w.attacker === this.player || w.defender === this.player))
+            || (this.view?.npr?.enemies || []).some(e => e.id === warRealm));
         if (atWar) tags.push(this._T('info.atWar', null, 'Вы в состоянии войны с этой державой'));
         for (const army of armies) tags.push((army.mine ? 'Ваше войско' : EUPresentation.realm(army.realm)) + ' · сила ' + army.strength);
         if (!armies.length) tags.push('Войск в области нет');
@@ -2053,7 +2056,7 @@ const EUGame3D = {
             ? '<p><b>Suzerain:</b> a realm that governs this vassal realm; the vassal remains a distinct realm.</p><p><b>Royal marriage:</b> a dynastic diplomatic tie. It is not an alliance and does not make either realm the other’s subject.</p>'
             : '<p><b>Сюзерен:</b> держава, которой подчинён вассал; вассал остаётся отдельной державой.</p><p><b>Брак:</b> династическая дипломатическая связь. Это не союз и не подчинение одной державы другой.</p>';
         this.hud.showInfo(province.name, rows, tags, {
-            owner: st.overlord || owner, area: province.area, open,
+            owner, area: province.area, open,
             extraHtml: st.overlord || marriedTo.length ? `<section class="province-relations">${relText}</section>` : '',
             actions: this._areaActions(province.area, province, row),
             badges: this._areaBadges(province.area),
@@ -2192,7 +2195,7 @@ const EUGame3D = {
     _focusRealm(id) {
         if (!id) return;
         const rows = (this.view && this.view.sieges && this.view.sieges.provinces) || [];
-        const owned = new Set(rows.filter(p => EUPresentation.owner(p) === id).map(p => p.name));
+        const owned = new Set(rows.filter(p => EUPresentation.provinceRealm(p) === id).map(p => p.name));
         if (!owned.size && this.map) {
             for (const p of this.map.provinces) if (p.owner === id) owned.add(p.name);
         }
@@ -2221,7 +2224,7 @@ const EUGame3D = {
         // Realm dossier is opened; NPR Vassals already have their own `npr` owner.
         const vassalTokens = new Map(Object.values(v.mats || {}).flatMap(overlord => (overlord.vassals || [])
             .filter(token => token && token.realm === id).map(token => [token.name, { ...token, overlord: overlord.id }])));
-        const cities = rows.filter(r => P.owner(r) === id || vassalTokens.has(r.name)).map(r => {
+        const cities = rows.filter(r => P.provinceRealm(r) === id || vassalTokens.has(r.name)).map(r => {
             const mp = this.map && this.map.provinceByName && this.map.provinceByName[r.name];
             const vassal = vassalTokens.get(r.name);
             return { name: r.name, area: r.area || vassal?.area || (mp && mp.area) || '',

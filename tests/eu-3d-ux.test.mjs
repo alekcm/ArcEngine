@@ -1177,3 +1177,54 @@ test('the middle powers readout is static and the top rail boxes are uniform', (
     }
     assert.doesNotMatch(box('.power-pills'), /cursor:\\s*pointer/, 'the powers readout shows no hand cursor');
 });
+
+test('S2-01: Muscovy starts with four subjects, not fourteen owned towns in its dossier', () => {
+    const P = page(), R = P.env.get('EURules');
+    const state = P.State.create({ scenario: 'S2-01', seed: 51 });
+    state.seats.push({ seat: 0, name: 'Host', realm: null, host: true, ready: false, connected: true });
+    for (const cmd of [{ t: 'setVariants', ids: ['seven-muscovy'] },
+        { t: 'seatRoster', humans: [{ seat: 0, realm: 'muscovy' }], level: 'Hard' }, { t: 'start' }]) {
+        const r = R.apply(state, cmd, { seat: 0 }); assert.ok(r.ok, r.reason);
+    }
+    // Card 005-1, compared with the actual start, independently of the dossier.
+    const mat = state.mats[0];
+    const owned = ['Moskva', 'Rzhev', 'Vladimir', 'Kasimov', 'Murom', 'Suzdal', 'Vologda', 'Galich', 'Viatka', 'Nizhny Novgorod'];
+    const subjects = ['Beloozero', 'Perm', 'Yaroslavl', 'Pskov'];
+    assert.deepEqual(Array.from(mat.towns, t => t.name).sort(), owned.sort());
+    assert.deepEqual(Array.from(mat.vassals, t => t.name).sort(), subjects.slice().sort());
+    assert.deepEqual(Array.from(mat.marriages).sort(), ['odoyev', 'tver']);
+    const targets = [...subjects, 'Tver', 'Odoyev', 'Ryazan'];
+    for (let mask = 0; mask < 1 << targets.length; mask++) {
+        const joined = targets.filter((_, i) => mask & (1 << i));
+        const simulated = { ...mat, towns: mat.towns.concat(joined.map(name => ({ name }))),
+            vassals: mat.vassals.filter(t => !joined.includes(t.name)) };
+        assert.equal(R.missionMet(state, simulated, 'MUSCOVY-RUSSIA-r01c01'), joined.length >= 3, joined.join(', '));
+    }
+    const c = makeController(); c.game.view = P.View.build(state, 0); c.game.player = 'muscovy';
+    for (const name of ['Tver', 'Odoyev', 'Ryazan']) {
+        const rows = c.game.view.sieges.provinces.filter(r => r.name === name);
+        assert.deepEqual(Array.from(rows, r => [r.owner, r.npr]), [['npr', name.toLowerCase()]], name);
+    }
+    // Player Mat, card 005-1: 10 small Towns uncover 5 manpower, 4 Vassal
+    // tokens uncover slots 1 and 2. The starting army draws three Regulars.
+    const reserve = c.game.view.army.reserve;
+    assert.deepEqual([reserve.capacity, reserve.deployed, reserve.available, reserve.exhausted], [7, 3, 4, 0]);
+    const budget = c.game.view.income.budget;
+    assert.deepEqual(['tax', 'vassalTax', 'army'].map(id => budget.rows.find(r => r.id === id).value), [10, 2, -3]);
+    assert.equal(budget.total, 9);
+    let dossier; c.hud.showRealm = data => { dossier = data; };
+    c.game._showRealm('muscovy');
+    assert.deepEqual(dossier.cities.map(p => p.name).sort().join(), state.mats[0].towns.map(p => p.name).sort().join());
+    for (const name of ['Beloozero', 'Perm', 'Yaroslavl', 'Pskov']) {
+        const id = name.toLowerCase();
+        const row = c.game.view.sieges.provinces.find(r => r.name === name);
+        c.map.provinceByName[name] = { ...row, owner: id };
+        c.game._showProvince(name);
+        const [, , facts, , meta] = c.calls.at(-1);
+        assert.equal(meta.owner, id);
+        assert.ok(facts.some(([label]) => label === 'Сюзерен'));
+        c.game._showRealm(id);
+        assert.equal(dossier.overlord, 'muscovy');
+        assert.equal(dossier.cities.map(p => p.name).join(), name);
+    }
+});

@@ -353,7 +353,8 @@ const EUMap = {
     },
     build(stateOrYear) {
         if (typeof EU_ATLAS === 'undefined') throw new Error('EUAtlasData.js must load before EUMap.js');
-        const year = EUGeography.year(stateOrYear), snap = EUGeography.snapshot(year);
+        const year = EUGeography.year(stateOrYear), snap = EUGeography.snapshot(stateOrYear);
+        const extra = EUGeography.scenarioRules(stateOrYear).asianBoardExtra;
         const side = year === 1444 ? EU_ATLAS : EU_ATLAS.sides[String(year)];
         // Alternate board sides (1618) share the immutable physical globe layers.
         const atlas = year === 1444 ? EU_ATLAS : {
@@ -389,12 +390,15 @@ const EUMap = {
                 religion: a.religion || null, hre: a.hre || 'outside', elector: !!a.elector };
             const list = [];
             for (const name of a.provinces || []) {
-                const p = provs[name], anchor = atlas.provinces[name];
+                const p = provs[name], anchor = atlas.provinces[name] || (extra && ({
+                    Yarkand: { ...this.project(77.24, 38.42), board: 'india' },
+                    Tibet: { ...this.project(88.88, 29.27), board: 'india' },
+                })[name]);
                 if (!p || !anchor) throw new Error('Atlas is missing province ' + name);
                 const rec = {
                     name, area: p.area, region: a.region,
                     x: anchor.x, z: anchor.z, board: anchor.board,
-                    owner: ownerOf[name] || null, tax: Number(p.tax) || 0,
+                    owner: ownerOf[name] || p.realm || null, tax: Number(p.tax) || 0,
                     size: p.size === 'large' ? 1 : 0, capital: !!p.capital, gold: !!p.gold,
                     port: !!(p.ports && p.ports.length), ports: (p.ports || []).map(String), religion: p.religion || a.religion || '', hre: !!p.hre,
                 };
@@ -438,7 +442,7 @@ const EUMap = {
         // The UI reads place names off the module (EUContentUI, EUGame3D) as well as off
         // the built map; publish the lookups so option markers can name the map places.
         this.provinceByName = provinceByName; this.areaByName = areaByName;
-        return { year, atlas, provinces: provinceList, provinceByName, areaByName, areaPositionByName, neighborsOf, seaPositionOf,
+        return { year, asianBoard: !!extra, atlas, provinces: provinceList, provinceByName, areaByName, areaPositionByName, neighborsOf, seaPositionOf,
             realms, ownerOf, tokens: [], regionAnchors, bounds: { x: this.WORLD_X, z: this.WORLD_Z } };
     },
 };

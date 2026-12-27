@@ -710,7 +710,7 @@ EURules.add('setDnprs', {
         // The Realm list is the page's when it prints one ("we suggest using
         // ›Denmark (pink), ›Portugal (green), and ›Mamluks (orange)"); otherwise the
         // host names Realms and the colour comes from the card that will use it.
-        const printed = (sc.dynamicNprs || []).map(r => r.realm);
+        const printed = (sc.dynamicNprs || []).filter(r => !r.alternativeTo).map(r => r.realm);
         const wanted = Array.isArray(cmd.dnprs) && cmd.dnprs.length ? cmd.dnprs : printed;
         const colours = cmd.colours || {};
         const resolved = [];
@@ -2836,6 +2836,7 @@ function tableScenario(state) {
     // variants (`added`); the older readers of `sc.seventh` still find it here.
     sc.seventh = (base.added || []).find(a => a.realm === opts.seventh) || null;
     const picked = Array.isArray(opts.dnprs) ? opts.dnprs : null;
+    if (!picked && base.dynamicNprs) sc.dynamicNprs = base.dynamicNprs.filter(r => !r.alternativeTo);
     if (picked) {
         // A colour is the page's ("Denmark (pink)"); an entry without one keeps the
         // colour the Scenario printed for that Realm, when it printed one.
@@ -2868,7 +2869,9 @@ EURules.isOffLimits = function isOffLimits(state, place) {
     const sc = scenarioOf(state); if (!sc || !place) return false;
     const name = EUGeography.provinceName(place, state);
     if (name && (sc.rules?.closedProvinces || []).some(p => EUGeography.provinceName(p, state) === name)) return true;
-    const area = EUGeography.areaName(place, state) || EUGeography.province(name, state)?.area;
+    // A city name has priority over an abbreviated area match: Pale is in
+    // Ireland, not the first four letters of PALESTINE.
+    const area = EUGeography.province(name, state)?.area || EUGeography.areaName(place, state);
     return (sc.offLimitsAreas || []).includes(area) || (sc.offLimitsSeas || []).includes(EUGeography.seaName(place));
 };
 
@@ -5521,7 +5524,6 @@ function permanentAllies(state, a, b) {
 }
 function scenarioExtras(state, sc) {
     const rules = sc?.rules || {};
-    state.scenarioStartAreas = Object.fromEntries(EUNpr.realms(state).map(r => [r.id, EUNpr.areaNames(state, r.id)]));
     if (rules.permanentAlliance) {
         const [a, b] = rules.permanentAlliance; const mat = matOf(state, a);
         if (mat) mat.alliances = [...new Set([...(mat.alliances || []), b])];
@@ -5546,7 +5548,7 @@ function scenarioExtras(state, sc) {
             if (!truceBetween(state, state.turn.round || 1, mat.id, b)) state.truces.push({ a: mat.id, b, untilRound: (state.turn.round || 1) + 1 });
         }
     }
-    if (sc?.id === 'S1-03') {
+    if (sc?.id === 'S1-03' && sc.dynamicNprs.some(d => d.realm === 'austria')) {
         state.dnprLand ||= {};
         for (const name of [...Object.keys(EUGeography.snapshot(state).provinces).filter(n => missionCoreOwner(state, n, true) === 'austria'), 'Franche-Comté', 'Namur', 'Luxembourg']) setDnprLand(state, name, 'austria');
     }
@@ -5590,15 +5592,28 @@ function scenarioExtras(state, sc) {
     if (rules.dnprProvinces) {
         state.dnprLand ||= {};
         for (const [realmId, names] of Object.entries(rules.dnprProvinces)) {
+            if (!sc.dynamicNprs.some(d => d.realm === realmId)) continue;
             for (const name of names) setDnprLand(state, name, realmId);
         }
     }
     for (const entry of sc?.dynamicNprs || []) {
+        if (entry.markCoreProvinces) {
+            for (const [raw, id] of Object.entries(EU_DATA['holdings' + EUGeography.year(state)].provinces)) {
+                if (id === entry.realm) setDnprLand(state, EUGeography.provinceName(raw, state), id);
+            }
+        }
+        if (entry.capital || entry.area) (state.dnprCapital ||= {})[entry.realm] = EUGeography.province(entry.capital, state)?.area || EUGeography.areaName(entry.capital || entry.area, state);
+        for (const raw of entry.provinces || []) {
+            const name = EUGeography.provinceName(raw, state) || EUGeography.areaName(raw, state);
+            if (!name) throw new Error(`${sc.id}: неизвестная стартовая территория DNPR ${raw}`);
+            setDnprLand(state, name, entry.realm);
+        }
         if (!entry.includeVassals) continue;
         state.dnprLand ||= {};
         const vassals = EUNpr.realms(state).filter(r => EUNpr.overlord(state, r.id) === entry.realm);
         for (const vassal of vassals) for (const p of EUNpr.provinces(state, vassal.id)) setDnprLand(state, p.name, entry.realm);
     }
+    state.scenarioStartAreas = Object.fromEntries(EUNpr.realms(state).map(r => [r.id, EUNpr.areaNames(state, r.id)]));
     if (rules.battlegroundAreas?.length) {
         state.battleground = rules.battlegroundAreas.slice();
     }

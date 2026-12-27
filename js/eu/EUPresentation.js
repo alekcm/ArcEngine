@@ -241,6 +241,11 @@ const EUPresentation = {
     },
     realm(id) {
         if (!id) return this._isRu() ? 'Независимая' : 'Independent';
+        const minor = { 'dnpr-peru': ['Вице-королевство Перу', 'Viceroyalty of Peru'],
+            'dnpr-new-spain': ['Вице-королевство Новая Испания', 'Viceroyalty of New Spain'],
+            'dnpr-united-states': ['Соединённые Штаты Америки', 'United States of America'],
+            'dnpr-two-sicilies': ['Королевство Обеих Сицилий', 'Two Sicilies'] }[id];
+        if (minor) return minor[this._isRu() ? 0 : 1];
         const rn1618 = this._side1618 && this.RENAME_1618?.[id];
         if (rn1618) return this._isRu() ? rn1618.ru : rn1618.en;
         if (this._isRu()) {
@@ -280,6 +285,8 @@ const EUPresentation = {
         ];
         return palette[this._hash(id) % palette.length];
     },
+    // Political identity for inspectors; owner() remains the holder for orders and sieges.
+    provinceRealm(row) { return row?.vassal ? row.vassalRealm : this.owner(row); },
     owner(row) { return row && (row.owner === 'npr' ? row.npr : row.owner) || null; },
     title(text) {
         if (!text) return '';
@@ -1535,10 +1542,10 @@ const EUPresentation = {
             if (key === 'mortality') return this.mortalityIcon(effects.mortality);
             const id = ids[key], entry = G?.get(id);
             if (!entry) return '';
-            const colorText = key === 'dnpr' && effects.colours?.length ? ': ' + effects.colours.map(c => (dnprMap && dnprMap[c]) ? this.realm(dnprMap[c]) : labels[c] || c).join(', ') : '';
+            const colorText = key === 'dnpr' && effects.colours?.length ? ': ' + effects.colours.map(c => (dnprMap && dnprMap[c]) ? [].concat(dnprMap[c]).map(r => this.realm(r)).join(' / ') : labels[c] || c).join(', ') : '';
             const refused = (effects.refused || []).some(r => (typeof r === 'string' ? r : r.symbol) === key);
             const label = (entry.title[lang] || entry.title[0]) + colorText + (refused ? ' · не поддерживается' : '');
-            const dots = key === 'dnpr' ? (effects.colours || []).map(c => (dnprMap && dnprMap[c]) ? this.shield(dnprMap[c], 'event-effect-shield') : `<i class="event-effect-colour" style="--effect-color:${colours[c] || '#888'}" aria-hidden="true"></i>`).join('') : '';
+            const dots = key === 'dnpr' ? (effects.colours || []).map(c => (dnprMap && dnprMap[c]) ? [].concat(dnprMap[c]).map(r => this.shield(r, 'event-effect-shield')).join('') : `<i class="event-effect-colour" style="--effect-color:${colours[c] || '#888'}" aria-hidden="true"></i>`).join('') : '';
             return `<span class="event-effect eu-tok has-term${refused ? ' is-unsupported' : ''}" data-term="${this.esc(id)}" data-codex-title="${this.esc(label)}" tabindex="0" role="button" aria-label="${this.esc(label)}">${this.icon(entry.icon)}${dots}${refused ? '<i aria-hidden="true">!</i>' : ''}</span>`;
         }).join('');
         const label = this._isRu() ? 'Последующие эффекты:' : 'Subsequent effects:';

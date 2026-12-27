@@ -345,7 +345,7 @@ const EUGlossary = {
             title: ['Вассал', 'Vassal'],
             summary: ['Вассал — зависимая от другой державы провинция или малая держава. Держава, которой она подчиняется, называется сюзереном.', 'A vassal is a province or minor realm subject to another realm; that ruling realm is its overlord.'],
             rules: [
-                ['Каждые 2 вассала приносят +1 дукат налога в раунд; каждый вассал также даёт +1 к рекрутскому резерву.', 'Every 2 vassals add +1 ducat of tax per round; each vassal also adds +1 to manpower capacity.'],
+                ['Каждые 2 вассала приносят +1 дукат налога в раунд; людские ресурсы даёт каждая открытая ячейка вассального трека: в первой один жетон, в следующих по два.', 'Every 2 vassals add +1 ducat of tax per round; each uncovered Vassal Track slot adds 1 manpower: the first holds one token, the rest two each.'],
                 ['В отличие от прямой аннексии, избавляет от штрафов чужой веры и беспорядков.', 'Unlike direct annexation, avoids unrest and faith penalties and counts toward many missions.'],
             ],
             related: ['tax', 'npr', 'act.peace', 'town'],

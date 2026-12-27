@@ -275,3 +275,38 @@ test('S3-07 optionalIberianAlliances: Aragon may decline Castile (102-1), progra
     const card = accepted.g.env.get('EU_DATA').events.cards.find(c => c.id === '102-1');
     assert.deepEqual([...card.program.script[0].choices.map(c => c.steps.length)], [3, 2]);
 });
+
+test('S2-04: Normandy towns, both pink DNPRs, and Austrian towns over foreign tokens', () => {
+    const { s, env, mat } = started('S2-04');
+    for (const name of ['Normandie', 'Caux', 'Maine', 'Rennes', 'Nante'])
+        assert.ok(mat('france').towns.some(p => p.name === name), name);
+    const rows = env.get('EUSiege').provinces(s);
+    for (const [name, owner] of [['VIRGINIA', 'dnpr-united-states'], ['Savoie', 'savoy'], ['Napoli', 'dnpr-two-sicilies']]) {
+        assert.equal(rows.find(p => p.name === name)?.npr, owner);
+        assert.equal(s.dnprLand[name], owner);
+    }
+    assert.ok(mat('austria').towns.some(p => p.name === 'Milano'));
+    assert.equal(s.dnprLand.Milano, 'savoy');
+    assert.equal(s.dnprLand.Neva, undefined);
+});
+
+test('1618: Spanish split is scenario-specific; a closed province is not a mat token', () => {
+    const { s, env, mat } = started('S1-05');
+    const rows = env.get('EUSiege').provinces(s);
+    assert.deepEqual(Array.from(rows.filter(r => r.name === 'Bari'), r => r.npr), ['aragon']);
+    assert.ok(!mat('austria').towns.some(p => p.name === 'Szepes'));
+    assert.ok(mat('castile').towns.some(p => p.name === 'Mexico'));
+    assert.equal(s.dnprLand.Mexico, 'dnpr-new-spain');
+});
+
+test('Pale is an Irish town, not an abbreviation for the closed area Palestine', () => {
+    const { mat } = started('S1-01');
+    assert.ok(mat('england').towns.some(p => p.name === 'Pale'));
+});
+
+test('008-2: Holstein remains a subject rather than a neutral or Danish town', () => {
+    const { s, env } = started('S3-08');
+    const row = env.get('EUView').build(s, 0).sieges.provinces.find(p => p.name === 'Holstein');
+    assert.equal(row.owner, 'denmark');
+    assert.equal(row.vassalRealm, 'holstein');
+});

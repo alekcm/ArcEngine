@@ -126001,7 +126001,18 @@ const EU_DATA = {
           "tierMissions": [],
           "rounds": 8,
           "requiredBots": [],
-          "dynamicNprs": [],
+          "dynamicNprs": [
+            {
+              "realm": "portugal",
+              "colour": "green",
+              "includeVassals": true
+            },
+            {
+              "realm": "denmark",
+              "colour": "pink",
+              "includeVassals": true
+            }
+          ],
           "powerStruggles": [],
           "variant": null,
           "missions": {
@@ -127404,7 +127415,18 @@ const EU_DATA = {
           "requiredBots": [
             "austria"
           ],
-          "dynamicNprs": [],
+          "dynamicNprs": [
+            {
+              "realm": "france",
+              "colour": "blue",
+              "includeVassals": true
+            },
+            {
+              "realm": "denmark",
+              "colour": "pink",
+              "includeVassals": true
+            }
+          ],
           "powerStruggles": [],
           "variant": null,
           "missions": {
@@ -128536,7 +128558,12 @@ const EU_DATA = {
           "tierMissions": [],
           "rounds": 10,
           "requiredBots": [],
-          "dynamicNprs": [],
+          "dynamicNprs": [
+            {
+              "realm": "austria",
+              "colour": "blue"
+            }
+          ],
           "powerStruggles": [],
           "variant": null,
           "missions": {
@@ -129571,7 +129598,45 @@ const EU_DATA = {
           "tierMissions": [],
           "rounds": 8,
           "requiredBots": [],
-          "dynamicNprs": [],
+          "dynamicNprs": [
+            {
+              "realm": "portugal",
+              "colour": "green",
+              "provinces": [
+                "Lisboa",
+                "Porto",
+                "Beira",
+                "Ceuta",
+                "Madeira",
+                "Tangiers",
+                "ANGOLA",
+                "GOA",
+                "Malacca"
+              ],
+              "forced": true
+            },
+            {
+              "realm": "venice",
+              "colour": "blue"
+            },
+            {
+              "realm": "denmark",
+              "colour": "pink",
+              "provinces": [
+                "Slesvig",
+                "Holstein"
+              ]
+            },
+            {
+              "realm": "poland",
+              "colour": "pink",
+              "provinces": [
+                "Danzig",
+                "Kulm"
+              ],
+              "alternativeTo": "denmark"
+            }
+          ],
           "powerStruggles": [],
           "variant": null,
           "missions": {
@@ -130788,7 +130853,43 @@ const EU_DATA = {
           "tierMissions": [],
           "rounds": 6,
           "requiredBots": [],
-          "dynamicNprs": [],
+          "dynamicNprs": [
+            {
+              "realm": "hungary",
+              "colour": "pink",
+              "provinces": [
+                "Pozsony",
+                "Sopron",
+                "Zagreb",
+                "Rijeka"
+              ],
+              "capital": "Pozsony"
+            },
+            {
+              "realm": "dnpr-peru",
+              "colour": "green",
+              "provinces": [
+                "Cuzco",
+                "Quito",
+                "New Grenada",
+                "Charcas",
+                "Chile",
+                "La Plata"
+              ],
+              "capital": "Cuzco"
+            },
+            {
+              "realm": "dnpr-new-spain",
+              "colour": "orange",
+              "provinces": [
+                "Mexico",
+                "Central America",
+                "FLORIDA",
+                "ANTILLES"
+              ],
+              "capital": "Mexico"
+            }
+          ],
           "powerStruggles": [],
           "variant": null,
           "missions": {
@@ -131743,7 +131844,12 @@ const EU_DATA = {
             "austria",
             "denmark"
           ],
-          "dynamicNprs": [],
+          "dynamicNprs": [
+            {
+              "realm": "france",
+              "colour": "blue"
+            }
+          ],
           "powerStruggles": [],
           "variant": null,
           "missions": {
@@ -133552,7 +133658,20 @@ const EU_DATA = {
           "tierMissions": [],
           "rounds": 12,
           "requiredBots": [],
-          "dynamicNprs": [],
+          "dynamicNprs": [
+            {
+              "realm": "hungary",
+              "colour": "green"
+            },
+            {
+              "realm": "denmark",
+              "colour": "pink"
+            },
+            {
+              "realm": "mamluks",
+              "colour": "orange"
+            }
+          ],
           "powerStruggles": [
             "Struggle for the Balkans",
             "Great Northern War",
@@ -135481,7 +135600,10 @@ const EU_DATA = {
               "TRANSCAUCASIA",
               "KURDISTAN",
               "IRAQ"
-            ]
+            ],
+            "dnprColourCapacity": {
+              "pink": 2
+            }
           },
           "opening": {
             "emperor": {
@@ -135569,7 +135691,71 @@ const EU_DATA = {
           "tierMissions": [],
           "rounds": 3,
           "requiredBots": [],
-          "dynamicNprs": [],
+          "dynamicNprs": [
+            {
+              "realm": "dnpr-united-states",
+              "colour": "pink",
+              "provinces": [
+                "VIRGINIA",
+                "NEW ENGLAND"
+              ],
+              "forced": true,
+              "capital": "VIRGINIA"
+            },
+            {
+              "realm": "netherlands",
+              "colour": "orange",
+              "provinces": [
+                "Amsterdam",
+                "Gent",
+                "Antwerpen",
+                "Brugge",
+                "Namur",
+                "Luxembourg",
+                "CAPE OF GOOD HOPE"
+              ],
+              "forced": true,
+              "capital": "Amsterdam"
+            },
+            {
+              "realm": "sweden",
+              "colour": "blue",
+              "provinces": [
+                "Stockholm",
+                "Lund",
+                "Gotland",
+                "Stralsund"
+              ],
+              "forced": true,
+              "capital": "Stockholm"
+            },
+            {
+              "realm": "dnpr-two-sicilies",
+              "colour": "green",
+              "provinces": [
+                "Napoli",
+                "Salerno",
+                "Bari",
+                "Palermo",
+                "Mesina"
+              ],
+              "forced": true,
+              "capital": "Napoli"
+            },
+            {
+              "realm": "savoy",
+              "colour": "pink",
+              "provinces": [
+                "Savoie",
+                "Piemonte",
+                "Sardenya",
+                "Milano",
+                "Cremona"
+              ],
+              "forced": true,
+              "capital": "Savoie"
+            }
+          ],
           "powerStruggles": [],
           "variant": null,
           "missions": {
@@ -135893,6 +136079,7 @@ const EU_DATA = {
               ],
               "distantProvinces": [],
               "areas": [
+                "BRITTANY & NORMANDY",
                 "SEINE",
                 "AQUITAINE",
                 "LOIRE"
@@ -137946,7 +138133,17 @@ const EU_DATA = {
             "ottomans",
             "venice"
           ],
-          "dynamicNprs": [],
+          "dynamicNprs": [
+            {
+              "realm": "hungary",
+              "colour": "green",
+              "includeVassals": true
+            },
+            {
+              "realm": "mamluks",
+              "colour": "orange"
+            }
+          ],
           "powerStruggles": [],
           "variant": null,
           "missions": {
@@ -138884,7 +139081,24 @@ const EU_DATA = {
             "austria",
             "france"
           ],
-          "dynamicNprs": [],
+          "dynamicNprs": [
+            {
+              "realm": "ferrara",
+              "colour": "green"
+            },
+            {
+              "realm": "siena",
+              "colour": "orange"
+            },
+            {
+              "realm": "the-palatinate",
+              "colour": "blue"
+            },
+            {
+              "realm": "frankfurt",
+              "colour": "pink"
+            }
+          ],
           "powerStruggles": [],
           "variant": null,
           "missions": {
@@ -139388,15 +139602,27 @@ const EU_DATA = {
           "dynamicNprs": [
             {
               "realm": "england",
-              "colour": "pink"
+              "colour": "pink",
+              "capital": "London",
+              "provinces": [
+                "London"
+              ]
             },
             {
               "realm": "france",
-              "colour": "blue"
+              "colour": "blue",
+              "capital": "Paris",
+              "provinces": [
+                "Paris"
+              ]
             },
             {
               "realm": "castile",
-              "colour": "orange"
+              "colour": "orange",
+              "capital": "Madrid",
+              "provinces": [
+                "Madrid"
+              ]
             }
           ],
           "powerStruggles": [],
@@ -140761,7 +140987,8 @@ const EU_DATA = {
           "dynamicNprs": [
             {
               "realm": "austria",
-              "colour": "pink"
+              "colour": "pink",
+              "markCoreProvinces": true
             }
           ],
           "powerStruggles": [],
@@ -144417,7 +144644,8 @@ const EU_DATA = {
             },
             {
               "realm": "portugal",
-              "colour": "green"
+              "colour": "green",
+              "markCoreProvinces": true
             }
           ],
           "powerStruggles": [],
@@ -145247,7 +145475,8 @@ const EU_DATA = {
           "dynamicNprs": [
             {
               "realm": "austria",
-              "colour": "blue"
+              "colour": "blue",
+              "markCoreProvinces": true
             }
           ],
           "powerStruggles": [],
@@ -149302,11 +149531,13 @@ const EU_DATA = {
           "dynamicNprs": [
             {
               "realm": "france",
-              "colour": "blue"
+              "colour": "blue",
+              "includeVassals": true
             },
             {
               "realm": "england",
-              "colour": "orange"
+              "colour": "orange",
+              "includeVassals": true
             },
             {
               "realm": "denmark",
@@ -150331,7 +150562,23 @@ const EU_DATA = {
           "tierMissions": [],
           "rounds": 8,
           "requiredBots": [],
-          "dynamicNprs": [],
+          "dynamicNprs": [
+            {
+              "realm": "lithuania",
+              "colour": "pink",
+              "includeVassals": true
+            },
+            {
+              "realm": "hungary",
+              "colour": "green",
+              "includeVassals": true
+            },
+            {
+              "realm": "muscovy",
+              "colour": "orange",
+              "includeVassals": true
+            }
+          ],
           "powerStruggles": [
             "Lord of the Pontic Steppes",
             "Silk Route Rivalry"
@@ -151717,6 +151964,21 @@ const EU_DATA = {
               "Colonial Empire",
               "Trade Centers & Estuaries",
               "Where the Sun Never Sets"
+            ],
+            "closedProvinces": [
+              "Vestjylland",
+              "Østjylland",
+              "Lyon",
+              "Toulouse",
+              "Montpellier",
+              "Paris",
+              "Champagne",
+              "Malta",
+              "Poznań",
+              "Kalisz",
+              "Sieradz",
+              "Szabolcs",
+              "Szepes"
             ]
           },
           "opening": {
@@ -151733,19 +151995,27 @@ const EU_DATA = {
           "dynamicNprs": [
             {
               "realm": "france",
-              "colour": "blue"
+              "colour": "blue",
+              "includeVassals": true,
+              "markCoreProvinces": true
             },
             {
               "realm": "austria",
-              "colour": "pink"
+              "colour": "pink",
+              "includeVassals": true,
+              "markCoreProvinces": true
             },
             {
               "realm": "aragon",
-              "colour": "orange"
+              "colour": "orange",
+              "includeVassals": true,
+              "markCoreProvinces": true
             },
             {
               "realm": "ottomans",
-              "colour": "green"
+              "colour": "green",
+              "includeVassals": true,
+              "markCoreProvinces": true
             }
           ],
           "powerStruggles": [
@@ -152564,7 +152834,6 @@ const EU_DATA = {
             "ESTONIA & LIVONIA",
             "LITHUANIA",
             "MAZOVIA & MALOPOLSKA",
-            "WIELKOPOLSKA",
             "TRANSYLVANIA",
             "MOLDAVIA",
             "WALLACHIA & BULGARIA",
@@ -152755,7 +153024,6 @@ const EU_DATA = {
               "ESTONIA & LIVONIA",
               "LITHUANIA",
               "MAZOVIA & MALOPOLSKA",
-              "WIELKOPOLSKA",
               "TRANSYLVANIA",
               "MOLDAVIA",
               "WALLACHIA & BULGARIA",
@@ -152990,7 +153258,22 @@ const EU_DATA = {
               "OR18",
               "OR19"
             ],
-            "imperialSolidarity": true
+            "imperialSolidarity": true,
+            "closedProvinces": [
+              "Vestjylland",
+              "Østjylland",
+              "Lyon",
+              "Toulouse",
+              "Montpellier",
+              "Paris",
+              "Champagne",
+              "Malta",
+              "Poznań",
+              "Kalisz",
+              "Sieradz",
+              "Szabolcs",
+              "Szepes"
+            ]
           },
           "opening": {
             "emperor": {
@@ -153009,15 +153292,21 @@ const EU_DATA = {
           "dynamicNprs": [
             {
               "realm": "france",
-              "colour": "blue"
+              "colour": "blue",
+              "includeVassals": true,
+              "markCoreProvinces": true
             },
             {
               "realm": "austria",
-              "colour": "green"
+              "colour": "green",
+              "includeVassals": true,
+              "markCoreProvinces": true
             },
             {
               "realm": "denmark",
-              "colour": "pink"
+              "colour": "pink",
+              "includeVassals": true,
+              "markCoreProvinces": true
             }
           ],
           "powerStruggles": [
@@ -156511,7 +156800,8 @@ const EU_DATA = {
           "dynamicNprs": [
             {
               "realm": "poland",
-              "colour": "pink"
+              "colour": "pink",
+              "includeVassals": true
             },
             {
               "realm": "tunis",

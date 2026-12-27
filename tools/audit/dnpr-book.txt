@@ -1,0 +1,56 @@
+# Base-book roster in page order. + also takes in-play vassals; * marks every core.
+# S1-04: Denmark OR Poland (same pink set). S4-04/05: main flags are not provinces.
+S1-00
+S1-01 portugal:green+ denmark:pink+
+S1-02 france:blue+ denmark:pink+
+S1-03 austria:blue*
+S1-04 portugal:green venice:blue denmark:pink poland:pink
+S1-05 hungary:pink dnpr-peru:green dnpr-new-spain:orange
+S1-06 france:blue
+S2-01 denmark:pink portugal:green mamluks:orange
+S2-02 hungary:green denmark:pink mamluks:orange
+S2-03
+S2-04 dnpr-united-states:pink netherlands:orange sweden:blue dnpr-two-sicilies:green savoy:pink
+S2-05
+S2-06 hungary:green+ mamluks:orange
+S2-07 ferrara:green siena:orange the-palatinate:blue frankfurt:pink
+S3-01 england:pink france:blue castile:orange
+S3-02 austria:pink*
+S3-03
+S3-04 austria:green lithuania:pink
+S3-05 quillacos:pink charcas:orange mapuche:blue portugal:green*
+S3-06 austria:blue ottomans:green denmark:pink+
+S3-07 austria:blue*
+S3-08
+S4-01 france:blue+ denmark:pink+ castile:orange+ austria:orange+ ottomans:green+
+S4-02 france:blue+ england:orange+ denmark:pink+
+S4-03 lithuania:pink+ hungary:green+ muscovy:orange+
+S4-04 france:blue+* austria:pink+* aragon:orange+* ottomans:green+*
+S4-05 france:blue+* austria:green+* denmark:pink+*
+S4-06
+S4-07 france:blue austria:pink persia:green
+S4-08 poland:pink+ tunis:orange+
+S4-09 denmark:pink+ england:orange castile:green
+S4-10 sweden:blue austria:pink muscovy:orange+
+
+# Exceptional token placements printed in the scenario; PR pieces stay on top.
+S1-03/austria Franche-Comté; Namur; Luxembourg
+S1-04/portugal Lisboa; Porto; Beira; Ceuta; Madeira; Tangiers; Angola; Goa; Malacca
+S1-04/denmark Slesvig; Holstein
+S1-04/poland Danzig; Kulm
+S1-05/hungary Pozsony; Sopron; Zagreb; Rijeka
+S1-05/dnpr-peru Cuzco; Quito; New Grenada; Charcas; Chile; La Plata
+S1-05/dnpr-new-spain Mexico; Central America; Florida; Antilles
+S2-04/dnpr-united-states Virginia; New England
+S2-04/netherlands Amsterdam; Gent; Antwerpen; Brugge; Namur; Luxembourg; Cape of Good Hope
+S2-04/sweden Stockholm; Lund; Gotland; Stralsund
+S2-04/dnpr-two-sicilies Napoli; Salerno; Bari; Palermo; Mesina
+S2-04/savoy Savoie; Piemonte; Sardenya; Milano; Cremona
+S3-01/england London
+S3-01/france Paris
+S3-01/castile Madrid
+S3-04/austria Wien; Franche-Comté; Luxembourg; Namur; Milano; Cremona; Parma; Praha; Rudohori; Budejovice; Olomouc; Silesia
+S3-04/lithuania Vilnius
+S3-05/quillacos Quito
+S3-05/charcas Charcas
+S3-05/mapuche Chile
