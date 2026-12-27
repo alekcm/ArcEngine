@@ -7,7 +7,7 @@ import { createGame, apply, options, actingSeat } from '../shared/engine/core.mj
 import { push, run } from '../shared/engine/flow.mjs';
 import { viewFor } from '../shared/view.mjs';
 import { botCommand } from '../shared/bots.mjs';
-import { CARDS, ADJ, maxShield } from '../shared/engine/util.mjs';
+import { CARDS, ADJ } from '../shared/engine/util.mjs';
 import { linkIndex, comboTotals, comboError, specError } from '../shared/engine/fight.mjs';
 import { buyCost, movePaymentError } from '../shared/engine/turn.mjs';
 import { normalizeExp, trailOn } from '../shared/data/rules-data.mjs';
@@ -203,13 +203,9 @@ test('мутагены: за уровень — выбор 1 из 3, остал�
     const st2 = game({ seed: 9 });
     const f = fight(st2, { setup: (q) => { q.mutagens = ['MUT-05', 'MUT-08']; q.skills.defense = 2; q.shield = 1; }, hand: ['W-START-51', 'W-START-55', 'W-START-56'] });
     const q = st2.players[0];
-    // The monster attacks first and may lower the shield, so «щит дорос до максимума» (MUT-08)
-    // is set up here: one point below the maximum, and the combo's +1 shield closes the gap.
-    q.shield = maxShield(st2, q) - 1;
-    const shield0 = q.shield;
     const t = comboTotals(st2, q, ['W-START-51', 'W-START-55']);
     assert.equal(t.muts.find(m => m.id === 'MUT-05').on, true, 'ровно 2 карты');
-    assert.equal(t.shield, shield0 + 1);
+    assert.equal(t.shield, 1 + 1);
     assert.equal(t.muts.find(m => m.id === 'MUT-08').on, true, 'щит дорос до максимума');
     const t8 = comboTotals(st2, q, ['W-START-51', 'W-START-55'], { mut8: 'draw' });
     assert.equal(t8.draw - t.draw, 2);

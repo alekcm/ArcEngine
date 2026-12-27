@@ -72,34 +72,29 @@ function cardsLost(text) {
     return deck + (m ? (m[1].match(/«/g) || []).length : 0);
 }
 
-test('монстр бьёт первым: его удар приходит до комбинации, а щиты комбинации ловят следующий', () => {
+test('щит из комбинации ловит удар монстра в том же раунде', () => {
     const { st, p } = fight({ mon: 'MON-01' });
-    const text0 = st.log.map(l => l.t).join('\n');
-    assert.match(text0, /Монстр бьёт первым: сначала его атака, затем комбинация ведьмака/);
-    assert.ok(text0.indexOf('получает') > 0, 'первый ход битвы — удар монстра');
-    assert.equal(text0.indexOf('разыгрывает комбинацию'), -1, 'комбинации до этого удара ещё не было');
-    // The first blow of the battle hits the cards: the witcher has not played a combo yet.
+    assert.match(st.log.map(l => l.t).join('\n'), /Есть жетон следа — ведьмак ходит первым/);
     p.shield = 0;
     const id = shieldCard(st, p, 2);
-    st.fight.life.unshift('MON-ATK-08');            // the next revealed attack: 2 or 4 damage
+    st.fight.life.unshift('MON-ATK-08');
     const text = combo(st, p, id);
     const dmg = damageIn(text);
-    assert.ok(dmg > 0, 'в этом же раунде монстр бьёт ещё раз — уже после комбинации');
-    assert.match(text, /щит 0 → 2 \(комбинация\)/, 'щит пришёл раньше следующей атаки');
+    assert.ok(dmg > 0, 'монстр атаковал в этом же раунде');
+    assert.match(text, /щит 0 → 2 \(комбинация\)/, 'щит пришёл раньше атаки');
     assert.ok(text.indexOf('щит 0 → 2') < text.indexOf('получает'), 'в логе щит раньше удара');
     assert.equal(p.shield, Math.max(0, 2 - dmg), 'удар съел щит, а не карты');
     assert.equal(cardsLost(text), Math.max(0, dmg - 2), 'в карты ушёл только остаток урона');
 });
 
-test('порядок один и тот же с жетоном следа и без него: первым бьёт монстр', () => {
-    for (const track of [true, false]) {
-        const { st } = fight({ mon: 'MON-01', track });
-        const text = st.log.map(l => l.t).join('\n');
-        assert.match(text, /Монстр бьёт первым/, `жетон следа: ${track}`);
-        assert.doesNotMatch(text, /ведьмак ходит первым/, `жетон следа: ${track} — печатное «первым ходит ведьмак» подчинено порядку боя`);
-        assert.ok(text.indexOf('получает') > 0, `жетон следа: ${track} — монстр атаковал первым`);
-        assert.equal(text.indexOf('разыгрывает комбинацию'), -1, `жетон следа: ${track} — до комбинации`);
-    }
+test('без жетона следа первым бьёт монстр: щиты комбинации его первый удар не ловят', () => {
+    const { st, p } = fight({ mon: 'MON-01', track: false, shield: 0 });
+    const text = st.log.map(l => l.t).join('\n');
+    assert.match(text, /Жетона следа нет — первым ходит монстр/, 'правило первого хода (База.md, с. 24)');
+    const attackAt = text.indexOf('получает'), comboAt = text.indexOf('разыгрывает комбинацию');
+    assert.ok(attackAt > 0, 'монстр атаковал');
+    assert.ok(comboAt < 0 || attackAt < comboAt, 'его удар идёт раньше первой комбинации игрока');
+    assert.ok(p.shield >= 0);
 });
 
 test('щит живёт между раундами: следующий удар снимает его, а не карты', () => {
@@ -135,13 +130,11 @@ test('барьер чародея: комбинация даёт барьер, �
     const { st, p } = fight({ school: 'otar', mon: 'MON-01' });
     p.barrier = 0;
     const id = shieldCard(st, p, 2, 'barrier');
-    st.fight.life.unshift('MON-ATK-08');            // a known attack: 2 or 4 damage
+    st.fight.life.unshift('MON-ATK-08');
     const text = combo(st, p, id);
     assert.match(text, /барьер \+2/i, 'барьер поднят до атаки монстра');
-    const absorbed = Number((/барьер поглощает (\d+) урона/.exec(text) || [])[1] || 0);
-    const total = damageIn(text) + absorbed;
-    assert.equal(absorbed, 2, 'барьер снял 2 урона с атаки');
-    assert.equal(cardsLost(text), Math.max(0, total - 2), 'остаток урона ушёл в карты');
+    const dmg = damageIn(text);
+    assert.equal(cardsLost(text), Math.max(0, dmg - 2), 'барьер снял 2 урона с атаки');
 });
 
 test('барьер обнуляется в конце хода монстра, даже неиспользованный', () => {

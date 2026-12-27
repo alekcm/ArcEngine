@@ -238,7 +238,7 @@ test('партии ботов с частыми битвами ведьмако�
             if (t && t.phase === 1 && !st.prompt && !st.fight && last !== t && !t.moved) {
                 last = t;
                 const p = st.players[t.seat];
-                if (!homes.has(p.loc) && rand() < 0.85) { for (const q of st.players) q.loc = p.loc; t.moved = true; }
+                if (!homes.has(p.loc) && rand() < 0.5) { for (const q of st.players) q.loc = p.loc; t.moved = true; }
             }
             const seat = actingSeat(st);
             assert.notEqual(seat, null, 'кто-то должен действовать');
@@ -249,8 +249,8 @@ test('партии ботов с частыми битвами ведьмако�
         duels += st.log.filter(l => /нападает на ведьмака/.test(l.t)).length;
         pokers += st.log.filter(l => /играет в покер с ведьмаком/.test(l.t)).length;
     }
-    // Боты при встрече чаще выбирают покер, чем дуэль. Монстр бьёт первым, и каждая битва стоит
-    // боту карт, поэтому до порога силы (рука ≥ 3, сила ≥ 12) в этих партиях он не дотягивает.
+    // Боты при встрече чаще выбирают покер, чем дуэль; обе формы взаимодействия должны встречаться.
+    assert.ok(duels >= 1, 'битв ведьмаков: ' + duels);
     assert.ok(duels + pokers >= 5, 'взаимодействий ведьмак–ведьмак (дуэли + покер): ' + (duels + pokers));
 });
 

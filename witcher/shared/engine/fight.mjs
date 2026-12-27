@@ -227,12 +227,21 @@ STEPS.discardFromHandDo = (state, step) => {
     if (step.attack) onAttackDiscard(state, p, step.ids, false);
 };
 
-/** Порядок боя (указание владельца правил): сначала атака монстра, затем комбинация ведьмака. */
 STEPS.firstTurn = (state) => {
+    const f = state.fight;
     const p = fp(state);
     useWisdomTrophy(state, p);
-    log(state, 'Монстр бьёт первым: сначала его атака, затем комбинация ведьмака');
-    push(state, F('monsterTurn'));
+    if (f.legend) {
+        const r = (fp(state).ruins || []).length;
+        if (r) { log(state, `Есть жетоны руин (${r}) — ведьмак ходит первым`); push(state, F('witcherTurn')); }
+        else if (hasGear(fp(state), 'CONT79-23')) { log(state, 'Кая: в битве с монстром ведьмак всегда ходит первым'); push(state, F('witcherTurn')); }
+        else { log(state, 'Жетонов руин нет — первым ходит легендарный монстр'); push(state, F('monsterTurn')); }
+        return;
+    }
+    if (f.track) { log(state, 'Есть жетон следа — ведьмак ходит первым'); push(state, F('witcherTurn')); }
+    else if (f.vt && f.vt.first) { log(state, `Уязвимость ${['I', 'II', 'III', 'IV', 'V', 'VI'][f.vt.first - 1]}: ведьмак ходит первым`); push(state, F('witcherTurn')); }
+    else if (hasGear(fp(state), 'CONT79-23')) { log(state, 'Кая: в битве с монстром ведьмак всегда ходит первым'); push(state, F('witcherTurn')); }
+    else { log(state, 'Жетона следа нет — первым ходит монстр'); push(state, F('monsterTurn')); }
 };
 
 // ---------------------------------------------------------------------------------------------

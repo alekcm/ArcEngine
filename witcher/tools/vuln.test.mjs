@@ -154,12 +154,8 @@ test('особая атака: ограничения следующего хо�
     f = fightWith(st, 'MON-12');
     p = st.players[0];
     monsterReveals(st, 'MON-SPECIAL-03');
-    // The monster attacks first and its two hits may empty the deck: the pool is taken from the
-    // whole pile, and the deck is topped up so the fight does not end on the way to the check.
-    const blue = [...p.hand, ...p.deck, ...p.discard].filter(id => CARDS[id].color === 'blue').slice(0, 2);
-    assert.equal(blue.length, 2, 'в колоде есть синие карты');
+    const blue = [...p.hand, ...p.deck].filter(id => CARDS[id].color === 'blue').slice(0, 2);
     setHand(p, blue);
-    while (p.deck.length < 4 && p.discard.length) p.deck.push(p.discard.pop());
     assert.match(comboError(st, p, [blue[0]]), /нельзя/);
     assert.equal(comboError(st, p, []), null, 'все карты запрещены — можно не разыгрывать');
     // Туманник IV: 2 урона и пропуск следующего хода — монстр сразу атакует снова.

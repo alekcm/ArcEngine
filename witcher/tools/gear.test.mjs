@@ -59,13 +59,14 @@ function reachable(start) {
     return reach;
 }
 
-test('Кая: монстр бьёт первым и с ней — первым ходит он, а не ведьмак', () => {
+test('Кая: в битве с монстром ведьмак ходит первым и без жетона следа', () => {
     const { st } = fight(['CONT79-23']);
     while (st.prompt) ok(apply(st, 0, first(st.prompt)));
-    assert.ok(!st.fight || st.fight.mTurns >= 1, 'с Каей первым всё равно бьёт монстр');
+    assert.equal(st.fight.turn, 'witcher');
+    assert.equal(st.fight.mTurns, 0);
     const { st: st2 } = fight([]);
     while (st2.prompt) ok(apply(st2, 0, first(st2.prompt)));
-    assert.ok(!st2.fight || st2.fight.mTurns >= 1, 'без Каи первым бьёт монстр');
+    assert.ok(!st2.fight || st2.fight.mTurns >= 1, 'без Каи и жетона первым ходит монстр');
 });
 
 test('Арбалет (14): один раз за битву в первый ход — 2 урона; Арбалет (01) — за сброс карты', () => {

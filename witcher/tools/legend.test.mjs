@@ -135,7 +135,7 @@ test('руины: в конце фазы I игрок забирает жето�
     if (RUIN['RUIN-03'].fx.gold) assert.equal(p.gold >= gold + RUIN['RUIN-03'].fx.gold, true);
 });
 
-test('битва: запас жизни 20 − жетоны руин, монстр бьёт первым, броня поглощает урон', () => {
+test('битва: запас жизни 20 − жетоны руин, ведьмак с руинами ходит первым, броня поглощает урон', () => {
     const st = game({ exp: ['legendary', 'legendary:A'] });
     const p = st.players[0], L = st.legend;
     p.ruins.push(L.ruinPool.pop(), L.ruinPool.pop());
@@ -145,12 +145,9 @@ test('битва: запас жизни 20 − жетоны руин, монст
     while (st.prompt && st.prompt.seat === 0 && st.fight.stage !== 'witcher') ok(apply(st, 0, st.prompt.kind === 'choice' ? { t: 'answer', choice: st.prompt.options[0].id } : { t: 'answer', ids: st.prompt.ids.slice(0, st.prompt.min) }));
     const f = st.fight;
     assert.ok(f.legend);
-    // The monster attacks first in the legendary fight too: by the time the witcher acts, the
-    // monster has already opened one card of its life pool for the attack, so the pool itself is
-    // one shorter — the formed pool (18 = 20 − 2 ruin tokens) is asserted on its log line.
     assert.equal(f.life.length + f.monDiscard.length, 20);
-    assert.ok(st.log.some(l => /Запасы жизней: P0 — 10 карт, .+ — 18/.test(l.t)), '20 − 2 жетона руин = 18');
-    assert.equal(f.stage, 'witcher', 'монстр уже сходил — ход ведьмака');
+    assert.equal(f.life.length, 18);
+    assert.equal(f.stage, 'witcher', 'ходит первым');
     assert.equal(st.legend.side, 'A', 'галочка включает сторону А');
     assert.equal(f.armorBase, ARMOR.A[p.track]);
     assert.ok(f.cur.armor >= f.armorBase, 'текущая броня включает базовую броню стороны А');
