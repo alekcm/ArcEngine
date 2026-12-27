@@ -119,3 +119,17 @@ islands=Path('witcher/client/assets/islands'); islands.mkdir(exist_ok=True)
 atlas=Image.open(root/'Скелиге/Скелиге events.jpg').convert('RGB')
 for i in range(5):
  island_face(cut_painting(atlas,i)).save(islands/f'{31+i}.jpg',quality=90,optimize=True)
+
+# The islands are joker locations (any terrain card sails there), and their chips stand on the board
+# next to the printed joker symbol cut from the same card: water, a fir and mountains in one round
+# sign — exactly what the card prints. It is a normal round token: 350 px, transparent outside the
+# printed circle, like the forest/mountain/water chips.
+joker_src=atlas.crop((945,428,1141,624)).resize((350,350),Image.Resampling.LANCZOS)
+joker=Image.new('RGBA',(350,350),(0,0,0,0))
+mask=Image.new('L',(350*4,350*4))
+ImageDraw.Draw(mask).ellipse((2,2,350*4-3,350*4-3),fill=255)
+joker.paste(joker_src.convert('RGB'),(0,0),mask.resize((350,350),Image.Resampling.LANCZOS))
+jd=ImageDraw.Draw(joker)
+jd.ellipse((1,1,348,348),outline=(58,44,28,235),width=7)
+jd.ellipse((14,14,335,335),outline=(196,158,92,120),width=3)
+joker.save(tokens/'joker.png',optimize=True)

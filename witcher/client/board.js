@@ -821,7 +821,31 @@ export class Board {
         const base = this.ground(pinWorld(n));
         body.position = new BABYLON.Vector3(base.x, base.y + body.metadata.dy, base.z);
         this.addShadowCaster(body);
+        this.makeJokerChip(body);   // a joker location: its terrain sign stands beside the island
         return body;
+    }
+
+    /**
+     * «Скеллиге»: an event island is a joker location — a card of any terrain sails there — so the
+     * island chip is not left without a terrain sign. The printed joker symbol of the island card
+     * (a wave, a fir and mountains in one round sign) becomes a chip of its own standing beside the
+     * island, the way the printed terrain discs of the continent sit under their chips.
+     */
+    makeJokerChip(island) {
+        const diameter = 0.45, height = 0.08;
+        const chip = BABYLON.MeshBuilder.CreateCylinder(island.name + '-joker', { diameter, height, tessellation: 40 }, this.scene);
+        chip.parent = island;
+        chip.isPickable = false; chip.receiveShadows = false;
+        const m = new BABYLON.StandardMaterial(island.name + '-jokerm', this.scene);
+        m.diffuseColor = BABYLON.Color3.FromHexString('#6d5837');
+        m.emissiveColor = BABYLON.Color3.FromHexString('#6d5837').scale(0.18);
+        m.specularColor = BABYLON.Color3.Black();
+        chip.material = m;
+        this.tokenFace(chip, 'joker', diameter, height);
+        // On the board, at the island chip's south-east rim: clear of the printed name band.
+        chip.position = new BABYLON.Vector3(0.56, -(island.metadata.dy) + height / 2 + 0.002, 0.56);
+        this.addShadowCaster(chip);
+        return chip;
     }
 
     // A picture on the top face; the coloured cardboard edge remains visible.
