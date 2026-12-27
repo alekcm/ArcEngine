@@ -112,7 +112,9 @@ export const ORIGINAL_CHARACTERS = {
         offerHelp: { name: 'Предложить помощь', cost: 1, noCombat: true, effect: 'lendAHand', art: 'lendAHand', text: 'Выберите 1 персонажа в вашей комнате: он берёт 2 карты действий, все остальные в комнате — по 1. Затем все персонажи в комнате сбрасывают по 1 карте.' },
         dontPanic: { name: 'Без паники', cost: 1, reaction: true, effect: 'dontPanic', text: 'Реакция: сбросьте во время внезапной атаки на вас или другого персонажа в вашей комнате, чтобы игнорировать её эффект.' },
     } },
-    convict: { items: { questItems: ['origPipe', 'cyberProsthetic'] }, cards: {
+    // The printed key lies on the Convict's sheet at setup and is handed to the Bounty Hunter before
+    // the first turn (setup.finish does the hand-over), so the Convict starts holding both cards.
+    convict: { items: { startItems: [{ item: 'cuffs' }, { item: 'origCuffKey' }], questItems: ['origPipe', 'cyberProsthetic'] }, cards: {
         search, search2, rest, demolition, repairs,
         iNeedThis: { name: 'Мне это нужно', cost: 1, reaction: true, effect: 'interruption', art: 'interruption', text: 'Реакция: сбросьте, чтобы отменить действие другого игрока в вашей комнате (он платит цену); это нельзя отменить «Отставить». ИЛИ Сбросьте сразу после «Поиска» другого персонажа в вашей комнате, чтобы взять сброшенную им карту предмета.' },
         shortTemper: { name: 'Вспыльчивость', cost: 1, noCombat: true, effect: 'origShortTemper', art: 'shortTemper', text: 'Выполните действие комнаты бесплатно, даже если в ней неисправность. Затем бросьте кубик шума.' },

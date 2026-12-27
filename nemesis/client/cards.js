@@ -137,7 +137,7 @@ const ART_ITEM_ALIAS = { craftFlamethrower: 'flamethrower', craftTaser: 'taser',
     // The crew's printed weapons and Quest Items have a Redux counterpart each: borrow its art.
     origRevolver: 'sixShooter', origSawedOff: 'sawedOff', origPilotShotgun: 'pilotShotgun', origScientistPistol: 'scientistPistol',
     origScoutRifle: 'scoutRifle', origCombatRifle: 'assaultRifle', origBountyRifle: 'bountyRifle',
-    origInjector: 'needleGun', origLogbook: 'logCodes', origIntercom: 'intercom',
+    origInjector: 'needleGun', origCuffKey: 'cuffs', origLogbook: 'logCodes', origIntercom: 'intercom',
     origFlashlight: 'glowstick', origPlasmaBurner: 'plasmaTorch', origEvacKey: 'evacKey', origOrbitalManeuver: 'securityControl',
     origHoloComputer: 'portableDevice', origLabEquipment: 'engineeringEquipment', origMotionSensor: 'motionScanner',
     origSecurityKey: 'logCodes', origBodyArmor: 'heavyArmor', origAutoloader: 'autoloaderBelt' };

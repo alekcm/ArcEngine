@@ -342,6 +342,17 @@ OPS['item.use'] = (state, step) => {
                 { op: 'item.origExtendedMag', player: p.id, itemUid: inst.uid, then: back });
             return;
         }
+        case 'cuffKey': {
+            // «Ключ от наручников» (printed): discard it to remove the Convict's Cuffs — the only
+            // card that takes them off under the original rules.
+            const wearer = state.players.find(o => (o.items || []).some(i => i.item === 'cuffs' && !i.flipped));
+            if (!wearer) { log(state, 'Ключ от наручников: наручников в игре нет.', 'minor'); next(state, back); return; }
+            consume();
+            const c = wearer.items.find(i => i.item === 'cuffs' && !i.flipped);
+            c.charge = 0; c.flipped = true;
+            log(state, 'Ключ от наручников: ' + pname(wearer) + ' снимает наручники.', 'good');
+            next(state, back); return;
+        }
         case 'origSmokeGrenade': {
             consume();
             for (const o of playersInRoom(state, p.room)) {

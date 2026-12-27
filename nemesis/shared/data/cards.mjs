@@ -375,6 +375,8 @@ export const ITEMS = {
     origScoutRifle: { deck: 'start', count: 0, name: 'Винтовка', kind: 'heavy', origOnly: true,
                    weapon: { max: 4, energy: true }, use: null,
                    text: 'Энергооружие, боезапас 4, в бою, рука. Дополнительного эффекта на карте не напечатано.' },
+    origCuffKey: { deck: 'start', count: 0, name: 'Ключ от наручников', origOnly: true, oneUse: true, use: 'cuffKey',
+                   text: 'Одноразовый. В начале игры отдайте этот предмет Охотнику за головами; если его нет в игре — любому другому персонажу по вашему выбору. Сбросьте «Ключ от наручников», чтобы сбросить «Наручники».' },
     origInjector: { deck: 'start', count: 0, name: 'Иньектор', kind: 'heavy', origOnly: true,
                    weapon: { max: 2, repelShot: true }, use: null,
                    text: 'Классическое оружие, боеприпасы 2. Вместо нанесения урона пришельцы отступают. Сбросьте «Химикаты» для полной перезарядки.' },

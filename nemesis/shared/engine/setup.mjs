@@ -346,6 +346,21 @@ OPS['setup.finish'] = (state) => {
         for (let i = 0; i < 5; i++) p.hand.push(p.deck.shift());
     }
     delete state.draft; delete state.setupPlayers;
+    // «Ключ от наручников» (printed shirt): at the start of the game the Convict gives the key to the
+    // Bounty Hunter — or, if she is not in the game, to any other Character of his choice.
+    if (state.rules === 'original') {
+        const convict = state.players.find(p => p.charId === 'convict');
+        const key = convict && convict.items.find(i => i.item === 'origCuffKey');
+        if (key) {
+            const taker = state.players.find(p => p.charId === 'bounty')
+                || state.players.find(p => p.id !== convict.id && p.status === 'active');
+            if (taker) {
+                convict.items.splice(convict.items.indexOf(key), 1);
+                taker.items.push(key);
+                log(state, 'Ключ от наручников передан: ' + pname(taker) + '.', 'info');
+            }
+        }
+    }
     if (state.rules === 'original') {
         // Original p. 8, step 20: the blue Character Corpse token lies in the Hibernatorium from the
         // start — a «Труп Персонажа» Object (Lab research of the corpse Weakness is possible at once).
