@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { settleContent } from './eu-content-support.mjs';
+import { answer, contentTable, settleContent, success } from './eu-content-support.mjs';
 import { page as fakePage } from './eu-page.mjs';
 
 const NAMES = ['castile', 'france', 'england', 'venice'];
@@ -224,6 +224,28 @@ test('мятежи: шаг H добавляет беспокойство вою�
     assert.equal(unrestNames(state.mats[1]).length-before[1],2);
     assert.equal(unrestNames(state.mats[2]).length-before[2],1);
     assert.equal(unrestNames(state.mats[3]).length-before[3],0);
+});
+
+test('шаг H: при +2 или выше можно снять беспокойство ровно в одной своей провинции', () => {
+    for (const [stability, remove] of [[1, false], [2, true], [3, false]]) {
+        const P = contentTable(['france', 'austria']);
+        P.s.turn.phase = 'peace'; P.s.turn.step = 'H';
+        const [own, other] = [P.s.mats[0], P.s.mats[1]];
+        own.stability = stability; other.stability = 0;
+        const [a, b] = own.towns;
+        a.unrest = b.unrest = other.towns[0].unrest = true;
+        success(P.run({ t: 'peaceStep' }));
+        if (stability >= 2) {
+            const decision = P.R.pendingEventView(P.s, 0).decision;
+            const choices = decision.variants.map(v => v.id);
+            assert.ok(choices.includes(a.name) && choices.includes(b.name) && choices.includes('decline'));
+            assert.ok(!choices.includes(other.towns[0].name));
+            success(answer(P, remove ? b.name : 'decline'));
+        }
+        assert.equal(P.s.turn.step, 'I');
+        assert.equal(a.unrest, true); assert.equal(b.unrest, !remove);
+        assert.equal(other.towns[0].unrest, true);
+    }
 });
 
 test('мятежи: шаг I бросает кубики за все области стола', () => {

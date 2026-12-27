@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations, diplomatic-trades or relation-losses
+// dependencies or screenshots are committed. EU_BROWSER_CASE=printing-press, election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations, diplomatic-trades or relation-losses
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,7 +49,29 @@ function dipFixture() {
     return P;
 }
 try {
-    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'printing-press') {
+        for (const choice of ['A', 'B']) {
+            const P = contentTable(['austria', 'france']);
+            P.s.mats[1].bot = true; P.s.mats[1].botPower = 5;
+            beginEvent(P, '159B', null, 1);
+            const host = await open(); await load(host, P); await pause(host);
+            const form = host.locator('[data-content-form=answerEvent][data-content-id="159B"]');
+            await form.waitFor();
+            assert.equal(await host.evaluate(() => EUGame3D.view.eventResolution.actor), 1);
+            const pick = () => form.locator(`[data-content-pick="${choice}"]`).click();
+            if (choice === 'A') await intent(host, pick);
+            else {
+                await pick();
+                const area = form.locator('[data-content-target]:enabled');
+                await intent(host, () => area.selectOption('AUSTRIA'));
+            }
+            await host.waitForFunction(() => !EUGame3D.view.eventResolution);
+            assert.equal(await host.evaluate(() => confirmations.filter(a => a.cmd === 'answerEvent').length), 1);
+            await host.close();
+        }
+        note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
+    }
+    if (!['printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

@@ -638,7 +638,7 @@ const EUContentUI = {
                     ...(form.dataset.contentDecision == null ? {} : { decision: Number(form.dataset.contentDecision) }),
                     ...(action ? { action: { t: action.dataset.actionCommand, ...this.readAction(action.querySelector('[data-action-group]')) } } : {}) });
             };
-            const change = () => {
+            const syncFields = () => {
                 const reward = form.querySelector('[data-content-reward]').value;
                 for (const button of form.querySelectorAll('[data-content-pick]')) button.setAttribute('aria-pressed', String(button.dataset.contentPick === reward));
                 for (const field of form.querySelectorAll('[data-content-variant]')) {
@@ -660,6 +660,9 @@ const EUContentUI = {
                         option.disabled = !!option.value && max != null && others.filter(v => v === option.value).length >= max;
                     }
                 }
+            };
+            const change = () => {
+                syncFields();
                 // A map-driven decision submits itself the moment every required
                 // target has a value — the confirm click lives in the chip.
                 if (form.dataset.contentAuto) {
@@ -689,7 +692,8 @@ const EUContentUI = {
                 if (button.hasAttribute('data-action-remove')) { const row = button.closest('[data-action-row]'); if (row.parentElement.children.length > 1) row.remove(); }
             });
             form.addEventListener('submit', event => { event.preventDefault(); submitForm(); });
-            change();
+            // Rendering (including snapshot refreshes) is not a player's choice.
+            syncFields();
         }
         for (const form of root.querySelectorAll('[data-mission-replace]')) {
             const incoming = form.querySelector('[data-mission-in]');
