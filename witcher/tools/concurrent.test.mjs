@@ -131,6 +131,22 @@ test('фаза III ждёт тех, кто передал ход раньше, �
     assert.ok(contextOf(st, 1).prompt && contextOf(st, 1).prompt.seat === 1, 'второй выбирает сброс в своей фазе III');
 });
 
+test('фаза III: чародей и ведьмак ждут друг друга — покупка меняет общий стол', () => {
+    // «Чародеи», с. 5: покупка снимает карту той же позиции из другого ряда, поэтому чародей
+    // не может покупать, пока не купил ведьмак, передавший ход раньше (и наоборот).
+    const st = createGame({ seed: 5, exp: ['mages'], players: [{ name: 'M', school: 'alzur' }, { name: 'W', school: 'wolf' }] });
+    resolvePrompts(st, apply);
+    fightMonster(st, 0);                       // чародей передал ход, сам в фазе II
+    activate(st, 1);
+    const t2 = contextOf(st, 1).turn;
+    assert.equal(t2.seq, 2);
+    assert.deepEqual(phase3Blockers(st, t2), [0], 'ведьмак ждёт чародея');
+    push(st, { op: 'phase3' });
+    run(st);
+    assert.equal(t2.phase, 1, 'фаза III ведьмака не началась');
+    assert.equal(t2.wait3, true);
+});
+
 test('фаза III: ждём всех, кто передал ход раньше, а не только соседа', () => {
     const st = game(3);
     fightMonster(st, 0, 0);                     // ход 1 → ход 2

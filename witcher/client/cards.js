@@ -5,7 +5,7 @@
 import { S } from './ctx.js';
 import { CARDS, MONSTER, ATTACK, POTION, LOC } from '/shared/engine/util.mjs';
 import { bombOf } from '/shared/data/bombs-data.mjs';
-import { COLOR_NAME, SKILL_NAME, SCHOOLS, potionName, mutagenName, isMage, altOn , mageCond } from '/shared/data/rules-data.mjs';
+import { COLOR_SHORT, SKILL_NAME, SCHOOLS, potionName, mutagenName, isMage, altOn , mageCond } from '/shared/data/rules-data.mjs';
 import { SKILLTROPHIES, WITCHERTROPHIES } from '/shared/data/gen-data.mjs';
 import { MAGE_TROPHY_TEXT } from '/shared/data/mages-data.mjs';
 import { EVENTS, SORCERER_EVENTS } from '/shared/data/events-data.mjs';
@@ -113,7 +113,7 @@ export function cardTip(c) {
     if (c.extra && !c.extra.all && c.extra.fx && Object.keys(c.extra.fx).length)
         out.push(`<span class="ef">Доплата ${c.extra.cost} энергии: ${esc(fxText(c.extra.fx))}.</span>`);
     for (const l of links) {
-        out.push(`<span class="lk">Связка (${esc(COLOR_NAME[l.color] || 'любая')})</span><span class="ef">: ${esc(fxText(l.fx))}${l.cond ? `; условие: ${esc(fxText(l.cond.fx))}` : ''}.</span>`);
+        out.push(`<span class="lk">Связка (${esc(COLOR_SHORT[l.color] || 'любая цветом')})</span><span class="ef">: ${esc(fxText(l.fx))}${l.cond ? `; условие: ${esc(fxText(l.cond.fx))}` : ''}.</span>`);
     }
     return out.join(' ');
 }
@@ -168,7 +168,7 @@ export function actionCard(id, opts = {}) {
     const cost = opts.cost != null ? opts.cost : c.cost;
     const tabs = c.links.map((l, i) => {
         const [x, y] = TAB[l.color] || TAB.red;
-        return `<div class="tab ${opts.linkHi === i ? 'hi' : ''}" style="left:${x}px;top:${y}px" data-tip-html="<span class=&quot;lk&quot;>Связка (${esc(COLOR_NAME[l.color] || 'любая')})</span><span class=&quot;ef&quot;>: ${esc(fxText(l.fx))}.</span>" data-tip="Связка (${esc(COLOR_NAME[l.color] || 'любая')}): ${esc(fxText(l.fx))}">
+        return `<div class="tab ${opts.linkHi === i ? 'hi' : ''}" style="left:${x}px;top:${y}px" data-tip-html="<span class=&quot;lk&quot;>Связка (${esc(COLOR_SHORT[l.color] || 'любая цветом')})</span><span class=&quot;ef&quot;>: ${esc(fxText(l.fx))}.</span>" data-tip="Связка (${esc(COLOR_SHORT[l.color] || 'любая цветом')}): ${esc(fxText(l.fx))}">
             <i style="background-image:url('${A}tab-${l.color}.webp')"></i>
             <div class="ic ${l.color === 'green' ? 'up' : ''}">${fxGlyphs(l.fx)}</div></div>`;
     }).join('');
