@@ -19264,6 +19264,10 @@ function scriptView(state, seat) {
     const p = state.contentEvent, q = relationGainQuestion(state, p.question), card = eventById(p.id) || { title: p.title, text: p.title, options: [] };
     const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle, ...(p.option ? { option: p.option } : {}),
         wait: /** @type {string|undefined} */ (undefined) };
+    if (p.source === 'phase3' && p.phaseStep === 'I' && q?.task.step.op === 'rebelResult') {
+        Object.assign(out, {rebelStep: {steps:p.steps.filter(s => s.op === 'rebelDice' || s.op === 'rebelResult'),
+            who:q.task.who, province:q.task.step.rolledFor}});
+    }
     if (p.source === 'phase3' && p.phaseStep === 'H' && q?.task.step.op === 'phaseUnrest') {
         const {cause, left, remove} = q.task.step;
         Object.assign(out, {unrestStep: {who:q.task.who, cause, left, remove:!!remove,
@@ -27068,20 +27072,25 @@ function scriptPhaseProcedure(state, task) {
     if (s.op === 'rebelRoll') {
         if(!s.index)p.steps.push({op:'rebelDice',who:task.who,area:s.area,rolls:s.rolls});
         if (s.index >= s.rolls.length) return true;
-        q([{ op: 'rebelResult', area: s.area, result: s.rolls[s.index].result,botBatch:s.botBatch, instigator:s.instigator }, { ...s, index: s.index + 1 }]); return true;
+        q([{ op: 'rebelResult', area: s.area, result: s.rolls[s.index].result, rolledFor:s.rolls[s.index].province, botBatch:s.botBatch, instigator:s.instigator }, { ...s, index: s.index + 1 }]); return true;
     }
     if (s.op === 'rebelResult') {
+        const record = outcome => {
+            if (p.phaseStep === 'I') p.steps.push({op:s.op, who:mat.id, area:s.area, rolledFor:s.rolledFor, result:s.result, ...outcome});
+        };
         if (mat.bot) {
             // Solo p.3: Rebellion loses 1 Deployed Unit first; other costs use
             // Bot Power, never a fabricated human Treasury or Monarch pool.
             if (['power','manpower','ducats'].includes(s.result)) {
                 const key=s.botBatch||'single:'+p.qseq,mem=p.memory.botRebels||={};
-                if(!mem[key]){mat.botPower=Math.max(mat.botSpent||0,(mat.botPower||0)-1);mem[key]=true;}return true;
+                const before = mat.botPower || 0;
+                if(!mem[key]){mat.botPower=Math.max(mat.botSpent||0,(mat.botPower||0)-1);mem[key]=true;}
+                record({paid:'botPower', amount:before - (mat.botPower || 0)}); return true;
             }
             if(s.result==='rebellion'||s.result==='unrest') {
                 const rows=rebelUnrestRows(state,mat),army=(mat.armies||[]).find(a=>a.onMap!==false&&a.units.some(u=>EURulesData.ARMY.LAND.includes(u.type)&&u.count));
                 const preferred=s.result==='rebellion'&&army&&rows.some(r=>r.area===army.where)?rows.filter(r=>r.area===army.where):rows;
-                if(!preferred.length)return true;s.area=preferred[0].area;
+                if(!preferred.length){ record({effect:'noTarget'}); return true; }s.area=preferred[0].area;
             }
         }
         let choices = [];
@@ -27100,11 +27109,14 @@ function scriptPhaseProcedure(state, task) {
         }
         if (s.result === 'unrest') choices = rebelUnrestRows(state, mat, s.area).map(r => ({ id: r.name, label: r.name, row: r }));
         if (!choices.length) {
-            if (['power', 'manpower', 'ducats'].includes(s.result)) payRebelResult(state, mat, 'ducats');
+            if (['power', 'manpower', 'ducats'].includes(s.result)) {
+                const {paid, amount} = payRebelResult(state, mat, 'ducats'); record({paid, amount});
+            } else record({effect:s.result === 'nothing' ? 'nothing' : 'noTarget'});
             return true;
         }
         const selected = ruleChoice(state, task, choices, 'Повстанцы · ' + s.area + ' · ' + ({ power: 'потерять 1 власть', manpower: 'истощить регулярный отряд', rebellion: 'восстание', unrest: 'снять 1 беспокойство' }[s.result] || s.result));
         if (!selected) return true;
+        let effect = null;
         if (s.result === 'power') mat.monarch[selected.id]--;
         if (s.result === 'manpower') {
             if (selected.id === 'reserve') mat.manpowerAvailable = EUBudget.reserve(mat).available - 1;
@@ -27122,10 +27134,10 @@ function scriptPhaseProcedure(state, task) {
                     scriptQuestion(state, task, 'choice', ['red', 'blue', 'green', 'yellow', 'pink'].map(colour => ({ id: colour, label: liberationTokenLabel(state, colour),
                         steps: [{ ...s, pick: selected.id, colour }] }))); return true;
                 }
-                rebelTake(state, mat, selected.id, 1, s.colour, s.instigator);
+                effect = rebelTake(state, mat, selected.id, 1, s.colour, s.instigator).what;
             }
         }
-        p.steps.push({ op: s.op, who: mat.id, area: s.area, result: s.result, choice: selected.id }); return true;
+        p.steps.push({ op: s.op, who: mat.id, area: s.area, result: s.result, choice: selected.id, ...(p.phaseStep === 'I' ? {rolledFor:s.rolledFor, ...(effect ? {effect} : {}), ...(selected.unit ? {unit:selected.unit.type} : {})} : {}) }); return true;
     }
     if (s.op === 'phase3') {
         const order = clockwiseFrom(state, state.turn.first ?? 0), stages = [];

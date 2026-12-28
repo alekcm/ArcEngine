@@ -840,7 +840,7 @@ const EUGame3D = {
         const feedContext = JSON.stringify([noticeRoom, seat?.seat ?? -1]);
         if (feedContext !== this._feedContext || view.phase === 'lobby') {
             this._feedContext = feedContext; this._feedSeen = null;
-            this.hud.clearMortalityNotices?.();
+            this.hud.hideRebelReport?.(); this.hud.clearMortalityNotices?.();
         }
         if (this.hud.setPlanningNoticeContext) this.hud.setPlanningNoticeContext(noticeRoom, view.phase);
         if (this.hud.setPlanningMode) this.hud.setPlanningMode(!!view.planningMode);
@@ -1017,12 +1017,14 @@ const EUGame3D = {
             return { row, seq, n };
         });
         if (!this._feedSeen || (log.length && Math.max(...counts.keys()) < this._lastLogSeq)) {
+            this.hud?.hideRebelReport?.();
             this._feedPendingEvent = null; this._feedSeen = counts; this._lastLogSeq = log.length ? Math.max(...counts.keys()) : 0; return;
         }
         for (const [index, { row, seq, n }] of current.entries()) {
             if (n <= (this._feedSeen.get(seq) || 0) || !interesting.has(row.kind)) continue;
             if (this.hud?._isNestedBotPass?.(row, index, log)) continue;
             const d = row.data || {};
+            if (row.kind === 'peaceStep' && d.step === 'I') { this.hud?.showRebelReport?.(row); continue; }
             if (row.kind === 'characterDeath' || row.kind === 'characterIllHealth') {
                 const me = view.you?.seat ?? this.playerSeat;
                 if (Number.isInteger(me) && me >= 0 && row.seat === me) this.hud?.showMortalityNotice?.(row.kind === 'characterDeath', d);

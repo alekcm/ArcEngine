@@ -2075,3 +2075,21 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .unrest-delta.neutral { background:#384146; color:#e1e4df; }
 .unrest-report { padding:8px; border-top:1px solid #9f845c; }
 .unrest-report summary,.unrest-step summary { cursor:pointer; }
+
+#eu-rebel-report { position:fixed; right:16px; top:clamp(75px,12vh,130px); z-index:56; pointer-events:auto; width:min(375px,calc(100vw - 32px)); padding:14px; background:#17292f; color:#f6ecd4; border:1px solid #cfab70; border-radius:5px; box-shadow:0 10px 40px #0009; }
+#eu-rebel-report[hidden] { display:none; }
+#eu-rebel-report header,#eu-rebel-report header button,.rebel-roll-group h4,.rebel-die-row { display:flex; align-items:center; gap:8px; }
+#eu-rebel-report header,.rebel-roll-group h4 { justify-content:space-between; }
+#eu-rebel-report header button { justify-content:center; height:32px; width:32px; flex:none; color:inherit; background:#28393a; border:1px solid #6c7162; font-size:20px; }
+.rebel-kicker,#eu-rebel-report>small { color:#d9c7a5; font-size:11px; }
+#eu-rebel-report h3,.rebel-step h3 { margin:4px 0 8px; font:600 21px/1.15 var(--serif); }
+.rebel-roll-list { max-height:40vh; overflow:auto; scrollbar-width:thin; }
+.rebel-step .rebel-roll-list { max-height:21vh; }
+.rebel-roll-group { margin:5px 0 9px; padding:6px 8px; border-left:2px solid #bd9259; background:#263739; }
+.rebel-roll-group h4 { margin:2px 0 5px; color:#f1d8a3; font-size:13px; flex-wrap:wrap; }
+.rebel-roll-group h4 small,.rebel-die-row small { color:#c6d1c7; font-size:11px; display:block; }
+.rebel-die-row { padding:5px 0; border-top:1px solid #65766b66; font-size:12px; }
+.rebel-die-row.current { border-left:3px solid #e7bc69; padding-left:5px; }
+.rebel-die { display:grid; place-items:center; width:30px; height:30px; flex:none; color:#fff0d0; background:#8a433b; border:1px solid #eaab89; border-radius:6px; box-shadow:inset 0 -3px #502a27; }
+.rebel-die svg { width:19px; height:19px; }.rebel-die-effect { margin-left:auto; text-align:right; max-width:45%; color:#e6d6b8; }
+@media(max-width:640px) { #eu-rebel-report { top:65px; right:8px; }.rebel-roll-list { max-height:27vh; } }

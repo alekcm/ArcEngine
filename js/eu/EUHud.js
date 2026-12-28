@@ -203,6 +203,7 @@ const EUHud = {
             </section>
             <aside id="eu-plan-notice" class="plan-notice" role="status" hidden></aside>
             <aside id="eu-bot-feed" class="eu-bot-feed" aria-live="polite" hidden></aside>
+            <aside id="eu-rebel-report" aria-label="Результаты броска повстанцев" aria-live="polite" hidden></aside>
             <div id="eu-decision" class="eu-decision" role="dialog" aria-modal="false" aria-label="Ваше решение" hidden></div>
             <aside id="eu-wait-bar" class="eu-wait-bar" role="status" aria-live="polite" hidden><span class="eu-wait-pulse" aria-hidden="true"></span><span data-wait-text></span></aside>
             <aside id="eu-codex-tip" class="eu-codex-tip" role="tooltip" hidden></aside>
@@ -350,6 +351,7 @@ const EUHud = {
         const stop = () => { if (event.stopPropagation) event.stopPropagation(); if (event.preventDefault) event.preventDefault(); };
         if (hit('[data-reference-close]', 'referenceClose')) { stop(); this._els.referenceCard?.close(); return; }
         if (hit('[data-reference-spy]', 'referenceSpy')) { stop(); this.openSpyNetworkReference(); return; }
+        if (hit('[data-rebel-report-close]', 'rebelReportClose')) { this.hideRebelReport(); return; }
         if (hit('[data-tip-close]', 'tipClose')) { stop(); this._hideCodex(true); return; }
         if (hit('[data-tip-back]', 'tipBack')) { stop(); this._codexBack(); return; }
         if (hit('[data-return-open]', 'returnOpen')) {
@@ -1144,6 +1146,11 @@ const EUHud = {
                 d.to && (location(d.to) || P.esc(P.entity(d.to))), d.where && (location(d.where) || P.esc(P.entity(d.where))),
                 d.count != null && P.esc(d.count) + ' отрядов'].filter(Boolean);
             detailHtml = parts.join(' · '); detail = d.where || d.to || '';
+        } else if (kind === 'peaceStep' && d.step === 'I') {
+            headline = 'Шаг I · Бросок кубиков повстанцев';
+            const n = (d.done || []).reduce((sum, s) => sum + (s.op === 'rebelDice' ? s.rolls.length : 0), 0);
+            detail = `Кубики: ${n}`;
+            detailHtml = typeof EUContentUI === 'undefined' ? P.esc(detail) : `<details><summary>${P.esc(detail)} · Результаты</summary>${EUContentUI.rebelRolls(d.done)}</details>`;
         } else if (kind === 'peaceStep' && d.step === 'H') {
             headline = 'Шаг H · Итог беспорядков';
             const changes = (d.done || []).filter(s => s.op === 'phaseUnrest' && s.province);
@@ -4388,6 +4395,17 @@ const EUHud = {
             this.root.querySelector('[data-prompt-title]').textContent = 'Поход флота';
             this.root.querySelector('[data-prompt-note]').textContent = 'Выберите свой флот, затем подсвеченное море или порт. Esc — отмена.';
         }
+    },
+    hideRebelReport() {
+        const el = this.root?.querySelector('#eu-rebel-report');
+        if (el) el.hidden = true;
+    },
+    showRebelReport(row) {
+        const el = this.root?.querySelector('#eu-rebel-report');
+        if (!el || typeof EUContentUI === 'undefined') return;
+        el.innerHTML = `<header><div><small class="rebel-kicker">Мир и повстанцы · Шаг I · ${EUPresentation.esc(row.at)}</small><h3>Бросок кубиков повстанцев</h3></div><button type="button" data-rebel-report-close aria-label="Закрыть результаты">×</button></header>
+            <div class="rebel-roll-list">${EUContentUI.rebelRolls(row.data.done)}</div><small>Результаты сохранены в журнале.</small>`;
+        el.hidden = false;
     },
     clearMortalityNotices() {
         const stack = this._els?.mortalityNotices;

@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=peace-stability, printing-press, election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations, diplomatic-trades or relation-losses
+// dependencies or screenshots are committed. EU_BROWSER_CASE=rebel-dice, peace-stability, printing-press, election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations, diplomatic-trades or relation-losses
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,6 +49,48 @@ function dipFixture() {
     return P;
 }
 try {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'rebel-dice') {
+        const P = contentTable(['france','austria']), me = P.s.mats[0];
+        me.stability = 2; me.eventsTaken = 1; me.autoIncome = false;
+        me.towns.slice(0,4).forEach(t => { t.unrest = true; });
+        P.s.mats[1].bot = true; P.s.mats[1].hasPassed = true;
+        const page = await open(); await load(page, P); await pause(page);
+        await intent(page, () => page.locator('[data-act=pass]').click());
+        const panel = page.locator('#eu-decision');
+        await intent(page, () => panel.locator('[data-content-pick="decline"]').click());
+        const live = panel.locator('.rebel-step');
+        await live.waitFor({timeout:8000});
+        assert.equal(await live.locator('[data-rebel-face]').count(), 4);
+        await live.screenshot({path:path.join(output,'rebel-roll-choice.png')});
+        for (const choice of ['["infantry",false,false]', 'Paris']) {
+            const btn = live.locator('[data-content-pick]');
+            const at = await btn.evaluateAll((els, id) => els.findIndex(el => el.dataset.contentPick === id), choice);
+            assert.ok(at >= 0); await intent(page, () => btn.nth(at).click());
+        }
+        const report = page.locator('#eu-rebel-report'); await report.waitFor({timeout:8000});
+        const seen = await report.innerText();
+        for (const text of ['−2 дуката','Без последствий','Потерян отряд','Беспокойство снято']) assert.ok(seen.includes(text), seen);
+        await report.screenshot({path:path.join(output,'rebel-roll-results.png')});
+        await report.locator('[data-rebel-report-close]').click(); assert.equal(await report.isVisible(), false);
+        if (!(await page.locator('#eu-tab-log').isVisible())) await page.locator('#eu-drawer-toggle').click();
+        await page.locator('#eu-tab-log').click();
+        const archived = page.locator('[data-log] details').filter({hasText:'Кубики: 4'});
+        await archived.locator('summary').click(); assert.ok(await archived.locator('[data-rebel-face="nothing"]').isVisible());
+        note('REBEL-DICE', {afterPass:true, choicesByClick:2, visibleFaces:4, resultsReopened:true});
+        await page.close();
+        // A fully automatic roll can begin and end within the Pass command.
+        // The player must nevertheless SEE it, without opening the journal.
+        const Q = contentTable(['france','austria']); Q.s.mats[0].towns[0].unrest = true;
+        Q.s.mats[0].eventsTaken = 1; Q.s.mats[0].autoIncome = false;
+        Q.s.mats[1].bot = true; Q.s.mats[1].hasPassed = true;
+        const auto = await open(); await load(auto, Q); await pause(auto);
+        await intent(auto, () => auto.locator('[data-act=pass]').click());
+        const autoReport = auto.locator('#eu-rebel-report'); await autoReport.waitFor({timeout:8000});
+        assert.match(await autoReport.innerText(), /Париж/);
+        assert.match(await autoReport.innerText(), /−2 дуката/);
+        assert.equal(await auto.evaluate(() => EUGame3D.view.turn.phase), 'income');
+        await auto.close(); note('REBEL-DICE-AUTOMATIC', { visibleAfterPass:true });
+    }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'peace-stability') {
         for (const choice of ['Paris', 'decline']) {
             const P = contentTable(['france', 'austria']), me = P.s.mats[0];
@@ -127,7 +169,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

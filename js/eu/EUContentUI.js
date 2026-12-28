@@ -278,6 +278,44 @@ const EUContentUI = {
         }
         return { reward: variant.id, targets };
     },
+    rebelRolls(steps, active = null) {
+        const esc = value => this.escape(value), P = this._P();
+        const groups = (steps || []).filter(s => s.op === 'rebelDice');
+        const resolved = new Map((steps || []).filter(s => s.op === 'rebelResult' && s.rolledFor)
+            .map(s => [JSON.stringify([s.who, s.rolledFor]), s]));
+        const faces = {rebellion:['flag','Восстание'], power:['crown','Потеря власти'], manpower:['reserve','Истощение'],
+            ducats:['coin','Потеря дукатов'], unrest:['flame','Снять беспокойство'], nothing:['','Пустая грань']};
+        const effect = s => {
+            if (!s) return '';
+            if (s.paid === 'bankrupt') return 'Банкротство';
+            if (s.paid === 'botPower') return s.amount ? '−' + s.amount + ' к силе бота' : 'Без дополнительной потери силы';
+            if (s.paid) return '−' + s.amount + ' дуката' + (s.paid === 'loan' ? ' · заём' : '');
+            if (s.effect === 'noTarget') return 'Нет подходящей цели';
+            if (s.result === 'nothing') return 'Без последствий';
+            if (s.result === 'power') return '−1 · ' + this._entity(s.choice);
+            if (s.result === 'unrest') return 'Беспокойство снято: ' + this._city(s.choice);
+            if (s.effect === 'liberated') return 'Освобождена провинция: ' + this._city(s.choice);
+            if (s.effect === 'rebel-town') return 'Занято повстанцами: ' + this._city(s.choice);
+            if (s.unit) return 'Потерян отряд: ' + this._entity(s.unit);
+            if (s.result === 'manpower') {
+                if (s.choice === 'reserve') return '−1 из резерва';
+                try { const [area, type] = JSON.parse(s.choice); return 'Истощён отряд: ' + this._entity(type) + ' · ' + this._area(area); } catch (_) { return 'Истощён отряд'; }
+            }
+            return '';
+        };
+        if (!groups.length) return '<p class="rebel-empty">Кубики не бросали: нет провинций с учитываемым беспокойством.</p>';
+        const groupHtml = g => `<section class="rebel-roll-group"><h4>${esc(g.area ? this._area(g.area) : 'Общий бросок бота')} <small>${esc(this._realm(g.who))} · Кубики: ${g.rolls.length}</small></h4>${g.rolls.map(r => {
+            const [icon, name] = faces[r.result] || ['', r.result], current = active?.who === g.who && active.province === r.province;
+            const why = effect(resolved.get(JSON.stringify([g.who, r.province])));
+            return `<div class="rebel-die-row${current ? ' current' : ''}" data-rebel-face="${esc(r.result)}"><span class="rebel-die" aria-hidden="true">${icon ? P?.icon?.(icon) || '' : '—'}</span><div><strong>${esc(name)}</strong><small>${esc(this._city(r.province))}</small></div><span class="rebel-die-effect">${esc(why || (current ? 'Ваш выбор ниже' : active ? 'Ожидает решения' : ''))}</span></div>`;
+        }).join('')}</section>`;
+        // Keep the die being resolved and the player's buttons together. The
+        // other areas are still inspectable without scrolling past them first.
+        const focus = active?.province && groups.find(g => g.who === active.who && g.rolls.some(r => r.province === active.province));
+        if (!focus) return groups.map(groupHtml).join('');
+        const rest = groups.filter(g => g !== focus);
+        return groupHtml(focus) + (rest.length ? `<details><summary>Другие области: ${rest.length}</summary>${rest.map(groupHtml).join('')}</details>` : '');
+    },
     unrestCause(key) {
         return ({war:'Война', lowStability:'Стабильность −2 или ниже', highStability:'Стабильность +2 или выше', botIdeas:'Административные идеи бота'})[key] || '';
     },
@@ -305,6 +343,8 @@ const EUContentUI = {
         if (!pending) return '';
         const esc = value => this.escape(value), P = this._P();
         const seat = (view.seats || []).find(s => s.seat === pending.seat);
+        if (pending.rebelStep) return `<section class="content-event rebel-step" aria-live="polite"><small class="rebel-kicker">Мир и повстанцы · Шаг I</small><h3>Бросок кубиков повстанцев</h3><div class="rebel-roll-list">${this.rebelRolls(pending.rebelStep.steps, pending.decision ? pending.rebelStep : {})}</div>
+            ${pending.decision ? this.form(pending.decision, 'answerEvent', pending.id) : `<p>Выбор делает ${esc(this._realm(pending.rebelStep.who))}.</p>`}</section>`;
         if (pending.unrestStep) return this.unrestDecision(pending, seat);
         const actor = (view.seats || []).find(s => Number(s.seat) === Number(pending.actor));
         const locTitle = this._title(pending.title);
