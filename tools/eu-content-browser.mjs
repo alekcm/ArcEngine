@@ -60,6 +60,10 @@ try {
             const panel = host.locator('#eu-decision');
             await panel.locator('[data-content-pick="Paris"]').waitFor({ timeout: 8000 });
             assert.equal(await panel.locator('[data-content-pick="decline"]').isVisible(), true);
+            const step = panel.locator('[data-unrest-step]');
+            assert.match(await step.innerText(), /H · Беспорядки/);
+            assert.match(await step.locator('.unrest-instruction').innerText(), /Стабильность \+2/);
+            if (choice === 'Paris') await step.screenshot({path:path.join(output, 'unrest-step.png')});
             if (choice === 'Paris') {
                 // Move only the camera programmatically. Select the city and
                 // confirm it with actual pointer clicks, not a socket command.
@@ -76,6 +80,9 @@ try {
             } else await intent(host, () => panel.locator('[data-content-pick="decline"]').click());
             const h = await host.evaluate(() => EUGame3D.view.log.find(l => l.kind === 'peaceStep' && l.data.step === 'H').data);
             assert.equal(h.done.some(s => s.remove && s.province === 'Paris'), choice === 'Paris');
+            const recap = host.locator('.unrest-report');
+            assert.match(await recap.textContent(), choice === 'Paris' ? /Снято: Париж/ : /Игрок отказался/);
+            assert.match(await host.locator('[data-log]').textContent(), /Шаг H · Итог беспорядков/);
             await host.close();
         }
         // At H in an ongoing war the occupier's exposed Town counts, the

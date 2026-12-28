@@ -1144,6 +1144,11 @@ const EUHud = {
                 d.to && (location(d.to) || P.esc(P.entity(d.to))), d.where && (location(d.where) || P.esc(P.entity(d.where))),
                 d.count != null && P.esc(d.count) + ' отрядов'].filter(Boolean);
             detailHtml = parts.join(' · '); detail = d.where || d.to || '';
+        } else if (kind === 'peaceStep' && d.step === 'H') {
+            headline = 'Шаг H · Итог беспорядков';
+            const changes = (d.done || []).filter(s => s.op === 'phaseUnrest' && s.province);
+            detail = `Добавлено: ${changes.filter(s => !s.remove).length} · Снято: ${changes.filter(s => s.remove).length}`;
+            detailHtml = P.esc(detail) + (typeof EUContentUI !== 'undefined' ? EUContentUI.unrestChanges(d.done) : '');
         } else if (kind === 'battleEnd') {
             headline = 'Бой завершён'; detail = d.where || '';
             detailHtml = [d.where && (location(d.where) || P.esc(P.entity(d.where))), d.winner != null && 'Победитель: ' + P.esc(String(d.winner))].filter(Boolean).join(' · ');
@@ -1212,10 +1217,11 @@ const EUHud = {
             ExploreGain:'act.explore', ExploreClose:'act.explore', ExploreHazard:'act.explore', SpyRoll:'covertAction',
             RAID:'act.naval', 'CLEANSE HERESY':'act.convert', CLEANSE_HERESY:'act.convert', ClearUnrest:'unrest',
             place:'act.naval', battle:'act.fight' };
-        const candidate = kind === 'bot' ? botTerms[d.action] : terms[kind];
+        const unrestSummary = kind === 'peaceStep' && d.step === 'H';
+        const candidate = unrestSummary ? 'unrest' : kind === 'bot' ? botTerms[d.action] : terms[kind];
         const glossary = typeof EUGlossary !== 'undefined' ? EUGlossary : null;
         const term = candidate && (!glossary || glossary.resolveId(candidate)) ? candidate : 'activity';
-        return { realmId, realmName: kind === 'phase' ? '' : realmName, actorName: kind === 'phase' ? '' : (seat?.name || realmName), headline, detail, detailHtml, nav, term, peace, kind, isBot: kind !== 'phase' && !!(view && view.mats && view.mats[authorSeat] && view.mats[authorSeat].bot), at: row.at, seq: row.seq };
+        return { realmId: unrestSummary ? null : realmId, realmName: kind === 'phase' || unrestSummary ? '' : realmName, actorName: kind === 'phase' || unrestSummary ? '' : (seat?.name || realmName), headline, detail, detailHtml, nav, term, peace, kind, isBot: kind !== 'phase' && !unrestSummary && !!(view && view.mats && view.mats[authorSeat] && view.mats[authorSeat].bot), at: row.at, seq: row.seq };
     },
 
     // Older games can contain the delegated player Pass followed by botPass's
@@ -1367,7 +1373,7 @@ const EUHud = {
         el.innerHTML = toolbar + (this._activityCollapsed ? '' : list.slice().reverse().map(({ id, entry: f }) => {
             const actor = f.isBot ? `Бот ${f.realmName || f.actorName || ''}`
                 : [f.actorName, f.realmName && f.realmName !== f.actorName ? f.realmName : ''].filter(Boolean).join(' · ') || 'Игра';
-            let detail = (f.detailHtml || P.esc(f.detail || '')).replace(/<div class="activity-event-text">[\s\S]*?<\/div>/g, '').replace(/<div class="activity-targets">/g, ' · ').replace(/<\/div>/g, '').replace(/<br\s*\/?\s*>/gi, ' · ');
+            let detail = (f.kind === 'peaceStep' && f.term === 'unrest' ? P.esc(f.detail) : f.detailHtml || P.esc(f.detail || '')).replace(/<div class="activity-event-text">[\s\S]*?<\/div>/g, '').replace(/<div class="activity-targets">/g, ' · ').replace(/<\/div>/g, '').replace(/<br\s*\/?\s*>/gi, ' · ');
             const nav = f.nav?.kind === 'idea' ? `data-activity-idea="${P.esc(f.nav.id)}"`
                 : f.nav ? `data-map-kind="${P.esc(f.nav.kind)}" data-map-id="${P.esc(f.nav.id)}" data-map-label="${P.esc(f.nav.label || f.nav.id)}"` : 'data-open-log-tab="1"';
             const coreWord = f.term === 'core' && /щитовой/.test(detail);
@@ -2778,7 +2784,8 @@ const EUHud = {
         const seat = this._mySeat(view);
         const mat = Number.isInteger(seat) && view.mats ? view.mats[seat] : null;
         const lang = typeof EUI18n !== 'undefined' ? EUI18n.lang : 'ru';
-        const key = JSON.stringify([view.missions, view.milestones, view.eventResolution, view.preparedEvent, view.displayActions, view.trade, view.peace, view.diplo,
+        const lastUnrest = (view.log || []).slice().reverse().find(row => row.kind === 'peaceStep' && row.data?.step === 'H');
+        const key = JSON.stringify([lastUnrest, view.missions, view.milestones, view.eventResolution, view.preparedEvent, view.displayActions, view.trade, view.peace, view.diplo,
             view.battles, view.ideas, Object.values(view.mats || {}).map(m => [m.id, m.ideas]), view.economy, view.army?.reserve, view.characters, view.religion?.religion, view.religion?.areas, view.empire?.emperor,
             view.empire?.mine, view.curia?.controller, view.npr?.enemies, view.powerStruggles, view.battleground, view.battlegroundProvinces, view.turn?.phase, view.turn?.seat,
             mat?.ducats, mat?.stability, mat?.monarch, mat?.ruler, mat?.interest?.length, mat?.hasPassed, view.action?.events, lang,
@@ -2797,7 +2804,8 @@ const EUHud = {
         // A decision the player must take is shown at the BOTTOM of the screen,
         // over the hand — never buried in the right drawer — and it lets the map
         // through, so a "choose a province" choice can be answered by clicking.
-        if (event && hasCUI) event.innerHTML = EUContentUI.battles(view) + (decision ? '' : EUContentUI.event(view)) + EUContentUI.trade(view) + EUContentUI.peace(view);
+        if (event && hasCUI) event.innerHTML = EUContentUI.battles(view) + (decision ? '' : EUContentUI.event(view)) + EUContentUI.trade(view) + EUContentUI.peace(view)
+            + (lastUnrest ? `<details class="unrest-report"><summary>Итог беспорядков · ${EUPresentation.esc(lastUnrest.at)}</summary>${EUContentUI.unrestChanges(lastUnrest.data.done)}</details>` : '');
         if (center && hasCUI) { center.innerHTML = decision ? EUContentUI.event(view) : ''; center.hidden = !decision; }
         // The revealed Trade Cards are laid out in the middle of the table, as cards.
         const tradeBox = this.root.querySelector('#eu-trade-table'), tradeBody = this.root.querySelector('[data-trade-table]');

@@ -2060,3 +2060,18 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .secondary-explanation strong { color: #f2d898; }
 .secondary-explanation .eu-icon { width: 1em; height: 1em; vertical-align: middle; }
 .secondary-explanation p { margin: .3em 0 0; }
+
+/* Step H: a visible hand-off from province choices to rebel dice. */
+.unrest-track { display:flex; flex-wrap:wrap; align-items:center; gap:.5em; color:#c4c7b8; }
+.unrest-track b { padding:3px 7px; border:1px solid #cd9d62; color:#f4d8a8; }
+.unrest-step h3 { display:flex; align-items:center; gap:7px; }
+.unrest-step h3 svg { width:21px; height:21px; color:#f1b56f; }
+.unrest-instruction,.unrest-changes li { display:flex; align-items:center; gap:8px; }
+.unrest-instruction small,.unrest-changes small { display:block; color:#c1c4b6; }
+.unrest-changes { display:grid; gap:5px; margin:6px 0; padding:0; list-style:none; }
+.unrest-delta { min-width:2.2em; flex:none; padding:3px; text-align:center; border-radius:3px; }
+.unrest-delta.gain { background:#663928; color:#ffdbc1; }
+.unrest-delta.relief { background:#2a5043; color:#c5f2db; }
+.unrest-delta.neutral { background:#384146; color:#e1e4df; }
+.unrest-report { padding:8px; border-top:1px solid #9f845c; }
+.unrest-report summary,.unrest-step summary { cursor:pointer; }

@@ -278,11 +278,34 @@ const EUContentUI = {
         }
         return { reward: variant.id, targets };
     },
+    unrestCause(key) {
+        return ({war:'Война', lowStability:'Стабильность −2 или ниже', highStability:'Стабильность +2 или выше', botIdeas:'Административные идеи бота'})[key] || '';
+    },
+    unrestChanges(steps) {
+        const esc = v => this.escape(v), rows = (steps || []).filter(s => s.op === 'phaseUnrest');
+        if (!rows.length) return '<small>Беспокойство не изменилось.</small>';
+        return `<ul class="unrest-changes">${rows.map(s => {
+            const changed = !!s.province, reason = this.unrestCause(s.cause);
+            const label = changed ? (s.remove ? 'Снято' : 'Добавлено') + ': ' + this._city(s.province)
+                : s.outcome === 'declined' ? 'Игрок отказался' : 'Нет подходящей провинции';
+            return `<li><b class="unrest-delta ${!changed ? 'neutral' : s.remove ? 'relief' : 'gain'}">${changed ? (s.remove ? '−1' : '+1') : '0'}</b><span>${esc(this._realm(s.who))} · ${esc(label)}${reason ? `<small>${esc(reason)}</small>` : ''}</span></li>`;
+        }).join('')}</ul>`;
+    },
+    unrestDecision(pending, seat) {
+        const u = pending.unrestStep, esc = v => this.escape(v), flame = this._P()?.icon?.('flame') || '';
+        return `<section class="content-event unrest-step needs-decision" aria-live="polite" data-unrest-step>
+            <small class="unrest-track">Мир и повстанцы <b>H · Беспорядки</b> → I · Кубики повстанцев</small>
+            <h3>${flame} ${u.remove ? 'Снятие беспокойства' : 'Добавление беспокойства'}</h3>
+            <p class="unrest-instruction"><b class="unrest-delta ${u.remove ? 'relief' : 'gain'}">${u.remove ? '−' : '+'}1</b><span>${esc(this._realm(u.who))} · ${esc(this.unrestCause(u.cause))}<small>Осталось провинций: ${esc(u.left)}</small></span></p>
+            ${u.done?.length ? `<details><summary>Уже разрешено: ${u.done.length}</summary>${this.unrestChanges(u.done)}</details>` : ''}
+            ${pending.decision ? this.form(pending.decision, 'answerEvent', pending.id) : `<p>Выбор делает ${esc(seat?.name || this._realm(u.who))}.</p>`}</section>`;
+    },
     event(view) {
         const pending = view && view.eventResolution;
         if (!pending) return '';
         const esc = value => this.escape(value), P = this._P();
         const seat = (view.seats || []).find(s => s.seat === pending.seat);
+        if (pending.unrestStep) return this.unrestDecision(pending, seat);
         const actor = (view.seats || []).find(s => Number(s.seat) === Number(pending.actor));
         const locTitle = this._title(pending.title);
         const card = P && P.eventCard ? P.eventCard(pending.id) : null;

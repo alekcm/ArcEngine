@@ -19264,6 +19264,11 @@ function scriptView(state, seat) {
     const p = state.contentEvent, q = relationGainQuestion(state, p.question), card = eventById(p.id) || { title: p.title, text: p.title, options: [] };
     const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle, ...(p.option ? { option: p.option } : {}),
         wait: /** @type {string|undefined} */ (undefined) };
+    if (p.source === 'phase3' && p.phaseStep === 'H' && q?.task.step.op === 'phaseUnrest') {
+        const {cause, left, remove} = q.task.step;
+        Object.assign(out, {unrestStep: {who:q.task.who, cause, left, remove:!!remove,
+            done:p.steps.filter(row => row.op === 'phaseUnrest')}});
+    }
     if (p.source === 'diplomacy' && p.actor === seat && !p.offer.accepted) {
         Object.assign(out, { canWithdraw: true, summary: p.offer.contract === 1 ? diplomaticDealLabel(state, p.offer) : q?.task.step.label });
     }
@@ -27044,13 +27049,20 @@ function scriptPhaseProcedure(state, task) {
         const relief = s.remove && s.optional && p.phaseStep === 'H';
         const candidates = relief ? rebelUnrestRows(state, mat) : phase3Rows(state, mat, s.area, s.kind, s.remove);
         const rows = candidates.map(r => ({ id: r.name, label: r.name + ' · ' + r.area, row: r }));
-        if (!s.left || !rows.length) return true;
+        if (!s.left) return true;
+        if (!rows.length) {
+            if (p.phaseStep === 'H') p.steps.push({op:s.op, who:mat.id, remove:!!s.remove, cause:s.cause, outcome:'noTarget'});
+            return true;
+        }
         if (s.optional) rows.push({ id: 'decline', label: 'Не снимать беспокойство', row: null });
         const selected = ruleChoice(state, task, rows, relief ? 'Стабильность +' + mat.stability + ': снимите беспокойство в одной провинции или откажитесь.' : s.remove ? 'Снять беспокойство' : 'Добавить беспокойство' + (s.area ? ' · ' + s.area : '')); if (!selected) return true;
-        if (selected.id === 'decline') return true;
+        if (selected.id === 'decline') {
+            if (p.phaseStep === 'H') p.steps.push({op:s.op, who:mat.id, remove:true, cause:s.cause, outcome:'declined'});
+            return true;
+        }
         if (selected.row.kind === 'occupied') selected.row.token.unrest = false;
         else for (const r of scriptTownRows(state).filter(r => r.owner === mat.id && r.name === selected.id)) r.token.unrest = !s.remove;
-        p.steps.push({ op: s.op, who: mat.id, province: selected.id, remove: !!s.remove });
+        p.steps.push({ op: s.op, who: mat.id, province: selected.id, remove: !!s.remove, ...(s.cause ? {cause:s.cause} : {}) });
         q([{ ...s, pick: null, left: s.left - 1 }]); return true;
     }
     if (s.op === 'rebelRoll') {
@@ -27172,10 +27184,10 @@ function scriptPhaseProcedure(state, task) {
             // DD "Steppe Horde": 2 Unrest in 3A when at Peace, none in 3H for being at War.
             if (s.stage === 'A' && hasGovernmentForm(m,'Steppe Horde') && realmAtPeace(state,m)) who([{op:'phaseUnrest',kind:'town',left:2}]);
             if (s.stage === 'H') {
-                if (!realmAtPeace(state,m) && !hasGovernmentForm(m,'Steppe Horde')) who([{op:'phaseUnrest',kind:'town',left:2}]);
-                if (!m.bot && m.stability<=-2) who([{op:'phaseUnrest',kind:'town',left:1}]);
-                if (!m.bot && m.stability>=2) who([{op:'phaseUnrest',remove:true,optional:true,left:1}]);
-                if(m.bot){const n=(m.ideas||[]).filter(id=>ideaFace(id)?.deck==='adm').length;if(n)who([{op:'phaseUnrest',remove:true,left:Math.min(2,n)}]);}
+                if (!realmAtPeace(state,m) && !hasGovernmentForm(m,'Steppe Horde')) who([{op:'phaseUnrest',kind:'town',left:2,cause:'war'}]);
+                if (!m.bot && m.stability<=-2) who([{op:'phaseUnrest',kind:'town',left:1,cause:'lowStability'}]);
+                if (!m.bot && m.stability>=2) who([{op:'phaseUnrest',remove:true,optional:true,left:1,cause:'highStability'}]);
+                if(m.bot){const n=(m.ideas||[]).filter(id=>ideaFace(id)?.deck==='adm').length;if(n)who([{op:'phaseUnrest',remove:true,left:Math.min(2,n),cause:'botIdeas'}]);}
             }
             if (s.stage === 'I') for (const area of [...new Set(rebelUnrestRows(state,m).map(r=>r.area))].sort()) rollRebelArea(state,m,area);
         }
