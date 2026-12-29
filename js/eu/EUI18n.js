@@ -41,7 +41,7 @@ const EUI18n = {
             'hud.drawer': 'Сведения',
             'hud.tabs.events': 'События', 'hud.tabs.missions': 'Миссии', 'hud.tabs.diplo': 'Дипломатия', 'hud.tabs.minors': 'Малые державы',
             'hud.tabs.info': 'На карте', 'hud.tabs.log': 'Журнал',
-            'events.pickedBy': 'Выбрала держава:', 'events.waiting': 'Ещё выбирают:', 'events.allPicked': 'Все державы выбрали события.',
+            'events.pickedBy': 'Выбрала держава:', 'events.waiting': 'Ещё не выбрали:', 'events.allPicked': 'Все державы выбрали события.',
             'hud.eventsHeading': 'СОБЫТИЯ РАУНДА', 'missions.treeAvailable': 'доступна для замены', 'missions.treeOpen': 'Дерево миссий державы', 'missions.treeTitle': 'Дерево миссий', 'missions.treeLede': 'Все миссии вашей державы по уровням. Миссию следующего уровня можно взять, лишь выполнив хотя бы одну из указанных перед ней.', 'missions.treeTier': 'Уровень {n}', 'missions.treeAfter': 'после', 'missions.treeUnlocks': 'открывает', 'missions.treeChosen': 'выбрана', 'missions.treeOption': 'доступна на старте', 'events.closed': 'Закрытое событие', 'events.ofAge': 'Событие эпохи', 'events.factionOf': 'Событие державы:', 'events.ducatsCollected': 'Дукаты на карте в момент выбора', 'events.ducatsOn': 'Дукаты, накопленные на этой карте (достаются тому, кто её возьмёт)', 'hud.eventsNote': 'Выберите в фазе действий',
             'hud.infoEmptyTitle': 'Земли и владения',
             'hud.infoEmptyNote': 'Выберите город, область или войско на карте.',
