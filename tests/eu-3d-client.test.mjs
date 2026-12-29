@@ -369,3 +369,19 @@ test('diplomacy relations and deals expose their realm targets to the 3D map', (
     assert.ok(html.includes('data-map-realm="france"'), 'candidates carry map ids');
     assert.ok(html.includes('data-combined="true"'), 'the combined flag survives');
 });
+
+test('city inspector distinguishes a route forecast, a conditional levy and an unknown defence', () => {
+    setup();
+    const game = EUGame3D, levy = {area:'TARGET', units:2, ally:true, contributions:[{name:'Paris',value:3}]};
+    game.player = 'england'; game.selectedArmy = null;
+    game.view = {phase:'play', movement:[], npr:{localDefence:{france:[levy]}}};
+    const inspect = (owner, status = {}) => game._cityDefence('TARGET', owner, status, false, []);
+    assert.match(inspect('france'), /Пехота: 2/);
+    assert.match(inspect('france'), /округлением вверх/);
+    assert.equal(inspect('england'), '');
+    assert.doesNotMatch(inspect('france', {occupiedBy:'castile'}), /Пехота: 2/);
+    assert.match(inspect('castile'), /нет расчёта боя/);
+    game.view.movement.push({from:'ORIGIN', to:'TARGET', opposition:{forces:[{realm:'france',units:1,npr:true}]}});
+    assert.match(inspect('france'), /Пехота: 1/);
+    assert.doesNotMatch(inspect('france'), /Пехота: 2/);
+});

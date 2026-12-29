@@ -2059,12 +2059,13 @@ function giveBackNpr(state, mat, name) {
  * The defence an NPR puts up in an Area, for the panel and the Battle: its MC
  * there, the Units that MC buys, and whether the NPR is somebody's Active Ally
  * (§13.4 "If an NPR is the Active Ally of a PR, they defend with only half").
- * @returns {{area:string, mc:number, units:number, ally:boolean, capitalArea:boolean}}
+ * @returns {{area:string, mc:number, units:number, ally:boolean, capitalArea:boolean, contributions?:{name:string,value:number}[]}}
  */
 function nprDefence(state,id,area,provinces = null) {
     const ally=Object.values(state.mats||{}).some(m=>(m.activeAllies||[]).some(a=>(a.realm||a)===id));
     const sources=nprBlockedAtTurnStart(state,id,area,false)?[]:nprCapacitySources(state,id,area,false,provinces),mc=sources.reduce((n,p)=>n+p.capacity,0);
-    return {area,mc,units:ally?Math.ceil(mc/2):mc,ally,capitalArea:electionCapitalArea(state,id)===EUGeography.areaName(area,state)};
+    return {area,mc,units:ally?Math.ceil(mc/2):mc,ally,capitalArea:electionCapitalArea(state,id)===EUGeography.areaName(area,state),
+        ...(provinces ? {contributions:sources.filter(p=>p.capacity>0).map(p=>({name:p.name,value:p.capacity}))} : {})};
 }
 function nprCapacitySources(state,id,where,sea,provinces = null) {
     const used=state.turn.nprCapacity?.[sea?'nc':'mc']||{},plan=state.turn.nprCapacity?.plan||{};

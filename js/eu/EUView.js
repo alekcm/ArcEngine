@@ -361,8 +361,11 @@ const EUView = {
                         if (!preview && areas.length && mat.id && state.phase === 'play') {
                             const projected = enemies.includes(r.id) ? state : {...state,wars:[...state.wars,{attacker:mat.id,defender:r.id}]};
                             const holdings = EUNpr.allProvinces(projected, r.id);
-                            localDefence[r.id] = [...new Set(holdings.map(p => p.area))].map(area => ({area, units:nprDefence(projected,r.id,area,holdings).units}));
-                            if (near.length && !enemies.includes(r.id)) frontierDefence[r.id] = localDefence[r.id].filter(f => frontier.has(f.area));
+                            localDefence[r.id] = [...new Set(holdings.map(p => p.area))].map(area => {
+                                const {units, ally, contributions} = nprDefence(projected,r.id,area,holdings);
+                                return {area, units, ally, contributions};
+                            });
+                            if (near.length && !enemies.includes(r.id)) frontierDefence[r.id] = localDefence[r.id].filter(f => frontier.has(f.area)).map(({area,units}) => ({area,units}));
                         }
                         return areas.length;
                     })

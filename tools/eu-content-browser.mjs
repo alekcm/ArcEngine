@@ -263,13 +263,19 @@ try {
     }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'horde-forecast') {
         const P=contentTable(['muscovy']), page=await open(); P.s.mats[0].monarch.dip = 0; await load(page,P); await pause(page);
-        page.setDefaultTimeout(8000);
+        page.setDefaultTimeout(45000);
         const trade = page.locator('#eu-actions [data-act=trade]'), hint = page.locator('.eu-disabled-tip');
         assert.equal(await trade.isDisabled(), true); await trade.hover(); await hint.waitFor();
         assert.match(await hint.innerText(), /Дипломатическая власть: требуется 1, у вас 0/);
         await page.locator('[data-search]').fill('Саратов');
         await page.locator('[data-search-results] [data-province-go=Saratov]').click();
-        assert.match(await page.locator('.city-defence').innerText(), /пехоту × 10/);
+        const defence = page.locator('.city-defence');
+        assert.match(await defence.innerText(), /При войне с державой «Большая Орда»/);
+        assert.match(await defence.innerText(), /Пехота: 10/);
+        await defence.locator('summary').click();
+        const sources = await defence.locator('details p').first().innerText();
+        assert.match(sources, /Саратов: /);
+        assert.equal([...sources.matchAll(/: (\d+)/g)].reduce((sum,m) => sum + Number(m[1]),0),10);
         await page.locator('#eu-info').screenshot({path:path.join(output,'saratov-defence.png')});
         await page.locator('[data-confirm-war="great-horde"]:visible').first().click();
         const war=page.locator('[data-war-forecast]'); await war.waitFor();

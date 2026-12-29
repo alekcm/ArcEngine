@@ -2106,17 +2106,7 @@ const EUGame3D = {
             || (this.view?.npr?.enemies || []).some(e => e.id === warRealm));
         if (atWar) tags.push(this._T('info.atWar', null, 'Вы в состоянии войны с этой державой'));
         for (const army of armies) tags.push((army.mine ? 'Ваше войско' : EUPresentation.realm(army.realm)) + ' · сила ' + army.strength);
-        const area = province.area, forecast = atWar && (this.view?.movement || []).find(m => m.to === area && m.opposition?.forces && (!this.selectedArmy || m.from === this.selectedArmy.area));
-        const local = this.view?.npr?.localDefence?.[warRealm]?.find(f => f.area === area);
-        const hostile = new Set((this.view?.diplo?.wars || []).filter(w => !w.ended && (w.attacker === this.player || w.defender === this.player))
-            .map(w => w.attacker === this.player ? w.defender : w.attacker));
-        const troops = armies.filter(a => a.realm === warRealm || a.realm === st.occupiedBy || hostile.has(a.realm));
-        const rebels = this.view?.rebels?.unitsByArea?.[String(area).toUpperCase()] || 0;
-        const defence = forecast ? forecast.opposition.forces.map(f => `${EUPresentation.realm(f.realm)}: ${f.npr ? 'пехота' : 'отряды'} × ${f.units}`)
-            : [...(local ? [`${EUPresentation.realm(warRealm)}: может выставить пехоту × ${local.units}, даже без фигурки армии.`] : []),
-                ...troops.map(a => `${EUPresentation.realm(a.realm)}: отряды × ${Object.values(a.units || {}).reduce((n,v) => n+Number(v),0)}`)];
-        if (rebels) defence.push(`Повстанцы в области: ${rebels}.`);
-        const defenceHtml = this.view?.phase === 'play' ? `<section class="city-defence"><b>${warRealm === this.player && !st.occupiedBy ? 'Оборона вашей области' : 'Оборона при нападении'}</b><p>${EUPresentation.esc(defence.join(' · ') || 'На месте нет известной армии защитника. Это не исключает перехват или осаду города.')}</p>${forecast ? `<small>Для марша из области ${EUPresentation.esc(EUPresentation.area(forecast.from))}</small>` : local ? '<small>Оценка местной обороны без подкреплений союзников.</small>' : ''}</section>` : '';
+        const defenceHtml = this._cityDefence(province.area, warRealm, st, atWar, armies);
         const relText = EUI18n.lang === 'en'
             ? '<p><b>Suzerain:</b> a realm that governs this vassal realm; the vassal remains a distinct realm.</p><p><b>Royal marriage:</b> a dynastic diplomatic tie. It is not an alliance and does not make either realm the other’s subject.</p>'
             : '<p><b>Сюзерен:</b> держава, которой подчинён вассал; вассал остаётся отдельной державой.</p><p><b>Брак:</b> династическая дипломатическая связь. Это не союз и не подчинение одной державы другой.</p>';
@@ -2126,6 +2116,33 @@ const EUGame3D = {
             actions: this._areaActions(province.area, province, row),
             badges: this._areaBadges(province.area),
         });
+    },
+
+    // A march preview is a battle side. A realm's local capacity is only its own
+    // contribution. Do not fill a missing forecast with guesses about enemies.
+    _cityDefence(area, realm, status, atWar, armies) {
+        const view = this.view, P = EUPresentation;
+        if (view?.phase !== 'play') return '';
+        const T = (k, args) => this._T('defence.' + k, args), esc = P.esc;
+        const panel = (title, lines, details = '') => `<section class="city-defence"><b>${esc(title)}</b>${lines.map(line => `<p>${esc(line)}</p>`).join('')}${details}</section>`;
+        const routes = (view.movement || []).filter(m => m.to === area && (!this.selectedArmy || m.from === this.selectedArmy.area));
+        if (routes.length === 1 && routes[0].opposition?.forces?.length) {
+            const {from, opposition} = routes[0];
+            return panel(T('march', {area:P.area(from)}), opposition.forces.map(f =>
+                `${P.realm(f.realm)} · ${T(f.npr ? 'infantry' : 'units', {n:f.units})}`));
+        }
+        const local = view.npr?.localDefence?.[realm]?.find(f => f.area === area);
+        if (local && realm !== this.player && !status.occupiedBy) {
+            const sources = (local.contributions || []).map(p => `${p.name.startsWith('off-map:') ? T('offMap') : P.city(p.name)}: ${p.value}`);
+            const details = sources.length ? `<details><summary>${esc(T('calculation'))}</summary><p>${esc(sources.join(' · '))}</p>${local.ally ? `<p>${esc(T('half'))}</p>` : ''}</details>` : '';
+            return panel(T(atWar ? 'inBattle' : 'ifWar', {realm:P.realm(realm)}), [T('infantry', {n:local.units})], details);
+        }
+        const target = status.occupiedBy || realm;
+        if (!target || target === this.player) return '';
+        const stationed = armies.filter(a => a.realm === target && a.strength > 0);
+        if (stationed.length) return panel(T('stationed', {realm:P.realm(target)}), stationed.map(a =>
+            Object.entries(a.units || {}).filter(([,n]) => n > 0).map(([kind,n]) => `${this._T('recruit.' + kind)}: ${n}`).join(' · ')));
+        return panel(T('defenders'), [T('unknown')]);
     },
 
     action(action) {
