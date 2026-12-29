@@ -1308,6 +1308,11 @@ const EURulesData = {
         DOMINATE_PORTS: 4, // Generic 2D, missions-generic.md.
         // The hand of Missions itself is CARDS.MISSIONS (Phase 1 D).
         // 17.3 "Completing a Milestone": 1st, 2nd and 3rd players score these.
+        // Build a Trade Fleet, Trade Expansion, Lucrative Trade and Trade Partnership.
+        TRADE_FLEET_LIGHT_SHIPS: 4,
+        TRADE_EXPANSION_NODES: 5,
+        LUCRATIVE_TRADE_DUCATS: 15,
+        TRADE_PARTNERSHIP_DUCATS: 15,
         MILESTONE_PRESTIGE: [5, 3, 1],
         // 17.3: there are always 4 available Milestones, one per deck.
         MILESTONE_DECKS: 4,
@@ -1365,6 +1370,9 @@ const EURulesData = {
         MILESTONES_PER_AGE: 4,
     },
 
+    // Diagnostic event decks: board for each successive Age, and draws per Round.
+    QA_SCENARIO: { BOARDS: ['1444', '1444', '1618', '1618'], EVENT_ACTIONS: 2 },
+
     SCENARIO: {
         DOUBLE: 2,
         HALF: 2,
@@ -1386,6 +1394,9 @@ const EURulesData = {
         INCA_DRAW_CARDS: 2,
         INCA_MIL_INFANTRY: 2,
         INCA_AMERICA_CONTINENT: 1,
+        S3_05_AMERICA_AFRICA_LAST_AGE: 2,
+        S3_05_FAR_EAST_FIRST_AGE: 2,
+        S4_10_MISSION_3G_COPIES: 2,
         S3_06_REPLACEMENT_POWER: 12,
         S3_06_REPLACEMENT_PRESTIGE: 10,
         S3_06_REPLACEMENT_AGE_MIN: 3,

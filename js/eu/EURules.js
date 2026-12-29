@@ -4487,7 +4487,7 @@ EURules.add('recruit', {
         mat.ducats = round1(mat.ducats - total);
         if (men) mat.manpowerAvailable = reserve.available - men;
         if (allies) mat.alliedManpower = reserve.alliedAvailable - allies;
-        milestoneEvent(state,mat,'Build a Trade Fleet',milestoneCount(state,mat,'lightShips',planned.filter(u=>u.type==='lightShip').reduce((n,u)=>n+u.count,0))>=4);
+        milestoneEvent(state,mat,'Build a Trade Fleet',milestoneCount(state,mat,'lightShips',planned.filter(u=>u.type==='lightShip').reduce((n,u)=>n+u.count,0))>=EURulesData.MISSIONS.TRADE_FLEET_LIGHT_SHIPS);
         for (const line of planned) addUnits(mat, line.where, line.type, line.count, line.mercenary, line.allied);
         mat.hasTakenTurn = true;
         const moved = advanceTurn(state, ctx.seat);
@@ -5807,7 +5807,9 @@ function s410Check(state, endedAge) {
     } else if (endedAge === 3) {
         if (path === 1) {
             for (const mark of ['3A', '4A']) if (!doneMark(mark)) fails.push('не выполнена миссия ' + mark);
-            if (doneMarks.filter(m => m.replace(/\(\d+\)$/, '') === '3G').length < 2 && !doneMark('3G(2)')) fails.push('не выполнена миссия 3G(2)');
+            const copies = EURulesData.SCENARIO.S4_10_MISSION_3G_COPIES;
+            const repeatedMark = `3G(${copies})`;
+            if (doneMarks.filter(m => m.replace(/\(\d+\)$/, '') === '3G').length < copies && !doneMark(repeatedMark)) fails.push('не выполнена миссия ' + repeatedMark);
             if (mat.ruler?.name === 'Friedrich I') fails.push('Friedrich I всё ещё правитель');
             if (!['MOSCOW & RYAZAN', 'SARATOV'].some(catholicIn)) fails.push('Moscow & Ryazan/Saratov не католическая(ие)');
             if (!['VOLGA', 'NOGAI'].some(ownsInArea)) fails.push('нет ни одной из Volga или Nogai');
@@ -23953,7 +23955,7 @@ function dnprExpand(state, colour, id = dnprByColour(state)[colour]) {
             if (t.npr && distant && nearAreas.has(t.area)) return 1;
             if (t.territory) {
                 const region = EUGeography.area(t.area, state)?.region || '';
-                const allowed = /Америк|Африк|Africa|America/.test(region) ? age <= 2 : /Дальн|Far East/.test(region) ? age >= 2 : false;
+                const allowed = /Америк|Африк|Africa|America/.test(region) ? age <= EURulesData.SCENARIO.S3_05_AMERICA_AFRICA_LAST_AGE : /Дальн|Far East/.test(region) ? age >= EURulesData.SCENARIO.S3_05_FAR_EAST_FIRST_AGE : false;
                 if (allowed && EUColonies.seasOfArea(t.area, state).size) return 2;
             }
             return 3;
@@ -26088,7 +26090,7 @@ EURules.add('trade', {
         mat.monarch.dip -= cost;
         if (state.milestones?.some(m=>m.title==='Trade Expansion')) {
             const eligible=new Set(cards.flatMap(id=>{const c=EUTrade.card(id); return (c.nodes||[]).flatMap(n=>[n,n.secondary].filter(Boolean)).filter(n=>{const sheet=EURules.tradeSheet(state,c,n.id,{active:ctx.seat,primary:EUTrade.isPrimary(c,n.id)}); return !sheet.refused && sheet.table.some(r=>r.seat===ctx.seat && r.ducats>0);}).map(n=>n.id);}));
-            milestoneEvent(state,mat,'Trade Expansion',eligible.size>=5);
+            milestoneEvent(state,mat,'Trade Expansion',eligible.size>=EURulesData.MISSIONS.TRADE_EXPANSION_NODES);
         }
         state.tradeSeq = (state.tradeSeq || 0) + 1;
         const tableNow = tradeTable(state);
@@ -26241,8 +26243,8 @@ function payTradeSettlement(state, settlement, sheets) {
         slaves = { prestige: EURulesData.TRADE.SLAVES_PRESTIGE };
     }
     const money=paid.filter(r=>r.prestige==null), keys=EUTrade.node(card,nodeId)?.provinces || [];
-    milestoneEvent(state,mat,'Lucrative Trade',money.filter(r=>r.seat===seat).reduce((n,r)=>n+r.ducats,0)>=15);
-    milestoneEvent(state,mat,'Trade Partnership',money.some(r=>r.seat!==seat && r.ducats>0) && money.reduce((n,r)=>n+r.ducats,0)>=15);
+    milestoneEvent(state,mat,'Lucrative Trade',money.filter(r=>r.seat===seat).reduce((n,r)=>n+r.ducats,0)>=EURulesData.MISSIONS.LUCRATIVE_TRADE_DUCATS);
+    milestoneEvent(state,mat,'Trade Partnership',money.some(r=>r.seat!==seat && r.ducats>0) && money.reduce((n,r)=>n+r.ducats,0)>=EURulesData.MISSIONS.TRADE_PARTNERSHIP_DUCATS);
     milestoneEvent(state,mat,'Acquire New Monopoly',mat.missionStart?.provinces && keys.filter(k=>mat.towns.some(t=>t.name===k.name) && !mat.missionStart.provinces.includes(k.name)).length>=2);
     if (state.milestones?.some(m=>m.title==='Distant Monopolies') && EURulesData.TRADE.DISTANT_NODES.includes(nodeId)) milestoneEvent(state,mat,'Distant Monopolies',keys.length && keys.every(k=>[...mat.towns,...mat.vassals].some(t=>t.name===k.name) || mat.alliances.some(id=>EUNpr.isNpr(state,id) && EUNpr.provinces(state,id).some(t=>t.name===k.name))));
     mat.missionTrade = (mat.missionTrade || []).concat({ node: nodeId, power: sheets[0].table.find(r => r.seat === seat)?.power || 0 });

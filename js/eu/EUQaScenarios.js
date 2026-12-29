@@ -17,14 +17,12 @@
     const cards = (data.events && data.events.cards) || [];
     // Realms that have a printed setup card on each board (checked against the engine).
     const REALMS = {
-        1: ['aragon', 'austria', 'brandenburg', 'burgundy', 'byzantium', 'castile', 'denmark', 'england', 'france', 'mamluks', 'muscovy', 'netherlands', 'ottomans', 'papal-states', 'poland', 'portugal', 'sweden', 'ulm', 'venice'],
-        2: ['aragon', 'austria', 'brandenburg', 'burgundy', 'byzantium', 'castile', 'denmark', 'england', 'france', 'mamluks', 'muscovy', 'netherlands', 'ottomans', 'papal-states', 'poland', 'portugal', 'sweden', 'ulm', 'venice'],
-        3: ['aragon', 'austria', 'castile', 'denmark', 'england', 'france', 'mamluks', 'netherlands', 'ottomans', 'papal-states', 'portugal', 'sweden', 'venice'],
-        4: ['aragon', 'austria', 'castile', 'denmark', 'england', 'france', 'mamluks', 'netherlands', 'ottomans', 'papal-states', 'portugal', 'sweden', 'venice'],
+        '1444': ['aragon', 'austria', 'brandenburg', 'burgundy', 'byzantium', 'castile', 'denmark', 'england', 'france', 'mamluks', 'muscovy', 'netherlands', 'ottomans', 'papal-states', 'poland', 'portugal', 'sweden', 'ulm', 'venice'],
+        '1618': ['aragon', 'austria', 'castile', 'denmark', 'england', 'france', 'mamluks', 'netherlands', 'ottomans', 'papal-states', 'portugal', 'sweden', 'venice'],
     };
-    const EDITION = { 1: '1444', 2: '1444', 3: '1618', 4: '1618' };
-    for (const age of [1, 2, 3, 4]) {
-        const realms = REALMS[age];
+    for (const [index, edition] of EURulesData.QA_SCENARIO.BOARDS.entries()) {
+        const age = index + 1;
+        const realms = REALMS[edition];
         const first = cards.filter(c => Number(c.age) === age).map(c => c.id);
         data.scenarios.scenarios.push({
             ...JSON.parse(JSON.stringify(base)),
@@ -32,12 +30,12 @@
             title: 'QA: все события эпохи ' + age,
             qa: true,
             startAge: age,
-            edition: EDITION[age],
+            edition,
             setups: {},
             realms: realms.slice(),
             players: realms.length,
             eventDecks: [{ age, first, second: [], optional: false }],
-            rules: { ...(base.rules || {}), allowDdEvents: true, eventActions: 2 },
+            rules: { ...(base.rules || {}), allowDdEvents: true, eventActions: EURulesData.QA_SCENARIO.EVENT_ACTIONS },
         });
     }
 })();

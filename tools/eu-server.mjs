@@ -59,7 +59,7 @@ const C = { r: '\x1b[0m', b: '\x1b[1m', dim: '\x1b[2m', red: '\x1b[31m', grn: '\
 /** @returns {any} the sandbox context with EU_DATA, EUIcons, EUState, EURules, EUView */
 function loadLayer() {
     const ctx = vm.createContext({ console, Math, JSON, Number, String, Array, Object, Error, isNaN });
-    const files = ['EUData.js', 'EUQaScenarios.js', 'EUGeography.js', 'EUIcons.js', 'EURulesData.js', 'EUPlayers.js', 'EUBudget.js',
+    const files = ['EUData.js', 'EUGeography.js', 'EUIcons.js', 'EURulesData.js', 'EUQaScenarios.js', 'EUPlayers.js', 'EUBudget.js',
         'EUTrade.js', 'EUEffects.js', 'EURebels.js', 'EUNpr.js', 'EUSiege.js', 'EUColonies.js', 'EUState.js', 'EUBotTarget.js', 'EUBotDiplo.js', 'EUBotCuria.js', 'EUBotNaval.js', 'EUBotAdmin.js', 'EUBot.js', 'EURules.js', 'EUView.js'];
     for (const file of files) {
         const full = path.join(ROOT, 'js', 'eu', file);
