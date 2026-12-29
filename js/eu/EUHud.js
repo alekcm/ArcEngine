@@ -1325,13 +1325,26 @@ const EUHud = {
         this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Карта действия · ${P.esc(face.id)}</span><h2 id="eu-dialog-title">${P.esc(P.title(face.title))}</h2><div class="rules-text">${P.rich(P.cardText(face))}</div></div>`;
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
+    _eventPickerBadge(record) {
+        const P = EUPresentation;
+        return `<span class="event-picker-badge">${P.shield(record.realm, 'mini-shield')}${P._isRu() ? 'Выбрала держава:' : 'Picked by:'} ${P.esc(P.realm(record.realm))}</span>`;
+    },
     openActivityEvent(id) {
         const P = EUPresentation, card = P.eventCard && P.eventCard(id);
         if (!card) return this.toast('Описание события не найдено');
-        const lines = P.eventText(card), options = (card.options || []).map(opt => P.eventOption(card.id, opt));
+        const record = this._playedEvents?.find(r => r.id === id), choices = record?.choices || [];
+        const selected = P._isRu() ? 'Выбрано' : 'Chosen';
+        const options = (card.options || []).map(opt => {
+            const key = opt.key || opt.choice, loc = P.eventOption(id, opt);
+            const matches = choices.filter(c => c.option === key || c.option?.split('-')[0] === key);
+            return `<div class="event-reference-option${matches.length ? ' event-selected' : ''}"><b>${P.esc(key)} · ${P.rich(loc.title || '')}</b><p>${P.rich(loc.text || '')}</p>${matches.length ? `<strong>✓ ${selected}: ${matches.map(c=>P.esc(P.realm(c.realm))).join(', ')}</strong>` : ''}</div>`;
+        }).join('');
+        // Some collective cards print a single paragraph instead of A/B rows.
+        const details = choices.filter(c => c.label || !(card.options || []).some(o => (o.key || o.choice) === c.option?.split('-')[0])).map(c =>
+            `<div class="event-selected">✓ ${P.esc(P.realm(c.realm))}: ${P.rich(c.label || c.option || '')}</div>`).join('');
         this._lastFocus = typeof document !== 'undefined' ? document.activeElement : null;
         this._dialogCard = null; this._dialogKind = null;
-        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Событие</span><h2 id="eu-dialog-title">${P.esc(P.title(card.title || card.id))}</h2><div class="rules-text">${P.rich(lines)}${options.map(opt => `<p><b>${P.rich(opt.title || '')}</b> ${P.rich(opt.text || '')}</p>`).join('')}</div></div>`;
+        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">${P._isRu() ? 'Событие' : 'Event'}</span><h2 id="eu-dialog-title">${P.esc(P.title(card.title || card.id))}</h2>${record ? this._eventPickerBadge(record) : ''}<div class="rules-text">${P.rich(P.eventText(card))}${options}${details}</div></div>`;
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
     /** Open a public Idea by id or printed title, even after it leaves the display. */
@@ -2414,7 +2427,7 @@ const EUHud = {
             else this._renderRealmPanel(this._view);
         }
         this.setHand(this._hand);
-        this.setEvents(this._events, this._eventAvailable);
+        this.setEvents(this._events, this._eventAvailable, this._playedEvents);
         if (this._lastControls) this.setControls(this._lastControls);
         if (this._lobbyVisible) this.showLobby(this._lobbyView, this._lobbyConnected);
         if (this._els.dialog && this._els.dialog.open) {
@@ -2734,12 +2747,13 @@ const EUHud = {
         }
     },
 
-    setEvents(cards, available) {
+    setEvents(cards, available, played = []) {
+        this._playedEvents = played;
         const list = Array.isArray(cards) ? cards : []; this._events = list; this._eventAvailable = available;
         const eventCountEl = this.root.querySelector('[data-event-count]'); if (eventCountEl) eventCountEl.textContent = String(list.length);
         this.root.querySelector('[data-events-note]').textContent = available ? 'Выберите одно событие' : 'В фазе действий';
         const lang = typeof EUI18n !== 'undefined' ? EUI18n.lang : 'ru';
-        const key = JSON.stringify([list, available, lang]); if (key === this._eventsKey) return; this._eventsKey = key;
+        const key = JSON.stringify([list, played, available, lang]); if (key === this._eventsKey) return; this._eventsKey = key;
         const P = EUPresentation, L = (k, v) => t(k, v);
         this._els.eventCards.innerHTML = list.map((card, i) => {
             const art = card.faceUp && P.art(card);
@@ -2753,7 +2767,11 @@ const EUHud = {
             return `<article class="event-card ${card.faceUp ? '' : 'face-down'} ${card.realm ? 'is-faction' : ''}"><button class="event-open" data-event-open="${P.esc(card.id)}" ${card.faceUp ? '' : 'disabled'}>
                 <span class="event-art ${art ? '' : 'engraved'}" ${art ? `style="background-image:url('${art}')"` : ''}>${art ? '' : P.icon('crown')}${coat}${ducatTag}<i>${String(i + 1).padStart(2,'0')}</i></span>
                 <span class="event-caption"><small>${P.esc(kicker).toUpperCase()}</small><strong>${P.esc(card.faceUp ? P.title(card.title || card.id) : 'История ещё не открыта')}</strong><span>${card.faceUp ? available ? 'Выбрать решение' : 'Осмотреть карту' : card.revealAfter === 'missions' ? L('events.afterMissions') : card.revealAfter > 1 ? L('events.afterSeveral', {n:card.revealAfter}) : L('events.afterNext')} ${P.icon('arrow')}</span></span></button></article>`;
+        }).join('') + played.map(record => {
+            const card = P.eventCard(record.id);
+            return `<article class="event-card event-played"><button type="button" class="event-open" data-activity-event="${P.esc(record.id)}"><span class="event-caption"><strong>${P.esc(P.title(card?.title || record.id))}</strong>${this._eventPickerBadge(record)}</span></button></article>`;
         }).join('') || '<div class="empty-inspector">' + P.icon('book') + '<p>События появятся с началом раунда.</p></div>';
+
     },
 
     onPlan(fn) { this._onPlan = fn; },

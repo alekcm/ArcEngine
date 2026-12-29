@@ -49,6 +49,29 @@ function dipFixture() {
     return P;
 }
 try {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'played-events') {
+        const P = contentTable(['england','france']); P.s.mats[1].bot = true;
+        P.s.eventDisplay = ['104-1','103-1'].map(id=>({id,faceUp:true,ducats:0}));
+        const page = await open(); await load(page,P); await pause(page);
+        const events = page.locator('[data-event-cards]');
+        if (!await page.locator('#eu-tab-events').isVisible()) await page.locator('#eu-drawer-toggle').click();
+        await page.locator('#eu-tab-events').click();
+        await events.locator('[data-event-open="104-1"]').click();
+        await intent(page,()=>page.locator('[data-event-pick="104-1"][data-event-outcome="A"]').click());
+        const history = events.locator('.event-card:last-child.event-played');
+        await history.waitFor({timeout:8000});
+        assert.equal(await events.locator('[data-event-open="103-1"]').count(),1);
+        assert.match(await history.innerText(),/Англия/);
+        await events.screenshot({path:path.join(output,'played-events-list.png')});
+        await history.locator('button').click();
+        const dialog = page.locator('#eu-card-dialog');
+        assert.equal(await dialog.locator('.event-selected').count(),1);
+        assert.match(await dialog.locator('.event-selected').innerText(),/^A .*Англия/s);
+        assert.equal(await dialog.locator('[data-event-pick]').count(),0);
+        await dialog.screenshot({path:path.join(output,'played-event-option.png')});
+        await page.close(); note('PLAYED-EVENT', {belowLiveRow:true, pickedBy:'england', option:'A', readOnly:true});
+    }
+
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'sea-conversion') {
         const N=contentTable(['ottomans']), m=N.s.mats[0];
         N.s.wars=[{id:'w',attacker:'ottomans',defender:'venice'}];
@@ -383,7 +406,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

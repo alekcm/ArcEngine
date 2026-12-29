@@ -385,3 +385,17 @@ test('face-down cards disclose when, but not which card, will be revealed', () =
     delete P.s.mats[1].missionsPending;P.R.revealStartingEvents(P.s);
     assert.deepEqual(plain(cards().slice(3).map(c=>c.revealAfter)),[1,2]);
 });
+
+test('played events keep each public decision independently of the journal, until the next deal', async () => {
+    const {beginEvent,finishChoices} = await import('./eu-content-support.mjs');
+    const P=contentTable(['england','france']);
+    for(const m of Object.values(P.s.mats)){m.monarch.adm=6;m.monarch.mil=6;}
+    beginEvent(P,'452B'); finishChoices(P,q=>q.seat===0?'0':'1');
+    const records=()=>plain(P.View.build(P.s,1).events.played);
+    const [played]=records(); assert.equal(played.realm,'england');
+    assert.deepEqual(played.choices.map(c=>c.realm),['england','france']);
+    assert.match(played.choices[0].label,/Заплатить/); assert.match(played.choices[1].label,/стабильности/);
+    delete P.s.roundEventHistory; assert.deepEqual(records(),[played]); // Older save.
+    P.s.roundEventHistory=[played]; P.s.log=[]; assert.deepEqual(records(),[played]);
+    P.R.dealEvents(P.s); assert.deepEqual(records(),[]);
+});

@@ -950,7 +950,7 @@ const EUGame3D = {
         const eventsTaken = view.action && view.action.events && Number(view.action.events[this.playerSeat]) || 0;
         const canBot = !!isHost && !!(view.bots && view.bots.canStep);
         this.hud.setHand(view.hand || []);
-        this.hud.setEvents(view.events && view.events.cards || [], !!canAct && eventsTaken < eventsNeeded);
+        this.hud.setEvents(view.events && view.events.cards || [], !!canAct && eventsTaken < eventsNeeded, view.events?.played);
         this.hud.setDrawTaken(drawTaken);
         if (this.hud.setContent) this.hud.setContent(this._eventContentView(view));
         this._syncEventMapTargets(view);

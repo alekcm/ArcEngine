@@ -515,6 +515,10 @@ const EURules = {
 
     /** One line in the shared journal. Text is rendered by the client from `kind`+`data`. */
     log(state, entry, seat) {
+        // Only a completed Event Action has a taker. Immediate reveals and
+        // unpicked secondary effects do not belong in the chosen-card list.
+        const played = playedEventRecord(state, entry);
+        if (played) (state.roundEventHistory ||= roundEventHistory(state)).push(played);
         state.log.push({
             seq: state.seq + 1,
             at: state.turn ? `${state.turn.age}.${state.turn.round}` : '0.0',
@@ -16623,6 +16627,7 @@ EURules.eventDeck = function eventDeck(state, age, half) {
  * when a Round opens; a Round that already has a display keeps it.
  */
 EURules.dealEvents = function dealEvents(state, holdReveal = false) {
+    state.roundEventHistory = [];
     for (const slot of state.eventDisplay || []) if (state.eventDeck && !eventCharacterInPlay(state, slot.id) && !state.eventDeck.discard.includes(slot.id)) state.eventDeck.discard.push(slot.id);
     const seated = state.seats.filter(s => s.realm).length;
     // OR14: eliminated PRs keep their display slot — six Events stay on show.
@@ -16703,6 +16708,21 @@ EURules.eventOptionBlocked = function eventOptionBlocked(state, id, option, seat
     finally { scriptProbing = false; }
 };
 
+function playedEventRecord(state, entry) {
+    if (entry.kind !== 'event' || !entry.data?.event || entry.data.immediate) return null;
+    const {event:id, option, decisions = []} = entry.data;
+    const realm = state.mats[entry.data.seat ?? entry.seat]?.id;
+    if (!realm) return null;
+    const choices = decisions.map(d => ({realm:state.mats[d.seat]?.id, ...(d.option ? {option:d.option} : {}), ...(d.label ? {label:d.label} : {})}));
+    if (option && !choices.some(c => c.option)) choices.unshift({realm, option});
+    return {id, realm, choices};
+}
+function roundEventHistory(state) {
+    // Existing saves may predate the per-round list. Recover public decisions
+    // still present in their journal, never the deck order or private targets.
+    return state.roundEventHistory ?? state.log.filter(e => e.at === `${state.turn.age}.${state.turn.round}`)
+        .map(e => playedEventRecord(state, e)).filter(Boolean);
+}
 /**
  * The row of Events on the table, read for a panel: the card as printed plus
  * the Ducats piled on it. Undealt Events stay hidden — only their count is shown,

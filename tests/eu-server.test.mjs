@@ -312,7 +312,7 @@ test('сетевое лобби: реальные HUD и клиент созда
         addEventListener(){} setAttribute(){} focus(){} scrollIntoView(){} closest(){return null;} replaceChildren(){} getBoundingClientRect(){return {left:0,right:0,top:0,bottom:0,width:0,height:0};}
     }
     const document={body:new El(),activeElement:null,createElement:()=>new El(),addEventListener(){},getElementById:()=>new El()};
-    const env=loadScripts(['js/eu/EUData.js','js/eu/EUI18n.js','js/eu/EUGeography.js','js/eu/EUAtlasData.js','js/eu/EUCardArt.js','js/eu/EUPresentation.js','js/eu/EUMap.js','js/eu/EUNet.js','js/eu/EUClient.js','js/eu/EUHud.js','js/eu/EUGame3D.js'], {document,WebSocket,location:{protocol:'http:',host:'127.0.0.1:'+PORT},requestAnimationFrame:fn=>fn()});
+    const env=loadScripts(['js/eu/EUData.js','js/eu/EUI18n.js','js/eu/EUGeography.js','js/eu/EUAtlasData.js','js/eu/EUCardArt.js','js/eu/EUPresentation.js','js/eu/EUMap.js','js/eu/EUNet.js','js/eu/EUClient.js','js/eu/EUHud.js','js/eu/EUGame3D.js'], {document,WebSocket,URLSearchParams,location:{protocol:'http:',host:'127.0.0.1:'+PORT},requestAnimationFrame:fn=>fn()});
     const H=env.get('EUHud'), G=env.get('EUGame3D'), N=env.get('EUNet'), C=env.get('EUClient');
     const world={camera:{fov:.68,target:{x:0,z:0},radius:5000},applyView(){},setLayer(){return true;},onSelect(){},onHover(){},onCancel(){},onResize(){},select(){},selectArea(){},focus(){},setScenarioPreview(){},setMap(){}};
     H.setControls=()=>{}; H.setMapLayer=()=>{}; H.init();

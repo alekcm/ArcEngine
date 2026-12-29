@@ -269,6 +269,7 @@ const EUView = {
                 }
                 return {
                     ...row,
+                    played: roundEventHistory(state),
                     taken: mat.eventsTaken || 0,
                     perRound: EURulesData.TURN.EVENT_PER_ROUND,
                     clue: EURulesData.EVENT,
