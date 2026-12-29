@@ -2766,22 +2766,25 @@ const EUHud = {
         const lang = typeof EUI18n !== 'undefined' ? EUI18n.lang : 'ru';
         const key = JSON.stringify([list, played, available, lang]); if (key === this._eventsKey) return; this._eventsKey = key;
         const P = EUPresentation, L = (k, v) => t(k, v);
-        this._els.eventCards.innerHTML = list.map((card, i) => {
+        const tile = (card, position, record = null) => {
             const art = card.faceUp && P.art(card);
             // Ruler ADM/DIP/MIL numbers stay inside the opened card («Открыть карту»):
             // the right-side feed entry names the faction, never its stat line.
-            if (card.options && card.options.length && !this._eventChoices[card.id]) this._eventChoices[card.id] = card.options[0].key || card.options[0].choice;
+            if (!record && card.options && card.options.length && !this._eventChoices[card.id]) this._eventChoices[card.id] = card.options[0].key || card.options[0].choice;
             const ducats = Math.round(Number(card.ducats) || 0);
-            const ducatTag = ducats > 0 ? `<b class="event-ducats" title="${P.esc(L('events.ducatsOn'))}">${P.icon('coin')}${ducats}</b>` : '';
+            const ducatTag = ducats > 0 ? `<b class="event-ducats" title="${P.esc(L(record ? 'events.ducatsCollected' : 'events.ducatsOn'))}">${P.icon('coin')}${ducats}</b>` : '';
             const coat = card.faceUp && card.realm ? `<span class="event-coat" title="${P.esc(P.realm(card.realm))}">${P.shield(card.realm)}</span>` : '';
             const kicker = !card.faceUp ? L('events.closed') : card.realm ? `${L('events.factionOf')} ${P.realm(card.realm)}` : L('events.ofAge');
-            return `<article class="event-card ${card.faceUp ? '' : 'face-down'} ${card.realm ? 'is-faction' : ''}"><button class="event-open" data-event-open="${P.esc(card.id)}" ${card.faceUp ? '' : 'disabled'}>
-                <span class="event-art ${art ? '' : 'engraved'}" ${art ? `style="background-image:url('${art}')"` : ''}>${art ? '' : P.icon('crown')}${coat}${ducatTag}<i>${String(i + 1).padStart(2,'0')}</i></span>
-                <span class="event-caption"><small>${P.esc(kicker).toUpperCase()}</small><strong>${P.esc(card.faceUp ? P.title(card.title || card.id) : 'История ещё не открыта')}</strong><span>${card.faceUp ? available ? 'Выбрать решение' : 'Осмотреть карту' : card.revealAfter === 'missions' ? L('events.afterMissions') : card.revealAfter > 1 ? L('events.afterSeveral', {n:card.revealAfter}) : L('events.afterNext')} ${P.icon('arrow')}</span></span></button></article>`;
-        }).join('') + played.map(record => {
-            const card = P.eventCard(record.id);
-            return `<article class="event-card event-played"><button type="button" class="event-open" data-activity-event="${P.esc(record.id)}"><span class="event-caption"><strong>${P.esc(P.title(card?.title || record.id))}</strong>${this._eventPickerBadge(record)}</span></button></article>`;
-        }).join('') || '<div class="empty-inspector">' + P.icon('book') + '<p>События появятся с началом раунда.</p></div>';
+            const action = record ? `${P._isRu() ? 'Выбрала держава:' : 'Picked by:'} ${P.realm(record.realm)}`
+                : card.faceUp ? available ? 'Выбрать решение' : 'Осмотреть карту'
+                : card.revealAfter === 'missions' ? L('events.afterMissions') : card.revealAfter > 1 ? L('events.afterSeveral', {n:card.revealAfter}) : L('events.afterNext');
+            return `<article class="event-card ${card.faceUp ? '' : 'face-down'} ${card.realm ? 'is-faction' : ''} ${record ? 'event-played' : ''}"><button type="button" class="event-open" ${record ? 'data-activity-event' : 'data-event-open'}="${P.esc(card.id)}" ${card.faceUp ? '' : 'disabled'}>
+                <span class="event-art ${art ? '' : 'engraved'}" ${art ? `style="background-image:url('${art}')"` : ''}>${art ? '' : P.icon('crown')}${coat}${ducatTag}<i>${String(position).padStart(2,'0')}</i></span>
+                <span class="event-caption"><small>${P.esc(kicker).toUpperCase()}</small><strong>${P.esc(card.faceUp ? P.title(card.title || card.id) : 'История ещё не открыта')}</strong><span>${P.esc(action)} ${P.icon('arrow')}</span></span></button></article>`;
+        };
+        this._els.eventCards.innerHTML = list.map((card, i) => tile(card, i + 1)).join('') + played.map((record, i) =>
+            tile({ ...P.eventCard(record.id), id: record.id, faceUp: true, ducats: record.ducats }, record.position || list.length + i + 1, record)
+        ).join('') || '<div class="empty-inspector">' + P.icon('book') + '<p>События появятся с началом раунда.</p></div>';
 
     },
 

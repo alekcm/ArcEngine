@@ -106,17 +106,27 @@ try {
     }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'played-events') {
         const P = contentTable(['england','france']); P.s.mats[1].bot = true;
-        P.s.eventDisplay = ['104-1','103-1'].map(id=>({id,faceUp:true,ducats:0}));
+        P.s.eventDisplay = ['104-1','103-1'].map(id=>({id,faceUp:true,ducats:id==='104-1'?4:0}));
         const page = await open(); await load(page,P); await pause(page);
         const events = page.locator('[data-event-cards]');
         if (!await page.locator('#eu-tab-events').isVisible()) await page.locator('#eu-drawer-toggle').click();
         await page.locator('#eu-tab-events').click();
-        await events.locator('[data-event-open="104-1"]').click();
+        const face = button => button.evaluate(el => {
+            const art = el.querySelector('.event-art');
+            return { image: getComputedStyle(art).backgroundImage, height: art.offsetHeight,
+                coat: art.querySelector('.event-coat').innerHTML, number: art.querySelector('i').textContent,
+                coins: art.querySelector('.event-ducats').textContent, kicker: el.querySelector('.event-caption small').textContent,
+                title: el.querySelector('.event-caption strong').textContent, heightOfCard: el.offsetHeight };
+        });
+        const live = events.locator('[data-event-open="104-1"]'), before = await face(live);
+        await live.click();
         await intent(page,()=>page.locator('[data-event-pick="104-1"][data-event-outcome="A"]').click());
         const history = events.locator('.event-card:last-child.event-played');
         await history.waitFor({timeout:8000});
         assert.equal(await events.locator('[data-event-open="103-1"]').count(),1);
         assert.match(await history.innerText(),/Англия/);
+        assert.deepEqual(await face(history.locator('button')), before);
+        assert.match(await history.evaluate(el => getComputedStyle(el).filter), /brightness\(0\./);
         await events.screenshot({path:path.join(output,'played-events-list.png')});
         await history.locator('button').click();
         const dialog = page.locator('#eu-card-dialog');

@@ -16713,7 +16713,7 @@ function playedEventRecord(state, entry) {
     if (!realm) return null;
     const choices = decisions.map(d => ({realm:state.mats[d.seat]?.id, ...(d.option ? {option:d.option} : {}), ...(d.label ? {label:d.label} : {})}));
     if (option && !choices.some(c => c.option)) choices.unshift({realm, option});
-    return {id, realm, choices};
+    return {id, realm, choices, ducats: entry.data.ducats || 0, position: entry.data.position || null};
 }
 function roundEventHistory(state) {
     // Existing saves may predate the per-round list. Recover public decisions
@@ -17984,7 +17984,7 @@ function finishTakenEvent(state, card, slot, seat, cmd, played) {
                 data: {
                     event: card ? card.id : null,
                     seat, option: cmd.option || null,
-                    ducats: collected,
+                    ducats: collected, position: row.indexOf(slot) + 1 || null,
                     title: card ? card.title : '',
                     // The printed effects that took hold, and the ones left to the
                     // table with the reason — never a silent "done".
