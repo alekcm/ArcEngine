@@ -51,7 +51,7 @@ const ASIAN_BOARD_CLOSED = ['ANGOLA', 'BENIN', 'CAPE OF GOOD HOPE', 'GOLD COAST'
     'EASTERN AUSTRALIA', 'WESTERN AUSTRALIA', 'SOUTHERN AUSTRALIA', 'PAPUA'];
 const ASIAN_BOARD_CLOSED_SEAS = ['NORTHWESTERN ATLANTIC', 'CARIBBEAN SEA', 'EASTERN PACIFIC', 'SOUTHEASTERN PACIFIC',
     'SOUTHWESTERN ATLANTIC', 'SOUTHEASTERN ATLANTIC', 'GREAT AUSTRALIAN BIGHT'];
-const OFF_MAP_NOTE = 'Off-map Player Realms (DD p. 17): a seated Realm whose Capital the board does not print keeps its off-board Towns/Vassals as uncapturable tokens (Tax and Manpower as on the track), recruits in its Capital Area as on the base board (the unnamed Main-Flag Area is that Area) and cannot have its Capital occupied; its Fleet Strength counts as Ports for NC.';
+const OFF_MAP_NOTE = 'Off-map Player Realms: a seated Realm whose Capital the board does not print keeps its off-board Towns/Vassals as uncapturable tokens (Tax and Manpower as on the track), recruits in its Capital Area as on the base board (the unnamed Main-Flag Area is that Area) and cannot have its Capital occupied; its Fleet Strength counts as Ports for NC.';
 
 const S1 = 'scenarios/scenarios-i-', S2 = 'scenarios/scenarios-ii-', S3 = 'scenarios/scenarios-iii-', DD = 'dd/';
 
@@ -69,7 +69,7 @@ export const SCENARIO_VARIANTS = {
             events: { 1: { remove: '101-1, 151B / 101-2, 159B', swap: '11A-2 → 11A-3' },
                 2: { remove: '201-1, 261B / 201-2, 252B', swap: '256B → 255B' },
                 3: { remove: '301-1, 353B / 301-2, 358B' } },
-            notes: ['Use NPR Emperor rules, described on page 45 of the main rules.'] },
+            notes: ['When no player controls the Emperor, roll the Imperial Authority die at the end of the round.'] },
         { id: '5p', title: '5-Player Variant', group: 'players', source: S1 + 's1-01.md', requires: 'deluxe',
             add: [{ realm: 'denmark', order: 4, colour: 'purple', cardinal: 5,
                 genericMissions: ['1A', '1B', '1C', '2A', '2B', '2C', '3A', '3B', '3D', '4B'], startingMissions: ['1A', '1B', '1C'] }],
@@ -106,7 +106,7 @@ export const SCENARIO_VARIANTS = {
             remove: ['austria', 'england'], rules: { twoPlayers: true },
             events: { 2: { swap: '201-1, 203-1 → 255B, 259B / 201-2, 203-2, 256B, 262B → 252B, 254B, 258B, 261B' },
                 3: { swap: '301-1, 303-1, 353B → 357B, 360B, 361B / 301-2, 303-2, 356B → 351B, 355B, 359B' } },
-            notes: ['Use the rules described in sections 18.8 (p. 45) and 20.2 (p. 46) of the main rules.'] },
+            notes: ['When no player controls the Emperor, roll the Imperial Authority die at the end of the round. Each player takes two Events per round. The first to pass gets three ducats; the other can take up to two more turns before passing.'] },
         { id: '3p', title: '3-Player Variant', group: 'players', source: S1 + 's1-04.md',
             remove: ['england'], dnprs: [{ realm: 'england', colour: 'pink' }],
             events: { 2: { remove: '203-1, 260B / 203-2, 256B' }, 3: { remove: '303-1, 352B / 303-2, 356B' } } },
@@ -123,7 +123,7 @@ export const SCENARIO_VARIANTS = {
             rules: { eventDisplay: 6, noMissionsFor: ['aragon'], powerStruggleDraw: 4, shufflePowerStruggles: true,
                 teams: [['castile', 'aragon']], permanentAlliances: [['castile', 'aragon']], interregnumSharesDow: { castile: 'aragon' },
                 realmNames: { castile: 'Spain I', aragon: 'Spain II' }, eventRealms: { spain: 'castile', castile: 'castile', aragon: 'aragon' } },
-            notes: ['›Spain I and ›Spain II play as a Team (Team Play Rules, Scenarios II p. 1): the historical Rulers of ›Castile/›Spain Events always go to ›Spain I; an Event naming ›Castile/›Spain goes to the Team member who alone can pay its cost or be hit by it, otherwise ›Spain I (first in Turn order) names the receiving member.'] },
+            notes: ['›Spain I and ›Spain II play as a Team: the historical Rulers of ›Castile/›Spain Events always go to ›Spain I; an Event naming ›Castile/›Spain goes to the Team member who alone can pay its cost or be hit by it, otherwise ›Spain I (first in Turn order) names the receiving member.'] },
     ],
     'S1-06': [
         { id: '3-bots', title: 'Variant with 3 Bots', group: 'players', source: S1 + 's1-06.md', requires: 'extraBotDecks',
@@ -200,7 +200,7 @@ export const SCENARIO_VARIANTS = {
                 realmNames: { castile: 'Spain I', aragon: 'Spain II', ottomans: 'Ottomans I', mamluks: 'Ottomans II' },
                 eventRealms: { spain: 'castile', castile: 'castile', aragon: 'aragon', ottomans: 'ottomans', mamluks: 'mamluks' },
                 objectives: ['Baleares', 'Creta', 'Cyprus', 'Firenze', 'Genova', 'Gibraltar', 'Malta', 'Provence', 'Rhodes', 'Tangiers'], objectivesTeam: 5 },
-            notes: ['Three Teams on the 1618 side from the beginning of Age III (Team Play Rules, Scenarios II p. 1); no PR may Ally with a member of another Team; Spain as in the S1-05 Team Variant; ›Mamluk Events read ›Mamluks as ›Ottomans II. Whichever Team Owns (or Controls) 5 of Baleares, Creta, Cyprus, Firenze, Genova, Gibraltar, Malta, Provence, Rhodes and Tangiers wins instantly — check by hand if the engine does not stop the game.'] },
+            notes: ['Three Teams on the 1618 side from the beginning of Age III; no PR may Ally with a member of another Team; Spain as in the S1-05 Team Variant; ›Mamluk Events read ›Mamluks as ›Ottomans II. Whichever Team Owns (or Controls) 5 of Baleares, Creta, Cyprus, Firenze, Genova, Gibraltar, Malta, Provence, Rhodes and Tangiers wins instantly — check by hand if the engine does not stop the game.'] },
     ],
     'S2-06': [
         { id: 'more-bots', title: 'More Bots', group: 'bots', source: S2 + 's2-06.md',
@@ -228,7 +228,7 @@ export const SCENARIO_VARIANTS = {
             remove: ['france', 'spain'], dnprs: [{ realm: 'france', colour: 'blue' }, { realm: 'spain', colour: 'orange' }],
             rules: { twoPlayers: true, optionalRules: ['OR9', 'OR10'], dnprInvadeUnits: 8 },
             events: { 2: { swap: '202-1 → 254B / 204-1 → 257B' } },
-            notes: ['Replace all of ›FranceBot\'s Towns with blue DNPR tokens, and all of ›SpainBot\'s Towns with orange DNPR tokens. Use the 2-player rules (§20.2), Optional Rules 9 and 10, and DNPRs always Invade with 8 Units.'] },
+            notes: ['Replace all of ›FranceBot\'s Towns with blue DNPR tokens, and all of ›SpainBot\'s Towns with orange DNPR tokens. Each player takes two Events per round. The first to pass gets three ducats; the other can take up to two more turns before passing. Dynamic non-player realms can declare war, always invade with eight units, and refuse an alliance while you hold their core towns.'] },
         { id: 'hre-italy-map', title: 'S3-02 on HRE & Italy Map', group: 'map', source: DD + 'dd-variants.md', requires: 'defyingDestiny',
             board: HRE_ITALY_BOARD, rules: { ...HRE_ITALY_RULES, offMapPlayers: ['france', 'spain'],
                 // 1494 ›Spain stands under the board's Aragonese Main Flag.
@@ -277,7 +277,7 @@ export const SCENARIO_VARIANTS = {
                 noExpansionMilestones: true, milestonesRemove: ['Gold Fever', 'Religious Diversity', 'Seize Colonies', 'Formidable Armed Forces'],
                 optionalRules: ['OR9'], nprStrength: { ottomans: 36 }, eventOptions: { '363B': ['B'] },
                 noResearchPrestige: true, noFinalScoring: true },
-            notes: ['1618 side of the boards and Setup Cards 009-2, 005-2, 007-2. ›Ottomans (green) are the only DNPR (initial NPR Strength 36, Optional Rule 9 "Aggressive DNPRs"). For Tatar Raids III (363B) only option B is offered. The Additional Prestige scoring at the end of each Age is also performed at the end of Age III; no Final Scoring.'] },
+            notes: ['1618 side of the boards and Setup Cards 009-2, 005-2, 007-2. ›Ottomans (green) are the only DNPR (initial NPR Strength 36, can declare war and invade). For Tatar Raids III (363B) only option B is offered. The Additional Prestige scoring at the end of each Age is also performed at the end of Age III; no Final Scoring.'] },
     ],
     'S3-07': [
         { id: 'dd-events', title: 'S3-07 with Defying Destiny Events', group: 'events', source: DD + 'dd-variants.md', requires: 'defyingDestiny',
@@ -343,7 +343,7 @@ export const SCENARIO_VARIANTS = {
             events: { 1: { remove: '113-1, 156B / 113-2, 155B' }, 2: { remove: '213-1, 255B / 213-2, 254B' }, 3: { remove: '313-1, 355B / 313-2, 354B' } } },
         { id: 'imperial-favors', title: 'Imperial Favors Variant', group: 'favors', source: DD + 'dd-s4-05.md', requires: 'scenariosIII',
             rules: { imperialFavors: true },
-            notes: ['The "Imperial Favors" scenario-specific rules of S3-04 (Scenarios III p. 8): buy a token with Change National Focus (most Elector Influence, 1 Diplomatic Power) or by accepting a CtA from ›Austria/an HRE member; spend one in Step 1 of a Land Battle (IA ×2 Allied Units), to keep the ›Austrian Alliance in Phase 5, or to shift the Imperial Authority die by 1.'] },
+            notes: ['The "Imperial Favors" scenario-specific rules of S3-04: buy a token with Change National Focus (most Elector Influence, 1 Diplomatic Power) or by accepting a CtA from ›Austria/an HRE member; spend one in Step 1 of a Land Battle (IA ×2 Allied Units), to keep the ›Austrian Alliance in Phase 5, or to shift the Imperial Authority die by 1.'] },
         { id: 'seven-florence', title: '7-Player Variant: ›Florence', group: 'players', source: DD + 'dd-variants.md', requires: 'extraPlayerSet', seventh: 'florence',
             add: [{ realm: 'florence', colour: 'light blue', order: 5, cardinal: 1, card: '022-1' }], rules: { noMissions: true },
             events: { 1: { add: '122-1, 158B / 122-2, 154B' }, 2: { add: '222-1, 274B / 222-2, 261B' }, 3: { add: '322-1, 362B / 322-2, 356B' } } },

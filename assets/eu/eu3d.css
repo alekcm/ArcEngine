@@ -1791,6 +1791,10 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .event-option { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .event-option > div { flex: 1; min-width: 0; }
 .event-outcome { flex: 0 0 auto; padding: 10px 14px; border: 1px solid #d2bb7d; background: #c8ac70; color: #14262a; font-weight: 700; }
+.event-blocked { position: relative; flex: none; cursor: not-allowed; }
+.event-blocked > button { pointer-events: none; }
+.event-blocked > [role="tooltip"] { display: none; position: absolute; z-index: 2; right: 0; bottom: calc(100% + 4px); width: max-content; max-width: min(240px, 70vw); padding: 7px 10px; border: 1px solid #c4ad79; border-radius: 3px; background: #152629; color: #f0dfbb; font: 12px/1.4 sans-serif; }
+.event-blocked:hover > [role="tooltip"], .event-blocked:focus > [role="tooltip"] { display: block; }
 .event-outcome:disabled { opacity: .45; cursor: not-allowed; }
 .card-uses, .event-secondary, .content-display { padding: 14px; margin-top: 16px; border: 1px solid #8f9e834d; background: #102328; }
 .card-uses { display: grid; gap: 5px; color: #cfd7c3; line-height: 1.5; }
@@ -1814,6 +1818,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
     .detail-illustration.engraved { min-height: 110px; }
     .detail-illustration > span { position: static; padding: 8px 16px; }
     .detail-illustration.engraved .detail-heading { position: static; }
+    .event-blocked > [role="tooltip"] { left: 0; right: auto; }
     .event-option { align-items: flex-start; flex-direction: column; gap: 4px; }
 }
 .display-use-marks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }

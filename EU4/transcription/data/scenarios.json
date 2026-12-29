@@ -1752,7 +1752,7 @@
             }
           },
           "notes": [
-            "Use NPR Emperor rules, described on page 45 of the main rules."
+            "When no player controls the Emperor, roll the Imperial Authority die at the end of the round."
           ]
         },
         {
@@ -5432,7 +5432,7 @@
             }
           },
           "notes": [
-            "Use the rules described in sections 18.8 (p. 45) and 20.2 (p. 46) of the main rules."
+            "When no player controls the Emperor, roll the Imperial Authority die at the end of the round. Each player takes two Events per round. The first to pass gets three ducats; the other can take up to two more turns before passing."
           ]
         },
         {
@@ -6515,7 +6515,7 @@
             }
           },
           "notes": [
-            "›Spain I and ›Spain II play as a Team (Team Play Rules, Scenarios II p. 1): the historical Rulers of ›Castile/›Spain Events always go to ›Spain I; an Event naming ›Castile/›Spain goes to the Team member who alone can pay its cost or be hit by it, otherwise ›Spain I (first in Turn order) names the receiving member."
+            "›Spain I and ›Spain II play as a Team: the historical Rulers of ›Castile/›Spain Events always go to ›Spain I; an Event naming ›Castile/›Spain goes to the Team member who alone can pay its cost or be hit by it, otherwise ›Spain I (first in Turn order) names the receiving member."
           ]
         }
       ],
@@ -7598,7 +7598,7 @@
           },
           "notes": [
             "Played on the 1444-side of the HRE & Italy Map Board, dropping all the +1 Manpower tokens; DenmarkBot is set up as an Off-map Player Realm.",
-            "Off-map Player Realms (DD p. 17): a seated Realm whose Capital the board does not print keeps its off-board Towns/Vassals as uncapturable tokens (Tax and Manpower as on the track), recruits in its Capital Area as on the base board (the unnamed Main-Flag Area is that Area) and cannot have its Capital occupied; its Fleet Strength counts as Ports for NC."
+            "Off-map Player Realms: a seated Realm whose Capital the board does not print keeps its off-board Towns/Vassals as uncapturable tokens (Tax and Manpower as on the track), recruits in its Capital Area as on the base board (the unnamed Main-Flag Area is that Area) and cannot have its Capital occupied; its Fleet Strength counts as Ports for NC."
           ],
           "events": {}
         }
@@ -10431,7 +10431,7 @@
             "objectivesTeam": 5
           },
           "notes": [
-            "Three Teams on the 1618 side from the beginning of Age III (Team Play Rules, Scenarios II p. 1); no PR may Ally with a member of another Team; Spain as in the S1-05 Team Variant; ›Mamluk Events read ›Mamluks as ›Ottomans II. Whichever Team Owns (or Controls) 5 of Baleares, Creta, Cyprus, Firenze, Genova, Gibraltar, Malta, Provence, Rhodes and Tangiers wins instantly — check by hand if the engine does not stop the game."
+            "Three Teams on the 1618 side from the beginning of Age III; no PR may Ally with a member of another Team; Spain as in the S1-05 Team Variant; ›Mamluk Events read ›Mamluks as ›Ottomans II. Whichever Team Owns (or Controls) 5 of Baleares, Creta, Cyprus, Firenze, Genova, Gibraltar, Malta, Provence, Rhodes and Tangiers wins instantly — check by hand if the engine does not stop the game."
           ]
         }
       ],
@@ -16425,7 +16425,7 @@
             }
           },
           "notes": [
-            "Replace all of ›FranceBot's Towns with blue DNPR tokens, and all of ›SpainBot's Towns with orange DNPR tokens. Use the 2-player rules (§20.2), Optional Rules 9 and 10, and DNPRs always Invade with 8 Units."
+            "Replace all of ›FranceBot's Towns with blue DNPR tokens, and all of ›SpainBot's Towns with orange DNPR tokens. Each player takes two Events per round. The first to pass gets three ducats; the other can take up to two more turns before passing. Dynamic non-player realms can declare war, always invade with eight units, and refuse an alliance while you hold their core towns."
           ]
         },
         {
@@ -16692,7 +16692,7 @@
           },
           "notes": [
             "Uses the 1444-side of the HRE & Italy Map Board; the Bots are treated as Off-map PRs.",
-            "Off-map Player Realms (DD p. 17): a seated Realm whose Capital the board does not print keeps its off-board Towns/Vassals as uncapturable tokens (Tax and Manpower as on the track), recruits in its Capital Area as on the base board (the unnamed Main-Flag Area is that Area) and cannot have its Capital occupied; its Fleet Strength counts as Ports for NC."
+            "Off-map Player Realms: a seated Realm whose Capital the board does not print keeps its off-board Towns/Vassals as uncapturable tokens (Tax and Manpower as on the track), recruits in its Capital Area as on the base board (the unnamed Main-Flag Area is that Area) and cannot have its Capital occupied; its Fleet Strength counts as Ports for NC."
           ],
           "events": {}
         }
@@ -20223,7 +20223,7 @@
             "noFinalScoring": true
           },
           "notes": [
-            "1618 side of the boards and Setup Cards 009-2, 005-2, 007-2. ›Ottomans (green) are the only DNPR (initial NPR Strength 36, Optional Rule 9 \"Aggressive DNPRs\"). For Tatar Raids III (363B) only option B is offered. The Additional Prestige scoring at the end of each Age is also performed at the end of Age III; no Final Scoring."
+            "1618 side of the boards and Setup Cards 009-2, 005-2, 007-2. ›Ottomans (green) are the only DNPR (initial NPR Strength 36, can declare war and invade). For Tatar Raids III (363B) only option B is offered. The Additional Prestige scoring at the end of each Age is also performed at the end of Age III; no Final Scoring."
           ],
           "events": {}
         }
@@ -22737,7 +22737,7 @@
           },
           "notes": [
             "Uses the 1618-side of the HRE & Italy Map Board: ›Netherlands and ›Austria as normal, the other PRs as Off-map PRs with their Armies in their Main-Flag Areas. The ›Danish Ship of the Norwegian Sea stands in the North Sea; neither it nor the ›Swedish Ship in the Skagerrak occupies a Trade Protection slot. The token printed for Szepes is applied as the +1 Manpower token Defying Destiny puts on Szepes elsewhere (S4-03). 318-1 counts as a Realm-specific Event for ›Spain II; with Flavor Pack 2 any B-Event of the 2nd half of Age III may be 381B.",
-            "Off-map Player Realms (DD p. 17): a seated Realm whose Capital the board does not print keeps its off-board Towns/Vassals as uncapturable tokens (Tax and Manpower as on the track), recruits in its Capital Area as on the base board (the unnamed Main-Flag Area is that Area) and cannot have its Capital occupied; its Fleet Strength counts as Ports for NC."
+            "Off-map Player Realms: a seated Realm whose Capital the board does not print keeps its off-board Towns/Vassals as uncapturable tokens (Tax and Manpower as on the track), recruits in its Capital Area as on the base board (the unnamed Main-Flag Area is that Area) and cannot have its Capital occupied; its Fleet Strength counts as Ports for NC."
           ]
         }
       ],
@@ -29144,7 +29144,7 @@
             "imperialFavors": true
           },
           "notes": [
-            "The \"Imperial Favors\" scenario-specific rules of S3-04 (Scenarios III p. 8): buy a token with Change National Focus (most Elector Influence, 1 Diplomatic Power) or by accepting a CtA from ›Austria/an HRE member; spend one in Step 1 of a Land Battle (IA ×2 Allied Units), to keep the ›Austrian Alliance in Phase 5, or to shift the Imperial Authority die by 1."
+            "The \"Imperial Favors\" scenario-specific rules of S3-04: buy a token with Change National Focus (most Elector Influence, 1 Diplomatic Power) or by accepting a CtA from ›Austria/an HRE member; spend one in Step 1 of a Land Battle (IA ×2 Allied Units), to keep the ›Austrian Alliance in Phase 5, or to shift the Imperial Authority die by 1."
           ],
           "events": {}
         },

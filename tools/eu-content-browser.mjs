@@ -122,6 +122,30 @@ try {
         guest.ws.close(); await host.close();
         note('RESUME-LOBBY', {uploadBeforeRoom:true, waitedForGuest:true, reversedSeats:true, restoredRound:3});
     }
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'blocked-outcome') {
+        const P = contentTable(['england','france']); P.s.mats[1].bot = true;
+        P.s.mats[0].monarch.dip = 1;
+        P.s.eventDisplay = [{id:'157B', faceUp:true, ducats:0}];
+        P.s.tradeDeck = {draw:["T05-1","T02-3","T13-2"], discard:[], setAside:[]};
+        const page = await open({width:1024,height:768}); await load(page,P); await pause(page);
+        if (!await page.locator('#eu-tab-events').isVisible()) await page.locator('#eu-drawer-toggle').click();
+        await page.locator('#eu-tab-events').click();
+        assert.equal(await page.locator('#eu-events .content-trade').count(),0);
+        await page.locator('[data-event-open="157B"]').click();
+        const dialog = page.locator('#eu-card-dialog'), button = dialog.locator('[data-event-outcome=B]');
+        assert.equal(await button.isDisabled(),true);
+        assert.equal(await dialog.locator('[data-event-outcome=A]').isEnabled(),true);
+        const blocked = dialog.locator('.event-blocked'), tip = blocked.getByRole('tooltip', {includeHidden:true});
+        assert.equal(await tip.isVisible(),false);
+        await blocked.hover(); await tip.waitFor();
+        assert.match(await tip.innerText(),/Дипломатическая власть: требуется 2, у вас 1/);
+        await dialog.screenshot({path:path.join(output,'blocked-outcome.png')});
+        await dialog.locator('.dialog-close').click();
+        await intent(page, () => page.locator('[data-act=trade]:visible').first().click());
+        await page.locator('#eu-trade-table [data-trade-card]').first().waitFor();
+        assert.equal(await page.locator('#eu-events .content-trade').count(), 0);
+        await page.close(); note('BLOCKED-OUTCOME',{onlyOnHover:true,noTradeInEvents:true,dockStartsTrade:true});
+    }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'played-events') {
         const P = contentTable(['england','france']); P.s.mats[1].bot = true;
         P.s.eventDisplay = ['104-1','103-1'].map(id=>({id,faceUp:true,ducats:id==='104-1'?4:0}));
@@ -494,7 +518,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
@@ -867,7 +891,8 @@ try {
         const guest = await nextGuest(code);
         await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.phase === 'play'); await pause(guest);
         await host.locator('[data-tab=events]').click();
-        await intent(host, () => host.locator('[data-trade-start]').click());
+        assert.equal(await host.locator('#eu-events .content-trade').count(), 0);
+        await intent(host, () => host.locator('[data-act=trade]:visible').first().click());
         assert.equal(await host.locator('[data-trade-card]').count(), 3);
         assert.equal(await guest.locator('[data-trade-card]').count(), 0);
         assert.equal(await guest.evaluate(() => JSON.stringify(EUGame3D.view).includes('T05-1')), false, 'no hidden reveal leaked through the journal');

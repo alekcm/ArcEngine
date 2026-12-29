@@ -502,7 +502,7 @@ test('итог: вкладка «Итог» печатает подсчёт §4.
     const after = P.made.map(e => e.innerHTML || '').join('|') + P.stub('.eu-body').innerHTML;
     assert.match(after, /Итог партии/);
     assert.match(after, /Победитель/);
-    assert.match(after, /Слагаемые §4\.7/);
+    assert.match(after, /За что начислен престиж/);
 });
 
 test('итог §4.7: миссия, которую таблица не может засчитать, не идёт в счёт (DEBT-RULE-1)', () => {

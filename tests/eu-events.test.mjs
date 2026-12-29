@@ -2,7 +2,7 @@
 // are printed data; this file proves the deck, the row, the Ducats and the choice.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { settleContent } from './eu-content-support.mjs';
+import { contentTable, settleContent } from './eu-content-support.mjs';
 import { loadScripts } from './browser-scripts.mjs';
 import { page as fakePage } from './eu-page.mjs';
 
@@ -268,4 +268,16 @@ test('события: повтор буквы на карте не теряет 
     if (left >= 0) state.eventDeck.draw.splice(left, 1);
     assert.equal(P.Rules.apply(state, { t: 'takeEvent', event: '134-1', option: 'A2' }, { seat: 0 }).ok, true,
         'второй вариант с той же буквой берётся по ключу');
+});
+
+// Test the same legality check the view and an actual takeEvent command use.
+test('157B: the blocked outcome explains the exact cost, without spending power in preview', () => {
+    const P = contentTable(['england','france']), mat = P.s.mats[0];
+    P.s.eventDisplay = [{id:'157B', faceUp:true, ducats:0}]; mat.monarch.dip = 1;
+    const blocked = key => P.R.eventOptionBlocked(P.s, '157B', key, 0);
+    assert.equal(blocked('A'), null);
+    assert.match(blocked('B'), /Дипломатическая власть: требуется 2, у вас 1/);
+    assert.equal(P.run({t:'takeEvent', event:'157B', option:'B'}).reason, 'takeEvent: ' + blocked('B'));
+    assert.equal(mat.monarch.dip, 1);
+    P.s.mats[0].monarch.dip = 2; assert.equal(blocked('B'), null);
 });

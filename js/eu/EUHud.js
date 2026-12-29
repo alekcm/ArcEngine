@@ -185,7 +185,7 @@ const EUHud = {
                 </div>
                 <div class="lobby-caption"><span data-i18n="lobby.briefKicker">${esc(L('lobby.briefKicker'))}</span><b>Начало эпохи открытий</b><small data-lobby-caption-small>S2-01 · Большая кампания · 6 держав</small><div class="lobby-brief" data-lobby-brief></div><button type="button" class="lobby-background-btn" data-lobby-background hidden>${esc(L('lobby.background'))}</button></div>
             </section>
-            <section id="eu-trade-table" class="trade-table" hidden aria-label="Торговые карты"><div data-trade-table></div></section>
+            <section id="eu-trade-table" class="trade-table" tabindex="-1" hidden aria-label="Торговые карты"><div data-trade-table></div></section>
             <section id="eu-mission-pick" class="setup-stage mission-pick" hidden aria-label="${esc(L('missions.pickAria'))}">
                 <div class="setup-stage-head"><span data-mission-shield></span><div><span class="eyebrow" data-i18n="missions.pickKicker">${esc(L('missions.pickKicker'))}</span><h2 data-mission-title></h2><p data-i18n="missions.pickLede">${esc(L('missions.pickLede'))}</p></div></div>
                 <section class="lobby-missions" data-mission-power hidden aria-label="Дополнительная власть"></section>
@@ -2916,7 +2916,7 @@ const EUHud = {
         // A decision the player must take is shown at the BOTTOM of the screen,
         // over the hand — never buried in the right drawer — and it lets the map
         // through, so a "choose a province" choice can be answered by clicking.
-        if (event && hasCUI) event.innerHTML = EUContentUI.battles(view) + (decision ? '' : EUContentUI.event(view)) + EUContentUI.trade(view) + EUContentUI.peace(view)
+        if (event && hasCUI) event.innerHTML = EUContentUI.battles(view) + (decision ? '' : EUContentUI.event(view)) + EUContentUI.peace(view)
             + (lastUnrest ? `<details class="unrest-report"><summary>Итог беспорядков · ${EUPresentation.esc(lastUnrest.at)}</summary>${EUContentUI.unrestChanges(lastUnrest.data.done)}</details>` : '');
         if (center && hasCUI) { center.innerHTML = decision ? EUContentUI.event(view) : ''; center.hidden = !decision; }
         // The revealed Trade Cards are laid out in the middle of the table, as cards.
@@ -3087,13 +3087,6 @@ const EUHud = {
         const serfdom = heldIdeas.has('MIL-IDEA-09');
         const refreshPer = heldIdeas.has('MIL-IDEA-05') ? 6 : (view.army?.refreshPerPower ?? 3);
         const turnReason = view.eventResolution ? 'Сначала завершите событие.' : (view.battles || []).some(b => b.open) ? 'Сначала завершите бой.' : view.trade?.pending?.length ? 'Сначала завершите торговлю.' : mat.hasPassed ? 'Вы уже спасовали в этом раунде.' : view.turn?.phase !== 'action' ? 'Доступно в фазе действий.' : 'Доступно в ваш ход.';
-        const tradeMark = `${view.turn?.age}.${view.turn?.round}`;
-        const tradeMerchants = view.trade?.merchants || [];
-        const tradePower = view.trade?.numbers?.power ?? 1;
-        const tradeReason = !tradeMerchants.length ? 'Нет купцов.'
-            : tradeMerchants.every(m => m.usedRound && m.usedRound === tradeMark) ? 'Все купцы уже использованы в этом раунде.'
-            : (monarch.dip || 0) < tradePower ? `Нужно ${tradePower} ДИП для торговли.` : 'Для торговли не выполнены её условия.';
-        const canStartTrade = !!view.trade?.canStart || !!view.planningMode;
         const reserveReason = !(res.exhausted > 0) ? 'Нет уставших отрядов для восстановления.' : serfdom ? 'Для «Крепостного права» нужно выбрать города для беспокойства; этот выбор здесь пока недоступен.' : '';
         const reasonHtml = reason => reason ? `<small class="action-disabled-reason">${P.esc(reason)}</small>` : '';
         const raiseReason = !active ? turnReason : '';
@@ -3172,7 +3165,6 @@ const EUHud = {
             <section class="realm-card" data-realm-card="trade">
                 <div class="realm-card-head"><h4>${P.icon('globe')} ${P.esc(L('realm.trade'))} ${P.helpBtn ? P.helpBtn('act.trade', 'eu-help-inline') : ''}</h4><span class="cost-chip main">${P.mpChip('dip', view.trade?.numbers?.power ?? 1)}</span></div>
                 <div class="realm-btn-row">
-                    <button type="button" class="primary" data-realm-cmd="trade" ${canStartTrade ? '' : 'disabled'}>${P.esc(L('info.startTrade'))}</button>${reasonHtml(!canStartTrade ? (!active ? turnReason : tradeReason) : '')}
                     <button type="button" data-layer="trade">${P.esc(L('info.openTradeLayer'))}</button>
                 </div>
                 ${merchants.length ? `<ul class="mini-link-list">${merchants.map(m => {
@@ -3339,6 +3331,7 @@ const EUHud = {
         });
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
+    focusTradeTable() { this.root.querySelector('#eu-trade-table:not([hidden])')?.focus(); },
     openCard(id, kind) {
         if (this._els.dialog.classList && this._els.dialog.classList.remove) this._els.dialog.classList.remove('mission-tree-wide');
         const P = EUPresentation, L = k => t(k);
@@ -3390,9 +3383,18 @@ const EUHud = {
             const mine = !!(myMat && myMat.id && evRealm && String(evRealm).toLowerCase() === String(myMat.id).toLowerCase());
             charBlockHtml = `<div class="detail-character-wrap">${P.characterCardHtml(incoming, { label: P._isRu() ? 'Правитель события' : 'Event Ruler', compare: mine && myMat && myMat.ruler })}</div>`;
         }
+        const unavailable = this._eventAvailable ? '' : this._view?.eventResolution ? 'Сначала завершите текущее событие.'
+            : this._view?.battles?.some(b => b.open) ? 'Сначала завершите бой.' : this._view?.trade?.pending?.length ? 'Сначала завершите торговлю.'
+            : this._view?.turn?.phase !== 'action' ? 'События выбирают в фазе действий.' : myMat?.hasPassed ? 'Вы уже спасовали.'
+            : (this._view?.events?.taken || 0) >= (this._view?.events?.perRound || 1) ? 'Вы уже выбрали все события этого раунда.' : 'Сейчас ход другой державы.';
+        const outcomeButton = opt => {
+            const reason = opt.blocked || unavailable, key = P.esc(opt.key || opt.choice), tip = `outcome-tip-${P.esc(id)}-${key}`;
+            const button = `<button type="button" class="event-outcome" data-event-pick="${P.esc(id)}" data-event-outcome="${key}" ${reason ? `disabled aria-describedby="${tip}"` : ''}>Выбрать этот исход</button>`;
+            return reason ? `<span class="event-blocked" tabindex="0" aria-label="Выбрать этот исход" aria-describedby="${tip}">${button}<span role="tooltip" id="${tip}">${P.esc(reason)}</span></span>` : button;
+        };
         const evActionsHtml = pendingReadOnly
             ? `<small class="muted">${P._isRu() ? 'Это событие сейчас активно — примите решение в панели «События».' : 'This event is currently resolving — make your choice in the Events panel.'}</small><button type="button" data-dialog-close>${P._isRu() ? 'Закрыть' : 'Close'}</button>`
-            : `${otherPicker}${!options.length ? `<button class="primary" data-event-pick="${P.esc(id)}" ${this._eventAvailable ? '' : 'disabled'}>Разыграть событие ${P.icon('arrow')}</button>` : ''}${this._eventAvailable ? '' : '<small class="muted">Событие выбирается в ваш ход, в фазе действий.</small>'}`;
+            : `${otherPicker}${!options.length ? `<button class="primary" data-event-pick="${P.esc(id)}" ${this._eventAvailable ? '' : 'disabled'}>Разыграть событие ${P.icon('arrow')}</button>` : ''}${!options.length && unavailable ? `<small class="muted">${P.esc(unavailable)}</small>` : ''}`;
         const secondary = kind === 'event' ? (card.secondary || rawEv?.effects) : null;
         const dnprs = this._view?.scenarioLobby?.dnprs;
         const secondaryHtml = kind === 'event' && P.eventSecondaryHtml ? P.eventSecondaryHtml(secondary,
@@ -3417,7 +3419,7 @@ const EUHud = {
         };
         const usesHtml = kind === 'display' ? EUContentUI.displayUses(card) : kind === 'hand' && Number(card.uses) > 0
             ? `<div class="card-uses"><b>Использований: ${P.esc(card.uses)}</b><span>Число использований считается отдельно от стоимости власти монарха.</span></div>` : '';
-        this._els.dialogBody.innerHTML = `<div class="card-detail" style="--deck:${deck[2]}"><div class="detail-illustration ${art ? '' : 'engraved'}">${art ? `<img src="${P.esc(art)}" alt="">` : P.icon(deck[1])}<div class="detail-heading"><span class="detail-deck">${P.icon(deck[1])}${P.esc(deckTitle)}${cardCostHtml ? ' · ' + cardCostHtml : ''}</span><span class="eyebrow">${P.esc(card.id)}${card.type ? ' · ' + P.esc(P.cardType(card.type)) : ''}</span><h2 id="eu-dialog-title">${P.esc(locTitle)}</h2>${card.title && locTitle !== card.title ? `<p class="original-title">${P.esc(card.title)}</p>` : ''}</div></div><div class="detail-copy"><div class="rules-text">${lines.map(line => '<p>' + rulesLine(line) + '</p>').join('')}${locOpts.map(({ opt, loc, hasCrown }) => `<div class="event-option"><div><b>${P.esc(opt.choice || opt.key)}${hasCrown ? ' ' + P.tokenHtml('корона') : ''} · ${P.rich(loc.title, { areaFirst: kind === 'event' })}</b><p>${P.rich(loc.text, { areaFirst: kind === 'event' })}</p></div>${kind === 'event' && !pendingReadOnly && !card.collective ? `<button type="button" class="event-outcome" data-event-pick="${P.esc(id)}" data-event-outcome="${P.esc(opt.key || opt.choice)}" ${this._eventAvailable && !opt.blocked ? '' : 'disabled'}>Выбрать этот исход</button>${opt.blocked ? `<small class="muted">${P.esc(opt.blocked)}</small>` : ''}` : ''}</div>`).join('')}${!lines.length && !options.length ? '<p>Дополнительного текста в открытом состоянии карты нет.</p>' : ''}</div>
+        this._els.dialogBody.innerHTML = `<div class="card-detail" style="--deck:${deck[2]}"><div class="detail-illustration ${art ? '' : 'engraved'}">${art ? `<img src="${P.esc(art)}" alt="">` : P.icon(deck[1])}<div class="detail-heading"><span class="detail-deck">${P.icon(deck[1])}${P.esc(deckTitle)}${cardCostHtml ? ' · ' + cardCostHtml : ''}</span><span class="eyebrow">${P.esc(card.id)}${card.type ? ' · ' + P.esc(P.cardType(card.type)) : ''}</span><h2 id="eu-dialog-title">${P.esc(locTitle)}</h2>${card.title && locTitle !== card.title ? `<p class="original-title">${P.esc(card.title)}</p>` : ''}</div></div><div class="detail-copy"><div class="rules-text">${lines.map(line => '<p>' + rulesLine(line) + '</p>').join('')}${locOpts.map(({ opt, loc, hasCrown }) => `<div class="event-option"><div><b>${P.esc(opt.choice || opt.key)}${hasCrown ? ' ' + P.tokenHtml('корона') : ''} · ${P.rich(loc.title, { areaFirst: kind === 'event' })}</b><p>${P.rich(loc.text, { areaFirst: kind === 'event' })}</p></div>${kind === 'event' && !pendingReadOnly && !card.collective ? outcomeButton(opt) : ''}</div>`).join('')}${!lines.length && !options.length ? '<p>Дополнительного текста в открытом состоянии карты нет.</p>' : ''}</div>
             ${usesHtml}${charBlockHtml}${secondaryHtml}
             <div class="detail-actions">${kind === 'hand' ? !card.paid ? `<button class="primary" data-card-keep="true" data-instance="${P.esc(id)}" ${keepAllowed ? '' : 'disabled'}>Оставить · ${P.mpChip('ducats', this._keepCost)}</button><button data-card-keep="false" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Сбросить</button>${appointBtn}` : cleanup && !card.canPlay ? `<button data-card-discard="${P.esc(id)}">Сбросить карту</button>` : `${card.canPlay ? (card.group === 'MIL-10' || card.id?.startsWith('MIL-10-') ? `<button class="primary" data-card-recruit="${P.esc(id)}">Сыграть карту · Набор войск</button>` : card.play && typeof EUContentUI !== 'undefined' ? EUContentUI.form(card.play, 'playCard', card.instance) : `<button class="primary" data-card-play="${P.esc(id)}">Сыграть карту${cardCostHtml ? ' ' + cardCostHtml : ''}</button>`) : card.type === 'Battle Action' && card.group !== 'MIL-10' && !card.id?.startsWith('MIL-10-') ? `<span class="muted">${P.esc(L('hand.battleOnly'))}</span>` : '<span class="muted">Карта оплачена. Сейчас её нельзя сыграть.</span>'}${appointBtn}` : kind === 'display' ? (card.decision ? EUContentUI.form(card.decision, 'useDisplay', card.id) : `<small>${P.esc(L('hand.displayUnavailable'))}</small>`) : evActionsHtml}</div><small class="source-note">${P._isRu && !P._isRu() ? 'Hold cursor for 0.5s on an icon or underlined term for rules help. Click a realm or area name to locate it on the map.' : 'Удерживайте курсор 0,5 сек. на значке или подчёркнутом термине для справки. Нажмите на название страны или области, чтобы показать на карте.'}</small></div></div>`;
         if (typeof EUContentUI !== 'undefined') EUContentUI.bind(this._els.dialogBody, command => { if (this._onContent) this._onContent(command); });

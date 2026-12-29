@@ -626,7 +626,7 @@ const EUApp = {
             </section>
             ${this.navalBlock(v, seat)}
             <section class="eu-npr">
-                <h3>Державы без игрока (§13.4)</h3>
+                <h3>Державы без игрока</h3>
                 <p class="eu-hint">${esc(v.npr.said)}</p>
                 ${v.npr.enemies.length ? v.npr.enemies.map(e => `<article class="eu-npr-row">
                     <header><b>${esc(e.name)}</b><span>сила ${e.strength} · областей ${e.areas.length} · провинций ${e.provinces}</span></header>
@@ -673,7 +673,7 @@ const EUApp = {
         const v = this.view;
         const f = v && v.final;
         if (!f) {
-            this.body.innerHTML = '<p class="eu-lede">Итог откроется, когда партия окончена (§4.7): '
+            this.body.innerHTML = '<p class="eu-lede">Итог откроется, когда партия окончена: '
                 + 'в колодах не осталось событий, или у державы 100+ престижа и отрыв в 20, или все города и вассалы на доске.</p>';
             return;
         }
@@ -694,7 +694,7 @@ const EUApp = {
                 <p><b>Победитель:</b> ${esc(winners || 'никто')}${(f.winners || []).length > 1 ? ' (общая победа)' : ''}</p>
             </header>
             <table class="eu-final-table">
-                <thead><tr><th>Место</th><th>Держава</th><th>Трек</th><th>Слагаемые §4.7</th><th>Престиж</th><th>Монарх</th><th>Дукаты</th></tr></thead>
+                <thead><tr><th>Место</th><th>Держава</th><th>Трек</th><th>За что начислен престиж</th><th>Престиж</th><th>Монарх</th><th>Дукаты</th></tr></thead>
                 <tbody>${f.rows.map((row, i) => `<tr${(f.winners || []).includes(row.seat) ? ' class="win"' : ''}>
                     <td>${i + 1}</td>
                     <td>${esc(this.seatName(v, row.seat))} · ${esc(this.realmName(row.realm))}</td>
@@ -771,7 +771,7 @@ const EUApp = {
             return found ? this.seatName(v, seatOf) + ' (' + found.name + ')' : realm;
         };
         const victoryLabel = { total: 'полная победа', partial: 'частичная победа', surrender: 'сдача',
-            inconclusive: 'без перевеса', npr: 'держава без игрока: победа по областям (§13.4)' };
+            inconclusive: 'без перевеса', npr: 'держава без игрока: победа по областям' };
         const wrap = document.createElement('div');
         wrap.className = 'eu-diplo';
         const influence = (mat.influence || []);
@@ -826,7 +826,7 @@ const EUApp = {
         const pick = row('influence', 'Влияние',
             `<input type="text" class="eu-dr-area" placeholder="область" aria-label="Область влияния"
                  list="eu-area-names">
-             <datalist id="eu-area-names">${areaNames.map(a => `<option value="${esc(a.name || a)}"${a.left ? ' label="вне HRE (§18.6)"' : ''}></option>`).join('')}</datalist>
+             <datalist id="eu-area-names">${areaNames.map(a => `<option value="${esc(a.name || a)}"${a.left ? ' label="вне HRE"' : ''}></option>`).join('')}</datalist>
              <input type="number" class="eu-dr-count" min="1" max="${d.influencePerTurn}" value="1" aria-label="Сколько">
              <label class="eu-dr-check"><input type="checkbox" class="eu-dr-ducats"> дукатами</label>
              <button type="button" class="eu-mini" data-do="influence">Вложить</button>`);
@@ -1057,8 +1057,8 @@ const EUApp = {
         wrap.innerHTML = `
             <header class="eu-rebels-head">
                 <h2>Мятежи</h2>
-                <span class="eu-hint">Кубик повстанцев — за каждую провинцию с беспокойством, по областям
-                    (§14.2). Лица кубика: ${r.faces.map(f => face[f] || f).join(' · ')}.</span>
+                <span class="eu-hint">Кубик повстанцев — за каждую провинцию с беспокойством, по областям.
+                    Лица кубика: ${r.faces.map(f => face[f] || f).join(' · ')}.</span>
             </header>
             <section class="eu-rebel-grid">
                 <article class="eu-rebel-card">
@@ -1080,7 +1080,7 @@ const EUApp = {
                 </article>
             </section>
             <section class="eu-rebel-card">
-                <h3>Фаза «Мир и повстанцы» (§4.3)</h3>
+                <h3>Фаза «Мир и повстанцы»</h3>
                 <p class="eu-hint">Шаг: ${r.step ? esc(r.step) : 'фаза ещё не открыта'} ·
                     G ${r.done.G ? 'сделан' : 'ждёт'} · H ${r.done.H ? 'сделан' : 'ждёт'} · I ${r.done.I ? 'сделан' : 'ждёт'}</p>
                 <button type="button" class="eu-btn" data-peace-step
@@ -1452,10 +1452,10 @@ const EUApp = {
                         ${['adm', 'dip', 'mil'].map(t => `<li>${EUApp.ico(t === 'adm' ? 'admin-power' : t === 'dip' ? 'dip-power' : 'mil-power', 18)}
                             <span>${mat.monarch[t]}</span><em>+${power[t]}${power.bonus ? ' (+' + power.bonus + ')' : ''}</em></li>`).join('')}
                     </ul>
-                    ${v.twoPlayers.on ? `<p class="eu-mat-small eu-two-players">Партия вдвоём без ботов (§20.2): событий
+                    ${v.twoPlayers.on ? `<p class="eu-mat-small eu-two-players">Партия вдвоём без ботов: событий
                         за фазу действий — ${v.twoPlayers.events}, первый пас платит ${v.twoPlayers.firstPass} дуката,
                         оставшемуся — два хода до паса</p>` : ''}
-                    ${v.retired.length ? `<p class="eu-mat-small eu-retired">Выбыли (§21): ${v.retired
+                    ${v.retired.length ? `<p class="eu-mat-small eu-retired">Выбыли: ${v.retired
                         .map(r => esc(r.name) + ' с раунда ' + esc(r.round) + ' — ' + r.towns
                             + ' город(ов) и ' + r.vassals + ' вассал(ов) на карте без игрока')
                         .join('; ')}</p>` : ''}
@@ -1468,7 +1468,7 @@ const EUApp = {
                     <p class="eu-mat-small">религия империи: ${esc(hreReligionLine(v.empire))}</p>
                     ${v.empire.mine.emperor ? `<button type="button" class="eu-mini eu-mat-authority"
                         ${v.turn.phase === 'action' && v.turn.seat === v.you.seat ? '' : 'disabled'}>Поднять власть · −${v.empire.raiseCost} АВ</button>` : ''}
-                    ${v.empire.emperor ? '<button type="button" class="eu-mini eu-mat-elect">Имперские выборы (§18.9)</button>' : ''}
+                    ${v.empire.emperor ? '<button type="button" class="eu-mini eu-mat-elect">Имперские выборы</button>' : ''}
                     <h3>Курия</h3>
                     <p class="eu-mat-small eu-mat-curia">${curiaLine(v.curia)}</p>
                     ${v.curia.opening && !v.curia.track.some(x => x.realm)
@@ -2067,7 +2067,7 @@ const EUApp = {
                 <div class="eu-card-foot">
                     <span>следующий шаг по схеме: <b>${row.next ? esc(row.next.action) : '—'}</b></span>
                     ${row.next ? `<span class="eu-hint">${esc(row.next.why)}</span>` : ''}
-                    ${row.chart ? `<span class="eu-hint">открыта схема: <b>${esc(row.chart)}</b>${row.chartPage ? esc(' (стр. ' + row.chartPage + ')') : ''}</span>` : ''}
+                    ${row.chart ? `<span class="eu-hint">открыта схема: <b>${esc(row.chart)}</b></span>` : ''}
                     ${(row.claims || []).length ? `<span class="eu-hint">щиты: ${esc(row.claims.join(', '))}</span>` : ''}
                 </div>`;
             list.appendChild(card);
@@ -2078,7 +2078,7 @@ const EUApp = {
         if (b.levels.length) {
             const table = document.createElement('table');
             table.className = 'eu-table-bots';
-            table.innerHTML = '<caption>Сложность бота (буклет, стр. 2)</caption>'
+            table.innerHTML = '<caption>Сложность бота</caption>'
                 + '<thead><tr><th>сложность</th><th>Bot Power за раунд</th><th>Focus</th>'
                 + '<th>минимум BP при объявлении войны</th><th>отрядов за наём</th></tr></thead><tbody>'
                 + b.levels.map(l => `<tr><td>${esc(l.level)}</td><td>${l.power}</td><td>${l.focus}</td>`
@@ -2371,7 +2371,7 @@ function secondaryLabel(key) {
         attrition: ['Потери: 1 сухопутная единица на каждые 4 в войне', false],
         disloyal: ['Непослушные вассалы: беспокойство и повстанцы', false],
         dnpr: ['Расширение малых держав', false],
-        religious: ['Распространение заразной веры (§15.1)', false],
+        religious: ['Распространение заразной веры', false],
         revolution: ['Распространение революции', true],
         powerStruggle: ['Борьба за власть', true],
     };

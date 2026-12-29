@@ -623,10 +623,10 @@ const EUPresentation = {
             badge: ['Книга IV · дуэль', 'Book IV · Duel'],
             hook: ['Шотландия против Норвегии: дуэль на севере Европы', 'Scotland against Norway: a duel in Europe’s north'],
             summary: [
-                'Быстрый сценарий для двоих по правилу OR16 (2 раунда на эпоху, 2 события за раунд, витрина PR×2+1, смертность в фазе 5A). Шотландия и Норвегия стартуют в тени мощных ДНПР — Англии, Дании и Франции — на карте Западной Европы и Дальних континентов.',
-                'A brisk 2-player OR16 speed scenario (2 rounds/Age, 2 Event Actions/round, PR×2+1 display, Phase 5A mortality). Scotland and Norway rise beneath powerful DNPRs (England, Denmark, France) on Western Europe and Distant Continents.',
+                'Быстрый сценарий для двоих (2 раунда на эпоху, 2 события за раунд, витрина PR×2+1, смертность в фазе 5A). Шотландия и Норвегия стартуют в тени мощных ДНПР — Англии, Дании и Франции — на карте Западной Европы и Дальних континентов.',
+                'A brisk 2-player speed scenario (2 rounds/Age, 2 Event Actions/round, PR×2+1 display, Phase 5A mortality). Scotland and Norway rise beneath powerful DNPRs (England, Denmark, France) on Western Europe and Distant Continents.',
             ],
-            diff: ['2 игрока · OR16 (2 р./эпоху) · Без курии · ДНПР Англия/Дания/Франция', '2 players · OR16 (2 r/Age) · No Curia · England/Denmark/France DNPRs'],
+            diff: ['2 игрока · 2 раунда на эпоху · Без курии · ДНПР Англия/Дания/Франция', '2 players · 2 rounds per Age · No Curia · England/Denmark/France DNPRs'],
         },
         'S4-03': {
             playerRange: [1, 5], roundRange: [4, 12],
@@ -645,10 +645,10 @@ const EUPresentation = {
             badge: ['Книга IV · Италия', 'Book IV · Italy'],
             hook: ['Флоренция, Милан, Папа и Савойя: Итальянские войны', 'Florence, Milan, the Pope and Savoy: the Italian Wars'],
             summary: [
-                'Динамичный 6-раундовый сценарий по правилу OR16 (2 раунда на эпоху, эпохи I–III) на южной половине поля «СРИ и Италия». Идеально сбалансированная борьба за Италию с 4 внешними ДНПР (Франция, Австрия, Арагон, Османы), республиканской Флоренцией и теократической Папской областью.',
-                'A fast 6-round OR16 scenario (2 rounds/Age, Ages I–III) on the southern HRE & Italy board. Four Italian powers clash under the shadow of France, Austria, Aragon, and Ottoman DNPRs, featuring Republican Florence and Theocratic Papal States.',
+                'Динамичный 6-раундовый сценарий (2 раунда на эпоху, эпохи I–III) на южной половине поля «СРИ и Италия». Идеально сбалансированная борьба за Италию с 4 внешними ДНПР (Франция, Австрия, Арагон, Османы), республиканской Флоренцией и теократической Папской областью.',
+                'A fast 6-round scenario (2 rounds/Age, Ages I–III) on the southern HRE & Italy board. Four Italian powers clash under the shadow of France, Austria, Aragon, and Ottoman DNPRs, featuring Republican Florence and Theocratic Papal States.',
             ],
-            diff: ['OR16 (2 р./эпоху) · Только Италия · Без правил СРИ · 4 внешних ДНПР', 'OR16 (2 r/Age) · Italy focus · No HRE rules · 4 external DNPRs'],
+            diff: ['2 раунда на эпоху · Только Италия · Без правил СРИ · 4 внешних ДНПР', '2 rounds per Age · Italy focus · No HRE rules · 4 external DNPRs'],
         },
         'S4-05': {
             playerRange: [5, 7], roundRange: [4, 12],
@@ -656,10 +656,10 @@ const EUPresentation = {
             badge: ['Книга IV · СРИ', 'Book IV · HRE'],
             hook: ['Шесть князей Империи: борьба за трон и выживание', 'Six princes of the Empire: a fight for the throne and survival'],
             summary: [
-                'Плотная партия 1444 года на поле «СРИ и Италия» для 6 игроков: Бавария, Саксония, Бранденбург, Богемия, Милан и Савойя (4 раунда, эпоха I; опционально II–III). Включает «Торговые привилегии», императора-ДНПР Австрию (+3 ИА), 3 боевых провинции Богемии и правила OR17–OR19.',
-                'A tight 6-player 1444 contest on the HRE & Italy board for Bavaria, Saxony, Brandenburg, Bohemia, Milan, and Savoy (4 rounds, Age I; II–III optional). Uses Trade Privileges, Austrian DNPR Emperor (+3 IA), Bohemian battlegrounds, and OR17–OR19.',
+                'Плотная партия 1444 года на поле «СРИ и Италия» для 6 игроков: Бавария, Саксония, Бранденбург, Богемия, Милан и Савойя (4 раунда, эпоха I; опционально II–III). Включает «Торговые привилегии», императора-ДНПР Австрию (+3 ИА), 3 боевых провинции Богемии; действуют союзы между державами без игроков, имперская солидарность и дополнительные поводы для выборов императора.',
+                'A tight 6-player 1444 contest on the HRE & Italy board for Bavaria, Saxony, Brandenburg, Bohemia, Milan, and Savoy (4 rounds, Age I; II–III optional). Uses Trade Privileges, Austrian DNPR Emperor (+3 IA), Bohemian battlegrounds, and alliances between non-player realms, imperial solidarity and additional triggers for imperial elections.',
             ],
-            diff: ['6 князей · Поле «СРИ и Италия» · OR17–OR19 · Австрия-император ДНПР', '6 princes · HRE & Italy board · OR17–OR19 · Austria DNPR Emperor'],
+            diff: ['6 князей · Поле «СРИ и Италия» · Австрия-император ДНПР', '6 princes · HRE & Italy board · Austria DNPR Emperor'],
         },
         'S4-06': {
             playerRange: [4, 5],
@@ -698,20 +698,20 @@ const EUPresentation = {
             badge: ['Книга IV · соло', 'Book IV · Solo'],
             hook: ['Бургундия между Францией и Австрией: соло на 12 раундов', 'Burgundy between France and Austria: a 12-round solo'],
             summary: [
-                'Соло-кампания 1444 года (эпохи I–III, 12 раундов) за Бургундию против FranceBot и AustriaBot (Австрия — император +4 ИА). При затмении (OR8) боты заменяются на Англию, Данию или Испанию с подменой карт событий.',
-                'A 12-round 1444 solo campaign (Ages I–III) for Burgundy against FranceBot and AustriaBot (Emperor +4 IA). Eclipsed bots are replaced via OR8 by England, Denmark, or Spain with matching event swaps.',
+                'Соло-кампания 1444 года (эпохи I–III, 12 раундов) за Бургундию против FranceBot и AustriaBot (Австрия — император +4 ИА). Если ваш доход выше дохода бота, в конце раунда его заменяют на Англию, Данию или Испанию с подменой карт событий.',
+                'A 12-round 1444 solo campaign (Ages I–III) for Burgundy against FranceBot and AustriaBot (Emperor +4 IA). Eclipsed bots are replaced by England, Denmark, or Spain with matching event swaps.',
             ],
-            diff: ['Соло · 2 бота + замена OR8 · Западная Европа + Дальние континенты', 'Solo · 2 bots + OR8 eclipse · Western Europe + Distant'],
+            diff: ['Соло · 2 бота с заменой · Западная Европа + Дальние континенты', 'Solo · 2 bots with replacements · Western Europe + Distant'],
         },
         'S4-10': {
             tags: ['solo', 'long', 'bot'],
             badge: ['Книга IV · соло', 'Book IV · Solo'],
             hook: ['Тевтонский орден: два пути против Польши и Литвы', 'Teutonic Order: two paths against Poland and Lithuania'],
             summary: [
-                'Соло-кампания 1444 года (эпохи I–III, 12 раундов) за Тевтонский орден (теократия) против PolandBot и LithuaniaBot на полной карте мира. При затмении (OR8) их сменяют Швеция и Московия, а в конце эпохи II выбирается один из двух путей развития.',
-                'A 12-round 1444 solo campaign (Ages I–III) for the Teutonic Order (Theocracy) against PolandBot and LithuaniaBot on the full map. Eclipsed bots are replaced by Sweden and Muscovy (OR8), with the Two Paths fork at the end of Age II.',
+                'Соло-кампания 1444 года (эпохи I–III, 12 раундов) за Тевтонский орден (теократия) против PolandBot и LithuaniaBot на полной карте мира. Если ваш доход выше дохода бота, в конце раунда его заменяет Швеция или Московия, а в конце эпохи II выбирается один из двух путей развития.',
+                'A 12-round 1444 solo campaign (Ages I–III) for the Teutonic Order (Theocracy) against PolandBot and LithuaniaBot on the full map. Eclipsed bots are replaced by Sweden and Muscovy, with the Two Paths fork at the end of Age II.',
             ],
-            diff: ['Соло · Теократия · Замена OR8 (Швеция/Московия) · Два пути', 'Solo · Theocracy · OR8 replacement (Sweden/Muscovy) · Two Paths'],
+            diff: ['Соло · Теократия · Замена ботов (Швеция/Московия) · Два пути', 'Solo · Theocracy · Bot replacement (Sweden/Muscovy) · Two Paths'],
         },
     },
     scenario(id, fallback) {
@@ -779,14 +779,14 @@ const EUPresentation = {
             rules: [['Шиизм и республики в игре; 16 раундов.', 'Shia faith and republics in play; 16 rounds.'], ['Жетоны +1 людских ресурсов на столицах нескольких NPR.', '+1 Manpower tokens on several NPR Capitals.'],
                 ['Динамические NPR расширяются дважды за символ.', 'Each DNPR expands twice per Expansion symbol.']] },
         'S4-02': { goal: ['Больше всего престижа в конце последнего раунда.', 'Most Prestige at the end of the final Round.'],
-            rules: [['Ускоренный режим (доп. правило 16): 2 раунда на эпоху.', 'Fast mode (optional rule 16): 2 rounds per Age.'], ['Австрия — NPR-император с +3 власти; Курии нет.', '›Austria is the NPR Emperor at +3 IA; no Papal Curia.'],
+            rules: [['Ускоренный режим: 2 раунда на эпоху.', 'Fast mode: 2 rounds per Age.'], ['Австрия — NPR-император с +3 власти; Курии нет.', '›Austria is the NPR Emperor at +3 IA; no Papal Curia.'],
                 ['Франция, Англия и Дания — динамические NPR.', '›France, ›England and ›Denmark start as DNPRs.']] },
         'S4-03': { goal: ['Больше всего престижа в конце последнего раунда.', 'Most Prestige at the end of the final Round.'],
             rules: [['Степная орда и шиизм в игре.', 'The steppe horde and the Shia faith are in play.'], ['Доска Восточной Европы и Азии; степные державы и Персия.', 'The Eastern Europe & Asia board; steppe Realms and Persia.']] },
         'S4-04': { goal: ['Больше всего престижа в конце эпохи III.', 'Most Prestige at the end of Age III.'],
-            rules: [['Только карта Италии, правила СРИ не действуют; 2 раунда на эпоху (доп. правило 16); 4 внешних ДНПР.', 'Italy only, HRE rules are off; 2 rounds per Age (optional rule 16); 4 outside DNPRs.'], ['Папская область может держать кардиналов, даже владея Римом.', '›Papal States may hold Cardinals even while Owning Roma.']] },
+            rules: [['Только карта Италии, правила СРИ не действуют; 2 раунда на эпоху; 4 внешних ДНПР.', 'Italy only, HRE rules are off; 2 rounds per Age; 4 outside DNPRs.'], ['Папская область может держать кардиналов, даже владея Римом.', '›Papal States may hold Cardinals even while Owning Roma.']] },
         'S4-05': { goal: ['Больше всего престижа в конце последнего раунда.', 'Most Prestige at the end of the final Round.'],
-            rules: [['Поле «СРИ и Италия»; действуют доп. правила 17–19.', 'The HRE & Italy board; optional rules 17–19 apply.'], ['Австрия — император-DNPR с +3 власти; кардиналы розданы с самого начала.', '›Austria is the DNPR Emperor at +3 IA; Cardinals are dealt at setup.'],
+            rules: [['Поле «СРИ и Италия»; действуют союзы между державами без игроков, имперская солидарность и дополнительные поводы для выборов императора.', 'The HRE & Italy board; alliances between non-player realms, imperial solidarity and additional triggers for imperial elections are in effect.'], ['Австрия — император-DNPR с +3 власти; кардиналы розданы с самого начала.', '›Austria is the DNPR Emperor at +3 IA; Cardinals are dealt at setup.'],
                 ['Богемия начинает с маркерами борьбы в Праге, Рудогорье и Оломоуце.', '›Bohemia starts with Battleground markers in Praha, Rudohoří and Olomouc.']] },
         'S4-06': { goal: ['Больше всего престижа в конце эпохи II. Торговый доход можно менять на престиж (3/2/1), в фазе 4E +1 за слот защиты торговли и за новый порт.', 'Most Prestige at the end of Age II. Trade Income may be taken as Prestige (3/2/1); Phase 4E: +1 per Trade Protection slot and per new Port.'], rules: [['Престиж за торговлю 3/2/1; бонус портов в фазе 4E.', 'Prestige for trade 3/2/1; a port bonus in Phase 4E.']] },
         'S4-07': { goal: ['Побеждает команда с наибольшим престижем в конце эпохи III.', 'The Team with the most Prestige at the end of Age III wins.'],
@@ -794,9 +794,9 @@ const EUPresentation = {
         'S4-08': { goal: ['Больше всего престижа в конце последнего раунда. +3 за выигранную сухопутную битву с Османами-ботом, +2 за морскую, +5 за контроль Константинополя в начале фазы 3, +8 за полную победу над ботом. Бот побеждает сразу при полной победе над игроком, двух занятых столицах, владении Римом или всех городах на карте.', 'Most Prestige at the end of the final Round. +3 per Land Battle won against OttomanBot, +2 Naval, +5 for Controlling Constantinople at Phase 3, +8 for a Total Victory. The Bot wins instantly on a Total Victory, two PR Capitals, Roma, or all its Towns placed.'],
             rules: [['Бот может победить мгновенно; Бавария — курфюрст.', 'The bot can win instantly; Bavaria is an Elector.'], ['Усиленный Османы-бот: осаждает после победы, расширяется как DNPR, 12 власти бота за раунд.', 'Super-charged OttomanBot: Sieges after a win, expands like a DNPR, 12 Bot Power per Round.']] },
         'S4-09': { goal: ['Больше всего престижа в конце эпохи III.', 'Most Prestige at the end of Age III.'],
-            rules: [['Соло против 2 ботов; Западная Европа и дальние континенты.', 'Solo against 2 bots; Western Europe and the distant continents.'], ['Обогнали бота — его заменяет Дания/Испания или Англия (доп. правило 8).', 'An Eclipsed Bot is replaced by DenmarkBot/SpainBot or EnglandBot (Optional Rule 8).']] },
+            rules: [['Соло против 2 ботов; Западная Европа и дальние континенты.', 'Solo against 2 bots; Western Europe and the distant continents.'], ['Обогнали бота — его заменяет Дания/Испания или Англия.', 'An Eclipsed Bot is replaced by DenmarkBot/SpainBot or EnglandBot.']] },
         'S4-10': { goal: ['Больше всего престижа в конце эпохи III; два пути ордена — духовный или светский — задают цели после эпохи II.', 'Most Prestige at the end of Age III; the Order’s two paths, Religious or Secularized, set the goals after Age II.'],
-            rules: [['Соло; орден — теократия; два пути: духовный или светский.', 'Solo; the Order is a theocracy; two paths: spiritual or secular.'], ['Обогнали бота — его заменяет Швеция или Московия (доп. правило 8).', 'An Eclipsed Bot is replaced by SwedenBot or MuscovyBot (Optional Rule 8).']] },
+            rules: [['Соло; орден — теократия; два пути: духовный или светский.', 'Solo; the Order is a theocracy; two paths: spiritual or secular.'], ['Обогнали бота — его заменяет Швеция или Московия.', 'An Eclipsed Bot is replaced by SwedenBot or MuscovyBot.']] },
     },
     /** The goal and the special rules of a scenario in the current language. */
     scenarioBrief(id) {
@@ -843,7 +843,10 @@ const EUPresentation = {
         if (v.rules?.extraPower) facts.push(ru ? `+${v.rules.extraPower} власти на старте` : `+${v.rules.extraPower} Power at the start`);
         if (v.rules?.eventActions) facts.push(ru ? 'Одно событие на игрока за раунд' : 'One Event per player each Round');
         if (v.rules?.imperialFavors) facts.push(ru ? 'Правила имперских милостей' : 'Imperial Favors rules');
-        if ((v.rules?.optionalRules || []).length) facts.push((ru ? 'Доп. правила: ' : 'Optional rules: ') + v.rules.optionalRules.join(', '));
+        if (typeof EUI18n !== 'undefined') for (const code of v.rules?.optionalRules || []) {
+            const key = 'orule.' + code + '.desc', description = EUI18n.t(key);
+            if (description && description !== key) facts.push(description);
+        }
         // The booklet's event swaps follow the seat list automatically; the player does not need to
         // read about them here, and every printed expansion is already part of the game.
         if (!facts.length) facts.push(v.group === 'bots' ? (ru ? 'Боты встают на место NPR по книге' : 'Bots replace NPRs as the booklet prints') : ru ? 'Меняет раскладку по книге сценариев' : 'Changes the table as the booklet prints');

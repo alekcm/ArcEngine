@@ -48,10 +48,10 @@ test('OR10: a DNPR refuses an alliance while the PR holds its Core cities', () =
     P.s.opts.optionalRules = ['OR10'];
     const refused = P.run({ t: 'forgeAlliance', realm: 'denmark' });
     assert.equal(refused.ok, false);
-    assert.ok(String(refused.reason).includes('OR10'), refused.reason);
+    assert.ok(String(refused.reason).includes('коронных землях'), refused.reason);
     P.s.opts.optionalRules = [];
     const plain = P.run({ t: 'forgeAlliance', realm: 'denmark' });
-    if (!plain.ok) assert.ok(!String(plain.reason).includes('OR10'), plain.reason);
+    if (!plain.ok) assert.ok(!String(plain.reason).includes('коронных землях'), plain.reason);
 });
 
 test('OR13: Forge Alliance as a free Minor Action, once per Turn', () => {
@@ -151,11 +151,11 @@ test('OR15: the RM+Alliance alliance cannot be cut, and a disputed flip queues a
     assert.equal(P.get('or15TeamPartner')(P.s, austria), 'france');
     const cut = P.run({ t: 'cutTies', alliances: ['france'] });
     assert.equal(cut.ok, false);
-    assert.ok(String(cut.reason).includes('OR15'), cut.reason);
+    assert.ok(String(cut.reason).includes('неразрывен'), cut.reason);
     P.s.opts.optionalRules = [];
     assert.equal(P.get('or15TeamPartner')(P.s, austria), null);
     const plainCut = P.run({ t: 'cutTies', alliances: ['france'] });
-    if (!plainCut.ok) assert.ok(!String(plainCut.reason).includes('OR15'), plainCut.reason);
+    if (!plainCut.ok) assert.ok(!String(plainCut.reason).includes('неразрывен'), plainCut.reason);
 
     // The flip: Austria's token on France disputes; France (capital) gets the offer.
     austria.alliances = []; france.alliances = [];

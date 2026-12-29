@@ -718,7 +718,7 @@ EURules.add('setDnprs', {
     apply(state, cmd) {
         if (state.phase !== 'lobby') return { ok: false, reason: 'DNPR выбирают в лобби' };
         const sc = scenarioOf(state);
-        if (!sc) return { ok: false, reason: 'сценарий не назван: DNPR печатает его страница' };
+        if (!sc) return { ok: false, reason: 'сначала выберите сценарий: он определяет набор малых держав' };
         if (!cmd.on) {
             state.opts.dnprs = [];
             return { ok: true, log: { kind: 'lobby', data: { dnprs: [] } } };
@@ -805,7 +805,7 @@ function setVariantIds(state, wanted) {
         const offered = page.variants || [];
         const ids = wanted.map(String);
         const unknown = ids.filter(id => !offered.some(v => v.id === id));
-        if (unknown.length) return { ok: false, reason: `страница ${page.id} не печатает вариант ${unknown.join(', ')}` + (offered.length ? '; есть: ' + offered.map(v => v.id).join(', ') : '') };
+        if (unknown.length) return { ok: false, reason: `в сценарии ${page.id} нет варианта ${unknown.join(', ')}` + (offered.length ? '; есть: ' + offered.map(v => v.id).join(', ') : '') };
         const before = state.opts.variants;
         state.opts.variants = ids;
         state.opts.seventh = null;
@@ -1994,7 +1994,7 @@ EURules.actionInfo = function actionInfo(state) {
  *   {realm, casus?}
  */
 EURules.add('warOnNpr', {
-    hint: 'объявить войну державе без игрока (§13.4)',
+    hint: 'объявить войну державе без игрока',
     fields: { realm: 'string', casus: 'bool?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
@@ -2167,7 +2167,7 @@ function nprRetreats(state, battle) {
  *   {where, npr}
  */
 EURules.add('defendNpr', {
-    hint: 'бой с обороной NPR в области (§13.4)',
+    hint: 'бой с обороной NPR в области',
     fields: { where: 'string', npr: 'string' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
@@ -2226,7 +2226,7 @@ EURules.add('defendNpr', {
  *   {where, npr?}
  */
 EURules.add('defendNprSea', {
-    hint: 'морской бой с обороной NPR в зоне (§13.4)',
+    hint: 'морской бой с обороной NPR в зоне',
     fields: { where: 'string', npr: 'string?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
@@ -2399,7 +2399,7 @@ EURules.add('imperialAuthority', {
  * Imperial Authority level)". The Emperor's own Turn, like any other Action.
  */
 EURules.add('raiseAuthority', {
-    hint: 'император: поднять имперскую власть действием (§18.1)',
+    hint: 'император: поднять имперскую власть действием',
     fields: {},
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
@@ -2509,13 +2509,13 @@ function retireRealm(state, mat) {
  *   { realm: id }
  */
 EURules.add('retire', {
-    hint: 'держава выходит из партии: города уходят без игрока, остальное — со стола (§21)',
+    hint: 'держава выходит из партии: города уходят без игрока, остальное — со стола',
     fields: { realm: 'string?' },
     roles: ['host'],
     apply(state, cmd, ctx) {
         if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
         if (state.turn.phase !== 'cleanup') {
-            return { ok: false, reason: 'выбывание — в конце раунда, в фазе «Уборка» (§21)' };
+            return { ok: false, reason: 'выбывание — в конце раунда, в фазе «Уборка»' };
         }
         const target = cmd.realm ? matOf(state, cmd.realm)
             : (ctx.seat >= 0 && state.mats[ctx.seat] ? state.mats[ctx.seat] : null);
@@ -2808,7 +2808,7 @@ EURules.setupChangeBullets = function (sc, base) {
     if (sc.rules?.noMissions) out.push('Миссий нет ни у кого.');
     if (sc.rules?.noMilestones) out.push('Майлстоунов нет.');
     if (sc.rules?.noPlusOneEvent) out.push('Без события «+1»: на дисплее ровно по числу держав за столом.');
-    if (sc.tradeDeck && (sc.tradeDeck.dagger || sc.tradeDeck.star)) out.push('Торговая колода: отложены карты с пометками ' + [sc.tradeDeck.dagger && '†', sc.tradeDeck.star && '*'].filter(Boolean).join(' и ') + ' и карты с насыщенными номерами континентов (возвращаются по §12.6, когда их континент открыт).');
+    if (sc.tradeDeck && (sc.tradeDeck.dagger || sc.tradeDeck.star)) out.push('Торговая колода: отложены карты с пометками ' + [sc.tradeDeck.dagger && '†', sc.tradeDeck.star && '*'].filter(Boolean).join(' и ') + ' и карты с насыщенными номерами континентов (возвращаются, когда их континент открыт).');
     for (const key of ['tradeRemove', 'tradeSetAside', 'tradeKeep']) {
         const now = (sc.rules || {})[key], was = base && base.rules && base.rules[key];
         if (now?.length && !same(now, was)) out.push('Торговые карты: ' + { tradeRemove: 'убраны навсегда', tradeSetAside: 'отложены на старте', tradeKeep: 'оставлены в колоде' }[key] + ' — ' + short(now) + '.');
@@ -3145,7 +3145,7 @@ function seatCuria(state, opening) {
  *   { realm?: id, count?: ±n, slot?: number, roma?: bool }
  */
 EURules.add('cardinal', {
-    hint: 'кардинал: кубик на трек курии (§19.1)',
+    hint: 'кардинал: кубик на трек курии',
     fields: { realm: 'string?', count: 'int?', slot: 'int?' },
     // The host places a Cardinal for any Realm (a scenario's opening Curia, an
     // Event card); a bot's own Papal Curia chart places its own (p. 12 node 2).
@@ -3203,7 +3203,7 @@ EURules.add('cardinal', {
  *   {}
  */
 EURules.add('seatCuria', {
-    hint: 'разложить печатную стартовую курию сценария (§19.1)',
+    hint: 'разложить печатную стартовую курию сценария',
     fields: {},
     roles: ['host'],
     apply(state) {
@@ -3230,7 +3230,7 @@ EURules.add('seatCuria', {
  *   { action: 'excommunicate'|'crusade', realm?: id, area?: string }
  */
 EURules.add('papalAction', {
-    hint: 'папское действие: отлучение или крестовый поход (§19.3)',
+    hint: 'папское действие: отлучение или крестовый поход',
     fields: { action: 'string', realm: 'string?', area: 'string?',
         // For a Crusade, `realm` is the free Declare War target with Provinces there.
         war: 'bool?' },
@@ -3258,7 +3258,7 @@ EURules.add('papalAction', {
         const mat = controllerSeat.mat;
         const power = cmd.action === 'excommunicate' ? cfg.EXCOMMUNICATE_POWER
             : cmd.action === 'crusade' ? cfg.CRUSADE_POWER : 0;
-        if (!power) return { ok: false, reason: 'такого папского действия в §19.3 нет' };
+        if (!power) return { ok: false, reason: 'выберите отлучение или крестовый поход' };
         if ((mat.monarch.dip || 0) < power) return { ok: false, reason: 'нужно ' + power + ' дипломатии' };
 
         if (cmd.action === 'excommunicate') {
@@ -4177,7 +4177,7 @@ EURules.add('peaceStep', {
  *   { id }
  */
 EURules.add('botMilestone', {
-    hint: 'бот закрывает веху по типу Focus, без проверки напечатанного требования (solo §p. 14)',
+    hint: 'бот закрывает веху по типу Focus, без проверки напечатанного требования',
     fields: { id: 'string' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -4206,7 +4206,7 @@ EURules.add('botMilestone', {
  *   { area: name, count?: n, realm?: id }
  */
 EURules.add('placeRebels', {
-    hint: 'поставить повстанцев в область (так велит напечатанная карта, §14.3)',
+    hint: 'поставить повстанцев в область (по эффекту карты)',
     fields: { area: 'string', count: 'int?', realm: 'string?' },
     roles: ['host'],
     apply(state, cmd) {
@@ -5559,7 +5559,7 @@ function scenarioCommandReason(state, cmd, seat) {
     }
     if (t === 'alliance' && optionalRule(state, 'OR10') && Object.values(dnprByColour(state)).includes(target)
         && [...(mat.towns || []), ...(mat.vassals || [])].some(town => missionCoreOwner(state, town.name, true) === target)) {
-        return 'OR10 («Упрямые DNPR»): DNPR не заключит союз с державой, чьи города стоят на его коронных землях';
+        return 'DNPR не заключит союз с державой, чьи города стоят на его коронных землях';
     }
     if (t === 'subjugate' && (sc.rules?.forbiddenVassals || []).includes(target) && (cmd.mode || 'vassalize') !== 'annex') return 'эта держава не может быть вассализирована в сценарии';
     if (sc.id === 'S2-04' && target === 'ottomans' && (t === 'alliance' || t === 'subjugate' && cmd.mode !== 'annex')) return 'сценарий запрещает союз или вассализацию Османов';
@@ -6065,7 +6065,7 @@ function scriptScenario(state, task) {
         if (!cap || !other || cap === other) return true;
         if (!s.accepted) {
             scriptQuestion(state, { ...task, who: cap.id }, 'choice', [
-                { id: 'yes', label: 'OR15: заключить союз с ' + realmTitle(s.with) + ' (брак оспорим — союз неразрывен)', steps: [{ ...s, accepted: true }] },
+                { id: 'yes', label: 'заключить союз с ' + realmTitle(s.with) + ' (брак оспорим — союз неразрывен)', steps: [{ ...s, accepted: true }] },
                 { id: 'no', label: 'Отказаться', steps: [] }]);
         } else {
             const placed = applyTokenStep(state, cap, { field: 'alliance', realm: s.with, amount: 1 });
@@ -6622,7 +6622,7 @@ EURules.add('swapMission', {
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
-        if (state.turn.phase !== 'draw') return { ok: false, reason: 'миссии выбирают в фазе добора (§17.2)' };
+        if (state.turn.phase !== 'draw') return { ok: false, reason: 'миссии выбирают в фазе добора' };
         const flow = state.turn.cardDraw;
         if (flow && (flow.initial || flow.stage !== 'missions' || flow.ready.includes(ctx.seat))) return { ok: false, reason: 'выбор миссий сейчас недоступен' };
         const mat = gate.mat, hand = mat.missions || [];
@@ -6656,7 +6656,7 @@ EURules.add('scoreMission', {
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
-        if (state.turn.phase === 'draw') return { ok: false, reason: 'миссии не выполняют в фазе добора (§17.2)' };
+        if (state.turn.phase === 'draw') return { ok: false, reason: 'миссии не выполняют в фазе добора' };
         const mat = gate.mat;
         const held = missionHandView(state, mat).find(m => m.id === cmd.id && !m.scored);
         if (!held || (mat.missionsDone || []).includes(cmd.id)) return { ok: false, reason: 'такой невыполненной миссии в руке нет' };
@@ -7235,7 +7235,7 @@ function contentStability(state, mat, amount, payment = []) {
         if (!payment.length && choices.length === 1) payment = Array(other).fill(choices[0]);
         if (payment.length !== other || payment.some(k => !choices.includes(k))
             || choices.some(k => payment.filter(v => v === k).length > mat.monarch[k])) {
-            return { ok: false, reason: 'при -3 стабильности выберите потерю оставшейся власти (§7.3)' };
+            return { ok: false, reason: 'при -3 стабильности выберите потерю оставшейся власти' };
         }
         mat.monarch.adm -= adm;
         for (const k of payment) mat.monarch[k]--;
@@ -7606,7 +7606,7 @@ function applyContentPlan(state, mat, plan) {
  * it, which `cmd.free` says.
  */
 EURules.add('leaveHre', {
-    hint: 'положить значок «Not HRE» в область (§18.6)',
+    hint: 'положить значок «Not HRE» в область',
     fields: { area: 'string', free: 'boolean?' },
     apply(state, cmd, ctx) {
         if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
@@ -7639,7 +7639,7 @@ EURules.add('leaveHre', {
  * automatic. This host command uses the same procedure for table adjudication.
  */
 EURules.add('electEmperor', {
-    hint: 'провести имперские выборы (§18.9)',
+    hint: 'провести имперские выборы',
     fields: {},
     roles: ['host'],
     apply(state) {
@@ -7655,7 +7655,7 @@ EURules.add('electEmperor', {
  *   { roll: 1..6 }
  */
 EURules.add('nprEmperor', {
-    hint: 'бросок NPR-императора в конце раунда (§18.8)',
+    hint: 'бросок NPR-императора в конце раунда',
     fields: { roll: 'int', favorSeat: 'int?', favorDelta: 'int?' },
     roles: ['host'],
     apply(state, cmd) {
@@ -7677,7 +7677,7 @@ EURules.add('nprEmperor', {
 });
 
 EURules.add('rejoinHre', {
-    hint: 'снять значок «Not HRE» с области (§18.6)',
+    hint: 'снять значок «Not HRE» с области',
     fields: { area: 'string' },
     apply(state, cmd, ctx) {
         if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
@@ -8411,7 +8411,7 @@ function cutTiesPlan(state, mat, cmd) {
     for (const id of cmd.alliances || []) {
         if (typeof id !== 'string' || !(mat.alliances || []).includes(id) || ended.some(r => r.realm === id)) return bad('недопустимый или повторный союз');
         if (permanentAllies(state, mat.id, id)) return bad('постоянный союз сценария нельзя добровольно расторгнуть');
-        if (or15BlocksBreak(state, mat, id)) return bad('OR15: союз с брачным партнёром неразрывен, пока брак на столе');
+        if (or15BlocksBreak(state, mat, id)) return bad('союз с брачным партнёром неразрывен, пока брак на столе');
         const atWar = missionRealmAtWar(state, id) || !realmAtPeace(state, { id }), areas = scriptAreas(state, id);
         const plan = influenceCost(state, draft, atWar ? Infinity : EURulesData.CUT_TIES.INFLUENCE, areas);
         const count = Math.min(plan.price, plan.available);
@@ -8476,7 +8476,7 @@ function scriptCutTies(state, task, selected) {
  *   { t: 'increaseStability' }
  */
 EURules.add('increaseStability', {
-    hint: 'повысить стабильность: админ. власть по шкале §5.3 плюс текущая стабильность',
+    hint: 'повысить стабильность: стоимость в административной власти зависит от текущей стабильности и ваших скидок',
     fields: {},
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -8511,7 +8511,7 @@ EURules.add('increaseStability', {
  *   { t: 'fabricateClaims', area: name, count?: n }
  */
 EURules.add('fabricateClaims', {
-    hint: 'фабриковать щиты в соседних областях; в области борьбы за власть — дешевле (§17.4)',
+    hint: 'фабриковать щиты в соседних областях; в области борьбы за власть — дешевле',
     fields: { area: 'string', count: 'int?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -8663,7 +8663,7 @@ function exploreMatAfter(mat, sail) {
 }
 
 EURules.add('explore', {
-    hint: 'исследовать территорию дальнего континента (Explore, rules/05 p. 12)',
+    hint: 'исследовать территорию дальнего континента',
     // rules/05 "Explore": step 1 rolls the die, step 2 picks the Territory that
     // shows the number. So `area` is optional: without it the Action rolls and
     // saves the result, and the next `explore` names the Territory it opened.
@@ -8795,7 +8795,7 @@ EURules.add('explore', {
 EURules.colonizeCostOf = mat => EUColonies.C.COLONIZE_COST - (hasContentIdea(mat || {}, 'Colonization Policy') ? 1 : 0);
 
 EURules.add('colonize', {
-    hint: 'колонизовать вакантную территорию Малым городом (Colonize, rules/05 p. 14)',
+    hint: 'колонизовать вакантную территорию Малым городом',
     fields: { area: 'string', colonists: 'int?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -9296,7 +9296,7 @@ function nprAllianceInfo(state, mat, id, minimum = EURulesData.DIPLO.FORGE_MIN_I
     let reason = null;
     if (!EUNpr.isNpr(state, id) || !allianceGainEligible(state, mat, id, { replaceAny: true })) reason = 'нужна независимая мирная NPR без защищённого союза';
     else if (optionalRule(state, 'OR10') && Object.values(dnprByColour(state)).includes(id)
-        && [...(mat.towns || []), ...(mat.vassals || [])].some(t => missionCoreOwner(state, t.name, true) === id)) reason = 'OR10 («Упрямые DNPR»): эта DNPR не заключит союз — ваши города стоят на её коронных землях';
+        && [...(mat.towns || []), ...(mat.vassals || [])].some(t => missionCoreOwner(state, t.name, true) === id)) reason = 'эта DNPR не заключит союз — ваши города стоят на её коронных землях';
     else if (!realmAtPeace(state, mat)) reason = 'нельзя заключать союз во время войны';
     else if (relationSupply(state, mat, 'alliance').needed) reason = 'нет свободного жетона союза';
     else if (scriptAreas(state, id).some(a => EURules.isOffLimits(state, a))) reason = 'держава вне игры по сценарию';
@@ -12952,7 +12952,7 @@ function imperialElectors(state) {
 
 function imperialElectionReason(state, mat = emperorMat(state)) {
     if (state.hreReligion === 'dissolved' || scenarioOf(state)?.rules?.features?.hre === false) return 'HRE не действует';
-    if (!mat || !mat.emperor || mat.npr || seatOfRealm(state, mat.id) == null) return 'выборы NPR-императора не проводятся (§18.9)';
+    if (!mat || !mat.emperor || mat.npr || seatOfRealm(state, mat.id) == null) return 'выборы NPR-императора не проводятся';
     if (mat.bot || scenarioOf(state)?.rules?.noElections) return 'выборы императора-бота отключены правилами';
     if ((mat.imperialAuthority || 0) > EURulesData.HRE.ELECTION_MAX_AUTHORITY) return 'для выборов имперская власть должна быть не выше +' + EURulesData.HRE.ELECTION_MAX_AUTHORITY;
     return null;
@@ -13206,7 +13206,7 @@ function scriptAdvancedElection(state, task) {
             const pick = eligible.includes(next) ? next : eligible.map(id => ({ id, n: electors.reduce((n, e) => n + effectiveInfluence(state, matOf(state, id), e.area), 0) })).sort((x, y) => y.n - x.n)[0].id;
             scriptQueue(state, [{ ...s, electors, votes: { ...votes, [next]: pick } }], task); return true;
         }
-        scriptQuestion(state, { ...task, who: next, step: { ...s, label: 'Имперские выборы (OR19): ' + realmTitle(next) + ' отдаёт ' + count + ' голос(а)' } }, 'choice',
+        scriptQuestion(state, { ...task, who: next, step: { ...s, label: 'Имперские выборы: ' + realmTitle(next) + ' отдаёт ' + count + ' голос(а)' } }, 'choice',
             eligible.map(id => ({ id, label: realmTitle(id), steps: [{ ...s, electors, votes: { ...votes, [next]: id } }] }))); return true;
     }
     const tally = eligible.map(id => ({ id, votes: electors.filter(e => e.realm && votes[e.realm] === id).length }));
@@ -14397,7 +14397,7 @@ function addPrestige(mat, n) {
  *   {}
  */
 EURules.add('botEvent', {
-    hint: 'бот берёт событие раунда по своему броску кубика (solo §p. 9)',
+    hint: 'бот берёт событие раунда по своему броску кубика',
     fields: {},
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -14456,7 +14456,7 @@ EURules.add('botEvent', {
  *   {}
  */
 EURules.add('botScore', {
-    hint: 'бот тратит 1 силу и получает 1 престиж, если у карты нет действия (solo §p. 7)',
+    hint: 'бот тратит 1 силу и получает 1 престиж, если у карты нет действия',
     fields: {},
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -14481,7 +14481,7 @@ EURules.add('botScore', {
  *   { id: the Bot Card }
  */
 EURules.add('botCard', {
-    hint: 'бот берёт карту колоды и платит её силу (solo §p. 7)',
+    hint: 'бот берёт карту колоды и платит её силу',
     fields: { id: 'string' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -14594,7 +14594,7 @@ function provincesNearTradeNode(state, mat, nodeId) {
  * 2 Prestige. The Province is the first such printed on the mat.
  */
 EURules.add('botRaid', {
-    hint: 'бот-орда/варвары: RAID вместо военного действия (DD, стр. 24)',
+    hint: 'бот-орда/варвары: RAID вместо военного действия',
     fields: { die: 'int?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -14634,7 +14634,7 @@ EURules.add('botRaid', {
  * one Small Town into a Large Town.
  */
 EURules.add('botCleanseHeresy', {
-    hint: 'бот-тевтонцы: CLEANSE HERESY вместо военного действия (DD, стр. 24)',
+    hint: 'бот-тевтонцы: CLEANSE HERESY вместо военного действия',
     fields: {},
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -14689,7 +14689,7 @@ EURules.add('botAction', {
  *   { action, area?, roll?, ship? }
  */
 EURules.add('botExplore', {
-    hint: 'бот исследует по печатной схеме: бросок, щит, престиж (solo §p. 13)',
+    hint: 'бот исследует территорию: бросок, щит, престиж',
     fields: { action: 'string', area: 'string?', ship: 'object?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -14844,7 +14844,7 @@ EURules.add('botExplore', {
  *   { areas: ['LEON', …] }
  */
 EURules.add('botClearUnrest', {
-    hint: 'бот снимает беспокойство в двух своих городах (solo §p. 14, узел 1)',
+    hint: 'бот снимает беспокойство в двух своих городах',
     fields: { areas: 'array?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -14881,7 +14881,7 @@ EURules.add('botClearUnrest', {
  *   { area, remove?: the Area whose Core is taken off }
  */
 EURules.add('botCore', {
-    hint: 'бот ставит жетон ядра в своей области (solo §p. 14, узел 4)',
+    hint: 'бот ставит жетон ядра в своей области',
     fields: { area: 'string', remove: 'string?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -14930,7 +14930,7 @@ EURules.add('botCore', {
  *   { area }
  */
 EURules.add('botConvert', {
-    hint: 'бот обращает область по схеме и получает 2 престижа (solo §p. 14)',
+    hint: 'бот обращает область и получает 2 престижа',
     fields: { area: 'string' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -14955,7 +14955,7 @@ EURules.add('botConvert', {
  *   { religion }
  */
 EURules.add('botStateReligion', {
-    hint: 'бот меняет государственную веру по схеме (solo §p. 14, узел 2)',
+    hint: 'бот меняет государственную веру',
     fields: { religion: 'string' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -14971,7 +14971,7 @@ EURules.add('botStateReligion', {
  *   { focus: 'Economic', amount?: n }
  */
 EURules.add('botFocus', {
-    hint: 'бот кладёт силу в поле Focus (solo §p. 14, узел 1)',
+    hint: 'бот кладёт силу в поле Focus',
     fields: { focus: 'string', amount: 'int?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -15013,7 +15013,7 @@ EURules.add('botFocus', {
  *   { focus, milestone?: id }
  */
 EURules.add('botScoreFocus', {
-    hint: 'бот считает веху своего поля Focus и снимает кубы (solo §p. 14, узел 3)',
+    hint: 'бот считает веху своего поля Focus и снимает кубы',
     fields: { focus: 'string', milestone: 'string?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -15057,7 +15057,7 @@ function scoreBotFocus(state, ctx, mat, focus, milestone, extra = {}) {
  *   { idea }
  */
 EURules.add('botResearch', {
-    hint: 'бот исследует идею по схеме Focus (solo §p. 14, узел 4)',
+    hint: 'бот исследует идею своего направления',
     fields: { idea: 'string' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -15080,7 +15080,7 @@ EURules.add('botResearch', {
  *   { target, area?: 'ROLL' | a name }
  */
 EURules.add('botSpy', {
-    hint: 'бот ведёт тайное действие: беспокойство соперника или кубики (solo §p. 13)',
+    hint: 'бот ведёт тайное действие: беспокойство соперника или кубики',
     fields: { target: 'string', area: 'array?', roll: 'bool?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -15118,7 +15118,7 @@ EURules.add('botSpy', {
  *   {}
  */
 EURules.add('botSiege', {
-    hint: 'бот осаждает по печатной схеме: до 3 налога, 1 сила за налог (solo §p. 8)',
+    hint: 'бот осаждает города: до 3 налога, 1 сила за налог',
     fields: {},
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -15220,7 +15220,7 @@ function occupyProvince(state, mat, seat, row) {
  *   {}
  */
 EURules.add('botDefend', {
-    hint: 'бот защищается по схеме: наём за 2 силы и бой в своей области (solo §p. 8)',
+    hint: 'бот защищается: наём за 2 силы и бой в своей области',
     fields: {},
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -15326,7 +15326,7 @@ function landUnits(mat) {
  *   { realm: id, cost?: Bot Power }
  */
 EURules.add('botDeclareWar', {
-    hint: 'бот объявляет войну по щиту за силу (solo §p. 10, узел 9)',
+    hint: 'бот объявляет войну по щиту за силу',
     fields: { realm: 'string', cost: 'int?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -15434,7 +15434,7 @@ EURules.add('botEndChart', {
  *   { area: 'AQUITAINE', realm?: id }
  */
 EURules.add('botClaim', {
-    hint: 'бот кладёт щит на соседнюю область (solo §p. 10, стр. 6)',
+    hint: 'бот кладёт щит на соседнюю область',
     fields: { area: 'string', realm: 'string?', battleground: 'bool?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -15481,7 +15481,7 @@ EURules.add('botClaim', {
  *   { count?: n, cost?: Bot Power, where?: Area }
  */
 EURules.add('botRecruit', {
-    hint: 'бот набирает отряды за силу по своей сложности (solo §p. 10)',
+    hint: 'бот набирает отряды за силу по своей сложности',
     fields: { count: 'int?', cost: 'int?', where: 'string?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -15517,7 +15517,7 @@ EURules.add('botRecruit', {
  *   { from: Area, to: Area }
  */
 EURules.add('botMarch', {
-    hint: 'бот ведёт армию в названную схемой область (solo §p. 10)',
+    hint: 'бот ведёт армию в названную схемой область',
     fields: { from: 'string', to: 'string', place: 'bool?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -15578,7 +15578,7 @@ EURules.add('botMarch', {
  * Only the printed END TURN hands play to the next seat.
  */
 EURules.add('botNaval', {
-    hint: 'морской ход бота по печатной схеме (solo §p. 12)',
+    hint: 'бот выставляет корабль, вступает в морской бой или использует торговлю',
     fields: { action: 'string', zone: 'string?', node: 'string?', card: 'string?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -15766,7 +15766,7 @@ function finishBotNavalTrade(state) {
  *   {}
  */
 EURules.add('botPass', {
-    hint: 'бот пасует: сила за первый и за второй пас (solo §p. 2)',
+    hint: 'бот пасует: сила за первый и за второй пас',
     fields: {},
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -15812,7 +15812,7 @@ EURules.add('botPass', {
  *   { seat: n, realm?: id, level?: 'Easy'…'Very Hard' }
  */
 EURules.add('botSeat', {
-    hint: 'посадить бота за место: колода, сложность и стартовая сила (solo §p. 1-2)',
+    hint: 'посадить бота за место: колода, сложность и стартовая сила',
     fields: { seat: 'int', realm: 'string?', level: 'string?' },
     roles: ['host'],
     apply(state, cmd) {
@@ -15892,7 +15892,7 @@ function applyBotStep(state, seat, step, now) {
 }
 
 EURules.add('botTurn', {
-    hint: 'один шаг бота по напечатанной схеме (solo §p. 7-9)',
+    hint: 'один шаг бота по напечатанной схеме',
     fields: {},
     roles: ['host'],
     apply(state, cmd, ctx) {
@@ -15924,7 +15924,7 @@ EURules.add('botTurn', {
  *   {}
  */
 EURules.add('botTurnAll', {
-    hint: 'весь ход бота одним нажатием: шаги, пока ход не потребует решения человека (solo §p. 7-9)',
+    hint: 'весь ход бота одним нажатием: шаги, пока ход не потребует решения человека',
     fields: {},
     roles: ['host'],
     apply(state, cmd, ctx) {
@@ -16107,7 +16107,7 @@ EURules.seatBots = function seatBots(state) {
  *   { area: 'LIGURIA', count?: 2, reason?: '…' }
  */
 EURules.add('botInfluence', {
-    hint: 'бот кладёт влияние в области цели (solo §p. 11, узлы 6 и 10)',
+    hint: 'бот кладёт влияние в области цели',
     fields: { area: 'string', count: 'int?', region: 'string?', fresh: 'bool?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -16147,7 +16147,7 @@ EURules.add('botInfluence', {
  *   { realm: 'milan' }
  */
 EURules.add('botAlliance', {
-    hint: 'бот заключает союз по схеме (solo §p. 11, узел 7)',
+    hint: 'бот заключает союз',
     fields: { realm: 'string', area: 'string?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -16181,7 +16181,7 @@ EURules.add('botAlliance', {
  *   { realm: 'milan' }
  */
 EURules.add('botMarriage', {
-    hint: 'бот заключает брак по схеме (solo §p. 11, узел 9)',
+    hint: 'бот заключает династический брак',
     fields: { realm: 'string' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -16247,7 +16247,7 @@ function subjugation(state, mat, id, mode = 'vassalize') {
     return { provinces, dependents, price, tax, discount, opponents, areas, mine, far: !!far };
 }
 EURules.add('subjugate', {
-    hint: 'вассализировать союзника или аннексировать вассала картой Subjugate (§11.4)',
+    hint: 'вассализировать союзника или аннексировать вассала картой Subjugate',
     fields: { realm: 'string', mode: 'string?', targets: 'object?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
@@ -16315,7 +16315,7 @@ EURules.add('subjugate', {
 });
 
 EURules.add('botAnnex', {
-    hint: 'бот аннексирует NPR по схеме (solo §p. 11, узел 4)',
+    hint: 'бот аннексирует державу без игрока',
     fields: { realm: 'string', tax: 'number?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -16360,7 +16360,7 @@ EURules.add('botAnnex', {
  *   { target: 'milan', area: 'LOMBARDY' }
  */
 EURules.add('botCovert', {
-    hint: 'тайное действие бота: заменить чужое влияние своим (solo §p. 11, узел 6)',
+    hint: 'тайное действие бота: заменить чужое влияние своим',
     fields: { target: 'string', area: 'string' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -16398,7 +16398,7 @@ EURules.add('botCovert', {
  *   { area: 'PORTUGAL', count?: 2, cost?: 2 }
  */
 EURules.add('botSpendInfluence', {
-    hint: 'бот тратит силу и кладёт влияние по узлу 11 (solo §p. 11)',
+    hint: 'бот тратит силу и кладёт влияние в область',
     fields: { area: 'string', count: 'int?', cost: 'int?', reason: 'string?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -16438,7 +16438,7 @@ EURules.add('botSpendInfluence', {
  * uses Power Struggles never sends it.
  */
 EURules.add('activatePowerStruggle', {
-    hint: '§17.4: разложить/активировать карту борьбы за власть (верхняя карта -> активная)',
+    hint: 'разложить/активировать карту борьбы за власть (верхняя карта -> активная)',
     fields: { card: 'string?' },
     roles: ['host'],
     apply(state, cmd) {
@@ -17402,7 +17402,7 @@ function applyTokenStep(state, mat, step) {
             if (retired && step.field === 'alliance' && step.amount > 0) {
                 return { field: step.field, who: mat.id, amount: 0, before: null, after: null,
                     printed: step.printed, clamped: false,
-                    refused: 'выбывшая держава «' + npr.id + '» не может быть союзником (§21)' };
+                    refused: 'выбывшая держава «' + npr.id + '» не может быть союзником' };
             }
             const list = step.field === 'alliance' ? 'alliances' : 'marriages';
             const mine = mat[list] = mat[list] || [];
@@ -18600,43 +18600,43 @@ function scriptRecipients(state, task, raw) {
 }
 function scriptCanPay(state, task, values) {
     const mat = matOf(state, task.who);
-    if (!mat) return true;
-    if (mat.bot) {
-        // A free step stays legal for a Bot that overspent its Power (left < 0):
-        // refusing it threw inside mandatory Phase 3 procedures.
-        const price = scriptBotPrice(state, task, values);
-        return price <= 0 || (mat.botPower || 0) - (mat.botSpent || 0) >= price;
-    }
-    return Object.entries(values || {}).every(([key, amount]) => (['adm', 'dip', 'mil'].includes(key) ? mat.monarch[key] : mat[key]) >= scriptMetric(state, task, amount));
+    return !scriptPaymentProblem(state, task, values, mat);
 }
-function scriptChoiceLegal(state, task, choice) {
-    if (!scriptCondition(state, task, choice.condition)) return false;
-    const first = choice.steps?.[0];
-    if (first?.op === 'pay' && !scriptCanPay(state, task, first.values)) return false;
-    if (first?.op === 'research') {
-        const mat = matOf(state, task.who);
-        if (typeof first.idea === 'string' && hasContentIdea(mat || {}, first.idea)) return false;
-        if (!scriptResearchChoices(state, task, first).length) return false;
+function scriptPaymentProblem(state, task, values, mat) {
+    if (!mat) return null;
+    if (mat.bot) {
+        const price = scriptBotPrice(state, task, values), left = (mat.botPower || 0) - (mat.botSpent || 0);
+        return price > 0 && left < price ? `Сила бота: требуется ${price}, осталось ${left}.` : null;
     }
-    const mat = matOf(state, task.who), costs = {};
-    // Walks the price in front of an option, also when it stands behind the option's
-    // own condition ("If …, pay …") or names the chooser's Realm.
-    const legal = steps => {
+    const names = { adm: 'Административная власть', dip: 'Дипломатическая власть', mil: 'Военная власть', ducats: 'Дукаты', prestige: 'Престиж', stability: 'Стабильность' };
+    for (const [key, value] of Object.entries(values || {})) {
+        const have = ['adm', 'dip', 'mil'].includes(key) ? mat.monarch[key] : mat[key];
+        const need = scriptMetric(state, task, value);
+        if (!(have >= need)) return `${names[key] || key}: требуется ${need}, у вас ${have || 0}.`;
+    }
+    return null;
+}
+function scriptChoiceProblem(state, task, choice) {
+    if (!scriptCondition(state, task, choice.condition)) return choice.condition?.exhaustedMerchant ? 'Нет использованного купца для восстановления.' : 'Не выполнено предварительное условие этого исхода.';
+    const first = choice.steps?.[0], mat = matOf(state, task.who), costs = {};
+    if (first?.op === 'research' && typeof first.idea === 'string' && hasContentIdea(mat || {}, first.idea)) return `Идея «${first.idea}» уже изучена.`;
+    // Collect the opening price, including payments inside an applicable conditional branch.
+    const check = steps => {
         for (const step of steps || []) {
             if (step.op === 'pay') for (const [field, value] of Object.entries(step.values)) costs[field] = (costs[field] || 0) + scriptMetric(state, task, value);
-            else if (step.op === 'research') { if (!scriptResearchChoices(state, task, step).length) return false; }
+            else if (step.op === 'research') { if (!scriptResearchChoices(state, task, step).length) return 'Нет доступной для исследования идеи с условиями и ценой этой карты.'; }
             else if (step.op === 'exhaust' && choice.id === 'yes' && mat && !mat.bot) {
-                if ((mat.manpowerAvailable || 0) < scriptMetric(state, task, step.amount)) return false;
-            } else if (mat && !mat.bot && step.op === 'if') return !scriptCondition(state, task, step.condition) || legal(step.steps);
-            else if (mat && !mat.bot && step.op === 'each' && step.who === 'realm' && scriptRealm(state, 'realm', task) === task.who) return legal(step.steps);
-            // A Cardinal is no gain for a Realm that may not hold one.
+                const need = scriptMetric(state, task, step.amount), have = mat.manpowerAvailable || 0;
+                if (have < need) return `Боеспособный резерв: требуется ${need}, у вас ${have}.`;
+            } else if (mat && !mat.bot && step.op === 'if') return scriptCondition(state, task, step.condition) ? check(step.steps) : null;
+            else if (mat && !mat.bot && step.op === 'each' && step.who === 'realm' && scriptRealm(state, 'realm', task) === task.who) return check(step.steps);
             else if (mat && !mat.bot && step.op === 'gain' && Object.keys(step.values || {}).join() === 'cardinal'
-                && scriptMetric(state, task, step.values.cardinal) > 0) return mayGainCardinal(state, mat);
+                && scriptMetric(state, task, step.values.cardinal) > 0) return mayGainCardinal(state, mat) ? null : romaControllingPR(state) === mat.id ? 'Ваша держава контролирует Рим и не может получить кардинала.' : 'Кардинала может получить только католическая держава.';
             else break;
         }
-        return true;
+        return null;
     };
-    return legal(choice.steps) && scriptCanPay(state, task, costs);
+    return check(choice.steps) || scriptPaymentProblem(state, task, costs, mat);
 }
 function scriptQuestion(state, task, kind, choices, extra = {}) {
     const p = state.contentEvent;
@@ -19046,11 +19046,11 @@ function scriptRun(state) {
             continue;
         }
         if (s.op === 'if') {
-            if (scriptCondition(state, task, s.condition) && (!mat?.bot || scriptChoiceLegal(state, task, { steps: s.steps }))) scriptQueue(state, s.steps, task);
+            if (scriptCondition(state, task, s.condition) && (!mat?.bot || !scriptChoiceProblem(state, task, { steps: s.steps }))) scriptQueue(state, s.steps, task);
             continue;
         }
         if (s.op === 'choice') {
-            let choices = s.choices.filter(c => scriptChoiceLegal(state, task, c));
+            let choices = s.choices.filter(c => !scriptChoiceProblem(state, task, c));
             const iberianTarget = scenarioOf(state)?.rules?.optionalIberianAlliances && s.main
                 && (p.id === '102-1' ? 'aragon' : p.id === '202-2' ? 'portugal' : null);
             if (iberianTarget) {
@@ -19073,8 +19073,12 @@ function scriptRun(state) {
             if (s.main && p.initialOption) {
                 // A misprinted card (134-1) keys its second option 'A2'; the script branches by position.
                 const keys = (eventById(p.id)?.options || []).map(o => o.key);
-                const chosen = choices.find(c => c.id === p.initialOption) || (keys.includes(p.initialOption) && choices[keys.indexOf(p.initialOption)]) || null;
-                if (!chosen) { if (mat?.bot) { p.option = p.initialOption; p.initialOption = null; continue; } throw new Error('этот вариант сейчас нельзя выполнить: выберите другой (§16.3)'); }
+                const requested = s.choices.find(c => c.id === p.initialOption) || s.choices[keys.indexOf(p.initialOption)];
+                const chosen = requested && choices.find(c => c.id === requested.id);
+                if (!chosen) {
+                    if (mat?.bot) { p.option = p.initialOption; p.initialOption = null; continue; }
+                    throw new Error(requested ? scriptChoiceProblem(state, task, requested) : 'На карте нет такого исхода.');
+                }
                 recordEventChoice(p, p.actor, s, chosen);
                 p.initialOption = null; p.option = chosen.id; scriptQueue(state, chosen.steps, task); continue;
             }
@@ -19154,7 +19158,9 @@ function scriptAnswer(state, cmd, bot = false) {
     if (q.kind === 'choice' && (targetKeys.length || cmd.action) || ['targets', 'botOrder'].includes(q.kind) && targetKeys.some(k => k !== 'pick') || q.kind === 'action' && targetKeys.length) throw new Error('лишние параметры решения события');
     if (q.kind === 'choice') {
         const chosen = q.choices.find(c => c.id === cmd.reward);
-        if (!chosen || !scriptChoiceLegal(state, task, chosen)) throw new Error('этот вариант события недоступен');
+        if (!chosen) throw new Error('Такого исхода нет среди предложенных.');
+        const reason = scriptChoiceProblem(state, task, chosen);
+        if (reason) throw new Error(reason);
         recordEventChoice(p, q.seat, s, chosen);
         if (s.main) p.option = chosen.id;
         scriptQueue(state, chosen.steps, task);
@@ -21386,8 +21392,8 @@ function scriptSecondary(state, task) {
                 const plan = crowdedCuriaPlan(state);
                 if (auto) return result(applyCrowdedCuria(state, mat.id, plan.gain ? 'gain' : 'remove'));
                 const choices = [];
-                if (plan.gain) choices.push({ id: 'gain', label: 'OR11: получить кардинала (левая свободная клетка 1–6)', steps: [fx('crowdedCuria', { symbol: s.symbol, mode: 'gain' })] });
-                if (plan.remove) choices.push({ id: 'remove', label: 'OR11: убрать кардинала из клеток 1–6', steps: [fx('crowdedCuria', { symbol: s.symbol, mode: 'remove' })] });
+                if (plan.gain) choices.push({ id: 'gain', label: 'получить кардинала (левая свободная клетка 1–6)', steps: [fx('crowdedCuria', { symbol: s.symbol, mode: 'gain' })] });
+                if (plan.remove) choices.push({ id: 'remove', label: 'убрать кардинала из клеток 1–6', steps: [fx('crowdedCuria', { symbol: s.symbol, mode: 'remove' })] });
                 if (choices.length) return choice(choices);
                 return result({ said: 'на курии нет места и кардиналов в клетках 1–6' });
             }
@@ -24107,7 +24113,7 @@ EURules.secondary = function secondary(state, card, activeSeat, cmd) {
             else done.push({ symbol: key, ...one });
             continue;
         }
-        refused.push({ symbol: key, why: 'символ не назван в §16.5' });
+        refused.push({ symbol: key, why: 'для этого символа нет дополнительного эффекта' });
     }
     // Character Mortality is printed on the same edge and resolves with the rest;
     // it is not a "symbol key" but the shape beside the portrait.

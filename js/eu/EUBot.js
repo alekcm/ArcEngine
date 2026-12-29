@@ -1161,9 +1161,6 @@ EUBot.chartPage = function chartPage(chart) {
     return key ? PAGE[key] : null;
 };
 
-const chartLater = name => 'схема ' + name + ' (стр. ' + EUBot.chartPage(name)
-    + ') — следующая веха порта; карта оплачена, ход закончен';
-
 /** The Diplomacy chart (p. 11) of a seat, node by node. */
 EUBot.diploPlan = function diploPlan(state, seat) {
     return EUBotDiplo.plan(state, seat);

@@ -1202,7 +1202,7 @@ const EUGame3D = {
             // The decision itself is a centered dialog — the banner only reminds.
             banner = { tone: 'urgent', icon: 'book', text: T('guide.eventDecision') };
         } else if (v.trade?.pending?.length) {
-            banner = { tone: 'urgent', icon: 'coin', text: T('guide.tradePending'), buttons: [{ label: T('guide.openTrade'), openTab: 'events', primary: true }] };
+            banner = { tone: 'urgent', icon: 'coin', text: T('guide.tradePending'), buttons: [{ label: T('guide.openTrade'), act: 'trade', primary: true }] };
         } else if (v.eventResolution?.canWithdraw) {
             banner = { tone: 'info', icon: 'quill', text: T('guide.eventOffer'), buttons: [{ label: T('guide.openEvents'), openTab: 'events' }] };
         } else if (phase === 'draw' && v.draw?.flow) {
@@ -1887,10 +1887,7 @@ const EUGame3D = {
         if (info.pirates > 0) rows.push([T('trade.pirates', 'Пираты'), String(info.pirates)]);
         if (info.provinces && info.provinces.length) rows.push([T('trade.provinces', 'Провинции'), info.provinces.slice(0, 6).map(p => EUPresentation.city(p)).join(', ')]);
         const actions = [];
-        const pending = this.view?.trade?.pending?.length > 0;
-        if (pending) actions.push({ act: 'openEvents', icon: 'coin', label: T('guide.openTrade', 'Выбрать узел'), primary: true });
-        else if (this.view?.trade?.canStart || this._canPrepare()) actions.push({ act: 'trade', icon: 'coin', label: T('info.startTrade', 'Начать торговлю'), cost: `${this.view.trade.numbers?.power ?? 1} DIP`, primary: true });
-        else actions.push({ act: 'trade', icon: 'coin', label: T('info.startTrade', 'Начать торговлю'), disabled: true, title: T('action.noTrade', 'Торговля недоступна') });
+        if (this.view?.trade?.pending?.length) actions.push({ act: 'trade', icon: 'coin', label: T('guide.openTrade', 'Выбрать узел'), primary: true });
         if (this.world._layer !== 'trade') actions.push({ act: 'tradeLayer', icon: 'globe', label: T('info.openTradeLayer', 'Слой торговли') });
         const nodeTitle = EUPresentation.tradeNode(id) !== id ? EUPresentation.tradeNode(id) : EUPresentation.tradeNode(info.name);
         this.hud.showInfo(nodeTitle, rows, [], { eyebrow: T('info.tradeEyebrow', 'ТОРГОВЫЙ УЗЕЛ'), rawTitle: true, actions, open });
@@ -2150,7 +2147,7 @@ const EUGame3D = {
             return;
         }
         if (action === 'trade') {
-            if (this.view.trade?.pending?.length) { if (this.hud.setTab) this.hud.setTab('events'); return; }
+            if (this.view.trade?.pending?.length) { this.hud.focusTradeTable?.(); return; }
             if (this.view.trade?.canStart || this._canPrepare()) { this._order({ t: 'trade' }); return; }
             return this.hud.toast(this._T('action.noTrade', null, 'Торговля сейчас недоступна'));
         }
