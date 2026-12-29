@@ -138,6 +138,7 @@ try {
         });
         const live = events.locator('[data-event-open="104-1"]'), before = await face(live);
         const waiting = page.locator('[data-events-waiting]');
+        assert.equal(await page.locator("#eu-events > [data-event-cards] + [data-events-waiting]:last-child").count(), 1);
         assert.deepEqual(await waiting.getByRole('img').evaluateAll(els => els.map(el => el.getAttribute('aria-label'))), ['Англия','Франция']);
         await live.click();
         await intent(page,()=>page.locator('[data-event-pick="104-1"][data-event-outcome="A"]').click());
