@@ -2171,10 +2171,17 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 #eu-hud .info-war-action > .cb-help { position: absolute; inset-inline-end: 5px; top: 50%; transform: translateY(-50%); width: 32px; min-height: 24px; padding: 2px; justify-content: center; }
 #eu-reference-card:has(.cb-reference) { width: min(790px, 95vw); }
 .help-content.cb-reference { max-width: none; }
-.cb-reference ul { padding: 0; list-style: none; }
-.cb-reference li { padding: 6px 10px; border-left: 3px solid transparent; }
-.cb-reference li p { margin: 3px 0; }
-.cb-reference .cb-match { background: #214737; color: #d7ffda; border-color: #84d4a3; }
+.cb-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: #20383d; }
+.cb-toolbar button { padding: 5px 9px; color: #eed59d; border: 1px solid #908568; background: #172c30; }
+.cb-group h3, .cb-section-title { margin: 18px 0 8px; padding-top: 12px; border-top: 1px solid #b59a6770; color: #e7cc94; }
+.cb-group ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); gap: 6px 10px; margin: 0; padding: 0; list-style: none; align-items: start; }
+.cb-group li { background: #1c3338; border: 1px solid #76938a66; border-radius: 3px; }
+.cb-group summary { padding: 9px 12px; font-weight: 600; cursor: pointer; }
+.cb-group details p { margin: 0 12px; padding: 8px 0 10px; border-top: 1px solid #83998a55; line-height: 1.45; }
+.cb-group .cb-match { background: #214737; color: #d7ffda; border-color: #84d4a3; }
+.cb-match small { display: inline-block; margin-inline-start: .5em; }
+.cb-reference .cb-victory { margin: 12px 0; padding: 12px; background: #1c3338; gap: 10px 14px; line-height: 1.5; }
 .cb-reference table { width: 100%; border-collapse: collapse; }
-.cb-reference td, .cb-reference th { padding: 6px; text-align: left; vertical-align: top; border-bottom: 1px solid #78938466; }
-@media (min-width: 700px) { .cb-reference ul { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; } }
+.cb-reference td, .cb-reference th { padding: 8px; text-align: left; vertical-align: top; border-bottom: 1px solid #78938466; }
+.cb-reference th { color: #e7cc94; background: #20383d; }
+.cb-reference tbody tr:nth-child(even) { background: #1c3338; }

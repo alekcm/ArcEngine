@@ -305,6 +305,11 @@ try {
         await warDialog.locator('[data-cb-reference]').click();
         assert.equal(await book.locator('[data-cb-target]').inputValue(),'great-horde');
         assert.match(await book.locator('[data-cb="claim"].cb-match').innerText(),/Подходит/);
+        assert.equal(await book.locator('[data-cb=claim] details').getAttribute('open'),'');
+        const other = book.locator('[data-cb=deusVult]');
+        assert.equal(await other.locator('p').isVisible(),false);
+        await other.locator('summary').click(); assert.equal(await other.locator('p').isVisible(),true);
+        await other.locator('summary').click();
         assert.equal(await book.locator('tbody tr').count(),8);
         await book.screenshot({path:path.join(output,'cb-reference.png')});
         await book.locator('[data-cb-peace-go]').click();
