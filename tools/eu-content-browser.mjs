@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=rebel-dice, peace-stability, printing-press, election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations, diplomatic-trades or relation-losses
+// dependencies are required in the game. EU_BROWSER_CASE=round-walk, round-retreat, rebel-dice, peace-stability, printing-press, election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations, diplomatic-trades or relation-losses
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,6 +49,98 @@ function dipFixture() {
     return P;
 }
 try {
+    if (!process.env.EU_BROWSER_CASE || ['round-walk','round-retreat'].includes(process.env.EU_BROWSER_CASE)) {
+        // One save at Draw. From here to next Draw every order is a pointer click.
+        const retreat = process.env.EU_BROWSER_CASE === 'round-retreat';
+        const P = contentTable(['sweden']), s = P.s, m = s.mats[0];
+        s.turn.first = 0; s.turn.phase = 'draw'; m.stability = 2; m.autoIncome = false;
+        m.monarch.mil = 9; m.towns[0].unrest = true; m.ducats = 40; m.alliances = [];
+        m.armies = [{where:'SVEALAND', units:[{type:'infantry',count:7},{type:'cavalry',count:3}]}];
+        m.units = m.armies[0].units.map(u=>({...u,where:'SVEALAND'}));
+        if (!retreat) m.general = {name:'Банер',where:'SVEALAND',dice:'3 cavalry'};
+        s.wars = [{id:'war',attacker:'sweden',defender:'norway',npr:true}];
+        s.eventDisplay = [{id:'159B',faceUp:true,ducats:0}]; s.eventDeck = {age:1,draw:[],discard:[]};
+        P.get('beginCardDraw')(s,false);
+        const page = await open(); await load(page,P); await pause(page); page.setDefaultTimeout(5500);
+        const click = async (sel, ack = true) => {const el = page.locator(sel).first(); if (ack) await intent(page,()=>el.click()); else await el.click();};
+        const view = () => page.evaluate(()=>({turn:EUGame3D.view.turn, event:EUGame3D.view.eventResolution?.id, battle:EUGame3D.view.battles.find(b=>b.open)?.round}));
+        const shot = (el,name) => el.screenshot({path:path.join(output,name+'.png')});
+        await shot(page.locator('#eu-actions'),'round-draw');
+        for (const deck of ['ADM','DIP','MIL']) await click(`[data-draw-deck=${deck}]`);
+        await click('#eu-hand [data-card-keep=true]');
+        for(let i=0;i<2;i++) await click('#eu-hand [data-card-keep=false]');
+        if(await page.locator('[data-finish-missions]').isVisible()) await click('[data-finish-missions]');
+        assert.equal((await view()).turn.phase,'action'); note('ROUND-DRAW',{cards:3,kept:1});
+        await click('[data-act=catalog]',false); await click('[data-catalog-act=act][data-target=move]',false);
+        const point = await page.evaluate(()=>{
+            const w=EUWorld3D,p=EUMap.provinceByName.Akershus;
+            w.jumpTo(p.x,p.z,800,.18);
+            const ring=w._moveMarks.find(x=>x.metadata?.kind==='area' && x.metadata.name==='ØSTLANDET');
+            const xy=w.project(ring.position.x+37,ring.position.z,ring.position.y), rect=w.engine.getRenderingCanvas().getBoundingClientRect();
+            return {x:rect.left+xy.x,y:rect.top+xy.y};
+        });
+        await intent(page,()=>page.mouse.click(point.x,point.y));
+        const summary=page.locator('[data-battle-summary]').first(); await summary.waitFor();
+        if (!retreat) assert.match(await summary.innerText(), /Банер: \+3/); assert.match(await summary.innerText(), /Норвегия/); await shot(summary,'round-battle-start');
+        const decision='#eu-decision';
+        let rolls=0, choices=0, withdrew=false;
+        for(let i=0;i<45 && (await view()).battle;i++) {
+            if(await page.locator(decision+' [data-content-pick]').count()){
+                const pick=page.locator(decision+' [data-content-pick]');
+                const ids=await pick.evaluateAll(els=>els.map(el=>el.dataset.contentPick));
+                const id=retreat && ids.includes('continue') ? ids.find(id=>id==='SVEALAND') : ['continue','no','decline','skip'].find(id=>ids.includes(id))||ids[0];
+                if (await page.locator(decision+' .battle-loss-choice').count()) {
+                    const dice=page.locator(decision+' .battle-dice'); await dice.waitFor();
+                    assert.equal(await dice.locator('.battle-dice-row').count(),2);
+                    await shot(page.locator(decision+' .content-event'),'round-battle-choice');
+                }
+                if (ids.includes('continue')) {
+                    await shot(page.locator(decision+' .content-event'),'round-retreat'); withdrew=id==='SVEALAND';
+                }
+                await intent(page,()=>pick.nth(ids.indexOf(id)).click());choices++;
+            } else { await click('[data-act=fight]'); rolls++; }
+        }
+        assert.ok(!(await view()).battle && rolls && choices);
+        const log = page.locator('[data-log]'); assert.match(await log.textContent(), /Бой завершён/);
+        const result=page.locator('[data-activity-item]').filter({hasText:'Бой завершён'}); await result.waitFor();
+        assert.equal(withdrew,retreat); assert.match(await result.innerText(),retreat ? /Победитель: Норвегия/ : /Победитель: Швеция/);
+        const toast = page.locator('#eu-toast.show');
+        if (await toast.count()) {
+            const [a,b] = await Promise.all([toast.boundingBox(), result.boundingBox()]);
+            assert.ok(!a || a.y+a.height<=b.y || b.y+b.height<=a.y,'Turn toast overlaps battle result');
+        }
+        await shot(result,'round-battle-result');
+        note('ROUND-BATTLE',{rolls,choices,end:await page.evaluate(()=>EUGame3D.view.log.findLast(e=>e.kind==='battleEnd')?.data)});
+        if(!(await page.locator('#eu-tab-events').isVisible())) await click('#eu-drawer-toggle',false);
+        await click('#eu-tab-events',false);await click('[data-event-open="159B"]',false);await click('[data-event-pick="159B"]');
+        await shot(page.locator(decision+' .content-event'),'round-event'); await click(decision+' [data-content-pick=A]');
+        await click('[data-act=pass]');
+        await page.locator('[data-phase=peace].current').waitFor();
+        for(let i=0;i<40 && (await view()).turn.phase==='peace';i++) {
+            const buttons=page.locator(decision+' [data-content-pick]');
+            if(await buttons.count()) {
+                if(await page.locator('[data-unrest-step]:visible').count()) await shot(page.locator('[data-unrest-step]:visible'),'round-unrest');
+                const ids=await buttons.evaluateAll(els=>els.map(el=>el.dataset.contentPick));
+                await intent(page,()=>buttons.nth(Math.max(0,ids.indexOf('decline'))).click());
+            } else if(await page.locator('[data-peace-pass]:visible').count()) await click('[data-peace-pass]:visible');
+            else await click('[data-act=phase]');
+        }
+        assert.equal((await view()).turn.phase,'income');const report=page.locator('#eu-rebel-report');await report.waitFor();
+        assert.match(await report.innerText(),/Швеция · Кубики: 2/); await shot(report,'round-rebels');await click('[data-rebel-report-close]',false);
+        await shot(page.locator('#eu-actions'),'round-income'); await click('[data-act=collect]',false);
+        if(await page.locator('[data-income-power]:visible').count())await click('[data-income-power] button[type=submit]');
+        await page.waitForFunction(()=>EUGame3D.view.turn.phase!=='income' || document.querySelector('[data-act=phase]:not([hidden]):not(:disabled)'));
+        if((await view()).turn.phase==='income') await click('[data-act=phase]');
+        await page.locator('[data-phase=cleanup].current').waitFor();
+        for(let i=0;i<12 && (await view()).turn.phase==='cleanup';i++) {
+            const picks = page.locator(decision+' [data-content-pick]:visible');
+            if(await picks.count()) { if(!i) await shot(page.locator(decision+' .content-event'),'round-cleanup'); await intent(page,()=>picks.first().click()); }
+            else await click('[data-act=phase]');
+        }
+        await page.waitForFunction(()=>EUGame3D.view.turn.round===2,null,{timeout:6000});
+        assert.equal((await view()).turn.phase,'draw');await page.locator('[data-draw-deck=ADM]').waitFor();
+        await shot(page,'round-two'); note('ROUND-COMPLETE',{round:(await view()).turn.round,acks:await page.evaluate(()=>confirmations.map(a=>a.cmd))}); await page.close();
+    }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'rebel-dice') {
         const P = contentTable(['france','austria']), me = P.s.mats[0];
         me.stability = 2; me.eventsTaken = 1; me.autoIncome = false;
@@ -169,7 +261,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

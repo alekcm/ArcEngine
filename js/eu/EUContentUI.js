@@ -246,8 +246,12 @@ const EUContentUI = {
             if(seatRow?.name) return seatRow.name;
             return (side?.factions||[]).some(f=>f.kind==='rebel') ? 'Мятежники' : 'Малая держава';
         };
-        return (view.battles||[]).filter(b=>b.open).map(b=>`<section class="content-battle" data-battle-summary="${esc(b.id)}"><h3>Бой · ${esc(this._area(b.where))} · раунд ${esc(b.round)}</h3>
-            ${(b.forces||[]).map((side,i)=>`<p><strong>${i?'Оборона':'Атака'}: ${esc(side.units)} · ${esc(name(side))}</strong><small>${side.factions.map(f=>`<span data-realm="${esc(f.realm||f.kind)}">${esc(f.realm?this._realm(f.realm):this._entity(f.kind))} × ${esc(f.units)}</span>`).join(' / ')}</small></p>`).join('')}
+        return (view.battles||[]).filter(b=>b.open).map(b=>`<section class="content-battle" data-battle-summary="${esc(b.id)}"><h3>Бой · ${esc(this._area(b.where))} · раунд ${esc(['casualties','retreat'].includes(b.window) && b.dice ? Math.max(1,b.round-1) : b.round)}</h3>
+            ${(b.forces||[]).map((side,i)=>`<div class="battle-force"><strong data-realm="${esc(side.factions[0]?.realm || '')}">${i?'Оборона':'Атака'}: ${esc(side.units)} · ${esc(name(side))}</strong>
+                ${side.factions.length > 1 ? `<small>${side.factions.map(f=>`<span data-realm="${esc(f.realm||f.kind)}">${esc(this._realm(f.realm))} × ${esc(f.units)}</span>`).join(' / ')}</small>` : ''}
+                <small>${Object.entries(side.composition||{}).map(([k,n])=>`${esc(this._entity(k))} × ${esc(n)}`).join(' · ')}</small>
+                ${side.leader ? `<small>${esc(side.leader.name)}: +${esc(side.leader.dice)} куб. (${esc(this._entity(side.leader.kind))})</small>` : ''}
+                ${side.holdsGround ? '<small>Малая держава не отступит из этой области при численном перевесе противника.</small>' : ''}</div>`).join('')}
             ${this._battleDice(b)}
             <small>${b.mine?'Вы участвуете в этой стороне боя.':'Вы наблюдаете бой.'} Отступления и потери выбирает владелец в сохранённом окне.</small></section>`).join('');
     },
@@ -258,7 +262,7 @@ const EUContentUI = {
         const row = (label, side, hits) => side && Array.isArray(side.rolls) && side.rolls.length
             ? `<div class="battle-dice-row"><span>${label}</span><span class="battle-dice-faces">${side.rolls.map(r => P.dieFace(r)).join('')}</span><b>${this.escape(hits)} ${P._isRu && P._isRu() ? 'поп.' : 'hits'}</b></div>` : '';
         const html = row('Атака', d.attacker, d.atkHits) + row('Оборона', d.defender, d.defHits);
-        return html ? `<div class="battle-dice">${html}</div>` : '';
+        return html ? `<div class="battle-dice"><strong>Бросок · раунд ${this.escape(Math.max(1,b.round-1))}</strong>${html}</div>` : '';
     },
     /** The answer for a decision with a single variant and no free picks: every
      *  target is forced by the card, so there is nothing left to click. Returns
@@ -347,7 +351,8 @@ const EUContentUI = {
             ${pending.decision ? this.form(pending.decision, 'answerEvent', pending.id) : `<p>Выбор делает ${esc(this._realm(pending.rebelStep.who))}.</p>`}</section>`;
         if (pending.unrestStep) return this.unrestDecision(pending, seat);
         const actor = (view.seats || []).find(s => Number(s.seat) === Number(pending.actor));
-        const locTitle = this._title(pending.title);
+        const battle = pending.battleId && view.battles?.find(b => b.id === pending.battleId);
+        const locTitle = battle ? `Бой · ${this._area(battle.where)}` : this._title(pending.title);
         const card = P && P.eventCard ? P.eventCard(pending.id) : null;
         const myMat = view.you && view.mats ? view.mats[view.you.seat] : null;
         const optObj = card && pending.option && Array.isArray(card.options)
@@ -367,7 +372,7 @@ const EUContentUI = {
         const previewHtml = !pending.decision && pending.preview && !draft ? `<div class="event-preview"><h4>Заготовить своё мнение</h4><small>Условия могут измениться. Когда наступит ваша очередь, подтвердите выбор.</small>${this.form(pending.preview, 'prepareEventAnswer', pending.id, false, pending.id, pending.option)}</div>` : '';
         const openCardBtn = card ? `<button type="button" class="event-inspect-btn" data-card-open-event="${esc(pending.id)}">Открыть карту</button>` : '';
         return `<section class="content-event ${pending.decision ? 'needs-decision' : ''}" aria-live="polite"><div class="content-event-head"><div><h3>${esc(locTitle)}</h3>${pending.title && locTitle !== pending.title ? `<small class="original-title">${esc(pending.title)}</small>` : ''}</div>${openCardBtn}</div>
-            ${actorHtml}
+            ${actorHtml}${battle ? this._battleDice(battle) : ''}
             ${!pending.decision && pending.effectSource ? P?.secondaryExplanation?.(pending.effectSource.symbol, pending.effectSource.card) || '' : ''}
             <p class="event-status-line">${pending.waitingBattle ? 'Сначала завершите бой (кнопка «Бой»).' : pending.decision ? 'Ваше решение' : 'Ожидаем решение: ' + esc(seat && (seat.realm ? this._realm(seat.realm, seat.name) : seat.name) || pending.seat)}</p>
             ${pending.summary ? `<p class="content-instruction">${this._eventRules(pending.id, pending.summary, pending.option)}</p>` : ''}

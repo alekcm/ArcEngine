@@ -1652,6 +1652,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .eu-die-face.roll.cavalry > svg + svg { color: #7a5a8a; }
 .eu-die-face.roll.artillery > svg + svg { color: #b5452f; }
 .eu-die-face.roll b { position: absolute; right: -4px; bottom: -4px; font: 700 8px var(--sans); color: #ffe7a3; background: #1b2a2f; border-radius: 3px; padding: 0 2px; }
+.battle-force { display: grid; margin: 8px 0; }
 .battle-dice { display: grid; gap: 4px; margin: 6px 0; }
 .battle-dice-row { display: flex; align-items: center; gap: 8px; font-size: 11px; }
 .battle-dice-row > span:first-child { min-width: 56px; color: var(--muted); }

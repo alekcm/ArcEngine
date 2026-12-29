@@ -1158,7 +1158,12 @@ const EUHud = {
             detailHtml = P.esc(detail) + (typeof EUContentUI !== 'undefined' ? EUContentUI.unrestChanges(d.done) : '');
         } else if (kind === 'battleEnd') {
             headline = 'Бой завершён'; detail = d.where || '';
-            detailHtml = [d.where && (location(d.where) || P.esc(P.entity(d.where))), d.winner != null && 'Победитель: ' + P.esc(String(d.winner))].filter(Boolean).join(' · ');
+            const winner = d.winnerRealm || (d.winner != null && seats?.find(s => s.seat === d.winner)?.realm);
+            const atkHits = d.atkHits ?? d.atk, defHits = d.defHits ?? d.def;
+            detailHtml = [d.where && (location(d.where) || P.esc(P.entity(d.where))),
+                winner ? 'Победитель: ' + linkRealm(winner) : d.rebelVictory ? 'Победитель: мятежники' : d.defLeft && !d.atkLeft ? 'Победа обороны' : 'Без победителя',
+                atkHits != null && defHits != null && `Последний бросок: ${P.esc(atkHits)} / ${P.esc(defHits)} поп.`,
+                d.atkLeft != null && d.defLeft != null && `В области: атака ${P.esc(d.atkLeft)}, оборона ${P.esc(d.defLeft)}`].filter(Boolean).join(' · ');
         } else if (kind === 'mission' || kind === 'milestone') {
             headline = kind === 'mission' ? 'Выполнил миссию' : 'Достиг вехи';
             detail = P.title(d.title || d.id || '');
@@ -1398,8 +1403,15 @@ const EUHud = {
         if (!feed || !feed.style) return;
         const bottom = guide && !guide.hidden && typeof guide.getBoundingClientRect === 'function' ? guide.getBoundingClientRect().bottom : 0;
         const waitBottom = waitBar && !waitBar.hidden && typeof waitBar.getBoundingClientRect === 'function' ? waitBar.getBoundingClientRect().bottom : 0;
-        feed.style.top = Math.max(96, Math.ceil(bottom + 8), Math.ceil(waitBottom + 8)) + 'px';
-        feed.style.maxHeight = `min(44vh, calc(100vh - ${Math.max(96, Math.ceil(bottom + 8)) + 12}px))`;
+        let top = Math.max(96, Math.ceil(bottom + 8), Math.ceil(waitBottom + 8));
+        const toast = this._els.toast;
+        if (toast?.style) {
+            const stacked = !feed.hidden && toast.classList.contains('show') && !toast.classList.contains('is-bottom');
+            toast.style.top = stacked ? top + 'px' : '';
+            if (stacked) top += toast.offsetHeight + 6;
+        }
+        feed.style.top = top + 'px';
+        feed.style.maxHeight = `min(44vh, calc(100vh - ${top + 12}px))`;
     },
 
     showLobby(view, connected) {
@@ -4434,7 +4446,8 @@ const EUHud = {
     toast(message, bottom = false) {
         this._els.toast.textContent = message; this._els.toast.classList.toggle('is-bottom', !!bottom);
         this._els.toast.classList.add('show'); clearTimeout(this._toastTimer);
-        this._toastTimer = setTimeout(() => this._els.toast.classList.remove('show'), 3500);
+        this._positionActivityFeed();
+        this._toastTimer = setTimeout(() => { this._els.toast.classList.remove('show'); this._positionActivityFeed(); }, 3500);
     },
 
     // ── Interactive glossary tooltip (1 s hover-hold & instant '?' pin) ──────

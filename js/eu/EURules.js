@@ -11242,7 +11242,8 @@ function finishBattle(state, battle, atk, def, opts = {}) {
     }
     state.pending = next === null ? { kind: 'turn', seat: state.turn.seat } : { kind: 'turn', seat: next };
     return { ok: true, log: { kind: 'battleEnd', data: {
-        where: battle.where, winner, atkLeft, defLeft, power, next, assault,
+        where: battle.where, winner, winnerRealm: state.mats[winner]?.id || (defLeft && !atkLeft ? battle.npr : null),
+        rebelVictory: !!(battle.rebel && defLeft && !atkLeft), atkLeft, defLeft, power, next, assault,
         atk: atk ? atk.atkHits : null, def: def ? def.defHits : null } } };
 }
 
@@ -11561,9 +11562,8 @@ function continueBattleRound(state, battle) {
     const details = { atkHits: dice.atkHits, defHits: dice.defHits, atkLoss, defLoss, ...(r.kind === 'botNaval' ? { botNaval: true } : {}) };
     if(battle.sides)for(const side of battle.sides)for(const f of side.factions) {
         if(f.seat>=0||f.kind==='rebel'||!f.count)continue;
-        const other=battle.sides.find(x=>x!==side),cap=electionCapitalArea(state,f.realm),held=EUNpr.areaNames(state,f.realm);
-        const stay=battle.sea?[...EUColonies.seasOfArea(cap,state)].includes(battle.where):cap===battle.where||held.length===1&&held[0]===battle.where;
-        if(!stay&&sideUnits(state,battle,side.commander)<sideUnits(state,battle,other.commander))f.count=0;
+        const other=battle.sides.find(x=>x!==side);
+        if(!nprHoldsGround(state,battle,f.realm)&&sideUnits(state,battle,side.commander)<sideUnits(state,battle,other.commander))f.count=0;
     }
     // Step 6 reads the Round's Casualties (MIL-11); the resolution object itself
     // must not survive into the retreat window.
@@ -19262,7 +19262,7 @@ function waitLabel(label) {
 }
 function scriptView(state, seat) {
     const p = state.contentEvent, q = relationGainQuestion(state, p.question), card = eventById(p.id) || { title: p.title, text: p.title, options: [] };
-    const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle, ...(p.option ? { option: p.option } : {}),
+    const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle, ...(p.battle ? {battleId:p.battle} : {}), ...(p.option ? { option: p.option } : {}),
         wait: /** @type {string|undefined} */ (undefined) };
     if (p.source === 'phase3' && p.phaseStep === 'I' && q?.task.step.op === 'rebelResult') {
         Object.assign(out, {rebelStep: {steps:p.steps.filter(s => s.op === 'rebelDice' || s.op === 'rebelResult'),
@@ -28091,7 +28091,7 @@ function executeLandMove(state,seat,cmd,plan,granted=null) {
     if(plan.access){if(plan.pay==='influence')removeInfluence(state,mat,1,new Set([plan.access.area]));else mat.ducats-=3;}
     const slot=plan.slot;
     if(slot){takeUnits(mat,cmd.from,slot.type,plan.load,slot.mercenary,slot.allied);addUnits(mat,cmd.to,slot.type,plan.load,slot.mercenary,slot.allied);}
-    else moveArmy(mat,cmd.from,cmd.to);
+    else relocateLandArmy(state,mat,cmd.from,cmd.to);
     // "Activate 2 of your Armies on your Turn": the card's Activations are spent
     // one at a time, and the Turn ends only when the last one is gone.
     const card=mat.freeActivations&&mat.freeActivations.move>0?mat.freeActivations:null;
@@ -28255,13 +28255,29 @@ function scriptPeacePackage(state,task){
 }
 
 
+function nprHoldsGround(state, battle, realm) {
+    const capital = electionCapitalArea(state, realm);
+    if (battle.sea) return [...EUColonies.seasOfArea(capital, state)].includes(battle.where);
+    const held = EUNpr.areaNames(state, realm);
+    return capital === battle.where || (held.length === 1 && held[0] === battle.where);
+}
+
 EURules.battleProjection=(state,b,seat)=>({
     ...b,
     mine:b.sides?b.sides.some(s=>s.factions.some(f=>f.seat===seat)):[b.attacker,b.defender].includes(seat),
     canFight:b.open&&b.attacker===seat&&(!state.contentEvent||!!state.contentEvent.waitingBattle),
     retreatOptions:b.open&&!state.contentEvent?EURules.retreatOptions(state,b,seat):[],
-    forces:(b.sides||[]).map(side=>({commander:side.commander,units:side.factions.reduce((n,f)=>n+factionUnits(state,b,f),0),
-        factions:side.factions.map(f=>({realm:f.realm,seat:f.seat,kind:f.kind||'pr',units:factionUnits(state,b,f)}))}))
+    forces:(b.sides||[]).map(side=>{
+        const factions=side.factions.map(f=>({realm:f.realm,seat:f.seat,kind:f.kind||'pr',units:factionUnits(state,b,f)}));
+        const units=factions.reduce((n,f)=>n+f.units,0);
+        if (!b.open) return {commander:side.commander, units, factions};
+        const composition={};
+        for(const f of side.factions.filter(f=>factionUnits(state,b,f)>0)) for(const u of factionArmy(state,b,f))
+            if(u.count>0) composition[u.type]=(composition[u.type]||0)+u.count;
+        const mat=battleLeaderMat(state.mats[side.commander] || {general:b.nprLeader,admiral:b.nprLeader},b);
+        return {commander:side.commander, units, factions, composition, leader:EURules.leaderBanner(mat,b.where,b.sea),
+            ...(side.factions.length===1 && side.factions[0].kind==='npr' && !b.sea ? {holdsGround:nprHoldsGround(state,b,side.factions[0].realm)} : {})};
+    })
 });
 EURules.moveOptions=(state,seat,blocked=null)=>{
     const mat=state.mats[seat];
