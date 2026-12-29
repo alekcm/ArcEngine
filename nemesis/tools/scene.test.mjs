@@ -557,6 +557,71 @@ test('CHY-UI-11: the spores are grains dusted over the whole floor, not one spor
     } finally { scene.syncChyMarker(node, {}); }
 });
 
+test('CHY scene 2: the colony is modelled, not a row of olives — and every chytrid grows one', () => {
+    // What it looked like: eighteen 6-segment spheres squashed into pancakes plus two 5-sided rods, in
+    // front of a high-poly miniature — «палка-палка-огуречик». The spores are now modelled: one lobed
+    // pustule geometry with the crown dented in where the shell splits, and each fruiting spore is a
+    // pustule on its torn collar with the papilla the spores leave through and two grains still stuck
+    // to the shell. The outgrowth, the Deathcap and the Queen all grow the same colony.
+    const v = JSON.parse(JSON.stringify(view));
+    const room = v.players[0].room;
+    v.intruders = {
+        chyA: { uid: 'chyA', type: 'stinkhorn', room, hits: 0 },
+        chyB: { uid: 'chyB', type: 'deathcap', room, hits: 0 },
+        chyC: { uid: 'chyC', type: 'chyQueen', room, hits: 0 },
+    };
+    scene.updateIntruders(v, INTRUDER_NAMES);
+    try {
+        for (const uid of ['chyA', 'chyB', 'chyC']) {
+            const patch = scene.intr[uid].patch;
+            assert.ok(patch && !patch.isDisposed(), uid + ' brings its colony');
+            const names = patch.getChildMeshes().map(m => m.name);
+            assert.ok(names.includes('chySporePodBody'), uid + ' grows fruiting spores');
+            assert.ok(names.includes('chySporePodRim'), uid + ' spores have a torn collar');
+            assert.ok(names.includes('chySporePodPapilla'), uid + ' spores have a papilla');
+            assert.ok(names.filter(n => n === 'chySporePodBody').length >= 4, uid + ': a stand of spores, not one');
+        }
+        assert.ok(scene.intr.chyC.patch.getChildMeshes().filter(m => m.name === 'chySporePodBody').length
+            > scene.intr.chyA.patch.getChildMeshes().filter(m => m.name === 'chySporePodBody').length,
+            'the Queen stands in a bigger colony than an outgrowth');
+
+        const patch = scene.intr.chyA.patch;
+        const meshes = patch.getChildMeshes();
+        // The models are real geometry: a 16-segment lobed pustule, not a 6-segment ball.
+        const modelled = meshes.filter(m => /^chy(Mound|Bulk|Spore)$/.test(m.name) || /PodBody$/.test(m.name));
+        assert.ok(modelled.length >= 12, 'the colony is built of the modelled spores: ' + modelled.length);
+        for (const m of modelled) {
+            const verts = m.getTotalVertices();
+            assert.ok(verts >= 600, m.name + ' is a 16-segment pustule, not an olive (' + verts + ')');
+            const pos = m.getVerticesData('position');
+            let lo = Infinity, hi = 0;
+            for (let i = 0; i < pos.length; i += 3) {
+                const r = Math.hypot(pos[i], pos[i + 1], pos[i + 2]);
+                if (r > 0) { lo = Math.min(lo, r); hi = Math.max(hi, r); }
+            }
+            assert.ok(hi / lo > 1.08, m.name + ' is lobed, not a plain sphere (' + (hi / lo).toFixed(3) + ')');
+        }
+        // A fruiting spore sits on the mat: the pustule stands on the deck, the papilla above it, and the
+        // whole stand is smaller than the figure it grows round.
+        const body = meshes.find(m => m.name === 'chySporePodBody');
+        const pod = body.parent;
+        const pap = meshes.find(m => m.name === 'chySporePodPapilla' && m.parent === pod);
+        assert.ok(body && pap, 'a fruiting spore is pustule + papilla');
+        assert.ok(pod.position.y < 0.05, 'the spores stand on the deck, on the moss');
+        assert.ok(pap.position.y > body.position.y, 'the papilla opens at the crown');
+        assert.ok(body.scaling.x < 0.6, 'a spore is smaller than the miniature: ' + body.scaling.x.toFixed(2));
+
+        // The room marker's grain is the same pustule, so a spore is one organism everywhere.
+        const node = scene.roomNodes[room] || Object.values(scene.roomNodes)[0];
+        scene.syncChyMarker(node, { chySpore: true });
+        const grain = node.chyRoot.getChildMeshes().find(m => m.name === 'sporePuff');
+        assert.ok(grain && grain.getTotalVertices() >= 600, 'the spore on the room marker is modelled too');
+    } finally {
+        v.intruders = {};
+        scene.updateIntruders(v, INTRUDER_NAMES);
+    }
+});
+
 test('SCN-16: a room with a Computer has a clickable console', () => {
     const v = JSON.parse(JSON.stringify(view));
     const roomId = Object.keys(v.ship.rooms).find(id => id !== '011');

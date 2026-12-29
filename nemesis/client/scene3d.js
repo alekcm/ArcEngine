@@ -37,6 +37,10 @@ const TECH_STUB_DROP = 0.12;
 // base of their miniature is buried this far under the floor finish so the growth comes out of the
 // deck instead of standing on a stand. Decoration only — the engine knows nothing about this.
 const CHYTRID_SINK = { stinkhorn: 0.13, deathcap: 0.17, chyQueen: 0.23 };
+// Every chytrid type — the outgrowth, the Deathcap and the Queen — grows the same colony round
+// itself. Kept as its own list so a new chytrid cannot end up standing there bare: the patch is
+// the colony, not the sinking, and the two should not be the same lookup.
+const CHYTRID_TYPES = new Set(['stinkhorn', 'deathcap', 'chyQueen']);
 const KIND_COLORS = { slot1: '#28343f', slot2: '#2c3b36', cockpit: '#2a3a52', hibernatorium: '#3a2f4e', engine: '#4a3222' };
 const TILE_ACCENT = {
     archives: '#4aa3df', comms: '#4aa3df', emergency: '#4fcf7a', evacA: '#e05252', evacB: '#e05252', fireControl: '#f1c40f', generator: '#f1c40f',
@@ -5032,6 +5036,76 @@ export class Scene3D {
         this.syncPods(node, view, tile === 'evacA' ? 'A' : tile === 'evacB' ? 'B' : null);
     }
 
+    /** The geometry of one chytrid spore, built once per scene and shared by every spore on the
+     *  table: a sphere pushed into soft lobes with the crown dented in where the shell has split, and
+     *  its normals recomputed so the lobes are shaded instead of hidden. A patch of thirty spores is
+     *  still one small buffer this way — the old 6-segment balls were fast but read as olives. */
+    sporeGeometry() {
+        if (this._sporeGeo) return this._sporeGeo;
+        const Bx = B();
+        const vd = Bx.VertexData.CreateSphere({ diameter: 1, segments: 16 });
+        const pos = vd.positions;
+        for (let i = 0; i < pos.length; i += 3) {
+            const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+            const r = Math.hypot(x, y, z) || 1;
+            const lon = Math.atan2(z, x);
+            const lat = Math.asin(Math.max(-1, Math.min(1, y / r)));
+            // three soft lobes round the waist, a finer ripple over them
+            const lobe = 1 + 0.11 * Math.sin(3 * lon + 0.6) * Math.cos(1.6 * lat)
+                + 0.04 * Math.sin(6 * lon - 2.2 * lat) + 0.02 * Math.sin(9 * lon + 1.3);
+            // the crown is torn inwards, so the germ tube sits in a dent instead of on a ball
+            const crown = 1 - 0.16 * Math.exp(-Math.pow((lat - 1.18) / 0.30, 2));
+            const k = lobe * crown;
+            pos[i] = x * k; pos[i + 1] = y * k; pos[i + 2] = z * k;
+        }
+        Bx.VertexData.ComputeNormals(pos, vd.indices, vd.normals);
+        this._sporeGeo = vd;
+        return vd;
+    }
+
+    /** One spore body: the shared pustule geometry at this size, standing on its own base. `squash`
+     *  flattens it into a lobed mat — the same silhouette on the deck, just pressed down. */
+    sporeBody(parent, name, d, mat, x = 0, y = 0, z = 0, squash = 1) {
+        const Bx = B();
+        const m = new (Bx.Mesh)(name, this.scene);
+        this.sporeGeometry().applyToMesh(m);
+        m.parent = parent; m.position.set(x, y, z);
+        m.scaling.set(d, d * squash, d);
+        m.material = mat; m.isPickable = false;
+        return m;
+    }
+
+    /** A fruiting spore: the pustule, the torn collar round its opening, the papilla the spores leave
+     *  through and the two grains that have not let go of the shell yet. Everything hangs on one small
+     *  node, so the patch can put it down anywhere. */
+    sporePod(parent, name, size, bodyMat, rimMat, rnd) {
+        const Bx = B(), S = this.scene;
+        const pod = new (Bx.TransformNode)(name, S);
+        pod.parent = parent;
+        const body = this.sporeBody(pod, name + 'Body', size, bodyMat);
+        body.position.y = size * 0.5;
+        // the split shell: a thin collar round the opening, not a lid over it
+        const rim = Bx.MeshBuilder.CreateTorus(name + 'Rim', { diameter: size * 0.54, thickness: size * 0.055, tessellation: 22 }, S);
+        rim.parent = pod; rim.position.y = size * 0.8; rim.material = rimMat; rim.isPickable = false;
+        // the discharge papilla: a stubby teat the spores leave through, leaning off the crown
+        const pap = Bx.MeshBuilder.CreateCylinder(name + 'Papilla', { diameterTop: size * 0.1, diameterBottom: size * 0.24, height: size * 0.22, tessellation: 12 }, S);
+        pap.parent = pod; pap.position.set(size * 0.03, size * 0.86, size * 0.02);
+        pap.rotation.z = 0.12 + rnd() * 0.22; pap.rotation.x = (rnd() - 0.5) * 0.22;
+        pap.material = rimMat; pap.isPickable = false;
+        // Two grains still stuck to the shoulder of the shell: they sit ON the surface, half sunk in
+        // it, so they read as part of the spore and not as a second, smaller ball beside it.
+        for (let i = 0; i < 2; i++) {
+            const a = rnd() * Math.PI * 2 + i * 2.4, h = 0.52 + rnd() * 0.24;
+            const dy = (h - 0.5) * size;
+            const reach = Math.sqrt(Math.max(0.02, (size * 0.5) ** 2 - dy * dy)) * 0.92;
+            const grain = Bx.MeshBuilder.CreateSphere(name + 'Grain', { diameter: size * (0.19 + rnd() * 0.1), segments: 8 }, S);
+            grain.parent = pod;
+            grain.position.set(Math.cos(a) * reach, size * h, Math.sin(a) * reach);
+            grain.material = bodyMat; grain.isPickable = false;
+        }
+        return pod;
+    }
+
     /** Persistent room markers for Chytrid spores, growths and irreversible mycelium.
      *
      *  These are the only things on the table that say «this room is lost ground», so they are not
@@ -5107,7 +5181,8 @@ export class Scene3D {
             const padMat = this.M('#6ba84a', 0.05, { alpha: 0.35 });
             const puff = (x, y, z, d) => {
                 ball('sporeHalo', d * 2.6, x, y, z, haloMat);
-                ball('sporePuff', d, x, y, z, grainMat, 0.9);
+                // the grain is the modelled pustule, not a 6-segment ball
+                this.sporeBody(root, 'sporePuff', d, grainMat, x, y, z);
                 const pad = B().MeshBuilder.CreateCylinder('sporePad', { diameter: d * 1.9, height: 0.04, tessellation: 12 }, S);
                 pad.parent = root; pad.position.set(x, 0.035, z); pad.material = padMat; pad.isPickable = false;
             };
@@ -5723,7 +5798,7 @@ export class Scene3D {
                 }
                 // A chytrid brings its patch of colony with it, so the figure reads as one growth of a
                 // much larger mycelium rather than a lone mushroom on the floor.
-                if (CHYTRID_SINK[it.type] != null) this.buildChytridPatch(n);
+                if (CHYTRID_TYPES.has(it.type)) this.buildChytridPatch(n);
                 const model = modelKey(it.type, it.uid), loading = loadOriginalModel(model);
                 // The rough stand-in is shown only if the miniature cannot be loaded: until then it
                 // stays invisible (yet clickable), so a figure never flashes as a pile of boxes.
@@ -5743,7 +5818,7 @@ export class Scene3D {
                     mesh.parent=n.root; mesh.isPickable=true; mesh.metadata={intruder:it.uid,roomId:n.room};
                     this.shadows.addShadowCaster(mesh);
                     // Replacing the stand-ins threw the old patch away with them; grow a new one.
-                    if (CHYTRID_SINK[it.type] != null) this.buildChytridPatch(n);
+                    if (CHYTRID_TYPES.has(it.type)) this.buildChytridPatch(n);
                 });
 
             }
@@ -5787,10 +5862,11 @@ export class Scene3D {
         for (const uid of Object.keys(this.intr)) if (!seen.has(uid)) { dispose(this.intr[uid]); delete this.intr[uid]; }
     }
 
-    /** The colony a chytrid figure stands in: mounds with stalks and caps round its base, a drift of
-     *  spores over them and hyphae running out from under it. Pure decoration — nothing here is
-     *  pickable or read by the engine — and it is scattered from the figure's own uid, so the same
-     *  figure always grows the same patch and a redraw never reshuffles the colony. */
+    /** The colony every chytrid figure stands in — the outgrowth, the Deathcap and the Queen alike:
+     *  flat moss round its base, fruiting spore pods on that mat, a drift of loose spores above them
+     *  and hyphae running out from under it. Pure decoration — nothing here is pickable or read by
+     *  the engine — and it is scattered from the figure's own uid, so the same figure always grows the
+     *  same patch and a redraw never reshuffles the colony. */
     buildChytridPatch(n) {
         if (n.patch && !n.patch.isDisposed()) n.patch.dispose();
         const S = this.scene;
@@ -5800,36 +5876,57 @@ export class Scene3D {
         for (const ch of String(n.uid)) seed = (seed * 131 + ch.charCodeAt(0)) % 100003;
         const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
         const flesh = this.M('#6fbf45', 0.12), deep = this.M('#3f7a2e', 0.1);
-        const sporeMat = this.M('#9fe06a', 0.45), hypha = this.M('#5f9448', 0.16);
+        const hypha = this.M('#5f9448', 0.16);
         const add = m => { m.parent = root; m.isPickable = false; return m; };
-        const ball = (name, d, x, y, z, mat, squash = 1) => {
-            const m = add(B().MeshBuilder.CreateSphere(name, { diameter: d, segments: 6 }, S));
-            m.position.set(x, y, z); m.scaling.y = squash; m.material = mat;
-            return m;
-        };
         // Flat moss on a jittered ring — patches, not little mushrooms. The patch is scenery: it must
         // never be mistaken for a Growth marker (which is what the cube on the track turns into), so it
         // carries no stalks and no caps at all, only the same green mat the creature grows out of.
         const nodMat = this.M('#cdf0a2', 0.3);
-        for (let i = 0; i < 6; i++) {
-            const a = (i / 6) * Math.PI * 2 + (rnd() - 0.5) * 0.7, r = 0.62 + rnd() * 0.6;
-            const x = Math.cos(a) * r, z = Math.sin(a) * r, big = 0.5 + rnd() * 0.4;
-            ball('chyMound', 1.15 * big, x, 0.015, z, deep, 0.12);                    // the mat on the deck
-            ball('chyBulk', 0.72 * big, x, 0.05 * big, z, flesh, 0.26);               // a low hump on it
-            if (rnd() > 0.45) ball('chyNodule', 0.12 + rnd() * 0.06, x, 0.1 * big, z, nodMat, 0.8);
-        }
-        // Spores hanging over the patch, close to the deck so they read as settled dust, not lights.
         for (let i = 0; i < 8; i++) {
-            const a = rnd() * Math.PI * 2, r = 0.4 + rnd() * 0.95;
-            ball('chySpore', 0.16 + rnd() * 0.12, Math.cos(a) * r, 0.22 + rnd() * 0.55, Math.sin(a) * r, sporeMat, 0.9);
+            const a = (i / 8) * Math.PI * 2 + (rnd() - 0.5) * 0.6, r = 0.45 + rnd() * 0.6;
+            const x = Math.cos(a) * r, z = Math.sin(a) * r, big = 0.45 + rnd() * 0.35;
+            // the mat is the lobed spore geometry pressed flat and turned over, so the dent that is the
+            // opening on a spore sits in the deck instead of puckering the middle of the mat
+            this.sporeBody(root, 'chyMound', 0.95 * big, deep, x, 0.012, z, 0.14).rotation.x = Math.PI;
+            this.sporeBody(root, 'chyBulk', 0.6 * big, flesh, x, 0.03 * big, z, 0.24).rotation.x = Math.PI;
+            if (rnd() > 0.5) this.sporeBody(root, 'chyNodule', 0.1 + rnd() * 0.05, nodMat, x, 0.07 * big, z, 0.7);
         }
-        // Two hyphae running out from under the figure: the threads that tie it to the rest of the mat.
+        // The colony's spores are models, not marbles: fruiting pods stand on the mat round the
+        // figure — pustule, torn collar, papilla and the grains still stuck to the shell — and a drift
+        // of loose spores hangs above them. A high-poly miniature next to a row of 6-segment balls was
+        // «палка-палка-огуречик»; the pod is the same organism the miniature is.
+        const queen = n.type === 'chyQueen';
+        const podBody = this.M('#a9e274', 0.34), podRim = this.M('#dcf3a8', 0.45);
+        const pods = queen ? 7 : 5, spread = queen ? 1.25 : 1;
+        for (let i = 0; i < pods; i++) {
+            const a = (i / pods) * Math.PI * 2 + (rnd() - 0.5) * 0.75;
+            const r = (0.5 + rnd() * 0.62) * spread;
+            const size = 0.24 + rnd() * 0.17 + (queen ? 0.05 : 0);
+            const pod = this.sporePod(root, 'chySporePod', size, podBody, podRim, rnd);
+            pod.position.set(Math.cos(a) * r, 0.01, Math.sin(a) * r);
+            pod.rotation.y = rnd() * Math.PI * 2;
+        }
+        for (let i = 0; i < 9; i++) {
+            const a = rnd() * Math.PI * 2, r = (0.35 + rnd() * 0.95) * spread;
+            this.sporeBody(root, 'chySpore', 0.075 + rnd() * 0.065, podBody,
+                Math.cos(a) * r, 0.26 + rnd() * 0.5, Math.sin(a) * r);
+        }
+        // Two rhizoid threads running out from under the figure. Each is three tapering pieces that
+        // change direction as they go, so what leaves the colony is a root that bends and thins out —
+        // the old single 5-sided rod read as a stick dropped on the mat.
         for (let i = 0; i < 2; i++) {
-            const a = rnd() * Math.PI * 2, len = 0.9 + rnd() * 0.5;
-            const th = add(B().MeshBuilder.CreateCylinder('chyHypha', { diameter: 0.05, height: len, tessellation: 5 }, S));
-            th.rotation.z = Math.PI / 2; th.rotation.y = -a;
-            th.position.set(Math.cos(a) * len / 2, 0.02, Math.sin(a) * len / 2);
-            th.material = hypha;
+            const ang0 = rnd() * Math.PI * 2 + i * Math.PI, len = 0.9 + rnd() * 0.5, step = len / 3;
+            let x = Math.cos(ang0) * 0.2, z = Math.sin(ang0) * 0.2, ang = ang0;
+            for (let k = 0; k < 3; k++) {
+                const th = add(B().MeshBuilder.CreateCylinder('chyHypha', {
+                    diameterTop: 0.07 * (1 - (k + 1) * 0.3), diameterBottom: 0.07 * (1 - k * 0.3),
+                    height: step * 1.06, tessellation: 10 }, S));
+                th.rotation.z = Math.PI / 2; th.rotation.y = -ang;
+                th.position.set(x + Math.cos(ang) * step / 2, 0.02 + k * 0.005, z + Math.sin(ang) * step / 2);
+                th.material = hypha;
+                x += Math.cos(ang) * step; z += Math.sin(ang) * step;
+                ang += (rnd() - 0.5) * 0.55;
+            }
         }
         n.patch = root;
         return root;
