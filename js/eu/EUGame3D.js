@@ -22,7 +22,7 @@ const EUGame3D = {
         const v = this.view;
         if (!v || v.phase !== 'play') return false;
         const mat = v.mats && v.mats[String(this.playerSeat)];
-        return !v.eventResolution && !(v.battles || []).some(b => b.open) && !v.trade?.pending?.length
+        return !v.eventResolution && (!(v.battles || []).some(b => b.open) || mat?.freeActivations?.move > 0) && !v.trade?.pending?.length
             && v.turn && v.turn.phase === 'action' && Number(v.turn.seat) === Number(this.playerSeat)
             && !(mat && mat.hasPassed);
     },
@@ -1177,7 +1177,7 @@ const EUGame3D = {
         if (this.moveMode) {
             banner = {
                 tone: 'mode', icon: 'flag',
-                text: this.selectedArmy ? T('guide.marchPickDest', { where: EUPresentation.area(this.selectedArmy.area), cost: v.army?.recruitMP ?? 1 }) : T('guide.marchPickArmy'),
+                text: this.selectedArmy ? T('guide.marchPickDest', { where: EUPresentation.area(this.selectedArmy.area), cost: mat.freeActivations?.move ? 0 : v.army?.recruitMP ?? 1 }) : T('guide.marchPickArmy'),
                 buttons: [{ label: T('guide.cancel', null, 'Отмена'), viewAct: 'cancel' }],
             };
         } else if (this.navalMode) {
@@ -1191,6 +1191,10 @@ const EUGame3D = {
             const spec = this._areaPickSpec('explore');
             banner = { tone: 'urgent', icon: 'compass', text: this._areaPickGoal(spec),
                 buttons: this.pendingAreaAct === 'explore' ? [] : [{ label: T('pick.showOnMap', null, 'Показать на карте'), act: 'explore', primary: true }] };
+        } else if (active && mat.freeActivations?.move && !v.eventResolution) {
+            const remaining = mat.freeActivations.move, canMarch = !!v.movement?.length;
+            banner = {tone:'mode', icon:'flag', text:`Мастер снабжения · осталось перемещений: ${remaining}. ` + (canMarch ? 'Выберите армию. Марш не требует военной власти.' : 'Нет доступных маршрутов для другой армии.'),
+                buttons:[...(canMarch ? [{label:'Выбрать армию', act:'move', primary:true}] : []), {label:'Завершить перемещения', act:'finishArmyMoves'}]};
         } else if (ownBattle) {
             /** @type {Array<{label:string,act?:string,viewAct?:string,openTab?:string,primary?:boolean}>} */
             const btns = [{ label: T('guide.openEvents', null, 'Открыть'), openTab: 'events' }];
@@ -1986,7 +1990,7 @@ const EUGame3D = {
             // targets light up on the map. The chip shows the cheapest route and
             // "+" when a mountain border or Military Access can ask for more.
             const routes = (v.movement || []).filter(r => r.from === ownArmy.where);
-            const costs = routes.map(r => Number(r.mil) || 1);
+            const costs = routes.map(r => Number(r.mil ?? 1));
             const base = costs.length ? Math.min(...costs) : (v.army?.recruitMP ?? 1);
             const more = costs.some(c => c > base);
             actions.push({ act: 'marchFrom', area: ownArmy.where, icon: 'flag', label: T('info.marchFrom', null, 'Переместить войска'), cost: `${base}${more ? '+' : ''} MIL`, primary: active, disabled: !active, title: active ? '' : T('action.notYourTurn') });
@@ -2099,7 +2103,7 @@ const EUGame3D = {
         else if (province.hre) tags.push('Земли Священной Римской империи');
         if (st.occupiedBy) tags.push('Оккупация: ' + EUPresentation.realm(st.occupiedBy));
         if (st.rebel) tags.push(this._T('info.rebel', null, 'Мятежники'));
-        else if (st.unrest) tags.push(this._T('info.unrest', null, 'Беспорядки'));
+        else if (st.unrest) tags.push({label:this._T('info.unrest', null, 'Беспорядки'), term:'unrest'});
         const warRealm = st.overlord || owner;
         const atWar = warRealm && warRealm !== this.player && ((this.view?.diplo?.wars || []).some(w => !w.ended && (w.attacker === warRealm || w.defender === warRealm) && (w.attacker === this.player || w.defender === this.player))
             || (this.view?.npr?.enemies || []).some(e => e.id === warRealm));
@@ -2157,6 +2161,7 @@ const EUGame3D = {
         }
         if (action === 'phase' && this.view.phase === 'over') return this.hud.openFinal?.(this.view);
         if (action === 'phase') return this.client.send({ t: this.view.turn?.phase === 'peace' ? this.view.peace?.phaseCommand || 'peaceStep' : 'nextPhase' });
+        if (action === 'finishArmyMoves') return this._order({t:'finishArmyMoves'});
         if (action === 'pass') return this._order({ t: 'pass' });
         if (action === 'explore') {
             // A rolled die waits for its Territory; an unrolled one rolls now.

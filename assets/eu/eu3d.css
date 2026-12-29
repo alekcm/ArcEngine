@@ -2246,3 +2246,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .mission-tree-card.is-chosen .mission-tree-tag, .mission-tree-card.is-done .mission-tree-tag { color: #b4e1bb; font-weight: 700; }
 #eu-decision .unrest-step { background: #14282e; max-height: min(65dvh, 600px); }
 .unrest-step .unrest-why { padding: 7px 10px; background: #213639; border-inline-start: 2px solid #c2aa75; color: #e3ddca; }
+.colonize-options button { display:grid; gap:5px; min-height:48px; padding:9px 14px; text-align:left; background:#233d39; color:#f5ead0; border:1px solid #a09163; border-radius:3px; cursor:pointer; }
+.colonize-options button:is(:hover,:focus-visible):not(:disabled) { background:#33514a; border-color:#efd79a; }
+.colonize-options button:disabled { cursor:not-allowed; background:#203031; border-color:#596361; color:#b8bfba; }
+.province-tags button.province-hazard { display:flex; align-items:center; gap:6px; justify-self:start; padding:4px 7px; border:1px dotted #ce9b66; color:#ffc38d; cursor:help; }

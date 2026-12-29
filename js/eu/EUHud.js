@@ -3689,10 +3689,14 @@ const EUHud = {
         if (!mat || !area) return;
         const P = EUPresentation, cost = Math.max(0, Number(view?.economy?.colonizeCost ?? 4));
         const max = Math.min(cost, Math.max(0, Number(mat.colonists) || 0));
-        const options = Array.from({ length: max + 1 }, (_, n) => `<button type="button" data-colonize-area="${P.esc(area)}" data-colonize-count="${n}">${P.costHtml({colonists:n, adm:cost-n})}</button>`).join('');
+        const adm = mat.monarch?.adm || 0;
+        const options = Array.from({ length: max + 1 }, (_, n) => {
+            const power = cost-n, short = Math.max(0,power-adm);
+            return `<button type="button" data-colonize-area="${P.esc(area)}" data-colonize-count="${n}" ${short ? 'disabled' : ''}><b>${short ? 'Недоступно' : 'Основать город'}</b><span>Адм. власть: ${power} · Колонисты: ${n}</span>${short ? `<small>Не хватает адм. власти: ${short}</small>` : ''}</button>`;
+        }).join('');
         this._lastFocus = typeof document !== 'undefined' ? document.activeElement : null;
         this._dialogCard = null; this._dialogKind = null;
-        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Основное действие</span><h2 id="eu-dialog-title">Колонизовать: ${P.esc(P.area(area))}</h2><p>Броска кубика здесь нет: выберите оплату. Каждый колонист заменяет одно очко административной власти. Претензия на территории будет заменена вашим малым городом.</p><div class="colonize-options">${options}</div></div>`;
+        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Основное действие</span><h2 id="eu-dialog-title">Колонизовать: ${P.esc(P.area(area))}</h2><p>Выберите, чем оплатить основание города. Каждый колонист заменяет одно очко административной власти. Претензия на территории будет заменена вашим малым городом.</p><p>У вас: ${adm} адм. власти · Колонисты: ${Number(mat.colonists) || 0}</p><div class="colonize-options">${options}</div></div>`;
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
 
@@ -4124,7 +4128,7 @@ const EUHud = {
             ${this._renderInspectorActions(meta.actions)}
             ${meta.extraHtml || ''}
             <dl class="province-facts">${rows.map(([k, v, term]) => `<div><dt>${P.esc(k)}</dt><dd${term ? ` data-term="${P.esc(term)}"` : ''}>${P.esc(v)}</dd></div>`).join('')}</dl>
-            <div class="province-tags">${(tags || []).map(item => `<span>${P.icon('flag')}${P.esc(item)}</span>`).join('')}</div>
+            <div class="province-tags">${(tags || []).map(item => item?.term ? `<button type="button" class="province-hazard" data-help-term="${P.esc(item.term)}" data-term="${P.esc(item.term)}">${P.icon('flame')}${P.esc(item.label)} ⓘ</button>` : `<span>${P.icon('flag')}${P.esc(item)}</span>`).join('')}</div>
             ${meta.note ? `<p class="inspector-note">${P.esc(meta.note)}</p>` : ''}`;
         if (meta.open !== false) this.setTab('info');
     },

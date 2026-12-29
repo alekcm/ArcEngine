@@ -331,3 +331,32 @@ test('Ulm 1A looks privately at three Bot cards and discards exactly the chosen 
     success(answer(P, before[1])); finishChoices(P);
     assert.deepEqual(plain(bot.botDeck), plain(before.filter((_, i) => i !== 1))); assert.ok(m.missionsDone.includes('S2-07-1A'));
 });
+
+test('MIL-03 spends the last MIL on the card, then moves two distinct armies without an extra activation fee', () => {
+    const P=contentTable(['france','austria']), mat=P.s.mats[0];
+    mat.monarch.mil=1; mat.armies=['SEINE','AQUITAINE'].map(where=>({where,units:[{type:'infantry',count:1}]}));
+    success(P.run({t:'playCard',instance:card(P,'MIL-03-1'),reward:'activate'}));
+    const move=(from,to)=>({t:'move',from,to});
+    assert.equal(mat.monarch.mil,0);
+    assert.equal(P.R.moveOptions(P.s,0).find(r=>r.from==='SEINE' && r.to==='LOIRE').mil,0);
+    success(P.run(move('SEINE','LOIRE')));
+    assert.equal(P.s.turn.seat,0); assert.equal(P.s.mats[0].freeActivations.move,1);
+    assert.equal(P.R.moveOptions(P.s,0).some(r=>r.from==='LOIRE'),false);
+    reject(P,move('LOIRE','SEINE'));
+    success(P.run(move('AQUITAINE','LANGUEDOC')));
+    assert.equal(P.s.mats[0].monarch.mil,0); assert.equal(P.s.mats[0].freeActivations,undefined); assert.equal(P.s.turn.seat,1);
+});
+
+test('MIL-03 keeps the second march available while the first army is waiting for battle', () => {
+    const P=contentTable(['france','austria']), m=P.s.mats[0];
+    const army=where=>({where,units:[{type:'infantry',count:2}]});
+    m.monarch.mil=1; m.armies=['SEINE','AQUITAINE'].map(army);
+    P.s.wars=[{attacker:'france',defender:'austria'}]; P.s.mats[1].armies=[army('LOIRE')];
+    success(P.run({t:'playCard',instance:card(P,'MIL-03-2'),reward:'activate'}));
+    success(P.run({t:'move',from:'SEINE',to:'LOIRE'}));
+    assert.ok(P.s.battles[0].open); reject(P,{t:'fight',where:'LOIRE'});
+    assert.ok(P.R.moveOptions(P.s,0).some(r=>r.from==='AQUITAINE' && r.to==='LANGUEDOC'));
+    success(P.run({t:'move',from:'AQUITAINE',to:'LANGUEDOC'}));
+    assert.equal(P.s.turn.seat,0); assert.equal(P.s.mats[0].freeActivations,undefined);
+    success(P.run({t:'fight',where:'LOIRE'}));
+});

@@ -94,6 +94,30 @@ function dipFixture() {
     return P;
 }
 try {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'logistics-march') {
+        const P=contentTable(['france','austria']), mat=P.s.mats[0]; mat.monarch.mil=1;
+        mat.armies=[{where:'SEINE',units:[{type:'infantry',count:2}]}];
+        mat.towns.find(t=>t.name==='Paris').unrest=true;
+        P.s.hands[0]=[{id:'MIL-03-1',instance:'master',paid:true}];
+        success(P.run({t:'playCard',instance:'master',reward:'activate'}));
+        const page=await open(); await load(page,P); await pause(page);
+        await page.locator('[data-search]').fill('Paris'); await page.locator('[data-search-results] [data-province-go=Paris]').click();
+        await page.locator('.province-tags [data-help-term=unrest]').click();
+        assert.match(await page.locator('#eu-codex-tip').innerText(),/Как снять в игре/);
+        await page.locator('#eu-codex-tip [data-tip-close]').click();
+        const guide=page.locator('#eu-guide-banner'); await guide.locator('[data-act=move]').click();
+        const point=await page.evaluate(()=>{
+            const w=EUWorld3D, ring=w._moveMarks.find(m=>m.metadata?.kind==='area' && m.metadata.name==='LOIRE');
+            w.jumpTo(ring.position.x,ring.position.z,800,.18);
+            const p=w.project(ring.position.x+37,ring.position.z,ring.position.y), r=w.engine.getRenderingCanvas().getBoundingClientRect();
+            return {x:r.left+p.x,y:r.top+p.y};
+        });
+        await intent(page,()=>page.mouse.click(point.x,point.y));
+        assert.match(await guide.innerText(),/осталось перемещений: 1/);
+        await intent(page,()=>guide.locator('[data-act=finishArmyMoves]').click());
+        assert.equal(await page.evaluate(()=>EUGame3D.view.turn.seat),1);
+        await page.close(); note('LOGISTICS',{zeroMilMarch:true,finish:true,unrestTip:true});
+    }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'war-unrest') {
         const P=contentTable(['muscovy','france'],'S2-01'), m=P.s.mats[0];
         P.s.turn.age=2; P.s.turn.round=2; P.s.turn.phase='peace'; P.s.turn.step='H';
@@ -648,7 +672,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['war-unrest','peace-board','battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['logistics-march','war-unrest','peace-board','battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

@@ -316,6 +316,10 @@ test('colonization window lets players choose how many colonists to spend', () =
     assert.match(body.innerHTML, /Каждый колонист заменяет одно очко административной власти/);
     assert.match(body.innerHTML, /data-colonize-count="2"/);
     assert.doesNotMatch(body.innerHTML, /data-colonize-count="4"/);
+    hud._view.mats[0].monarch.adm=2;
+    hud.openColonize(hud._view,'ANTILLES');
+    assert.match(body.innerHTML,/data-colonize-count="1" disabled/);
+    assert.match(body.innerHTML,/data-colonize-count="2" ><b>Основать город/);
     const b = { dataset:{colonizeArea:'ANTILLES',colonizeCount:'2'}, disabled:false };
     hud._click({target:{closest:sel => sel === 'button' ? b : null}});
     assert.equal(JSON.stringify(commands[0]), JSON.stringify({t:'colonize',area:'ANTILLES',colonists:2}));

@@ -384,6 +384,10 @@ const EURules = {
             && !['pickMissions', 'confirmMissions', 'pickSetupPower', 'say', 'undo'].includes(name)) {
             return { ok: false, reason: 'сначала распределите дополнительную стартовую власть', changed: false };
         }
+        if (isActive(state, seat) && state.mats[seat]?.freeActivations?.move > 0 && !state.contentEvent
+            && ((MAIN_ACTIONS.has(name) && name !== 'move') || ['fight','retreat'].includes(name))) {
+            return {ok:false, changed:false, reason:'Сначала завершите перемещения карты «Мастер снабжения».'};
+        }
         if (MAIN_ACTIONS.has(name) && !state.contentEvent && isActive(state, seat)) {
             const required = requiredAction(state, seat);
             if (required && required !== name
@@ -11277,7 +11281,7 @@ function finishBattle(state, battle, atk, def, opts = {}) {
         battle.nprLeader = { ...battle.nprLeader, id: null };
     }
     let next = null;
-    if (state.turn.phase === 'action' && state.turn.seat === battle.attacker) {
+    if (state.turn.phase === 'action' && state.turn.seat === battle.attacker && !battleAt(state)) {
         next = advanceTurn(state, battle.attacker).data.seat;
     }
     state.pending = next === null ? { kind: 'turn', seat: state.turn.seat } : { kind: 'turn', seat: next };
@@ -11309,8 +11313,7 @@ EURules.add('move', {
         if (EURules.isOffLimits(state, cmd.to) || (cmd.via && EURules.isOffLimits(state, cmd.via))) {
             return { ok: false, reason: 'область вне игры по сценарию' };
         }
-        const plan = landMovePlan(state, ctx.seat, cmd, null, null,
-            free?.ignoreMountain ? { ignoreMountain: true } : null);
+        const plan = landMovePlan(state, ctx.seat, cmd);
         if (!plan.ok) return plan;
         if (!plan.needsDecision) return executeLandMove(state, ctx.seat, cmd, plan);
         const parent = state.contentEvent, granted = parent?.executing;
@@ -19366,7 +19369,7 @@ function scriptFinish(state) {
     if(['boardPlanner','peacePackage'].includes(p.source)){state.contentEvent=null;return {ok:true};}
     if(p.source==='movement'){
         state.contentEvent=null;
-        if(p.moved)advanceTurn(state,p.actor);
+        if(p.moved && !state.mats[p.actor]?.freeActivations?.move && !battleAt(state))advanceTurn(state,p.actor);
         return {ok:true,log:{kind:'movementResolution',data:{seat:p.actor,moved:!!p.moved,steps:p.steps}}};
     }
     if (p.source === 'cleanup') { state.contentEvent = null; state.turn.cleanupReady = true; return EURules.INTENTS.nextPhase.apply(state,{},{}); }
@@ -28110,7 +28113,9 @@ function landMovePlan(state,seat,cmd,permittedBy=null,payment=null,context=null)
         }
     }
     const status=context?.status||peaceAreaStatus(state,mat);
-    let cost=EURulesData.ARMY.RECRUIT_MP,access=null;
+    const activation = mat.freeActivations?.move > 0 ? mat.freeActivations : null;
+    if (activation?.used?.includes(cmd.from)) return bad('эта армия уже перемещалась по карте');
+    let cost=activation ? 0 : EURulesData.ARMY.RECRUIT_MP,access=null;
     for(let i=1;i<path.length;i++){
         const from=path[i-1],to=path[i];
         if(EURules.isOffLimits(state,to)||battleAt(state,to))return bad('целевая область вне сценария или уже содержит бой');
@@ -28122,7 +28127,7 @@ function landMovePlan(state,seat,cmd,permittedBy=null,payment=null,context=null)
         const neutralPass = !status.hostile.has(to) && !status.friendly.has(to) && !EUGeography.area(to,state).distant
             && (!!scenarioOf(state)?.rules?.ripeForConquest || (!!scenarioOf(state)?.rules?.hreFreeAccess && !!EUGeography.area(to, state)?.hre && EUGeography.area(to, state).hre !== 'outside' && !areaLeftHre(state, to)));
         if(i<path.length-1&&((!status.friendly.has(to)&&!neutralPass)||EUGeography.area(to,state).distant))return bad('движение заканчивается в первой Hostile, Neutral или Distant Area');
-        if(!context?.ignoreMountain&&EUGeography.border(from,to)?.kind==='mountain'&&!status.friendly.has(to))cost+=Math.max(0,Math.ceil(load/EURulesData.WAR.MOUNTAIN_UNITS)-1);
+        if(!activation?.ignoreMountain&&EUGeography.border(from,to)?.kind==='mountain'&&!status.friendly.has(to))cost+=Math.max(0,Math.ceil(load/EURulesData.WAR.MOUNTAIN_UNITS)-1);
         const check=retreatAccess(state,mat,to,true,context?.rows);if(!check.ok)return bad(check.reason);
         if(check.cost)access={...check,area:to};
     }
@@ -28142,8 +28147,10 @@ function executeLandMove(state,seat,cmd,plan,granted=null) {
     // "Activate 2 of your Armies on your Turn": the card's Activations are spent
     // one at a time, and the Turn ends only when the last one is gone.
     const card=mat.freeActivations&&mat.freeActivations.move>0?mat.freeActivations:null;
-    if(card&&!card.move)card.move=0;
-    if(card)card.move-=1;
+    if(card){
+        card.move-=1; card.used=(card.used || []).concat(cmd.from,cmd.to);
+        if (!card.move) { delete mat.freeActivations; mat.hasTakenTurn=true; }
+    }
     mat.monarch.mil-=plan.cost;
     if(!granted&&!card)mat.hasTakenTurn=true;
     const battle=startBattle(state,cmd.to,seat,cmd.from);
@@ -28156,12 +28163,12 @@ function executeLandMove(state,seat,cmd,plan,granted=null) {
         if(intercept.length){beginMil08Intercept(state,seat,cmd.from,cmd.to,intercept);
             return {ok:true,battle:null,log:{kind:'move',data:{...data,intercept:intercept.map(c=>c.seat)}}};}
     }
-    if(parent?.source==='movement'){parent.moved=true;if(battle)parent.waitingBattle={seat};parent.steps.push({op:'move',...data});}
+    if(parent?.source==='movement'){parent.moved=true;if(battle&&!card)parent.waitingBattle={seat};parent.steps.push({op:'move',...data});}
     else if(granted){parent.steps.push({op:'move',...data});if(battle)parent.waitingBattle={seat};}
     else if(!battle&&!card)advanceTurn(state,seat);
     // The card is done: its last Activation ends the Turn, and a Battle that is
     // still open keeps the Turn until it is resolved.
-    if(card&&!card.move&&!granted&&!parent){delete mat.freeActivations;if(!battle){mat.hasTakenTurn=true;advanceTurn(state,seat);}}
+    if(card&&!card.move&&!granted&&!parent&&!battleAt(state))advanceTurn(state,seat);
     return {ok:true,battle,log:{kind:'move',data}};
 }
 /** MIL-08, second mode: "Move an Army/Fleet to intercept an Enemy as it enters
@@ -28326,9 +28333,21 @@ EURules.battleProjection=(state,b,seat)=>({
             ...(side.factions.length===1 && side.factions[0].kind==='npr' && !b.sea ? {holdsGround:nprHoldsGround(state,b,side.factions[0].realm)} : {})};
     })
 });
+EURules.add('finishArmyMoves', {
+    hint: 'закончить перемещения Мастера снабжения', fields: {},
+    apply(state, cmd, ctx) {
+        const mat=state.mats[ctx.seat];
+        if (!isActive(state,ctx.seat) || !mat?.freeActivations?.move) return {ok:false,reason:'нет перемещений карты'};
+        delete mat.freeActivations; mat.hasTakenTurn=true;
+        if (!battleAt(state)) advanceTurn(state,ctx.seat);
+        return {ok:true};
+    },
+});
 EURules.moveOptions=(state,seat,blocked=null)=>{
     const mat=state.mats[seat];
-    if(!mat||mat.bot||!isActive(state,seat)||mat.hasPassed||state.contentEvent||battleAt(state))return [];
+    if(!mat||mat.bot||!isActive(state,seat)||mat.hasPassed||state.contentEvent)return [];
+    const open=battleAt(state);
+    if(open && !(mat.freeActivations?.move > 0 && open.attacker===seat))return [];
     const rows=EUSiege.provinces(state),status=peaceAreaStatus(state,mat,rows),out=[],ports=portList(state);
     const blockedSeas=new Set(EUGeography.book().seas.zones.filter(z=>Object.values(state.mats).some(m=>(m===mat||hasToken(mat,'alliances',m.id))&&shipCount(m,z.name,null)>0)&&hostileZone(state,seat,z.name)).map(z=>z.name));
     const context={rows,status,ports,blockedSeas};
