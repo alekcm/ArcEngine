@@ -410,6 +410,17 @@ const EUContentUI = {
             ${u.done?.length ? `<details><summary>Уже разрешено: ${u.done.length}</summary>${this.unrestChanges(u.done)}</details>` : ''}
             ${pending.decision ? this.form(pending.decision, 'answerEvent', pending.id) : `<p>Выбор делает ${esc(seat?.name || this._realm(u.who))}.</p>`}</section>`;
     },
+    battleDiceDecision(pending, battle) {
+        const d = pending.decision, choice = d.variants[0].choices[0], esc = v => this.escape(v);
+        const source = d.sourceTitle ? `Карта «${esc(this._title(d.sourceTitle))}»` : 'Боевое действие';
+        const names = { infantry: 'Пехота', cavalry: 'Кавалерия', artillery: 'Артиллерия' };
+        return `<section class="content-event battle-dice-choice needs-decision"><small class="eyebrow">Бой · ${esc(this._area(battle.where))} · Раунд ${esc(battle.round)}</small>
+            <h3>Выберите боевые кубики</h3><p>${source} добавляет кубики к вашему броску в этом раунде. Выберите тип каждого кубика; типы можно повторять.</p>
+            <p class="dice-advice">${battle.sea ? 'В морском бою только символы артиллерии дают попадания.' : 'Смотрите на состав своих войск: например, если у вашей стороны нет кавалерии, выпавший символ кавалерии не даст попадания.'}</p>
+            <form data-battle-dice="${esc(pending.id)}" data-decision="${esc(d.token)}">
+            ${Array.from({length:choice.count}, (_, i) => `<fieldset><legend>Кубик ${i+1}</legend><div>${choice.options.map(type => `<label><input type="radio" name="die-${i}" value="${esc(type)}" required><span>${this._P()?.icon?.(type) || ''}${esc(names[type] || type)}</span></label>`).join('')}</div></fieldset>`).join('')}
+            <footer><output aria-live="polite">Выбрано: 0 из ${choice.count}</output><button type="submit" class="primary" disabled>Подтвердить кубики</button></footer></form></section>`;
+    },
     event(view) {
         const pending = view && view.eventResolution;
         if (!pending) return '';
@@ -422,6 +433,7 @@ const EUContentUI = {
         if (pending.unrestStep) return this.unrestDecision(pending, seat);
         const actor = (view.seats || []).find(s => Number(s.seat) === Number(pending.actor));
         const battle = pending.battleId && view.battles?.find(b => b.id === pending.battleId);
+        if (battle && pending.decision?.kind === 'battleDicePick') return this.battleDiceDecision(pending, battle);
         const locTitle = battle ? `Бой · ${this._area(battle.where)}` : this._title(pending.title);
         const card = P && P.eventCard ? P.eventCard(pending.id) : null;
         const myMat = view.you && view.mats ? view.mats[view.you.seat] : null;
@@ -655,6 +667,19 @@ const EUContentUI = {
             </details>`).join('')}</section>`;
     },
     bind(root, send) {
+        for (const form of root.querySelectorAll('[data-battle-dice]')) {
+            const picks = () => Array.from(form.querySelectorAll('input:checked'), input => input.value);
+            const count = form.querySelectorAll('fieldset').length;
+            form.addEventListener('change', () => {
+                const n = picks().length;
+                form.querySelector('output').textContent = `Выбрано: ${n} из ${count}`;
+                form.querySelector('[type=submit]').disabled = n !== count;
+            });
+            form.addEventListener('submit', e => {
+                e.preventDefault(); const pick = picks();
+                if (pick.length === count) send({t:'answerEvent', event:form.dataset.battleDice, decision:Number(form.dataset.decision), reward:'resolve', targets:{pick}});
+            });
+        }
         // Touching an open form re-arms its map-target picking (a text hint
         // disarms it): one event the HUD listens for, see EUHud.attach.
         if (typeof document !== 'undefined' && document.dispatchEvent) {

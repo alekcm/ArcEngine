@@ -19314,12 +19314,13 @@ function scriptView(state, seat) {
     const effectSource = q?.task.effectSource || (q?.task.step.secondary ? {symbol: q.task.step.secondary, card: p.secondaryCard || p.id} : null);
     if (effectSource) Object.assign(out, {effectSource});
     const effectPrompt = effectSource && (q.task.step.op === 'casualties' ? 'Выберите потери: ' + q.count : 'Выберите результат последующего эффекта');
+    const dicePick = q?.kind === 'targets' && q.task.step.op === 'battleWindowChoice' && q.task.step.stage === 'actions';
     const label = (p.source === 'peaceOffer' && !p.offer.accepted ? peaceOfferLabel(state, p.offer)
         : q && (q.task.step.label || effectPrompt || card.options?.find(o => o.key === p.option)?.text)) || card.text || card.title;
     // A target choice may carry its own staged instruction ("pick your Area…");
     // it rides as `goal` so the card text stays the decision's explanation.
     const goal = q && q.kind === 'targets' && q.task.step.op === 'select' ? (q.task.step.label || null) : null;
-    const text = goal && !effectSource ? (card.text || card.title) : label;
+    const text = dicePick ? 'Выберите тип каждого дополнительного боевого кубика' : goal && !effectSource ? (card.text || card.title) : label;
     if (!q || seat !== q.seat) {
         // A waiting player is told WHAT is being decided at the top of the screen,
         // while the private targets stay with the seat that answers.
@@ -19337,6 +19338,11 @@ function scriptView(state, seat) {
             ...(q.repeated && q.choices.some(c => c.limit != null) ? { limits: Object.fromEntries(q.choices.filter(c => c.limit != null).map(c => [c.id, c.limit])) } : {}), ...((goal || scriptTargetGoal(q.task.step, q.count, short, q)) ? { goal: goal || scriptTargetGoal(q.task.step, q.count, short, q) } : {}) }] }]
             : q.kind === 'legacy' ? [{ id: 'resolve', label, choices: q.targets }]
                 : scriptSpecialView(state, q);
+    if (dicePick) {
+        const pick = q.task.step.pick;
+        const sourceId = pick.startsWith('display:') ? pick.split(':')[1] : state.hands[seat]?.find(c => c.instance === pick)?.id;
+        return { ...out, decision: { kind: 'battleDicePick', token: q.token, text, variants, sourceTitle: cardById(sourceId)?.title } };
+    }
     const group = String(q.task?.scope || '').match(/^(.*\/\d+)-\d+$/)?.[1];
     return { ...out, decision: { token: q.token, text, variants, ...(p.phaseStep === 'H' && q.task.step.op === 'phaseUnrest' && q.task.step.remove && q.task.step.optional ? {kind:'stabilityRelief'} : {}), ...(effectSource ? {effectSource} : {}), ...(group ? { group } : {}), ...(q.task.step.op === 'battleCasualties' ? { kind: 'battleCasualties', remaining: q.task.step.hits } : {}) } };
 }
@@ -27741,7 +27747,7 @@ function scriptBattleWindow(state,task) {
         const fromDisplay=pick.id.startsWith('display:'),parts=fromDisplay?pick.id.split(':'):[],c=cards.find(c=>c.instance===pick.id),face=c?cardById(c.id):null;
         const displayReward=fromDisplay?parts.slice(2).join(':'):null;
         const count=fromDisplay?(displayReward==='tactics'?EURulesData.DISPLAY.TACTICS_DICE:0):face.group==='MIL-10'?3:0;
-        if(count&&!s.selected){scriptTargetQuestion(state,{...task,step:{...s,pick:pick.id}},EURulesData.ARMY.LAND.map(id=>({id,label:id})),count,{repeated:true});return true;}
+        if(count&&!s.selected){scriptTargetQuestion(state,{...task,who:mat.id,step:{...s,pick:pick.id}},EURulesData.ARMY.LAND.map(id=>({id,label:id})),count,{repeated:true});return true;}
         if(count&&(s.selected.length!==count||s.selected.some(t=>!EURulesData.ARMY.LAND.includes(t))))throw new Error('неверные дополнительные кубики');
         // MIL-07 in a Naval Battle: "2 Artillery Dice / or move a Ship/Fleet up to
         // 3 spaces, avoiding any Naval Battles in Sea Zones you pass through."

@@ -94,6 +94,23 @@ function dipFixture() {
     return P;
 }
 try {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'battle-dice') {
+        const P=contentTable(['muscovy','france']);
+        for (const m of Object.values(P.s.mats)) { m.armies=[]; m.units=[]; P.get('addUnits')(m,'VOLGA','infantry',5,false); }
+        P.s.wars.push({id:'war-'+(++P.s.warSeq),attacker:'muscovy',defender:'france'});
+        P.s.mats[0].monarch.mil=5; P.s.hands[0]=[{id:'MIL-10-1',instance:'tactics',paid:true}];
+        P.get('startBattle')(P.s,'VOLGA',0,'KAZAN'); success(P.run({t:'fight'}));
+        while(P.s.contentEvent.question.task.step.stage!=='actions') success(answer(P,'no'));
+        success(answer(P,'tactics'));
+        const page=await open(); await load(page,P); await pause(page);
+        const panel=page.locator('#eu-decision .battle-dice-choice');
+        assert.match(await panel.innerText(),/Превосходная тактика/);
+        const submit=panel.locator('[type=submit]'); assert.ok(await submit.isDisabled());
+        for (let i=0;i<3;i++) await panel.locator('fieldset').nth(i).getByText(i===2?'Кавалерия':'Пехота',{exact:true}).click();
+        assert.match(await panel.locator('output').innerText(),/3 из 3/);
+        await panel.screenshot({path:path.join(output,'battle-dice.png')});
+        await intent(page,()=>submit.click()); await page.close(); note('BATTLE-DICE',{confirmed:true});
+    }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'reform-recruit') {
         const P=contentTable(['muscovy','france']); P.s.mats[0].manpowerAvailable=3; P.s.mats[0].ducats=20;
         beginEvent(P,'105-2','A'); success(answer(P,'no')); success(answer(P,'yes'));
@@ -594,7 +611,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

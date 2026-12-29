@@ -2211,3 +2211,19 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
     .recruit-choice [data-action-row] > [data-action-group] { grid-template-columns: minmax(0, 1fr) 7em; }
     .recruit-choice [data-action-field=where] { grid-column: 1 / -1; grid-row: 2; }
 }
+
+#eu-decision .battle-dice-choice { background: #14282e; max-height: min(70dvh, 620px); }
+.battle-dice-choice h3 { margin: 4px 0; }
+.battle-dice-choice p { margin: 6px 0; }
+.battle-dice-choice .dice-advice { padding: 6px 10px; border-inline-start: 2px solid #ad9868; background: #203538; }
+.battle-dice-choice fieldset { min-width: 0; padding: 0; margin: 9px 0; border: 0; }
+.battle-dice-choice legend { color: #e3ca92; font-weight: 600; margin-bottom: 3px; }
+.battle-dice-choice fieldset div { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.battle-dice-choice label { cursor: pointer; position: relative; }
+.battle-dice-choice input { position: absolute; opacity: 0; }
+.battle-dice-choice label span { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 2px; border: 1px solid #718781; background: #1b3238; border-radius: 3px; }
+.battle-dice-choice input:checked + span { border-color: #e0c884; color: #ffebbe; background: #3a5145; }
+.battle-dice-choice input:focus-visible + span { outline: 2px solid #e0c884; }
+.battle-dice-choice footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid #82948455; }
+.battle-dice-choice button { padding: 7px 12px; background: #d6bd85; color: #18292c; border: 1px solid #dfca99; }
+.battle-dice-choice button:disabled { opacity: .5; }

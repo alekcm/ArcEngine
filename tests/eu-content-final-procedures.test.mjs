@@ -222,6 +222,9 @@ test('Battle Actions are attacker then defender, private hand selected and paid 
     while (P.s.contentEvent.question.task.step.stage !== 'actions') success(answer(P, 'no'));
     assert.equal(P.s.contentEvent.question.seat, 0); success(answer(P, 'atk-card'));
     assert.equal(P.s.contentEvent.question.seat, 1); success(answer(P, 'def-card'));
+    const pick = P.View.build(P.s,1).eventResolution.decision;
+    assert.equal(pick.kind,'battleDicePick'); assert.equal(pick.sourceTitle,'Superior Tactics');
+    assert.equal(pick.variants[0].choices[0].count,3); assert.equal(P.View.build(P.s,0).eventResolution.decision, undefined);
     success(answer(P, 'resolve', { pick: ['infantry', 'cavalry', 'artillery'] })); settleRound(P);
     assert.equal(P.s.mats[0].monarch.mil, 4); assert.equal(P.s.mats[1].monarch.mil, 4);
     assert.equal(P.s.battles[0].dice.attacker.rolls.length, 6); assert.equal(P.s.battles[0].dice.defender.rolls.length, 6);
