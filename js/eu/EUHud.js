@@ -1195,11 +1195,14 @@ const EUHud = {
         } else if (kind === 'alliance' || kind === 'marriage' || kind === 'subjugate') {
             headline = kind === 'alliance' ? 'Заключил союз' : kind === 'marriage' ? 'Заключил брак' : 'Подчинил державу';
             if (d.realm) { detail = P.realm(d.realm); detailHtml = linkRealm(d.realm); }
+        } else if (kind === 'ruleProcedure' && d.conversion) {
+            headline = 'Повстанцы после обращения'; detailHtml = this._conversionReport(d.conversion) + EUContentUI.rebelRolls(d.steps);
         } else if (kind === 'religion') {
             headline = d.action === 'convertArea' ? 'Обратил область' : 'Изменил религию';
             const place = d.area ? location(d.area) : '';
             const faith = d.to ? P.religion(d.to).label : '';
             detail = faith; detailHtml = [place, faith && P.esc(faith)].filter(Boolean).join(' · ');
+            if (d.action === 'convertArea' && !d.rebel?.rolls?.length) detailHtml += this._conversionReport(d) + EUContentUI.rebelRolls([]);
         } else if (kind === 'draw') {
             headline = 'Взял карты действий'; detail = `${d.count || 0} карт${Array.isArray(d.cards) ? ': ' + d.cards.join(', ') : ''}`;
         } else if (kind === 'keep') {
@@ -3393,6 +3396,28 @@ const EUHud = {
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
 
+    _confirmForecast(html, label, confirm) {
+        this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogKind = null;
+        this._els.dialogBody.innerHTML = `<section class="help-content war-confirm-dialog" data-order-forecast>${html}
+            <div class="detail-actions"><button type="button" class="primary" data-confirm-order>${label}</button><button type="button" data-dialog-close>Отмена</button></div></section>`;
+        this._els.dialogBody.querySelector('[data-confirm-order]').onclick = () => { this.closeDialog(); confirm(); };
+        if (!this._els.dialog.open) this._els.dialog.showModal();
+    },
+    openNavalForecast(route, ships, from, to, confirm) {
+        const P = EUPresentation, d = route.opposition;
+        this._confirmForecast(`<span class="eyebrow">Перед походом · морской бой</span><h2 id="eu-dialog-title">${P.esc(to)}</h2>
+            <div class="march-balance"><div><small>Отправляется</small><b>${P.esc(ships)} кор.</b><span>${P.esc(from)}</span></div>
+            <div><small>Оборона</small><b>${P.esc(d.total)} кор.</b><span>${P.esc(to)}</span></div></div>
+            ${d.forces.map(f=>`<div class="march-defender">${P.shield(f.realm,'mini-shield')} ${P.esc(P.realm(f.realm))} · ${f.npr?'Лёгкие корабли':'Корабли'} × ${P.esc(f.units)}</div>`).join('')}
+            <p>При входе в морскую зону начнётся сражение.</p>`, 'Плыть '+P.mpChip('mil',this._view?.economy?.navalMP ?? 1),confirm);
+    },
+    openConversionForecast(view, area, confirm) {
+        const P = EUPresentation, cost = view.religion.steps.convert, row = view.religion.areas.find(a=>a.area===area);
+        this._confirmForecast(`<span class="eyebrow">Перед обращением · религия</span><h2 id="eu-dialog-title">Обратить область: ${P.esc(P.area(area))}</h2>
+            <p>${row?.faith ? P.esc(P.religion(row.faith).label)+' → ' : ''}${P.esc(P.religion(view.religion.religion).label)}</p>
+            <p><b>Стоимость: ${P.esc(cost.power)} адм. власти и ${P.esc(cost.ducats)} дук.${row?.influence ? ` · Влияние: ${P.esc(row.influence)}` : ''}</b></p>
+            <p>Если есть подходящий город, в нём появится беспокойство. Затем за каждую вашу провинцию с беспокойством в этой области бросается кубик повстанцев.</p>`, 'Обратить область', confirm);
+    },
     openConfirmWar(realmId, realmName, isNpr = false) {
         const P = EUPresentation, L = (k, v) => t(k, v);
         const mp = this._view?.diplo?.warPower ?? 1;
@@ -3826,7 +3851,7 @@ const EUHud = {
                     ${item('coin', 'Взять заём', `+${econ.loanDucats ?? 5} дукатов, займов ${loans} / ${econ.loanLimit ?? 5}.`, 'Малое', 'minor', GO, cmd('takeLoan'), loans >= (econ.loanLimit ?? 5), 'act.loans')}
                     ${item('coin', 'Вернуть заём', `−${econ.loanRepay ?? 6} дукатов за один заём.`, 'Малое', 'minor', GO, cmd('repayLoan'), loans <= 0 || (Number(mat.ducats) || 0) < (econ.loanRepay ?? 6), 'act.loans')}
                     ${item('crown', 'Назначить советника / генерала', inHand ? 'Персонажи из руки ждут назначения: выберите карту во «Дворе».' : 'В руке нет персонажей для назначения.', 'MIL / дук. · малое', 'minor', OPEN, card('court'), !inHand, 'act.appoint')}
-                    ${item('cross', 'Обратить область', `Вернуть область к государственной вере. ${pickHint}`, `${v?.religion?.steps?.convert?.power ?? ''} ADM · ход`, 'main', GO, pick('convert'), !active || !v?.religion?.canConvert, 'act.convert')}
+                    ${item('cross', 'Обратить область', `Вернуть область к государственной вере. ${pickHint}`, `${v?.religion?.steps?.convert?.power ?? ''} ADM · ${v?.religion?.steps?.convert?.ducats ?? ''} дук. · ход`, 'main', GO, pick('convert'), !active || !v?.religion?.canConvert, 'act.convert')}
                     ${item('cross', 'Сменить государственную религию', 'Выбор новой веры и её цена — в окне «Религия» верхней панели.', 'Престиж / стабильность · ход', 'main', OPEN, card('religion'), !active, 'stateReligion')}
                     ${item('seal', 'Сделать область щитовой', `Положить жетон ядра на полностью свою область. ${pickHint}`, 'ADM · ход', 'main', GO, pick('core'), !active, 'act.core')}
                     ${v?.empire?.mine?.emperor ? item('crown', 'Поднять имперский авторитет', 'Действие императора: +1 авторитет Империи.', 'Ход', 'main', GO, cmd('raiseAuthority'), !active, 'imperialAuthority') : ''}
@@ -4443,11 +4468,15 @@ const EUHud = {
         const el = this.root?.querySelector('#eu-rebel-report');
         if (el) el.hidden = true;
     },
+    _conversionReport(c) {
+        const P=EUPresentation;
+        return `<p><b>${P.esc(P.area(c.area))}</b> · Уплачено: ${P.esc(c.power)} адм., ${P.esc(c.ducats)} дук.${c.influence ? ` · Влияние: ${P.esc(c.influence)}` : ''}</p><p>Беспокойство добавлено: ${(c.unrest || []).map(n=>P.esc(P.city(n))).join(', ') || 'нет'}.</p>`;
+    },
     showRebelReport(row) {
         const el = this.root?.querySelector('#eu-rebel-report');
         if (!el || typeof EUContentUI === 'undefined') return;
-        el.innerHTML = `<header><div><small class="rebel-kicker">Мир и повстанцы · Шаг I · ${EUPresentation.esc(row.at)}</small><h3>Бросок кубиков повстанцев</h3></div><button type="button" data-rebel-report-close aria-label="Закрыть результаты">×</button></header>
-            <div class="rebel-roll-list">${EUContentUI.rebelRolls(row.data.done)}</div><small>Результаты сохранены в журнале.</small>`;
+        el.innerHTML = `<header><div><small class="rebel-kicker">${row.data.conversion ? 'После обращения области' : 'Мир и повстанцы · Шаг I'} · ${EUPresentation.esc(row.at)}</small><h3>Бросок кубиков повстанцев</h3></div><button type="button" data-rebel-report-close aria-label="Закрыть результаты">×</button></header>
+            <div class="rebel-roll-list">${row.data.conversion ? this._conversionReport(row.data.conversion) : ''}${EUContentUI.rebelRolls(row.data.done || row.data.steps)}</div><small>Результаты сохранены в журнале.</small>`;
         el.hidden = false;
     },
     clearMortalityNotices() {

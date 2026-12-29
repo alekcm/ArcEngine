@@ -656,12 +656,11 @@ const EUView = {
                 const read = mat ? EURules.dissent(state, mat.id) : { religion: null, areas: [], unprinted: 0 };
                 return {
                     religion: read.religion || (mat && mat.religion) || null,
-                    areas: read.areas.slice(),
+                    areas: read.areas.map(a=>({...a, influence:scenarioConversion(state,mat,a.area)?.influence || 0})),
                     unprinted: read.unprinted,
                     faiths: EURules.faiths(state),
                     steps: { dissent: EURulesData.RELIGION.DISSENT_UNREST,
-                        convert: { power: EURulesData.RELIGION.CONVERT_POWER,
-                            ducats: EURulesData.RELIGION.CONVERT_DUCATS },
+                        convert: conversionCost(mat),
                         change: { prestige: EURulesData.RELIGION.CHANGE_PRESTIGE,
                             stability: EURulesData.RELIGION.CHANGE_STABILITY,
                             marriage: EURulesData.RELIGION.CHANGE_MARRIAGE,

@@ -347,7 +347,7 @@ const EUContentUI = {
         if (!pending) return '';
         const esc = value => this.escape(value), P = this._P();
         const seat = (view.seats || []).find(s => s.seat === pending.seat);
-        if (pending.rebelStep) return `<section class="content-event rebel-step" aria-live="polite"><small class="rebel-kicker">Мир и повстанцы · Шаг I</small><h3>Бросок кубиков повстанцев</h3><div class="rebel-roll-list">${this.rebelRolls(pending.rebelStep.steps, pending.decision ? pending.rebelStep : {})}</div>
+        if (pending.rebelStep) return `<section class="content-event rebel-step" aria-live="polite"><small class="rebel-kicker">${pending.rebelStep.conversion ? 'После обращения области' : 'Мир и повстанцы · Шаг I'}</small><h3>Бросок кубиков повстанцев</h3><div class="rebel-roll-list">${this.rebelRolls(pending.rebelStep.steps, pending.decision ? pending.rebelStep : {})}</div>
             ${pending.decision ? this.form(pending.decision, 'answerEvent', pending.id) : `<p>Выбор делает ${esc(this._realm(pending.rebelStep.who))}.</p>`}</section>`;
         if (pending.unrestStep) return this.unrestDecision(pending, seat);
         const actor = (view.seats || []).find(s => Number(s.seat) === Number(pending.actor));

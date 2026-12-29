@@ -36,7 +36,15 @@ const EUGame3D = {
         if (!draft || !pending || draft.event !== pending.id) return view;
         return { ...view, preparedEvent: { ...draft, matches: !!pending.decision && draft.signature === this._eventDecisionSignature(pending.decision) } };
     },
-    _order(command) {
+    _order(command, confirmed = false) {
+        if (command?.t === 'convertArea' && !confirmed && this.hud.openConversionForecast) {
+            const view = this.view;
+            this.hud.openConversionForecast(view, command.area, () => {
+                if (view !== this.view) return this.hud.toast('Обстановка изменилась. Выберите область ещё раз.');
+                this._order(command, true);
+            });
+            return true;
+        }
         if (command?.t === 'setAutoIncome') return this.client.send(command);
         if (command?.t === 'eventMapVariantChanged') { this._syncEventMapTargets(this._liveView || {}); return true; }
         if (command?.t === 'prepareEventAnswer') {
@@ -1024,6 +1032,10 @@ const EUGame3D = {
             if (n <= (this._feedSeen.get(seq) || 0) || !interesting.has(row.kind)) continue;
             if (this.hud?._isNestedBotPass?.(row, index, log)) continue;
             const d = row.data || {};
+            if (row.kind === 'religion' && d.action === 'convertArea' && !d.rebel?.rolls?.length) {
+                this.hud?.showRebelReport?.({...row,data:{conversion:d,steps:[]}}); continue;
+            }
+            if (row.kind === 'ruleProcedure' && d.conversion) { this.hud?.showRebelReport?.(row); continue; }
             if (row.kind === 'peaceStep' && d.step === 'I') { this.hud?.showRebelReport?.(row); continue; }
             if (row.kind === 'characterDeath' || row.kind === 'characterIllHealth') {
                 const me = view.you?.seat ?? this.playerSeat;
@@ -1091,10 +1103,17 @@ const EUGame3D = {
             .filter(u => !slot || u.type === 'lightShip')
             .map(u => ({ from, type: u.type, count: Number(u.count || 0) }));
         if (!lines.length) return this.hud.toast('В ячейку охраны торговли встаёт только лёгкий корабль');
-        this._order(Object.assign({ t: 'naval', to, lines }, slot ? { slots: 1 } : {}));
-        if (!this._canPrepare()) this.hud.toast('Приказ флоту отправлен · ' + this._seaLabel(to));
-        this._exitModes();
-        this._refreshGuide();
+        const view = this.view, route = (view.naval || []).find(r=>r.from===from && r.to===to);
+        const sail = () => {
+            if (view !== this.view) return this.hud.toast('Обстановка изменилась. Выберите маршрут ещё раз.');
+            this._order(Object.assign({ t: 'naval', to, lines }, slot ? { slots: 1 } : {}));
+            if (!this._canPrepare()) this.hud.toast('Приказ флоту отправлен · ' + this._seaLabel(to));
+            this._exitModes(); this._refreshGuide();
+        };
+        if (route?.opposition) {
+            if (slot) return this.hud.toast('В морском бою нельзя охранять торговлю.');
+            this.hud.openNavalForecast(route, lines.reduce((n,l)=>n+l.count,0), this._seaLabel(from), this._seaLabel(to), sail);
+        } else sail();
     },
 
     _focusForce(type, where) {
@@ -1888,9 +1907,9 @@ const EUGame3D = {
         const destHtml = `<div class="naval-dest-wrap"><div class="section-heading"><span>${P.esc(T('info.reachableSeas', null, 'ДОСТУПНЫЕ МОРЯ И ПОРТЫ'))}</span><small>${targets.length}</small></div>
             ${targets.length ? `<div class="naval-dest-list">${targets.map(tr => {
                 const lbl = this._seaLabel(tr.to);
-                const canGuard = tr.slots > 0 && fleet.hasLight;
+                const canGuard = tr.slots > 0 && fleet.hasLight && !tr.battle;
                 return `<div class="naval-dest-row">
-                    <button type="button" data-info-act="sailTo" data-area="${P.esc(fleet.where)}" data-to="${P.esc(tr.to)}" ${active ? '' : 'disabled'}>${P.icon('ship')}<span>${P.esc(lbl)}${tr.battle ? ' ⚔' : ''}</span></button>
+                    <button type="button" data-info-act="sailTo" data-area="${P.esc(fleet.where)}" data-to="${P.esc(tr.to)}" ${active ? '' : 'disabled'}>${P.icon('ship')}<span>${P.esc(lbl)}${tr.opposition ? ` ⚔ ${P.esc(tr.opposition.total)}` : tr.battle ? ' ⚔' : ''}</span></button>
                     ${canGuard ? `<button type="button" class="guard-btn" data-info-act="sailTo" data-area="${P.esc(fleet.where)}" data-to="${P.esc(tr.to)}" data-slot="1" ${active ? '' : 'disabled'} title="${P.esc(T('info.sailGuard', null, 'Охранять торговлю'))}">⚓</button>` : ''}
                 </div>`;
             }).join('')}</div>` : `<p class="muted small-note">${P.esc(T('info.noReachableSeas', null, 'Нет доступных морских переходов.'))}</p>`}</div>`;
@@ -1979,7 +1998,7 @@ const EUGame3D = {
             actions.push({ act: 'influence', area, icon: 'cube', label: T('info.influenceOne', null, 'Добавить влияние в провинции'), cost: '1 DIP', title: cubesTip });
         }
         if (hasForeign && active) actions.push({ act: 'fabricate', area, icon: 'scroll', label: T('info.fabricate', null, 'Заявить претензию'), cost: `${econ.fabricateDip ?? 2} DIP` });
-        if (dissent && ownsAny && v.religion?.canConvert && active) actions.push({ act: 'convert', area, icon: 'cross', label: T('info.convert', null, 'Обратить область'), cost: `${v.religion.steps?.convert?.power ?? ''} ADM` });
+        if (dissent && ownsAny && v.religion?.canConvert && active) actions.push({ act: 'convert', area, icon: 'cross', label: T('info.convert', null, 'Обратить область'), cost: `${v.religion.steps?.convert?.power ?? ''} ADM · ${v.religion.steps?.convert?.ducats ?? ''} дук.` });
         {
             const mat = v.mats?.[String(this.playerSeat)];
             const hasCore = (mat?.cores || []).some(c => String(c).toUpperCase() === String(area).toUpperCase());

@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies are required in the game. EU_BROWSER_CASE=exploration-die, horde-forecast, round-walk, round-retreat, rebel-dice, peace-stability, printing-press, election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations, diplomatic-trades or relation-losses
+// dependencies are required in the game. EU_BROWSER_CASE=sea-conversion, exploration-die, horde-forecast, round-walk, round-retreat, rebel-dice, peace-stability, printing-press, election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations, diplomatic-trades or relation-losses
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,6 +49,43 @@ function dipFixture() {
     return P;
 }
 try {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'sea-conversion') {
+        const N=contentTable(['ottomans']), m=N.s.mats[0];
+        N.s.wars=[{id:'w',attacker:'ottomans',defender:'venice'}];
+        m.armies=[{where:'CENTRAL MEDITERRANEAN',units:[{type:'lightShip',count:2}]}];
+        const sea=await open(); await load(sea,N); await pause(sea);
+        await sea.locator('[data-search]').fill('ADRIATIC'); await sea.locator('[data-sea-go="ADRIATIC SEA"]').click();
+        const target=sea.locator('[data-info-act=sailTo][data-to="ADRIATIC SEA"]').first(), fleet=sea.locator('[data-order-forecast]');
+        await target.click(); await fleet.waitFor(); assert.match(await fleet.innerText(),/Лёгкие корабли × 5/);
+        assert.match(await fleet.innerText(),/2 кор/); await fleet.screenshot({path:path.join(output,'naval-before.png')});
+        await fleet.locator('[data-dialog-close]').click(); assert.equal(await sea.evaluate(()=>confirmations.filter(a=>a.cmd==='naval').length),0);
+        await target.click(); await intent(sea,()=>fleet.locator('[data-confirm-order]').click());
+        const battle=sea.locator('[data-battle-summary]').first(); await battle.waitFor();
+        assert.match(await battle.innerText(),/Атака: 2/); assert.match(await battle.innerText(),/Оборона: 5/);
+        await battle.screenshot({path:path.join(output,'naval-sides.png')}); await sea.close();
+        for (const seed of [37,9]) {
+            const L=contentTable(['lithuania']),mat=L.s.mats[0]; L.s.seed=seed; mat.religion='protestant';mat.ducats=15;
+            mat.towns=[{name:'Vilnius',area:'LITHUANIA',size:'large'}];
+            const page=await open();await load(page,L); await pause(page);
+            await page.locator('[data-search]').fill('Vilnius');await page.locator('[data-search-results] [data-province-go=Vilnius]').click();
+            const order=page.locator('[data-info-act=convert][data-area=LITHUANIA]'), preview=page.locator('[data-order-forecast]');
+            await order.click(); await preview.waitFor(); assert.match(await preview.innerText(),/1 адм. власти и 3 дук/);
+            if(seed===37) await preview.screenshot({path:path.join(output,'conversion-before.png')});
+            await preview.locator('[data-dialog-close]').click(); assert.equal(await page.evaluate(()=>confirmations.filter(a=>a.cmd==='convertArea').length),0);
+            await order.click(); await intent(page,()=>preview.locator('[data-confirm-order]').click());
+            if (seed===9) {
+                const active=page.locator('#eu-decision .rebel-step'); await active.waitFor(); assert.match(await active.innerText(),/После обращения/);
+                await intent(page,()=>active.locator('[data-content-pick=mil]').click());
+            }
+            const report=page.locator('#eu-rebel-report');await report.waitFor(); assert.match(await report.innerText(),/Вильнюс/);
+            assert.match(await report.innerText(),seed===37?/−2 дуката/:/−1/);
+            if(seed===37) await report.screenshot({path:path.join(output,'conversion-result.png')});
+            await report.locator('[data-rebel-report-close]').click();
+            if (!(await page.locator('#eu-tab-log').isVisible())) await page.locator('#eu-drawer-toggle').click();
+            await page.locator('#eu-tab-log').click(); await page.locator('[data-log] [data-rebel-face]').first().waitFor(); await page.close();
+        }
+        note('SEA-CONVERSION',{naval:[2,5],cancelledBoth:true,automatic:true,manualChoice:true,journal:true});
+    }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'exploration-die') {
         for (const seed of [7,2]) {
             const P=contentTable(['muscovy']); P.s.seed=seed; P.s.mats[0].colonists=2;
@@ -318,7 +355,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

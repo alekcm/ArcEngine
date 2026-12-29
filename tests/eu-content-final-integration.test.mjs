@@ -231,3 +231,13 @@ test('march preview counts the NPR defence on arrival without committing the bat
     const battle=P.s.battles.at(-1);
     assert.equal(battle.strength[battle.defender],r.opposition.total);
 });
+
+test('naval preview does not draw the NPR leader or spend its capacity and both sides are visible before rolling', () => {
+    const P=contentTable(['ottomans']), m=P.s.mats[0]; war(P,'ottomans','venice');
+    m.armies=[{where:'CENTRAL MEDITERRANEAN',units:[{type:'lightShip',count:2}]}];
+    const before=JSON.stringify(P.s), route=P.R.navalTargets(P.s,0).find(r=>r.to==='ADRIATIC SEA');
+    assert.equal(JSON.stringify(P.s),before); assert.equal(route.opposition.total,5);
+    success(P.run({t:'naval',to:route.to,lines:[{from:route.from,type:'lightShip',count:2}]}));
+    const sides=P.View.build(P.s,0).battles.at(-1).forces;
+    assert.deepEqual(plain(sides.map(s=>s.units)),[2,route.opposition.total]);
+});

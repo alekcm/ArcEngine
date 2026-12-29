@@ -8808,6 +8808,11 @@ EURules.add('colonize', {
  * called Catholic or Muslim, so the Action is refused there in the open.
  *   { area }
  */
+function conversionCost(mat) {
+    const discount = hasContentIdea(mat || {}, 'Inquisition') ? 1 : 0;
+    return {power:Math.max(0,EURulesData.RELIGION.CONVERT_POWER - discount - (mat?.religion === 'protestant' ? EURulesData.RELIGION.PROTESTANT_CONVERT_DISCOUNT : 0)),
+        ducats:Math.max(0,EURulesData.RELIGION.CONVERT_DUCATS - discount)};
+}
 EURules.add('convertArea', {
     hint: 'обратить область в свою веру: админ. сила и дукаты по печатной цене (стоит хода)',
     fields: { area: 'string' },
@@ -8826,10 +8831,7 @@ EURules.add('convertArea', {
         if (!check.ok) return { ok: false, reason: check.reason };
         const target = check.from;
         // "Inquisition": Convert Area costs 1 Administrative Power and 1 Ducat less.
-        const inquisition = hasContentIdea(mat, 'Inquisition') ? 1 : 0;
-        const power = Math.max(0, EURulesData.RELIGION.CONVERT_POWER - inquisition
-            - (mat.religion === 'protestant' ? EURulesData.RELIGION.PROTESTANT_CONVERT_DISCOUNT : 0));
-        const convertDucats = Math.max(0, EURulesData.RELIGION.CONVERT_DUCATS - inquisition);
+        const {power, ducats:convertDucats} = conversionCost(mat);
         // Solo p. 1: Bots have no Treasury and no Monarch Power — the CONVERT Bot
         // Card is paid in Bot Power when drawn, and the chart's close is free.
         if (!mat.bot) {
@@ -8846,11 +8848,13 @@ EURules.add('convertArea', {
         // Unrest in the affected Area(s)."
         const unrest = addUnrestSomewhereIn(state, mat, area, 1);
         const rolled = rollRebelArea(state, mat, area);
+        const spent = {power:mat.bot ? 0 : power, ducats:mat.bot ? 0 : convertDucats, ...(check.influence ? {influence:check.influence} : {})};
+        if (rolled.ok) state.procedureQueue.at(-1).step.conversion = {area,who:mat.id,...spent,unrest:unrest.added};
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'religion', data: {
             seat: ctx.seat, action: 'convertArea', area, from: target, to: mat.religion,
-            power, ducats: convertDucats, unrest: unrest.added,
+            ...spent, unrest: unrest.added,
             rebel: rolled.ok ? rolled : null, next: turned.data.seat } } };
     },
 });
@@ -12242,12 +12246,13 @@ EURules.add('naval', {
         // Ports face is a Naval Battle. When there are no hostile Ships in the
         // Zone already, the fight is opened here and its dice are rolled as any
         // other; `hostileZoneShips` is the rule's own exception.
+        let engage = null;
         if (toZone && nprHostileZone(state, ctx.seat, toZone) && !hostileZoneShips(state, ctx.seat, toZone)) {
             const foes = nprSeaDefences(state, toZone, ctx.seat);
             if (!foes.length) {
                 return { ok: false, reason: 'там стоят порты державы без игрока, с которой нет войны' };
             }
-            cmd.engage = foes[0];
+            engage = foes[0];
         }
         const cost = EURulesData.NAVAL.ACTIVATION_MP;
         if (mat.monarch.mil < cost) return { ok: false, reason: `нужна ${cost} военная власть` };
@@ -12308,7 +12313,7 @@ EURules.add('naval', {
         const slots = cmd.slots | 0;
         if (slots) {
             if (toPort) return { ok: false, reason: 'торговый слот — в море, а не в порту' };
-            if (battleAtSea) return { ok: false, reason: 'на торговые слоты не встают в морском бою' };
+            if (battleAtSea || engage) return { ok: false, reason: 'на торговые слоты не встают в морском бою' };
             const light = planned.filter(p => p.type === 'lightShip').reduce((n, p) => n + p.count, 0);
             if (slots > light) return { ok: false, reason: 'на торговые слоты встают только лёгкие корабли' };
             const zone = EUGeography.sea(toZone);
@@ -12325,28 +12330,11 @@ EURules.add('naval', {
         mat.monarch.mil -= cost;
         mat.hasTakenTurn = true;
 
-        const battle = battleAtSea ? startBattle(state, toZone, ctx.seat, planned[0].from) : null;
+        const battle = battleAtSea || engage ? startBattle(state, toZone, ctx.seat, planned[0].from) : null;
         if (battle) {
             return { ok: true, battle, log: { kind: 'naval', data: {
-                seat: ctx.seat, to: toKey, ships: arriving, mp: cost, battle: true, strength: battle.strength } } };
-        }
-        // §13.4: the Zone belongs to an Enemy NPR — the Naval Battle opens with the
-        // Ships in it, and the Turn stays with the mover until the dice are rolled.
-        if (cmd.engage) {
-            const foe = cmd.engage;
-            const openBattle = {
-                id: 'battle-' + ((state.battleSeq || 0) + 1),
-                where: toZone, attacker: ctx.seat, defender: -1,
-                npr: foe.npr, nprUnits: foe.nc, sea: true, nprHits: 0,
-                nprLeader: foe.nc >= EURulesData.NPR.LEADER_MIN_UNITS ? nprLeader(state) : null,
-                open: true, round: 1, dice: null, wounds: {}, retreated: [],
-            };
-            state.battles = (state.battles || []).concat([openBattle]);
-            state.battleSeq = (state.battleSeq || 0) + 1;
-            state.pending = { kind: 'battle', seat: ctx.seat, where: toZone };
-            return { ok: true, log: { kind: 'naval', data: {
-                seat: ctx.seat, to: toKey, ships: arriving, mp: cost, battle: true,
-                npr: foe.npr, nprShips: foe.nc, strength: { [ctx.seat]: arriving, [-1]: foe.nc } } } };
+                seat: ctx.seat, to: toKey, ships: arriving, mp: cost, battle: true, strength: battle.strength,
+                ...(engage ? {npr:engage.npr, nprShips:battle.strength[battle.defender]} : {}) } } };
         }
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'naval', data: {
@@ -19264,9 +19252,9 @@ function scriptView(state, seat) {
     const p = state.contentEvent, q = relationGainQuestion(state, p.question), card = eventById(p.id) || { title: p.title, text: p.title, options: [] };
     const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle, ...(p.battle ? {battleId:p.battle} : {}), ...(p.option ? { option: p.option } : {}),
         wait: /** @type {string|undefined} */ (undefined) };
-    if (p.source === 'phase3' && p.phaseStep === 'I' && q?.task.step.op === 'rebelResult') {
+    if ((p.source === 'phase3' && p.phaseStep === 'I' || p.conversion) && q?.task.step.op === 'rebelResult') {
         Object.assign(out, {rebelStep: {steps:p.steps.filter(s => s.op === 'rebelDice' || s.op === 'rebelResult'),
-            who:q.task.who, province:q.task.step.rolledFor}});
+            conversion:p.conversion, who:q.task.who, province:q.task.step.rolledFor}});
     }
     if (p.source === 'phase3' && p.phaseStep === 'H' && q?.task.step.op === 'phaseUnrest') {
         const {cause, left, remove} = q.task.step;
@@ -19319,7 +19307,7 @@ function scriptFinish(state) {
         return {ok:true,log:{kind:'movementResolution',data:{seat:p.actor,moved:!!p.moved,steps:p.steps}}};
     }
     if (p.source === 'cleanup') { state.contentEvent = null; state.turn.cleanupReady = true; return EURules.INTENTS.nextPhase.apply(state,{},{}); }
-    if (p.source === 'procedure') { state.contentEvent = null; if(p.finishTurn!=null)advanceTurn(state,p.finishTurn); return { ok: true, log: { kind: 'ruleProcedure', data: { steps: p.steps } } }; }
+    if (p.source === 'procedure') { state.contentEvent = null; if(p.finishTurn!=null)advanceTurn(state,p.finishTurn); return { ok: true, log: { kind: 'ruleProcedure', data: { steps: p.steps, ...(p.conversion ? {conversion:p.conversion} : {}) } } }; }
     if (p.source === 'phase3') {
         state.contentEvent = null;
         state.peace[p.phaseStep] = true;
@@ -26977,7 +26965,18 @@ EURules.navalTargets = function navalTargets(state, seat) {
                     // the destination (the battle), never an intermediate hop.
                     const hostile = hostileZone(state, seat, n);
                     const slots = (EUGeography.sea(n) || {}).slots || 0;
-                    out.push({ from: start, to: n, battle: hostile, slots });
+                    let opposition;
+                    if (hostile) {
+                        const draft = EUState.clone(state), fleet = draft.mats[seat];
+                        for (const type of EURulesData.ARMY.SEA) {
+                            const count = shipCount(fleet,start,type);
+                            if (count) moveShips(fleet,start,n,type,count);
+                        }
+                        /** @type {any} */ const battle = startBattle(draft,n,seat,start,true);
+                        if (battle) opposition = {total:battle.strength[battle.defender],
+                            forces:battle.sides[1].factions.map(f=>({realm:f.realm,npr:f.kind==='npr',units:factionUnits(draft,battle,f)}))};
+                    }
+                    out.push({ from: start, to: n, battle: hostile, slots, ...(opposition ? {opposition} : {}) });
                     if (!hostile) next.push(n);
                 }
             }
@@ -26996,6 +26995,7 @@ function runRuleProcedures(state) {
     if (!tasks.length) return { ok: true };
     state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'procedure', id: 'RULE:' + (state.seq + 1),
         title: 'Обязательные последствия', actor: seatOfRealm(state, tasks[0].who) ?? state.turn.first ?? 0,
+        conversion:tasks.find(t=>t.step.conversion)?.step.conversion,
         tasks, qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [] };
     return scriptRun(state);
 }
@@ -27076,7 +27076,7 @@ function scriptPhaseProcedure(state, task) {
     }
     if (s.op === 'rebelResult') {
         const record = outcome => {
-            if (p.phaseStep === 'I') p.steps.push({op:s.op, who:mat.id, area:s.area, rolledFor:s.rolledFor, result:s.result, ...outcome});
+            if (p.phaseStep === 'I' || p.conversion) p.steps.push({op:s.op, who:mat.id, area:s.area, rolledFor:s.rolledFor, result:s.result, ...outcome});
         };
         if (mat.bot) {
             // Solo p.3: Rebellion loses 1 Deployed Unit first; other costs use
@@ -27137,7 +27137,7 @@ function scriptPhaseProcedure(state, task) {
                 effect = rebelTake(state, mat, selected.id, 1, s.colour, s.instigator).what;
             }
         }
-        p.steps.push({ op: s.op, who: mat.id, area: s.area, result: s.result, choice: selected.id, ...(p.phaseStep === 'I' ? {rolledFor:s.rolledFor, ...(effect ? {effect} : {}), ...(selected.unit ? {unit:selected.unit.type} : {})} : {}) }); return true;
+        p.steps.push({ op: s.op, who: mat.id, area: s.area, result: s.result, choice: selected.id, ...(p.phaseStep === 'I' || p.conversion ? {rolledFor:s.rolledFor, ...(effect ? {effect} : {}), ...(selected.unit ? {unit:selected.unit.type} : {})} : {}) }); return true;
     }
     if (s.op === 'phase3') {
         const order = clockwiseFrom(state, state.turn.first ?? 0), stages = [];
