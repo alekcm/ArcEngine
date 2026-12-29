@@ -941,3 +941,22 @@ test('core chits are visible, separate from claims, and removed when cores chang
         assert.equal(env.scene.getMeshByName('core:SEINE:france'), null);
     } finally { env.engine.dispose(); }
 });
+
+test('colonial claims use the vacant territory node, follow city zoom, and leave the centre to a new town', () => {
+    const env = scene(); prepareMap();
+    try {
+        const t = atlas.territories.find(t => t.name === 'URAL');
+        const claims = new Map([['URAL',[{realm:'muscovy',mine:true}]]]);
+        const refresh = () => world._refreshInfluenceTokens(new Map(),claims,new Map());
+        const face = () => env.scene.getMeshByName('claim:URAL:muscovy');
+        refresh(); assert.equal(face().metadata.name,'URAL'); assert.equal(face().metadata.claim.realm,'muscovy');
+        assert.equal(face().parent.position.x,t.x); assert.equal(face().parent.position.z,t.z);
+        assert.equal(face().position.x,0); assert.equal(face().position.z,0);
+        const camera = world.camera;
+        try { world.camera = {radius:1200}; world._overviewScaleApplied=null; world._applyOverviewCityScale(); assert.equal(face().parent.scaling.x,1);
+            world.camera.radius=9000; world._applyOverviewCityScale(); assert.equal(face().parent.scaling.x,7); }
+        finally {world.camera=camera;}
+        world._ownerRows.set('URAL',{territory:true}); refresh(); assert.ok(face().position.z < 0);
+        world._offLimits.add('URAL'); refresh(); assert.equal(face(),null);
+    } finally { env.engine.dispose(); }
+});

@@ -253,6 +253,15 @@ try {
             await result.screenshot({path:path.join(output,`explore-${seed}.png`),animations:'disabled'});
             note('EXPLORE-HUD',{seed,feed:await page.locator('#eu-bot-feed').innerText(),toast:await page.locator('#eu-toast').innerText()});
             if (seed===7) {
+                const hit = await page.evaluate(() => {
+                    const w = EUWorld3D, t = w._atlas.territories.find(t => t.name === 'URAL');
+                    w.jumpTo(t.x, t.z, 3200, .3); w._applyOverviewCityScale(); w.scene.render();
+                    const face = w.scene.getMeshByName('claim:URAL:muscovy');
+                    const pos = face.getAbsolutePosition(), p = w.project(pos.x,pos.z,pos.y);
+                    return { centered: Math.hypot(pos.x-t.x,pos.z-t.z)<1, picked: w.scene.pick(p.x,p.y)?.pickedMesh?.metadata?.claim?.realm };
+                });
+                assert.deepEqual(hit, {centered:true, picked:'muscovy'});
+                await page.screenshot({path:path.join(output,'ural-claim.png')});
                 await page.locator('[data-search]').fill('Урал');
                 await page.locator('[data-search-results] [data-area-go=URAL]').click();
                 await page.locator('[data-info-act=colonize][data-area=URAL]').first().click();

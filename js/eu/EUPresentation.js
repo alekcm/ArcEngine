@@ -1614,19 +1614,25 @@ const EUPresentation = {
         if (!effects) return '';
         const G = this._glossary(), lang = this._isRu() ? 0 : 1;
         const keys = effects.keys || [], order = effects.order || [...keys, ...(effects.mortality ? ['mortality'] : [])];
-        const missing = this._isRu() ? 'Нет державы в партии' : 'No realm in play';
+        const missing = lang ? 'no dynamic realm assigned' : 'динамическая держава не назначена';
         const symbols = order.map(key => {
             if (key === 'mortality') return this.mortalityIcon(effects.mortality);
             const id = this.secondaryTerm(key), entry = G?.get(id);
             if (!entry) return '';
             const groups = key === 'dnpr' ? (effects.colours || []).map(c => [].concat(dnprMap?.[c] || [])) : [];
             const name = r => this.realm(r);
-            const names = groups.map(ids => ids.length ? ids.map(name).join(', ') : missing);
+            const names = groups.map((ids, i) => {
+                const c = effects.colours[i], colour = lang ? c : c === 'violet' ? 'фиолетовый' : this._knownName(c) || c;
+                return `${colour} — ${ids.length ? ids.map(name).join(', ') : missing}`;
+            });
             const colorText = names.length ? ': ' + names.join('; ') : '';
             const refused = (effects.refused || []).some(r => (typeof r === 'string' ? r : r.symbol) === key);
             const label = (entry.title[lang] || entry.title[0]) + colorText + (refused ? ' · не поддерживается' : '');
-            const dots = groups.map((ids, i) => ids.length ? ids.map(r =>
-                `${this.shield(r, 'event-effect-shield')}<span>${this.esc(name(r))}</span>`).join('') : `<span>${this.esc(names[i])}</span>`).join('');
+            // Only actual recipients go beside the symbol. Explain unmatched colours
+            // in the tooltip, never as if an adjacent named realm were absent.
+            const recipients = [...new Set(groups.flat())];
+            const dots = recipients.map(r => `${this.shield(r, 'event-effect-shield')}<span>${this.esc(name(r))}</span>`).join('')
+                || (groups.length ? `<span>${lang ? 'No matching dynamic realm' : 'Нет подходящей динамической державы'}</span>` : '');
             return `<span class="event-effect eu-tok has-term${refused ? ' is-unsupported' : ''}" data-term="${this.esc(id)}" data-codex-title="${this.esc(label)}" tabindex="0" role="button" aria-label="${this.esc(label)}">${this.icon(entry.icon)}${dots}${refused ? '<i aria-hidden="true">!</i>' : ''}</span>`;
         }).join('');
         const label = this._isRu() ? 'Последующие эффекты:' : 'Subsequent effects:';

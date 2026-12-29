@@ -833,7 +833,10 @@ const EUWorld3D = {
      */
     _refreshInfluenceTokens(infByArea, claimsByArea = new Map(), coresByArea = this._areaCores || new Map()) {
         if (!this._atlas || !this._atlas.areaLabels || typeof BABYLON === 'undefined' || !BABYLON.MeshBuilder) return;
-        const key = JSON.stringify([!!this._schematic, [...infByArea].map(([a, arr]) => [a, arr.map(i => i.realm + ':' + i.value + (i.mine ? '*' : ''))]),
+        const territories = new Map((this._atlas.territories || []).map(t => [t.name.toUpperCase(), t]));
+        const occupied = up => this._ownerRows.has(up);
+        const territoryState = [...claimsByArea.keys()].filter(up => territories.has(up)).map(up => [up, !!occupied(up), this._offLimits.has(up)]);
+        const key = JSON.stringify([!!this._schematic, territoryState, [...infByArea].map(([a, arr]) => [a, arr.map(i => i.realm + ':' + i.value + (i.mine ? '*' : ''))]),
             [...claimsByArea].map(([a, arr]) => [a, arr.map(c => c.realm + (c.mine ? '*' : ''))]),
             [...coresByArea].map(([a, arr]) => [a, arr.map(c => c.realm + (c.mine ? '*' : ''))])]);
         if (key === this._influenceKey) return;
@@ -842,6 +845,7 @@ const EUWorld3D = {
         if (typeof EUBoardLabels !== 'undefined') EUBoardLabels.dirty = true;
         this._lastPose = '';
         if (this._influenceRoot) this._influenceRoot.dispose();
+        this._territoryClaimGroups = [];
         this._influenceRoot = new BABYLON.TransformNode('influenceTokens', this.scene);
         this._influenceRoot.setEnabled(this._layer === 'political');
         if (!infByArea.size && !claimsByArea.size && !coresByArea.size) return;
@@ -854,6 +858,21 @@ const EUWorld3D = {
         const faceUV = [new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, 1, 1)];
         const areas = new Set([...infByArea.keys(), ...claimsByArea.keys(), ...coresByArea.keys()]);
         for (const up of areas) {
+            // Vacant colonial territories have a numbered atlas node, not an areaLabel.
+            const territory = territories.get(up);
+            if (territory) {
+                const claims = claimsByArea.get(up) || [];
+                if (!claims.length || this._offLimits.has(up)) continue;
+                const root = new BABYLON.TransformNode('territoryClaims:' + up, this.scene);
+                root.parent = this._influenceRoot; root.position.set(territory.x, 39, territory.z);
+                this._territoryClaimGroups.push(root);
+                const scale = Math.pow(DISTANT_CITY_OVERVIEW_SCALE, this._overviewZoomT());
+                root.scaling.set(scale, scale, scale);
+                const d = 40; // near diameter of a distant city (radius 20)
+                claims.forEach((c, i) => this._drawClaim(up, territory.name, c, root,
+                    (i - (claims.length - 1) / 2) * d * 1.1, occupied(up) ? -d * 1.2 : 0, 0, d, 3, gold, rim));
+                continue;
+            }
             const p = labels[up]; if (!p) continue;
             const distant = !!(p.board && p.board !== 'europe');
             const d = distant ? (this._schematic ? 150 : 60) : 30, h = distant ? 7 : 4, baseY = (distant ? 33.6 : 34.5);
@@ -895,18 +914,18 @@ const EUWorld3D = {
             // arms on the face, beside the discs and shield cores.
             claims.forEach((c, idx) => {
                 const { x, z } = spots[discs.length + idx];
-                // The body is a step wider than the painted face, so from above a
-                // dark (or gold, for ours) rim shows around the arms the way the
-                // influence discs' rims do; the face sits on top of the body.
-                const body = this._starBody('claimBody:' + up + ':' + c.realm, d * 1.18, h);
-                body.position.set(x, baseY + h * .5, z);
-                body.material = c.mine ? gold : rim; body.parent = this._influenceRoot; body.isPickable = false;
-                const chit = BABYLON.MeshBuilder.CreateGround('claim:' + up + ':' + c.realm, { width: d * 1.1, height: d * 1.1 }, this.scene);
-                chit.position.set(x, baseY + h + .3, z);
-                chit.material = this._claimMat(c.realm, c.mine, 'star'); chit.parent = this._influenceRoot; chit.isPickable = true;
-                chit.metadata = { kind: 'area', name, claim: { realm: c.realm } };
+                this._drawClaim(up, name, c, this._influenceRoot, x, z, baseY, d, h, gold, rim);
             });
         }
+    },
+    _drawClaim(up, name, c, parent, x, z, y, d, h, gold, rim) {
+        const body = this._starBody('claimBody:' + up + ':' + c.realm, d * 1.18, h);
+        body.position.set(x, y + h * .5, z);
+        body.material = c.mine ? gold : rim; body.parent = parent; body.isPickable = false;
+        const chit = BABYLON.MeshBuilder.CreateGround('claim:' + up + ':' + c.realm, { width: d * 1.1, height: d * 1.1 }, this.scene);
+        chit.position.set(x, y + h + .3, z);
+        chit.material = this._claimMat(c.realm, c.mine, 'star'); chit.parent = parent; chit.isPickable = true;
+        chit.metadata = { kind: 'area', name, claim: { realm: c.realm } };
     },
     /** A solid heraldic-shield prism (the same outline as the painted claim face,
      *  `size` across, `height` thick), centred on the origin, top at +height/2. */
@@ -1325,6 +1344,8 @@ const EUWorld3D = {
         const t = this._overviewZoomT();
         if (this._overviewScaleApplied != null && Math.abs(t - this._overviewScaleApplied) < .002) return;
         this._overviewScaleApplied = t;
+        const claimScale = Math.pow(DISTANT_CITY_OVERVIEW_SCALE, t);
+        for (const group of this._territoryClaimGroups || []) group.scaling.set(claimScale, claimScale, claimScale);
         for (const rec of this._overviewCityList) {
             if (!rec.root || !rec.root.scaling) continue;
             const f = rec.zoomFactor || 1;
@@ -1495,7 +1516,7 @@ const EUWorld3D = {
         this._colonial = new Set(); this._colonialMarkers = new Map(); this._roads = []; this._seaBoundaries = [];
         this._seaBoundaryMat = null; this._seaBoundaryLine = null; this._seaTicks = null;
         this._cityParts = []; this._portTokens = {}; this._distantOverviewCities = {}; this._resourceTokens = new Map();
-        this._areaInfluence = new Map(); this._areaClaims = new Map(); this._areaCores = new Map(); this._areaTokenObstacles = []; this._influenceKey = '';
+        this._areaInfluence = new Map(); this._areaClaims = new Map(); this._areaCores = new Map(); this._areaTokenObstacles = []; this._territoryClaimGroups = []; this._influenceKey = '';
         this._tradeRoot = null; this._tradeMerchantsRoot = null; this._tradeShipsRoot = null;
         this._tradeNodes = new Map(); this._tradeSlots = new Map(); this._tradeTokenKey = ''; this._tradeLabels = [];
         this._worldMode = false; this._schematic = false;

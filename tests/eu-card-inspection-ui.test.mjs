@@ -412,9 +412,16 @@ test('DNPR: a placement names the realm it creates, but expansion follows this t
     assert.match(expansion(), />Польша</);
     assert.match(expansion(), />Неаполь</);
     game.s.opts.dnprs = []; game.s.dnpr = {};
-    assert.match(expansion(), />Нет державы в партии</);
+    assert.match(expansion(), />Нет подходящей динамической державы</);
     env.get('EUI18n').lang = 'en';
     assert.match(P.resolveEventText('158B', option.text, 'A'), /\[DNPR tokens\] of Naples/);
+});
+
+test('S2-01: Portugal and an unassigned colour are separate expansion results', () => {
+    const {P} = ui(), game = contentTable(['muscovy','france'], 'S2-01');
+    const html = P.eventSecondaryHtml(P.eventCard('11A-4').effects, game.View.build(game.s,0).scenarioLobby.dnprs.byColour);
+    assert.match(html, /зелёный — Португалия; фиолетовый — динамическая держава не назначена/);
+    assert.match(html, />Португалия<\/span>/); assert.doesNotMatch(html, /Нет державы в партии/);
 });
 
 test('DNPR: no named colour substitutes for a realm in the text of any event in RU or EN', () => {
