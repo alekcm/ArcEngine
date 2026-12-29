@@ -1954,9 +1954,24 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 [data-resume-lobby] h2 { font: 600 27px var(--serif); margin: 8px 0; }
 [data-resume-lobby] p { font-size: 12px; line-height: 1.5; }
 .resume-seats { display: grid; gap: 6px; }
-.resume-seats button { text-align: left; padding: 8px 12px; }
-.resume-seats small { display: block; }
-.resume-seats [aria-pressed="true"] { border-color: #c7b07a; opacity: 1; }
+.resume-seats button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 8px 12px; text-align: left; background: #253b3d; border: 1px solid #a09269; border-radius: 4px; }
+.resume-seats button:hover:not(:disabled), .resume-seats button[aria-pressed="true"] { background: #33493f; border-color: #e2c787; }
+.resume-seats button:focus-visible, [data-resume-ready]:focus-visible { outline: 2px solid #ffe3a1; outline-offset: 2px; }
+.resume-seats .realm-shield { flex: none; width: 28px; height: 32px; }
+.resume-seat-copy, .resume-player { min-width: 0; overflow-wrap: anywhere; }
+.resume-seat-copy small { display: block; margin-top: 2px; color: #c1cbbf; }
+.resume-seat-action { flex: none; margin-left: auto; padding: 5px 9px; background: #e1c489; color: #242d28; border-radius: 3px; font-size: 11px; font-weight: 700; }
+.resume-seats [aria-pressed="true"] .resume-seat-action, .resume-seats :disabled .resume-seat-action { background: transparent; border: 1px solid #899984; color: #e6e0cb; }
+.resume-roster { margin-top: 18px; padding-top: 10px; border-top: 1px solid #83917d70; }
+.resume-roster h3, .resume-roster li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.resume-roster h3 { margin: 0 0 7px; }
+.resume-roster h3 small, .resume-player-status { font-size: 11px; color: #c3cec2; font-weight: 400; }
+.resume-roster ul { list-style: none; padding: 0; margin: 0; }
+.resume-roster li { padding: 5px 0; }
+.resume-player small { display: flex; align-items: center; gap: 4px; color: #c3cec2; }
+.resume-player .realm-shield { width: 14px; height: 17px; }
+[data-resume-ready]:enabled { background: #d9bd83; color: #202b27; border-color: #f2dba7; font-weight: 700; }
+[data-resume-ready]:enabled:hover { background: #edcf91; color: #17221e; }
 .lobby-save { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0; }
 .lobby-save small { flex-basis: 100%; opacity: .8; }
 

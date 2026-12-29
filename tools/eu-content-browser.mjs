@@ -36,18 +36,21 @@ async function intent(p, f) {
 // Keep fixture guests lightweight until a case actually needs their UI. They
 // use real room connections; a later browser returns with that seat's token.
 const fixtureGuests = new Map();
-async function readyGuest(code, seat) {
+async function readyGuest(code, seat, {name = 'Fixture guest', beforePick} = {}) {
     const endpoint = new URL('/eu', url); endpoint.protocol = endpoint.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(endpoint);
     return new Promise((resolve, reject) => {
         let token, picked = false;
         const timer = setTimeout(() => { ws.close(); reject(Error('restore guest timed out')); }, 30000);
-        ws.onopen = () => ws.send(JSON.stringify({t:'join',code,name:'Fixture guest'}));
-        ws.onmessage = ({data}) => {
+        ws.onopen = () => ws.send(JSON.stringify({t:'join',code,name}));
+        ws.onmessage = async ({data}) => {
             const m = JSON.parse(data);
             if (m.t === 'joined') token = m.token;
             if (m.t === 'joined' && m.seat != null && !picked) {
-                picked = true; ws.send(JSON.stringify({t:'intent',n:1,cmd:{t:'chooseResumeSeat',seat}}));
+                picked = true;
+                try { if (beforePick) await beforePick(); }
+                catch (error) { clearTimeout(timer); ws.close(); reject(error); return; }
+                ws.send(JSON.stringify({t:'intent',n:1,cmd:{t:'chooseResumeSeat',seat}}));
             }
             if (m.t === 'ack' && m.n === 1) ws.send(JSON.stringify({t:'intent',n:2,cmd:{t:'setReady',ready:true}}));
             if (m.t === 'ack' && m.n === 2) { clearTimeout(timer); resolve({ws, get token(){return token;}}); }
@@ -94,12 +97,22 @@ try {
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'resume-lobby') {
         const P = contentTable(['france','england'], 'S2-01'); P.s.turn.round = 3;
         P.s.seats[0].name = 'Анна'; P.s.seats[1].name = 'Борис';
-        const host = await open(); await uploadSave(host, P);
+        const host = await open(); await host.locator('[data-lobby-name]').fill('Мария'); await uploadSave(host, P);
+        assert.equal(await host.locator('.resume-roster li').count(), 1);
+        assert.equal(await host.locator('[data-resume-seat] .realm-shield').count(), 2);
+        assert.equal(await host.locator('[data-resume-ready]').isEnabled(), false);
         await host.locator('[data-resume-seat="1"]').click(); await host.locator('[data-resume-ready]').click();
         await host.waitForFunction(() => EUGame3D.view.phase === 'lobby' && EUGame3D.view.seats[0].ready);
-        await host.locator('#eu-lobby .lobby-panel').screenshot({path:path.join(output,'resume-lobby.png')});
         const code = new URL(await host.locator('[data-invite-url]').inputValue()).searchParams.get('room');
-        const guest = await readyGuest(code, 0);
+        const guest = await readyGuest(code, 0, { name: 'Алексей', beforePick: async () => {
+            const roster = host.locator('.resume-roster');
+            await roster.locator('li').filter({hasText:'Алексей'}).waitFor();
+            assert.match(await roster.innerText(), /На связи: 2 из 2/);
+            assert.match(await roster.locator('li').filter({hasText:'Алексей'}).innerText(), /Место не выбрано/);
+            assert.match(await roster.locator('li').filter({hasText:'Мария'}).innerText(), /Англия/);
+            assert.equal(await host.locator('[data-resume-seat="0"]').isEnabled(), true);
+            await host.locator('#eu-lobby .lobby-panel').screenshot({path:path.join(output,'resume-lobby.png')});
+        } });
         await host.waitForFunction(() => EUGame3D.view.phase === 'play' && EUGame3D.player === 'england' && EUGame3D.view.turn.round === 3);
         guest.ws.close(); await host.close();
         note('RESUME-LOBBY', {uploadBeforeRoom:true, waitedForGuest:true, reversedSeats:true, restoredRound:3});
