@@ -9766,7 +9766,7 @@ EURules.add('surrender', {
         const war = warBetween(state, mat.id, cmd.realm);
         if (!war) return { ok: false, reason: 'войны с этой державой нет' };
         if (!['draw', 'action'].includes(state.turn.phase) && !(state.turn.phase === 'peace' && (!state.turn.step || state.turn.step === 'D'))) {
-            return { ok: false, reason: 'сдаться можно до или во время шага D этого раунда' };
+            return { ok: false, reason: 'сдаться можно до окончания переговоров о мире в этом раунде' };
         }
         if (war.surrendered) return { ok: false, reason: 'в этой войне уже объявлена сдача' };
         war.surrendered = mat.id;
@@ -9833,31 +9833,38 @@ EURules.warVictory = warVictory;
 const PEACE_TERMS = {
     white: {
         title: 'Белый мир', victory: 'any', capital: false,
-        hint: 'всё возвращается, компенсации нет; каждая держава теряет 1 престиж',
+        hint: 'Земли возвращаются прежним владельцам без выкупа. Вы теряете 1 престиж, но война заканчивается.',
+        unlock: 'Выберите в свою очередь при заключении мира.',
     },
     board: {
         title: 'Оставить доску как есть', victory: 'partial', capital: false,
-        hint: 'оккупированные столицы возвращаются за выкуп, провинции остаются у оккупанта',
+        hint: 'Каждая сторона оставляет занятые ею провинции, если их не вернуть или не обменять. Столицы обычно возвращаются за выкуп.',
+        unlock: 'Выиграйте войну, затем выберите, какие земли оставить.',
     },
     humiliation: {
         title: 'Унижение', victory: 'partial', capital: true,
-        hint: 'столица занята или сдача: престиж за возвращённые провинции, до 10',
+        hint: 'Верните завоевания и получите 2 престижа за каждую единицу налога возвращённых врагу провинций, до 10. Противник потеряет столько же.',
+        unlock: 'Победите и займите столицу противника либо добейтесь его сдачи.',
     },
     annexation: {
         title: 'Полная аннексия', victory: 'total', capital: false,
-        hint: 'полная победа над NPR или ботом: все провинции входят в державу победителя',
+        hint: 'Присоедините провинции противника как свои города. В новых владениях будут беспорядки.',
+        unlock: 'Для полной победы займите все провинции противника; у него не должно остаться развёрнутых сухопутных отрядов.',
     },
     vassalization: {
         title: 'Вассализация', victory: 'partial', capital: true,
-        hint: 'NPR: занята столица и провинция в другой области, если она есть',
+        hint: 'Держава станет вашим вассалом, а не частью вашей державы. Можно разместить ещё 2 влияния в её землях.',
+        unlock: 'Победите, займите столицу и хотя бы одну провинцию вне столичной области, если такая есть.',
     },
     conversion: {
         title: 'Смена веры', victory: 'partial', capital: true,
-        hint: 'занята столица, вся её область под контролем, веры различаются',
+        hint: 'Столичная область перейдёт в вашу веру. Вы получите 3 престижа и сможете разместить там 2 влияния. Захваченные земли вернутся владельцам.',
+        unlock: 'Победите державу другой веры, займите её столицу и контролируйте все провинции столичной области.',
     },
     succession: {
         title: 'Желаемое наследство', victory: 'partial', capital: true,
-        hint: 'занята столица со спорным наследством; влияние в NPR или правитель человеческой PR из сброса',
+        hint: 'Захваченные земли возвращаются владельцам. Вы можете заключить союз с побеждённой державой.',
+        unlock: 'Победите и займите столицу, где жетон династического брака перевёрнут на сторону «Спорное наследство» — наследник престола не определён.',
     },
 };
 EURules.PEACE_TERMS = PEACE_TERMS;
@@ -10061,7 +10068,7 @@ function peaceResolutionInfo(state) {
     }
     const realm = state.mats[seat]?.id || null, complete = stage === 'done';
     const why = stage === 'aftermath' ? 'послевоенное перемещение войск: ' + realmTitle(realm)
-        : stage === 'automatic' ? 'сначала автоматический белый мир в шаге D'
+        : stage === 'automatic' ? 'сначала завершите войны, которые заканчиваются белым миром автоматически'
         : stage === 'total' ? 'сначала полные победы игрока: ' + realmTitle(realm)
             : stage === 'surrender' || mandatory.length ? 'сначала обязательный мир после сдачи: ' + realmTitle(realm)
                 : stage === 'remaining' ? 'оставшиеся войны разрешает игрок: ' + realmTitle(realm) : '';
@@ -10282,7 +10289,7 @@ function beginPeacePhase(state) {
 function peaceOrderReason(state, war, victorId) {
     const resolution = peaceResolutionInfo(state);
     if (['automatic', 'aftermath'].includes(resolution.stage)) return resolution.why;
-    if (resolution.complete) return 'шаг D уже завершён для всех игроков';
+    if (resolution.complete) return 'переговоры в этом раунде закончены; следующая возможность — в следующем раунде';
     if (resolution.realm !== victorId) return resolution.why;
     if (resolution.stage === 'surrender' && !peaceSurrendersFor(state, resolution.seat).includes(war)) return resolution.why;
     if (resolution.stage !== 'total') return null;
@@ -10296,9 +10303,9 @@ function peaceOrderReason(state, war, victorId) {
     return null;
 }
 EURules.add('peacePass', {
-    hint: 'закончить разрешение своих оставшихся войн в шаге D', fields: {},
+    hint: 'закончить свои переговоры о мире', fields: {},
     apply(state, cmd, ctx) {
-        if (state.phase !== 'play' || state.turn.phase !== 'peace' || state.turn.step && state.turn.step !== 'D') return { ok: false, reason: 'это решение шага D' };
+        if (state.phase !== 'play' || state.turn.phase !== 'peace' || state.turn.step && state.turn.step !== 'D') return { ok: false, reason: 'дождитесь заключения мира в фазе «Мир и повстанцы»' };
         const r = peaceResolutionInfo(state);
         if (r.seat !== ctx.seat || !r.canPass) return { ok: false, reason: r.why || 'сейчас нельзя закончить разрешение своих войн' };
         if (state.mats[ctx.seat]?.bot) return { ok: false, reason: 'решение бота выполняет сервер: шаг мира' };
@@ -10678,12 +10685,12 @@ function beginPeaceChoices(state, seat, detail, steps) {
 /** §10: board transfers and tokens are resolved from actual lawful holdings.
  * Events with explicit immediate Peace continue to use their printed effect. */
 EURules.add('peace', {
-    hint: 'мир в шаге D: белый мир или условие победителя',
+    hint: 'заключить мир: белый мир или условие победителя',
     fields: { realm: 'string', white: 'bool?', term: 'string?', keep: 'array?', giveBack: 'array?', plan:'object?', negotiated:'bool?', victor:'string?', configure:'bool?', configureExtras:'bool?', extras:'object?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
-        if (state.turn.phase !== 'peace' || state.turn.step && state.turn.step !== 'D') return { ok: false, reason: 'мир разрешается только в шаге D фазы «Мир и повстанцы»' };
+        if (state.turn.phase !== 'peace' || state.turn.step && state.turn.step !== 'D') return { ok: false, reason: 'дождитесь переговоров в фазе «Мир и повстанцы», после действий повстанцев' };
         const mat = gate.mat, war = warBetween(state, mat.id, cmd.realm), term = cmd.white ? 'white' : cmd.term || 'white';
         if (mat.bot) return { ok: false, reason: 'мир бота разрешается сервером: шаг мира' };
         if (!war) return { ok: false, reason: 'войны с этой державой нет' };

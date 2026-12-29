@@ -230,15 +230,16 @@ const EUView = {
                 const inPeace = state.turn.phase === 'peace', inD = inPeace && (!state.turn.step || state.turn.step === 'D');
                 const resolution = inPeace ? EURules.peaceResolution(state) : null;
                 const available = inD && !state.contentEvent && resolution.seat === seat && !mat.bot;
+                const stepName = ({A:'Снятие поводов для войны и перемирий', B:'Вторжения малых держав', C:'Осады и движение повстанцев', D:'Заключение мира', E:'Потери престижа', F:'Междуцарствие', G:'Религиозные разногласия', H:'Добавление и снятие беспорядков', I:'Бросок кубиков повстанцев'})[state.turn.step || 'D'];
                 const phaseCommand = inPeace && !(state.turn.step === 'I' && state.peace?.I) ? 'peaceStep' : 'nextPhase';
                 const hostCanStep = inPeace && !state.contentEvent && (!inD || resolution.complete || ['automatic', 'aftermath'].includes(resolution.stage)
                     || state.mats[resolution.seat]?.bot || !resolution.initialized);
                 return {
-                    available, resolution, step: inPeace ? state.turn.step || 'D' : null,
+                    available, resolution, stepName: inPeace ? stepName : null, step: inPeace ? state.turn.step || 'D' : null,
                     canPass: available && resolution.canPass,
                     canStep: role === 'host' && hostCanStep, phaseCommand,
                     stepLabel: inPeace && state.contentEvent ? 'Ожидаем решение'
-                        : inPeace && !inD ? phaseCommand==='nextPhase'?'К доходу':'Шаг '+state.turn.step
+                        : inPeace && !inD ? phaseCommand==='nextPhase'?'К доходу':stepName
                         : resolution?.stage === 'aftermath' ? 'Возврат войск после мира'
                         : resolution?.stage === 'automatic' ? 'Автоматический белый мир'
                         : !resolution?.complete && state.mats[resolution?.seat]?.bot ? 'Мир: шаг бота'
@@ -247,25 +248,39 @@ const EUView = {
                     wars: wars.map(w => {
                         const enemy = w.attacker === mat.id ? w.defender : w.attacker;
                         const victory = victoryOf(w);
+                        const opponent = Object.values(state.mats).find(m => m.id === enemy);
                         return {
                             enemy, name: EUNpr.realmById(enemy)?.name || enemy,
                             attacker: w.attacker,
-                            canSurrender: !mat.bot && !w.surrendered && !state.contentEvent && (['draw', 'action'].includes(state.turn.phase) || inD),
+                            canSurrender: !!opponent && !mat.bot && !w.surrendered && !state.contentEvent && (['draw', 'action'].includes(state.turn.phase) || inD),
                             mandatory: victory.winner === mat.id && (victory.kind === 'total' || !!w.surrendered),
                             victory: victory.winner === mat.id ? victory.kind : victory.winner ? 'loser' : 'inconclusive',
                             winner: victory.winner,
                             negotiations: available ? EURules.negotiatedPeaceOptions(state,w,seat) : [],
-                            terms: Object.entries(EURules.PEACE_TERMS).map(([id, def]) => {
+                            terms: Object.entries(EURules.PEACE_TERMS).filter(([id]) => id !== 'humiliation' || !!opponent).map(([id, def]) => {
                                 // Only the resolution seat ever reads the verdict: the
                                 // other seats' panels used to run a full peace check
                                 // (and a war victory) for every Term, every seat.
                                 const check = available ? EURules.peaceCheck(state, w, mat.id, id) : null;
-                                const human = Object.values(state.mats).some(m => m.id === enemy && !m.bot);
-                                const offer = id === 'white' && human && victory.winner !== mat.id;
-                                return { id, title: offer ? 'Предложить белый мир' : def.title, hint: def.hint,
-                                    ok: available && !!check && check.ok,
-                                    why: !inD ? 'Мир доступен только в шаге D' : state.contentEvent ? 'Сначала завершите текущее решение'
-                                        : !available ? resolution.why || 'Сейчас не ваша очередь разрешать мир' : check.reason || '' };
+                                const offer = id === 'white' && opponent && !opponent.bot && victory.winner !== mat.id;
+                                const pastNegotiations = (inPeace && 'EFGHI'.includes(state.turn.step)) || ['income','cleanup'].includes(state.turn.phase);
+                                const why = !inD ? pastNegotiations
+                                    ? 'Переговоры этого раунда закончились. Дождитесь фазы «Мир и повстанцы» следующего раунда.'
+                                    : 'После фазы действий дождитесь переговоров: сначала разыгрываются вторжения и действия повстанцев.'
+                                    : state.contentEvent ? 'Завершите текущее решение.' : !available ? resolution.why || 'Дождитесь своей очереди на переговорах.' : check.reason || '';
+                                let hint = def.hint, unlock = def.unlock;
+                                if (id === 'succession') hint += !opponent ? ' Можно разместить 4 влияния в столичной области.'
+                                    : !opponent.bot ? ' Можно выбрать побеждённой державе нового правителя из сброса.' : '';
+                                if (id === 'white' && offer) unlock += ' Для предложения без вашей победы нужно согласие противника.';
+                                if (id === 'annexation' && !opponent) {
+                                    const left = EUSiege.realmProvinces(state, enemy, boardProvinces).filter(p => p.occupiedBy?.realm !== mat.id).length;
+                                    unlock = 'Займите все провинции малой державы, включая зависимые земли. Осталось занять: '+left+'.';
+                                }
+                                if (def.victory === 'partial' && victory.winner !== mat.id) unlock += opponent && !opponent.bot
+                                    ? ' Для частичной победы нужен хотя бы один сухопутный отряд и перевес по отрядам не менее 2:1.'
+                                    : ' Для частичной победы выставьте больше сухопутных отрядов, чем у противника и повстанцев в ваших областях вместе.';
+                                return {id, title:offer ? 'Предложить белый мир' : def.title, hint, unlock, why,
+                                    help:[hint, 'Как получить: '+unlock, why && 'Сейчас: '+why].filter(Boolean).join('\n'), ok:available && !!check?.ok};
                             }),
                         };
                     }),

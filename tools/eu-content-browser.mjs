@@ -94,6 +94,19 @@ function dipFixture() {
     return P;
 }
 try {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'peace-help') {
+        const P=contentTable(['england','france']); P.s.turn.phase='peace'; P.s.turn.step='D';
+        P.s.wars=[{id:'help',attacker:'england',defender:'denmark',npr:true}];
+        const target=P.get('EUSiege').province(P.s,'København');
+        P.s.mats[0].occupied=[{name:target.name,area:target.area,owner:target.owner,npr:target.npr,size:target.size}];
+        const page=await open(); await load(page,P); await pause(page); await page.locator('[data-tab=events]').click();
+        const panel=page.locator('[data-peace-realm=denmark]'), annex=panel.locator('[data-peace-term=annexation]');
+        assert.equal(await panel.locator('[data-peace-negotiate],[data-peace-term=humiliation]').count(),0);
+        await annex.scrollIntoViewIfNeeded(); await annex.hover({force:true});
+        const tip=page.locator('.eu-disabled-tip'); await tip.waitFor();
+        assert.match(await tip.innerText(),/Присоедините провинции.*Как получить:.*Осталось занять: [1-9]/s);
+        await page.screenshot({path:path.join(output,'peace-term-help.png')}); await page.close(); note('PEACE-HELP',{namedStage:true,nprOnly:true,disabledHover:true});
+    }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'suppress-unrest') {
         const P=contentTable(['france','austria']), m=P.s.mats[0];
         for (const name of ['Paris','Champagne']) m.towns.find(t=>t.name===name).unrest=true;
@@ -696,7 +709,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['suppress-unrest','logistics-march','war-unrest','peace-board','battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['peace-help','suppress-unrest','logistics-march','war-unrest','peace-board','battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

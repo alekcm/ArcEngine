@@ -791,7 +791,7 @@ const EUApp = {
                         <span>${victoryLabel[w.victory.kind] || w.victory.kind}${w.victory.winner ? ' · ' + nameOf(w.victory.winner) : ''}</span></header>
                     <p class="eu-hint">Войска: ${w.atkUnits} против ${w.defUnits}${w.casus ? ' · есть повод' : ' · без повода'}</p>
                     ${[w.attacker, w.defender].includes(me) ? `<div class="eu-war-acts">
-                        <button type="button" class="eu-btn" data-disabled-reason="${esc(v.peace?.wars.find(p => p.enemy === (w.attacker === me ? w.defender : w.attacker))?.terms.find(t => t.id === 'white')?.why || 'Белый мир предлагают на шаге заключения мира.')}" data-peace="${esc(w.attacker === me ? w.defender : w.attacker)}" ${v.peace?.wars.find(p => p.enemy === (w.attacker === me ? w.defender : w.attacker))?.terms.find(t => t.id === 'white')?.ok ? '' : 'disabled'}>Белый мир</button>
+                        <button type="button" class="eu-btn" data-disabled-reason="${esc(v.peace?.wars.find(p => p.enemy === (w.attacker === me ? w.defender : w.attacker))?.terms.find(t => t.id === 'white')?.help || 'Белый мир предлагают на шаге заключения мира.')}" data-peace="${esc(w.attacker === me ? w.defender : w.attacker)}" ${v.peace?.wars.find(p => p.enemy === (w.attacker === me ? w.defender : w.attacker))?.terms.find(t => t.id === 'white')?.ok ? '' : 'disabled'}>Белый мир</button>
                         ${w.victory.winner === me ? `<button type="button" class="eu-btn primary" data-terms="${esc(w.attacker === me ? w.defender : w.attacker)}">Условия мира</button>` : ''}
                         ${w.victory.winner === me ? `<div class="eu-terms" data-terms-list="${esc(w.attacker === me ? w.defender : w.attacker)}"></div>` : ''}
                         ${v.peace?.wars.find(p => p.enemy === (w.attacker === me ? w.defender : w.attacker))?.canSurrender ? `<button type="button" class="eu-btn" data-surrender="${esc(w.attacker === me ? w.defender : w.attacker)}">Сдаться · −${d.surrenderPrestige}</button>` : ''}
@@ -881,7 +881,7 @@ const EUApp = {
                 const war = (v.peace.wars || []).find(x => x.enemy === realm);
                 if (!war) return;
                 list.innerHTML = war.terms.map(t => `<button type="button" class="eu-btn${t.ok ? '' : ' off'}"
-                    data-term="${esc(t.id)}"${t.ok ? '' : ' disabled'} title="${esc(t.why || t.hint)}">${esc(t.title)}</button>`).join('');
+                    data-term="${esc(t.id)}"${t.ok ? '' : ' disabled'} data-disabled-reason="${esc(t.help || t.hint)}" title="${esc(t.help || t.hint)}">${esc(t.title)}</button>`).join('');
                 for (const b of list.children || []) {
                     b.addEventListener('click', () => this.cmd('peace', { realm, term: b.dataset.term }));
                 }

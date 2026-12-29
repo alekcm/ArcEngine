@@ -273,3 +273,13 @@ test('Intro scenario forbids Advanced Peace Terms in BOTH the shared eligibility
         reject(P, { t: 'peace', realm: 'denmark', term });
     }
 });
+
+test('peace panel explains outcomes, timing and outstanding conquests without offering player-only terms against NPRs', () => {
+    const P=table(); occupy(P,['København']); const read=()=>P.View.build(P.s,0).peace;
+    assert.equal(read().stepName,'Заключение мира'); const w=read().wars[0];
+    assert.ok(!w.terms.some(t=>t.id==='humiliation')); assert.deepEqual(plain(w.negotiations),[]);
+    const annex=w.terms.find(t=>t.id==='annexation'); assert.ok(!annex.ok); assert.match(annex.help,/Присоедините.*Займите все провинции.*Осталось занять: [1-9]/s);
+    P.s.turn.phase='action'; assert.match(read().wars[0].terms[0].why,/После фазы действий/);
+    P.s.turn.phase='peace'; P.s.turn.step='H'; assert.match(read().wars[0].terms[0].why,/следующего раунда/);
+    const human=table('france'); assert.ok(human.View.build(human.s,0).peace.wars[0].terms.some(t=>t.id==='humiliation'));
+});
