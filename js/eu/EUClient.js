@@ -47,7 +47,7 @@ const EUClient = {
     },
 
     save() { if (!this.connected) return false; EUNet.save(); return true; },
-    load(text) { if (!this.connected) return false; EUNet.load(text); return true; },
+    load(text, name) { if (EUNet.state !== 'on' && EUNet.state !== 'connecting') return false; EUNet.load(text, name); return true; },
 
     checkIntent(cmd) { return this.connected ? EUNet.checkIntent(cmd) : null; },
 

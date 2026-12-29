@@ -33,11 +33,53 @@ async function intent(p, f) {
     await p.waitForFunction(b => confirmations.some(a => a.n > b.n) || rejections.length > b.rejected, before);
     assert.equal(await p.evaluate(() => rejections.length), before.rejected, JSON.stringify(await p.evaluate(() => rejections)));
 }
+// Keep fixture guests lightweight until a case actually needs their UI. They
+// use real room connections; a later browser returns with that seat's token.
+const fixtureGuests = new Map();
+async function readyGuest(code, seat) {
+    const endpoint = new URL('/eu', url); endpoint.protocol = endpoint.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(endpoint);
+    return new Promise((resolve, reject) => {
+        let token, picked = false;
+        const timer = setTimeout(() => { ws.close(); reject(Error('restore guest timed out')); }, 30000);
+        ws.onopen = () => ws.send(JSON.stringify({t:'join',code,name:'Fixture guest'}));
+        ws.onmessage = ({data}) => {
+            const m = JSON.parse(data);
+            if (m.t === 'joined') token = m.token;
+            if (m.t === 'joined' && m.seat != null && !picked) {
+                picked = true; ws.send(JSON.stringify({t:'intent',n:1,cmd:{t:'chooseResumeSeat',seat}}));
+            }
+            if (m.t === 'ack' && m.n === 1) ws.send(JSON.stringify({t:'intent',n:2,cmd:{t:'setReady',ready:true}}));
+            if (m.t === 'ack' && m.n === 2) { clearTimeout(timer); resolve({ws, get token(){return token;}}); }
+            if (m.t === 'error' || m.t === 'rejected') { clearTimeout(timer); ws.close(); reject(Error(m.message)); }
+        };
+    });
+}
+async function nextGuest(code, viewport) {
+    const guest = fixtureGuests.get(code)?.shift(); assert.ok(guest, 'missing saved guest in ' + code);
+    const page = await open(viewport);
+    await page.evaluate(({code,token}) => EUNet.raw({t:'join',code,token}), {code,token:guest.token});
+    await page.waitForFunction(() => EUGame3D.view?.phase === 'play');
+    guest.ws.close(); return page;
+}
+async function uploadSave(p, P) {
+    const chooser = p.waitForEvent('filechooser');
+    await p.locator('[data-load-game]').click();
+    await (await chooser).setFiles({name:'campaign.json', mimeType:'application/json', buffer:Buffer.from(P.State.toSave(P.s))});
+    await p.waitForFunction(() => EUGame3D.view?.resume);
+}
 async function load(p, P) {
-    await p.evaluate(() => EUNet.create('Fixture', 'S2-01'));
-    await p.waitForFunction(() => EUNet.code && EUGame3D.view?.phase === 'lobby');
-    await p.evaluate(save => EUNet.load(save), P.State.toSave(P.s));
-    await p.waitForFunction(() => confirmations.some(a => a.cmd === 'load'));
+    await uploadSave(p, P);
+    const code = await p.evaluate(() => EUNet.code), guests = [];
+    fixtureGuests.set(code, guests);
+    for (const [i, s] of P.s.seats.filter(s => !P.s.mats?.[s.seat]?.bot && !P.s.bots?.[s.seat]).entries()) {
+        if (i) guests.push(await readyGuest(code, s.seat));
+        else {
+            await p.locator(`[data-resume-seat="${s.seat}"]`).click();
+            await p.locator('[data-resume-ready]').click();
+        }
+    }
+    await p.waitForFunction(() => EUGame3D.view?.phase === 'play');
 }
 function dipFixture() {
     const P = contentTable(['castile', 'france']), m = P.s.mats[0];
@@ -49,6 +91,19 @@ function dipFixture() {
     return P;
 }
 try {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'resume-lobby') {
+        const P = contentTable(['france','england'], 'S2-01'); P.s.turn.round = 3;
+        P.s.seats[0].name = 'Анна'; P.s.seats[1].name = 'Борис';
+        const host = await open(); await uploadSave(host, P);
+        await host.locator('[data-resume-seat="1"]').click(); await host.locator('[data-resume-ready]').click();
+        await host.waitForFunction(() => EUGame3D.view.phase === 'lobby' && EUGame3D.view.seats[0].ready);
+        await host.locator('#eu-lobby .lobby-panel').screenshot({path:path.join(output,'resume-lobby.png')});
+        const code = new URL(await host.locator('[data-invite-url]').inputValue()).searchParams.get('room');
+        const guest = await readyGuest(code, 0);
+        await host.waitForFunction(() => EUGame3D.view.phase === 'play' && EUGame3D.player === 'england' && EUGame3D.view.turn.round === 3);
+        guest.ws.close(); await host.close();
+        note('RESUME-LOBBY', {uploadBeforeRoom:true, waitedForGuest:true, reversedSeats:true, restoredRound:3});
+    }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'played-events') {
         const P = contentTable(['england','france']); P.s.mats[1].bot = true;
         P.s.eventDisplay = ['104-1','103-1'].map(id=>({id,faceUp:true,ducats:0}));
@@ -406,7 +461,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
@@ -522,7 +577,7 @@ try {
     beginEvent(P, '211-1', 'A'); success(answer(P, 'yes'));
     const host = await open(); await load(host, P); const code = await host.evaluate(() => EUNet.code); await pause(host);
     assert.equal(await host.locator('[data-content-form=answerEvent]').count(), 0);
-    const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Recipient'), code);
+    const guest = await nextGuest(code);
     await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision);
     assert.equal(await guest.locator('[data-content-form=answerEvent]').count(), 1);
     const decision = guest.locator('[data-content-form=answerEvent]');
@@ -554,7 +609,7 @@ try {
     const mortalityHost = await open(); await load(mortalityHost, M);
     const mortalityCode = await mortalityHost.evaluate(() => EUNet.code); await pause(mortalityHost);
     assert.equal(await mortalityHost.locator('[data-content-form=answerEvent]').count(), 0);
-    const mortalityGuest = await open(); await mortalityGuest.evaluate(code => EUNet.join(code, 'Ruler'), mortalityCode);
+    const mortalityGuest = await nextGuest(mortalityCode);
     await mortalityGuest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision);
     const rulerForm = mortalityGuest.locator('[data-content-form=answerEvent]');
     await rulerForm.locator('[data-content-reward]').selectOption('yes');
@@ -580,7 +635,7 @@ try {
     success(T.run({ t: 'botNaval', action: 'trade' })); assert.equal(T.s.contentEvent.question.seat, 1);
     const tradeHost = await open(); await load(tradeHost, T); const tradeCode = await tradeHost.evaluate(() => EUNet.code); await pause(tradeHost);
     assert.equal(await tradeHost.locator('[data-content-form=answerEvent]').count(), 0);
-    const tradeGuest = await open(); await tradeGuest.evaluate(code => EUNet.join(code, 'Trader'), tradeCode);
+    const tradeGuest = await nextGuest(tradeCode);
     await tradeGuest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision);
     const tradeForm = tradeGuest.locator('[data-content-form=answerEvent]');
     await tradeForm.locator('[data-content-reward]').selectOption('bordeaux');
@@ -602,7 +657,7 @@ try {
     success(B.run({ t: 'fight' })); assert.equal(B.s.contentEvent.question.seat, 1);
     const battleHost = await open(); await load(battleHost, B); const battleCode = await battleHost.evaluate(() => EUNet.code); await pause(battleHost);
     assert.equal(await battleHost.locator('[data-content-form=answerEvent]').count(), 0);
-    const battleGuest = await open(); await battleGuest.evaluate(code => EUNet.join(code, 'Fleet'), battleCode);
+    const battleGuest = await nextGuest(battleCode);
     await battleGuest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision);
     const battleForm = battleGuest.locator('[data-content-form=answerEvent]');
     await battleForm.locator('[data-content-reward]').selectOption(JSON.stringify(['lightShip', false, false, 'whole']));
@@ -637,7 +692,7 @@ try {
             const host = await open(); await load(host, P); const code = await host.evaluate(() => EUNet.code); await pause(host);
             assert.equal(await host.locator('[data-content-form=answerEvent]').count(), 0);
             assert.equal(await host.evaluate(() => JSON.stringify(EUGame3D.view).includes('returnAlliedUnits')), false);
-            const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Allied owner'), code);
+            const guest = await nextGuest(code);
             await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision);
             const form = guest.locator('[data-content-form=answerEvent]'), picks = form.locator('[data-content-target=pick]');
             assert.match(await form.locator('.content-instruction').textContent(), /союзные отряды/);
@@ -684,7 +739,7 @@ try {
     const electionHost = await open(); await load(electionHost, E);
     const electionCode = await electionHost.evaluate(() => EUNet.code); await pause(electionHost);
     assert.equal(await electionHost.locator('[data-content-form=answerEvent]').count(), 0);
-    const electionGuest = await open(); await electionGuest.evaluate(code => EUNet.join(code, 'Emperor'), electionCode);
+    const electionGuest = await nextGuest(electionCode);
     await electionGuest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision);
     const electionForm = electionGuest.locator('[data-content-form=answerEvent]');
     assert.match(await electionForm.locator('.content-instruction').textContent(), /WESTPHALIA/);
@@ -723,7 +778,7 @@ try {
             const G = goldFixture(bot), before = { coins: Object.values(G.s.mats).map(m => m.ducats), prestige: G.s.mats[0].prestige };
             assert.equal(G.s.contentEvent.question.task.step.op, 'tradeGold');
             const host = await open(); await load(host, G); const code = await host.evaluate(() => EUNet.code); await pause(host);
-            const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Gold recipient'), code);
+            const guest = await nextGuest(code);
             await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.mats?.[1]?.hasPassed);
             const hostForm = host.locator('[data-content-form=answerEvent]'), guestForm = guest.locator('[data-content-form=answerEvent]');
             if (!bot) {
@@ -776,7 +831,7 @@ try {
         const T = fixture(), coins = Object.values(T.s.mats).map(m => m.ducats);
         T.s.tradeDeck = { draw: ['T05-1', 'T02-3', 'T13-2'], discard: [], setAside: [] };
         const host = await open(); await load(host, T); const code = await host.evaluate(() => EUNet.code); await pause(host);
-        const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Trade observer'), code);
+        const guest = await nextGuest(code);
         await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.phase === 'play'); await pause(guest);
         await host.locator('[data-tab=events]').click();
         await intent(host, () => host.locator('[data-trade-start]').click());
@@ -815,7 +870,7 @@ try {
         const before = Object.values(E.s.mats).map(m => m.ducats);
         const eventHost = await open(); await load(eventHost, E); const eventCode = await eventHost.evaluate(() => EUNet.code); await pause(eventHost);
         assert.equal(await eventHost.locator('[data-content-form=answerEvent]').count(), 0);
-        const eventGuest = await open(); await eventGuest.evaluate(code => EUNet.join(code, 'Trade decider'), eventCode);
+        const eventGuest = await nextGuest(eventCode);
         await eventGuest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision); await pause(eventGuest);
         const eventForm = eventGuest.locator('[data-content-form=answerEvent]');
         assert.match(await eventForm.locator('.content-instruction').textContent(), /Maghreb/);
@@ -840,7 +895,7 @@ try {
         const botBefore = { coins: B.s.mats[1].ducats, prestige: B.s.mats[0].prestige };
         success(B.run({ t: 'botNaval', action: 'trade' }));
         const botHost = await open(); await load(botHost, B); const botCode = await botHost.evaluate(() => EUNet.code); await pause(botHost);
-        const botGuest = await open(); await botGuest.evaluate(code => EUNet.join(code, 'Secondary collector'), botCode);
+        const botGuest = await nextGuest(botCode);
         await botGuest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision); await pause(botGuest);
         assert.equal(await botHost.locator('[data-content-form=answerEvent]').count(), 0);
         const botForm = botGuest.locator('[data-content-form=answerEvent]');
@@ -879,7 +934,7 @@ try {
         await host.screenshot({ path: path.join(output, 'npr-peace-terms.png'), timeout: 90000 });
         await intent(host, () => annex.click()); await host.waitForFunction(() => EUGame3D.view.eventResolution?.seat === 1);
         assert.equal(await host.locator('[data-content-form=answerEvent]').count(), 0);
-        const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Allied owner'), await host.evaluate(() => EUNet.code));
+        const guest = await nextGuest(await host.evaluate(() => EUNet.code));
         await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision); await pause(guest);
         const form = guest.locator('[data-content-form=answerEvent]'); const picks = form.locator('[data-content-target=pick]'); assert.equal(await picks.count(), 3);
         for (let i = 0; i < 3; i++) await picks.nth(i).selectOption(i ? JSON.stringify(['LOIRE', 'cavalry', false, true]) : 'reserve');
@@ -946,7 +1001,7 @@ try {
             await p.evaluate(cmd => EUNet.send(cmd), command); await p.waitForFunction(n => rejections.length > n, n);
         }
         async function join(p) {
-            const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Peace recipient'), await p.evaluate(() => EUNet.code));
+            const guest = await nextGuest(await p.evaluate(() => EUNet.code));
             await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.phase === 'play'); await pause(guest); return guest;
         }
         const Q = table(); Q.s.wars = [
@@ -1048,7 +1103,7 @@ try {
         assert.match(await host.locator('[data-peace-order]').innerText(), /Возврат войск/);
         const n = await host.evaluate(() => rejections.length);
         await host.evaluate(cmd => EUNet.send(cmd), answerCmd); await host.waitForFunction(n => rejections.length > n, n);
-        const owner = await open(); await owner.evaluate(code => EUNet.join(code, 'Army owner'), await host.evaluate(() => EUNet.code));
+        const owner = await nextGuest(await host.evaluate(() => EUNet.code));
         await owner.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision); await pause(owner);
         const form = owner.locator('[data-content-form=answerEvent]');
         assert.deepEqual(await form.locator('[data-content-reward] option').evaluateAll(options => options.map(o => o.value)), ['AUSTRIA', 'SAXONY']);
@@ -1128,7 +1183,7 @@ try {
         const host = await open(); await load(host, P); await pause(host); await host.locator('[data-tab=events]').click();
         assert.equal(await host.locator('[data-content-form=answerEvent]').count(), 0); assert.equal(await host.locator('[data-act=phase]').isEnabled(), false);
         const n = await host.evaluate(() => rejections.length); await host.evaluate(cmd => EUNet.send(cmd), forged); await host.waitForFunction(n => rejections.length > n, n);
-        const owner = await open(); await owner.evaluate(code => EUNet.join(code, 'Claim owner'), await host.evaluate(() => EUNet.code));
+        const owner = await nextGuest(await host.evaluate(() => EUNet.code));
         await owner.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision); await pause(owner);
         const form = owner.locator('[data-content-form=answerEvent]'), picks = form.locator('[data-content-target=pick]');
         assert.equal(await picks.count(), 2);
@@ -1198,7 +1253,7 @@ try {
             return P;
         }
         async function join(host) {
-            const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Exchange recipient'), await host.evaluate(() => EUNet.code));
+            const guest = await nextGuest(await host.evaluate(() => EUNet.code));
             await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision); await pause(guest); return guest;
         }
         const P = table(), money = [P.s.mats[0].ducats, P.s.mats[1].ducats];
@@ -1281,7 +1336,7 @@ try {
             return P;
         }
         async function join(host) {
-            const p = await open(); await p.evaluate(code => EUNet.join(code, 'Succession Victor'), await host.evaluate(() => EUNet.code));
+            const p = await nextGuest(await host.evaluate(() => EUNet.code));
             await p.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.phase === 'play'); await pause(p); return p;
         }
         async function refuse(p, cmd) {
@@ -1373,7 +1428,7 @@ try {
         async function seats(P) {
             const host = await open(); await load(host, P); await pause(host); const all = [host];
             for (const seat of [1, 2]) {
-                const p = await open(); await p.evaluate(code => EUNet.join(code, 'Alliance player'), await host.evaluate(() => EUNet.code));
+                const p = await nextGuest(await host.evaluate(() => EUNet.code));
                 await p.waitForFunction(seat => EUNet.seat === seat && EUGame3D.view?.phase === 'play', seat); await pause(p); all.push(p);
             }
             return all;
@@ -1462,7 +1517,7 @@ try {
         async function seats(P) {
             const host = await open(); await load(host, P); await pause(host); const all = [host];
             for (const seat of [1, 2]) {
-                const p = await open(); await p.evaluate(code => EUNet.join(code, 'Event Alliance player'), await host.evaluate(() => EUNet.code));
+                const p = await nextGuest(await host.evaluate(() => EUNet.code));
                 await p.waitForFunction(seat => EUNet.seat === seat && EUGame3D.view?.phase === 'play', seat); await pause(p); all.push(p);
             }
             return all;
@@ -1547,7 +1602,7 @@ try {
         }
         async function pair(P) {
             const host = await open(); await load(host, P); await pause(host);
-            const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Diplomatic partner'), await host.evaluate(() => EUNet.code));
+            const guest = await nextGuest(await host.evaluate(() => EUNet.code));
             await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.phase === 'play'); await pause(guest);
             return [host, guest];
         }
@@ -1640,7 +1695,7 @@ try {
         }
         async function pair(P, viewport) {
             const host = await open(viewport); await load(host, P); await pause(host);
-            const guest = await open(viewport); await guest.evaluate(code => EUNet.join(code, 'Trade partner'), await host.evaluate(() => EUNet.code));
+            const guest = await nextGuest(await host.evaluate(() => EUNet.code), viewport);
             await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.phase === 'play'); await pause(guest); return [host, guest];
         }
         async function pick(page, id) {
@@ -1761,7 +1816,7 @@ try {
         assert.deepEqual(await host.locator('[data-content-target=pick] option').evaluateAll(xs => xs.map(x => x.value).filter(Boolean)), ['milan', 'france']);
         const first = await host.evaluate(() => ({ t: 'answerEvent', event: EUGame3D.view.eventResolution.id,
             decision: EUGame3D.view.eventResolution.decision.token, reward: 'resolve', targets: { pick: ['france'] } }));
-        const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Relation observer'), await host.evaluate(() => EUNet.code));
+        const guest = await nextGuest(await host.evaluate(() => EUNet.code));
         await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.phase === 'play'); await pause(guest);
         assert.equal(await guest.locator('[data-content-form=answerEvent]').count(), 0); await forged(guest, first);
         await choose(host, ['france']); await forged(host, first);
@@ -1826,5 +1881,6 @@ try {
         await p.screenshot({ path: path.join(output, `failure-${i}.png`), timeout: 90000 }).catch(() => {});
     }
 } finally {
+    for (const guests of fixtureGuests.values()) for (const guest of guests) guest.ws.close();
     fs.writeFileSync(path.join(output, 'result.json'), JSON.stringify({ errors, notes }, null, 2)); await browser.close();
 }

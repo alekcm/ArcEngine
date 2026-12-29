@@ -63,6 +63,7 @@ const EUState = {
         // Action decks; the row dealt from it is on the open table.
         eventDeck: 'secret',
         eventDisplay: 'public',
+        roundEventHistory: 'public',
         tradeSeq: 'secret',
         trade: 'public',
         // V16: how many times a Realm went Bankrupt (§14.2 "Inability to pay"):
@@ -289,6 +290,7 @@ const EUState = {
             // is the shuffle and stays secret; the row lies open on the table.
             eventDeck: null,
             eventDisplay: [],
+            roundEventHistory: null, // Populated when the round’s events are dealt.
         };
     },
 

@@ -89,7 +89,7 @@ const View = layer.get('EUView');
 // ---------------------------------------------------------------------------
 //  Rooms
 // ---------------------------------------------------------------------------
-/** @typedef {{ id:string, name:string, state:any, history:any[], players:any[], code:string, dropTimer?:any }} Room */
+/** @typedef {{ id:string, name:string, state:any, history:any[], players:any[], code:string, dropTimer?:any, resume?:any, restored?:boolean }} Room */
 /** @type {Map<string, Room>} */
 const rooms = new Map();
 /** clientId -> { room, seat } */
@@ -124,6 +124,13 @@ function newRoom(hostName, scenario) {
 
 function viewOf(room, seat) {
     const view = View.build(room.state, seat);
+    if (room.resume) {
+        const { snapshot, slots } = room.resume;
+        view.resume = { age: snapshot.turn.age, round: snapshot.turn.round, slots: slots.map(slot => {
+            const occupant = room.state.seats.find(s => s.choice === slot.seat);
+            return { seat: slot.seat, realm: slot.realm, name: slot.name, occupant: occupant?.seat ?? null };
+        }) };
+    }
     view.undoAvailable = Math.min(room.history.length, MAX_UNDO);
     return view;
 }
@@ -204,59 +211,81 @@ function handle(clientId, socket, intent) {
         if (!link || !link.room.state.seats.find(s => s.seat === link.seat && s.host)) {
             send(socket, { t: 'rejected', cmd: 'save', message: 'сохранить партию может только организатор' }); return;
         }
+        if (link.room.resume) { send(socket, { t: 'rejected', cmd: 'save', message: 'сначала продолжите сохранённую партию' }); return; }
         const state = link.room.state;
         send(socket, { t: 'save', save: State.toSave(state, Date.now()), name: 'eu4-' + link.room.code + '-a' + state.turn.age + 'r' + state.turn.round + '.json' });
         return;
     }
     if (t === 'load') {
-        // A save contains all private hands. Only the host can replace a lobby,
-        // and everyone must already occupy their original seat before restoring.
         const link = seatOf(clientId);
-        if (!link || !link.room.state.seats.find(s => s.seat === link.seat && s.host)) {
-            send(socket, { t: 'rejected', cmd: 'load', message: 'загрузить партию может только организатор' }); return;
-        }
-        if (typeof intent.save !== 'string' || intent.save.length > 16 * 1024 * 1024) {
-            send(socket, { t: 'rejected', cmd: 'load', message: 'файл сохранения отсутствует или слишком велик' }); return;
-        }
-        const read = State.fromSave(intent.save);
-        if (!read.ok) { send(socket, { t: 'rejected', cmd: 'load', message: read.why }); return; }
-        const room = link.room;
-        if (room.state.phase !== 'lobby' && room.state.phase !== 'over') {
-            send(socket, { t: 'rejected', cmd: 'load', message: 'партия уже идёт: сохранение кладут в лобби' });
-            return;
-        }
-        const savedSeats = read.state.seats.filter(s => !read.state.bots?.[s.seat] && !read.state.mats?.[s.seat]?.bot).map(s => s.seat).sort((a, b) => a - b);
-        const players = room.players.filter(p => p.connected).sort((a, b) => a.seat - b.seat);
-        const links = players.map(p => [...clients.values()].find(c => c.room === room.code && c.seat === p.seat));
-        if (savedSeats.length !== players.length || room.players.some(p => !p.connected) || links.some(c => !c)) {
-            send(socket, { t: 'rejected', cmd: 'load', message: 'до загрузки все игроки должны войти в комнату в прежнем порядке; состав должен совпадать с сохранением' }); return;
-        }
-        const validSeats = read.state.seats.every(s => Number.isInteger(s.seat) && s.seat >= 0 && s.seat < read.state.opts.maxSeats)
-            && new Set(read.state.seats.map(s => s.seat)).size === read.state.seats.length;
-        if (!validSeats) { send(socket, { t: 'rejected', cmd: 'load', message: 'некорректные места игроков в сохранении' }); return; }
-        const hostIndex = players.findIndex(p => p.seat === link.seat);
-        if (hostIndex < 0 || !read.state.seats.some(s => s.seat === savedSeats[hostIndex] && s.host)) {
-            send(socket, { t: 'rejected', cmd: 'load', message: 'место организатора не совпадает с сохранением' }); return;
-        }
-        try { for (const seat of savedSeats) View.build(read.state, seat); }
-        catch { send(socket, { t: 'rejected', cmd: 'load', message: 'состояние сохранения повреждено или несовместимо' }); return; }
-        read.state.seq = Math.max(Number(room.state.seq) || 0, Number(read.state.seq) || 0) + 1;
-        for (const s of read.state.seats) s.connected = savedSeats.includes(s.seat);
-        room.state = read.state;
+        const refuse = message => send(socket, { t: 'rejected', cmd: 'load', message });
+        if (link && !link.room.state.seats.find(s => s.seat === link.seat)?.host) return refuse('загрузить партию может только организатор');
+        if (link && !['lobby', 'over'].includes(link.room.state.phase)) return refuse('партия уже идёт: сохранение кладут в лобби');
+        if (typeof intent.save !== 'string' || intent.save.length > 16 * 1024 * 1024) return refuse('файл сохранения отсутствует или слишком велик');
+        let snapshot, slots;
+        try {
+            const read = State.fromSave(intent.save);
+            if (!read.ok) return refuse(read.why);
+            snapshot = read.state;
+            if (!snapshot.seats.every(s => Number.isInteger(s.seat) && s.seat >= 0 && s.seat < snapshot.opts.maxSeats)
+                || new Set(snapshot.seats.map(s => s.seat)).size !== snapshot.seats.length) return refuse('некорректные места в сохранении');
+            slots = snapshot.seats.filter(s => !snapshot.bots?.[s.seat] && !snapshot.mats?.[s.seat]?.bot);
+            if (!slots.length) return refuse('в сохранении нет мест для игроков');
+            for (const slot of slots) View.build(snapshot, slot.seat);
+        } catch { return refuse('состояние сохранения повреждено или несовместимо'); }
+        const players = link?.room.players.filter(p => p.connected) || [];
+        if (players.length > slots.length) return refuse('в сохранении меньше мест, чем игроков в комнате');
+        const room = link?.room || newRoom(null, snapshot.opts.scenario);
+        // The live lobby is a separate, empty table. No projection, command or
+        // undo can reach the private snapshot until the last player is ready.
+        const lobby = State.create({ maxSeats: snapshot.opts.maxSeats, scenario: snapshot.opts.scenario, startYear: snapshot.opts.startYear });
+        lobby.seq = room.state.seq + 1;
+        lobby.seats = players.map(p => ({ seat: p.seat, name: room.state.seats.find(s => s.seat === p.seat)?.name || p.name,
+            realm: null, host: p.seat === link.seat, connected: true, ready: false }));
+        room.players = players;
+        room.state = lobby;
         room.history.length = 0;
-        // Bot seats may be interleaved with human seats in the saved table.
-        // Rebind each connection by join order before sending any private view.
-        players.forEach((p, i) => {
-            p.seat = savedSeats[i]; links[i].seat = p.seat;
-            p.token = seatToken(room, p.seat);
-            send(p.socket, { t: 'joined', code: room.code, seat: p.seat, token: p.token });
-        });
-        broadcast(room);
-        send(socket, { t: 'ack', cmd: 'load', accepted: true, seq: room.state.seq, changed: true });
+        room.resume = { snapshot, slots };
+        if (link) broadcast(room); else join(clientId, socket, room, intent.name);
+        send(socket, { t: 'ack', cmd: 'load', accepted: true, seq: lobby.seq, changed: true });
         return;
     }
     if (t === 'leave') { leave(clientId, true); return; }
     if (t === 'ping') { send(socket, { t: 'pong', now: Date.now() }); return; }
+}
+
+// No setup or gameplay commands in a restore lobby: selection identifies a
+// saved seat, independently of both arrival order and who uploaded the file.
+function resumeIntent(room, seat, socket, cmd, n) {
+    const { slots, snapshot } = room.resume, seats = room.state.seats;
+    const mine = seats.find(s => s.seat === seat);
+    const refuse = message => send(socket, { t: 'rejected', n, cmd: cmd?.t, message });
+    if (cmd?.t === 'chooseResumeSeat') {
+        const slot = slots.find(s => s.seat === cmd.seat);
+        if (cmd.seat !== null && (!slot || seats.some(s => s !== mine && s.choice === slot.seat))) return refuse('это место недоступно');
+        mine.choice = slot?.seat ?? null; mine.realm = slot?.realm ?? null; mine.ready = false;
+    } else if (cmd?.t === 'setReady' && typeof cmd.ready === 'boolean') {
+        if (mine.choice == null) return refuse('сначала выберите место из сохранения');
+        mine.ready = cmd.ready;
+    } else return refuse('выберите место из сохранения и подтвердите готовность');
+    room.state.seq++;
+    if (seats.length === slots.length && seats.every(s => s.connected && s.ready)) {
+        const bindings = room.players.map(p => ({ p, source: seats.find(s => s.seat === p.seat),
+            link: [...clients.values()].find(c => c.room === room.code && c.seat === p.seat) }));
+        snapshot.seq = Math.max(snapshot.seq, room.state.seq) + 1;
+        for (const saved of snapshot.seats) saved.host = false;
+        for (const { p, source, link } of bindings) {
+            const saved = slots.find(s => s.seat === source.choice);
+            saved.connected = true; saved.host = source.host; saved.name = source.name;
+            p.seat = link.seat = saved.seat; p.name = saved.name; // Keep this connection’s private return token across the handoff.
+            send(p.socket, { t: 'joined', code: room.code, seat: p.seat, token: p.token });
+        }
+        room.state = snapshot;
+        room.restored = true;
+        delete room.resume;
+    }
+    broadcast(room);
+    send(socket, { t: 'ack', n, cmd: cmd.t, accepted: true, seq: room.state.seq, changed: true });
 }
 
 /** The one road from a client command to the state. */
@@ -264,6 +293,7 @@ function applyIntent(clientId, room, cmd, n) {
     const link = clients.get(clientId);
     if (!link) return;
     const socket = () => room.players.find(p => p.seat === link.seat)?.socket;
+    if (room.resume) return resumeIntent(room, link.seat, socket(), cmd, n);
     const before = State.clone(room.state);
     const res = Rules.apply(room.state, cmd, { seat: link.seat, now: Date.now() });
 
@@ -344,6 +374,9 @@ function takeBack(clientId, socket, room, token) {
 }
 
 function join(clientId, socket, room, name) {
+    if ((room.restored && !room.resume && room.state.phase !== 'lobby') || (room.resume && room.players.length >= room.resume.slots.length)) {
+        send(socket, { t: 'error', message: 'в партии нет свободных мест' }); return;
+    }
     leave(clientId); // one seat per connection
     // A bot holds its place at the table, so a person joining never sits on it.
     const taken = new Set(room.players.map(p => p.seat));
@@ -357,7 +390,7 @@ function join(clientId, socket, room, name) {
     const player = { seat, name: String(name || 'Игрок ' + (seat + 1)).slice(0, 40), connected: true, socket, token: seatToken(room, seat) };
     clearTimeout(room.dropTimer);
     room.players.push(player);
-    room.state.seats.push({ seat, name: player.name, realm: null, ready: false, host: seat === 0, connected: true });
+    room.state.seats.push({ seat, name: player.name, realm: null, ready: false, host: !room.state.seats.some(s => s.host), connected: true });
     clients.set(clientId, { room: room.code, seat });
     send(socket, { t: 'joined', code: room.code, seat, token: player.token });
     broadcast(room);
@@ -374,6 +407,14 @@ function leave(clientId, onPurpose = false) {
     if (player) { player.connected = false; player.socket = null; }
     const seat = room.state.seats.find(s => s.seat === link.seat);
     if (seat) seat.connected = false;
+    if (seat && room.resume) {
+        seat.ready = false;
+        if (onPurpose) {
+            room.players = room.players.filter(p => p !== player);
+            room.state.seats = room.state.seats.filter(s => s !== seat);
+            if (seat.host && room.state.seats.length) (room.state.seats.find(s => s.connected) || room.state.seats[0]).host = true;
+        }
+    }
     // A party everybody left is dropped; one whose connections merely broke waits
     // for its players to come back with their tokens.
     if (room.players.some(p => p.connected)) { broadcast(room); return; }

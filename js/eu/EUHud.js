@@ -172,7 +172,8 @@ const EUHud = {
                     <div class="lobby-table" data-lobby-seats></div>
                     <button data-lobby-ready class="lobby-ready" hidden>Готов</button>
                     <button data-lobby-start class="primary lobby-start"><span data-i18n="lobby.start">Начать кампанию</span> ${icon('arrow')}</button>
-                    <div class="lobby-save"><button type="button" data-load-game>Загрузить сохранение</button><input type="file" accept="application/json,.json" data-save-file hidden><small>Организатор создаёт комнату. До загрузки все участники входят в прежнем порядке. Файл содержит скрытые карты.</small></div>
+                    <div data-resume-lobby hidden></div>
+                    <div class="lobby-save"><button type="button" data-load-game>Загрузить сохранение</button><input type="file" accept="application/json,.json" data-save-file hidden><small>Файл откроет лобби сохранённой партии. Другим игрокам отправьте ссылку на комнату, а не файл: в нём скрытые карты.</small></div>
                     <p class="solo-note" data-solo-note data-i18n="lobby.soloNote">Свободные места займут боты.</p>
                     <details class="network-options"><summary><span data-i18n="lobby.network">Сетевая партия</span> <span>+</span></summary>
                         <div class="network-row"><input data-lobby-code data-i18n-placeholder="lobby.codePlaceholder" placeholder="${esc(L('lobby.codePlaceholder'))}" aria-label="${esc(L('lobby.codeAria'))}" maxlength="8"><button data-lobby-join data-i18n="lobby.join">${esc(L('lobby.join'))}</button></div>
@@ -453,8 +454,10 @@ const EUHud = {
         if (d.dnprPick) { this._toggleDnpr(d.dnprPick); return; }
         if (d.orPick) { this._toggleOptionalRule(d.orPick); return; }
         if ('lobbyBackground' in d) { this._openHistoricalBackground(); return; }
+        if ('resumeSeat' in d) { this._onLobby?.('resume-seat', { seat: b.getAttribute('aria-pressed') === 'true' ? null : Number(d.resumeSeat) }); return; }
+        if ('resumeReady' in d) { this._onLobby?.('resume-ready', {}); return; }
         if ('loadGame' in d) {
-            if (!this._lobbyConnected || !this._lobbyView || !this._lobbyView.seats?.some(s => s.you && s.host)) this.toast('Сначала создайте комнату как организатор.');
+            if (this._lobbyConnected && !this._lobbyView?.seats?.some(s => s.you && s.host)) this.toast('Загрузить сохранение может организатор.');
             else this.root.querySelector('[data-save-file]').click();
             return;
         }
@@ -1498,12 +1501,21 @@ const EUHud = {
         const P = EUPresentation, seats = view && view.seats || [], mine = seats.find(s => s.you), host = mine && mine.host;
         // Mission picks and the rest of a Realm's setup happen over the open
         // map, after the lobby: the stage needs a seated Realm in a live room.
-        if (!lobby || !connected || !mine || !mine.realm || view.opts?.scenario !== this._scenarioChoice) this._setupStage = false;
+        if (view?.resume || !lobby || !connected || !mine || !mine.realm || view.opts?.scenario !== this._scenarioChoice) this._setupStage = false;
         const stage = lobby && !!this._setupStage;
         this._els.lobby.hidden = !lobby || stage; this.root.classList.toggle('in-lobby', lobby && !stage);
         this.root.classList.toggle('in-setup', stage);
         if (this._els.setupStage) this._els.setupStage.hidden = !stage;
         this._renderMissionPick(view, connected, mine);
+        const resumeBox = this.root.querySelector('[data-resume-lobby]');
+        this._els.lobby.classList?.toggle('resume-mode', !!view?.resume);
+        if (resumeBox) resumeBox.hidden = !view?.resume;
+        if (view?.resume) {
+            resumeBox.innerHTML = EUContentUI.resumeLobby(view, connected);
+            this._els.lobbyStatus.textContent = connected ? 'Комната ' + EUNet.code : 'Ожидаем соединения…';
+            this._renderInvite(connected && view.resume.slots.length > 1 ? EUNet.code : null);
+            return;
+        }
         if (!lobby) return;
         if (view?.opts?.scenario && (!this._scenarioChoice || (mine && !host))) {
             this._scenarioChoice = view.opts.scenario;

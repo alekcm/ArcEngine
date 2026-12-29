@@ -114,6 +114,21 @@ function client() {
     return api;
 }
 
+async function loadLobby(host, save) {
+    host.send({t:'load', save});
+    let ack; do { ack = await host.next('ack'); } while (ack.cmd !== 'load');
+}
+async function sit(player, seat) {
+    for (const cmd of [{t:'chooseResumeSeat', seat}, {t:'setReady', ready:true}]) {
+        const result = await player.act(cmd);
+        assert.ok(result.ok, result.reason);
+    }
+}
+async function resumeFixture(P, ...players) {
+    await loadLobby(players[0], P.State.toSave(P.s));
+    for (const [i, player] of players.entries()) await sit(player, i);
+}
+
 /** After an accepted command the server broadcasts a view: wait for that one. */
 function fresh(c, res) {
     return c.viewAfter(res && res.ack, res && res.view);
@@ -339,8 +354,7 @@ test('сервер: откат реально возвращает сыгран�
     const joined = await a.next('joined'); await a.next('view');
     const b = client(); await b.open(); b.send({t:'join',code:joined.code,name:'Борис'}); await b.next('joined');
     try {
-        a.send({t:'load',save:P.State.toSave(P.s)});
-        let ack; do { ack=await a.next('ack'); } while (ack.cmd !== 'load');
+        await resumeFixture(P, a, b);
         const played=await a.act({t:'playCard',instance:'undo-card'});
         assert.equal(played.ok,true,played.reason);
         const afterPlay=await fresh(a,played);
@@ -358,6 +372,23 @@ test('сервер: откат реально возвращает сыгран�
     } finally { a.close(); b.close(); }
 });
 
+test('solo upload without a room waits for Ready, preserves bots and the saved clock', async () => {
+    const {contentTable} = await import('./eu-content-support.mjs');
+    const P = contentTable(['france', 'england']); P.s.mats[1].bot = true;
+    P.s.turn.round = 3; P.s.turn.seat = 1; P.s.roundEventHistory = [];
+    const a = client(); await a.open();
+    try {
+        await loadLobby(a, P.State.toSave(P.s)); await a.next('joined');
+        const lobby = (await a.next('view')).view;
+        assert.equal(lobby.phase, 'lobby'); assert.deepEqual(lobby.resume.slots.map(s => s.seat), [0]);
+        const picked = await a.act({t:'chooseResumeSeat',seat:0}); assert.equal(picked.view.phase,'lobby');
+        const started = await a.act({t:'setReady',ready:true}); assert.equal(started.view.phase,'play');
+        a.send({t:'save'}); const saved = JSON.parse((await a.next('save')).save).state;
+        assert.deepEqual(saved.turn, JSON.parse(JSON.stringify(P.s.turn)));
+        assert.equal(saved.rng,P.s.rng); assert.equal(saved.mats[1].bot,true);
+    } finally { a.close(); }
+});
+
 test('host snapshot restores a multiplayer game only with all original seats present', async () => {
     const { contentTable } = await import('./eu-content-support.mjs');
     const P = contentTable(['france', 'england']);
@@ -370,27 +401,34 @@ test('host snapshot restores a multiplayer game only with all original seats pre
         b.send({t:'join',code:room.code,name:'Guest'}); await b.next('joined');
         b.send({t:'load',save:P.State.toSave(P.s)}); assert.match((await b.next('rejected')).message,/организатор/);
         b.send({t:'save'}); assert.match((await b.next('rejected')).message,/организатор/);
-        a.send({t:'load',save:P.State.toSave(P.s)}); { let ack; do { ack=await a.next('ack'); } while (ack.cmd!=='load'); }
+        await resumeFixture(P, a, b);
         a.send({t:'save'}); const save=await a.next('save');
         assert.match(save.name,/\.json$/); const saved=JSON.parse(save.save);
         assert.equal(saved.state.hands[0][0].instance,'secret-host');
         assert.equal(saved.state.hands[1][0].instance,'secret-guest');
         assert.equal((await fetch(URL_HTTP() + '/eu/save?code=' + room.code)).status,403);
-        c.send({t:'create',name:'Host'}); const newRoom=await c.next('joined');
-        c.send({t:'load',save:save.save}); assert.match((await c.next('rejected')).message,/все игроки/);
+        await loadLobby(c, save.save); const newRoom=await c.next('joined');
+        const lobby=(await c.next('view')).view;
+        assert.equal(lobby.phase, 'lobby'); assert.equal(lobby.resume.slots.length, 2);
+        assert.ok(!JSON.stringify(lobby).includes('secret-host') && !JSON.stringify(lobby).includes('secret-guest'));
+        assert.equal((await c.act({t:'start'})).ok,false);
+        assert.equal((await c.act({t:'setReady',ready:true})).ok,false);
+        await sit(c,1);
         d.send({t:'join',code:newRoom.code,name:'Guest'}); await d.next('joined');
         c.send({t:'load',save:'bad'}); assert.match((await c.next('rejected')).message,/JSON/);
-        c.send({t:'load',save:save.save}); { let ack; do { ack=await c.next('ack'); } while (ack.cmd!=='load'); }
+        assert.equal((await d.act({t:'chooseResumeSeat',seat:1})).ok,false);
+        await sit(d,0);
         const host=await c.act({t:'say',text:'restored'}); assert.ok(host.ok);
         const guest=await d.act({t:'say',text:'restored'}); assert.ok(guest.ok);
-        assert.equal(host.view.hand[0].instance,'secret-host');
-        assert.equal(guest.view.hand[0].instance,'secret-guest');
-        assert.ok(!JSON.stringify(guest.view).includes('secret-host'));
+        assert.equal(host.view.you.role,'host'); assert.equal(host.view.you.seat,1);
+        assert.equal(host.view.hand[0].instance,'secret-guest');
+        assert.equal(guest.view.hand[0].instance,'secret-host');
+        assert.ok(!JSON.stringify(guest.view).includes('secret-guest'));
         c.send({t:'load',save:save.save}); assert.match((await c.next('rejected')).message,/партия уже идёт/);
     } finally { a.close(); b.close(); c.close(); d.close(); }
 });
 
-test('restoring maps joining order to saved human seats around bots', async () => {
+test('restoring maps explicit choices to nonconsecutive saved seat numbers', async () => {
     const { contentTable } = await import('./eu-content-support.mjs');
     const P=contentTable(['france','england']);
     P.s.seats[1].seat=2; P.s.mats[2]=P.s.mats[1]; delete P.s.mats[1];
@@ -401,7 +439,8 @@ test('restoring maps joining order to saved human seats around bots', async () =
         await Promise.all([a.open(),b.open()]);
         a.send({t:'create',name:'Host'}); const room=await a.next('joined');
         b.send({t:'join',code:room.code,name:'Guest'}); assert.equal((await b.next('joined')).seat,1);
-        a.send({t:'load',save:P.State.toSave(P.s)});
+        await loadLobby(a,P.State.toSave(P.s));
+        await sit(b,2); await sit(a,0);
         assert.equal((await b.next('joined')).seat,2);
         const result=await b.act({t:'say',text:'ready'}); assert.equal(result.ok,true);
         assert.equal(result.view.you.seat,2); assert.equal(result.view.hand[0].instance,'seat-two');
@@ -413,7 +452,7 @@ test('undo immediately restores stability and the spent power', async () => {
     const P=contentTable(['england']); P.s.mats[0].stability=0; P.s.mats[0].monarch.adm=10;
     const a=client(); await a.open(); a.send({t:'create',name:'host'}); await a.next('joined');
     try {
-        a.send({t:'load',save:P.State.toSave(P.s)}); let ack; do { ack=await a.next('ack'); } while (ack.cmd!=='load');
+        await resumeFixture(P, a);
         const change=await a.act({t:'increaseStability'}); assert.equal(change.ok,true,change.reason);
         assert.equal(change.view.mats[0].stability,1);
         const back=await a.act({t:'undo',steps:1}); assert.equal(back.ok,true,back.reason);
@@ -429,7 +468,7 @@ test('server advances deterministic peace steps as one undoable command, stoppin
     const a=client(); await a.open(); a.send({t:'create',name:'А'}); const join=await a.next('joined'); await a.next('view');
     const b=client(); await b.open(); b.send({t:'join',code:join.code,name:'Б'}); await b.next('joined');
     try {
-        a.send({t:'load',save:P.State.toSave(P.s)}); let ack; do { ack=await a.next('ack'); } while(ack.cmd!=='load');
+        await resumeFixture(P, a, b);
         const start=await a.act({t:'say',text:'начать'}); assert.equal(start.ok,true,start.reason);
         assert.ok(start.view.turn.phase==='income' || start.view.eventResolution, 'automatic progress stops at a player decision');
         assert.ok(start.view.log.some(row=>row.kind==='peaceStep'));
@@ -450,7 +489,7 @@ test('undo after the Stability card restores its card, cost, stability and unres
     const a=client(); await a.open(); a.send({t:'create',name:'А'}); const join=await a.next('joined'); await a.next('view');
     const b=client(); await b.open(); b.send({t:'join',code:join.code,name:'Б'}); await b.next('joined');
     try {
-        a.send({t:'load',save:P.State.toSave(P.s)}); let ack; do { ack=await a.next('ack'); } while(ack.cmd!=='load');
+        await resumeFixture(P, a, b);
         const play=await a.act({t:'playCard',instance:'stability-card',reward:'resolve',targets:{unrest:[target]}});
         assert.equal(play.ok,true,play.reason); assert.equal(play.view.mats[0].stability,2); assert.equal(play.view.mats[0].monarch.adm,6);
         const undo=await a.act({t:'undo',steps:1}); assert.equal(undo.ok,true,undo.reason);
@@ -470,7 +509,7 @@ test('collective event previews are private and never apply an answer before con
     const b=client(); await b.open(); b.send({t:'join',code:join.code,name:'Б'}); await b.next('joined');
     const c=client(); await c.open(); c.send({t:'join',code:join.code,name:'В'}); await c.next('joined');
     try {
-        a.send({t:'load',save:P.State.toSave(P.s)}); let ack; do { ack=await a.next('ack'); } while(ack.cmd!=='load');
+        await resumeFixture(P, a, b, c);
         const check=await b.act({t:'say',text:'ожидаю'}); assert.equal(check.ok,true,check.reason);
         assert.ok(check.view.eventResolution.preview); assert.equal(check.view.eventResolution.decision,undefined);
         assert.equal(check.view.mats[1].monarch.adm,6);
@@ -490,7 +529,7 @@ test('automatic human income and round cleanup are included in one undo snapshot
     const a=client(); await a.open(); a.send({t:'create',name:'А'}); const join=await a.next('joined'); await a.next('view');
     const b=client(); await b.open(); b.send({t:'join',code:join.code,name:'Б'}); await b.next('joined');
     try {
-        a.send({t:'load',save:P.State.toSave(P.s)}); let ack; do { ack=await a.next('ack'); } while(ack.cmd!=='load');
+        await resumeFixture(P, a, b);
         const go=await a.act({t:'say',text:'дальше'}); assert.equal(go.ok,true,go.reason);
         assert.ok(go.view.log.filter(r=>r.kind==='income').length>=2);
         assert.notEqual(go.view.turn.phase,'income');
@@ -506,7 +545,7 @@ test('automatic income waits for stability power choice and undo restores it', a
     const m=P.s.mats[0]; m.stability=3; m.monarch={adm:0,dip:0,mil:0}; m.ruler.skill={adm:1,dip:1,mil:1}; m.advisors=[];
     const a=client(); await a.open(); a.send({t:'create',name:'А'}); await a.next('joined'); await a.next('view');
     try {
-        a.send({t:'load',save:P.State.toSave(P.s)}); let ack; do {ack=await a.next('ack');} while(ack.cmd!=='load');
+        await resumeFixture(P, a);
         const tick=await a.act({t:'say',text:'income'}); assert.equal(tick.ok,true,tick.reason);
         assert.equal(tick.view.turn.phase,'income'); assert.equal(tick.view.income.power.bonus,2);
         const collected=await a.act({t:'collect',powerChoice:['adm','mil']}); assert.equal(collected.ok,true,collected.reason);
@@ -524,7 +563,7 @@ test('stability card cannot charge future power and rejected attempts are not un
     const target=P.View.build(P.s,0).hand[0].play.variants[0].choices[0].options[0];
     const a=client(); await a.open(); a.send({t:'create',name:'А'}); await a.next('joined'); await a.next('view');
     try {
-        a.send({t:'load',save:P.State.toSave(P.s)}); let ack; do {ack=await a.next('ack');} while(ack.cmd!=='load');
+        await resumeFixture(P, a);
         const result=await a.act({t:'playCard',instance:'stability-card',reward:'resolve',targets:{unrest:[target]}});
         assert.equal(result.ok,false); assert.match(result.reason,/власти/);
         const refresh=await a.act({t:'say',text:'проверка'}); assert.equal(refresh.ok,true);

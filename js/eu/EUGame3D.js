@@ -159,7 +159,7 @@ const EUGame3D = {
             else if (action === 'center') this._center();
             else if (action === 'tilt' && world.toggleTilt) world.toggleTilt();
             else if (action === 'layer' && world.setLayer) world.setLayer(payload);
-            else if (action === 'save-game') { if (!this.client.save?.()) hud.toast('Нет соединения с комнатой.'); }
+            else if (action === 'save-game') { if (!this.client.save?.()) hud.toast('Нет соединения с игровым сервером.'); }
             else if (action === 'undo') { this._stopAutoBot(); this.client.send({ t: 'undo', steps: 1 }); }
             else if (action === 'autobot') {
                 if (this._autoBot) this._stopAutoBot();
@@ -266,7 +266,7 @@ const EUGame3D = {
         hud.setControls({ canAct: false, phase: 'подключение' });
         client.init({
             onView: view => this.applyView(view),
-            onAck: ack => { this._planAcknowledged(ack); if (ack.cmd === 'load') hud.toast('Партия загружена.'); },
+            onAck: ack => { this._planAcknowledged(ack); if (ack.cmd === 'load') hud.toast('Лобби сохранения открыто. Выберите своё место.'); },
             onSave: data => {
                 if (!data || typeof data.save !== 'string') { hud.toast('Не удалось получить сохранение.'); return; }
                 try {
@@ -399,8 +399,13 @@ const EUGame3D = {
         // An empty lobby renders before any scenario is chosen: the payload
         // may be null and must not crash the first render.
         const scenario = (payload && payload.scenario) || this.client.scenario || '';
-        if (action === 'load-save') { if (!this.client.load?.(payload.text)) this.hud.toast('Нет соединения с комнатой.'); return; }
+        if (action === 'load-save') { if (!this.client.load?.(payload.text, this.hud.lobbyName?.())) this.hud.toast('Нет соединения с игровым сервером.'); return; }
         const mine = this.view && (this.view.seats || []).find(s => s.you);
+        if (this.view?.resume) {
+            if (action === 'resume-seat') this.client.send({ t: 'chooseResumeSeat', seat: payload.seat });
+            if (action === 'resume-ready') this.client.send({ t: 'setReady', ready: !mine?.ready });
+            return;
+        }
         if (action === 'create' || action === 'start' && !this.client.connected) {
             if (this._pendingStart) return;
             if (!/^(S[1-4]-|QA-E[1-4]$)/.test(scenario)) return this.hud.toast('Выберите сценарий книги I, II, III или IV');
@@ -475,7 +480,7 @@ const EUGame3D = {
         const pv = this.hud && typeof this.hud.lobbyPreview === 'function' ? this.hud.lobbyPreview() : null;
         const inLobby = !view || view.phase === 'lobby';
         const board = view || { phase: 'lobby', seats: [], mats: {} };
-        if (!pv || !inLobby) { this.world.setScenarioPreview(null); if (repaint) this.world.applyView(board); return; }
+        if (view?.resume || !pv || !inLobby) { this.world.setScenarioPreview(null); if (repaint) this.world.applyView(board); return; }
         // The lobby board shows the side of the map the Scenario is played on
         // (1618 for Napoleon Rising: Russia exists there), not always 1444.
         const side = Number(pv.year || 0);
@@ -689,6 +694,7 @@ const EUGame3D = {
     /** Lobby: a press on a town of a Realm at the table takes that Realm (a
      *  press on your own takes it back), the same as pressing its tile. */
     _lobbyPickFromBoard(meta) {
+        if (this.view?.resume) return true;
         const inLobby = !this.view || this.view.phase === 'lobby';
         if (!inLobby || !this.hud || typeof this.hud._chooseRealm !== 'function') return false;
         const name = typeof meta === 'string' ? meta : meta && (meta.kind === 'province' ? meta.name : meta.token && meta.token.province);
@@ -825,7 +831,7 @@ const EUGame3D = {
             || this._eventDraft.code !== (typeof EUNet !== 'undefined' ? EUNet.code : null)
             || (draftSeat && (draftSeat.seat !== this._eventDraft.seat || draftSeat.realm !== this._eventDraft.realm))
             || (this._eventDraft.sent && (!view.eventResolution?.decision || view.eventResolution.decision.token !== this._eventDraft.sentToken)))) this._eventDraft = null;
-        if (view.phase !== 'lobby' && this._pendingStart) this._cancelStart();
+        if ((view.resume || view.phase !== 'lobby') && this._pendingStart) this._cancelStart();
         const year = Number(view.opts?.startYear || 1444);
         const asianBoard = typeof EUGeography !== 'undefined' && !!EUGeography.scenarioRules(view).asianBoardExtra;
         if (this.map.year !== year || !!this.map.asianBoard !== asianBoard) {

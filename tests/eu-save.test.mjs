@@ -128,7 +128,7 @@ test('подтверждение загрузки произносится вс�
     P.App.toast_ = (text, kind) => seen.push({ text, kind });
     P.Net.emit('ack', { cmd: 'load', n: 0, changed: true });
     assert.equal(seen.length, 1);
-    assert.match(seen[0].text, /Сохранение разложено/);
+    assert.match(seen[0].text, /Лобби сохранения открыто/);
     // An ack of any other command is not a load and says nothing.
     P.Net.emit('ack', { cmd: 'pickRealm', n: 1, changed: true });
     assert.equal(seen.length, 1);

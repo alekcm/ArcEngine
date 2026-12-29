@@ -57,9 +57,9 @@ const EUApp = {
         // because a save that quietly did nothing looks exactly like one that worked.
         EUNet.on('ack', a => {
             if (!a || a.cmd !== 'load') return;
-            this.toast_('Сохранение разложено на столе', 'good');
+            this.toast_('Лобби сохранения открыто. Выберите своё место.', 'good');
             const line = this.all(document, '.eu-restored')[0];
-            if (line) line.textContent = 'Стол восстановлен из сохранения';
+            if (line) line.textContent = 'Лобби сохранения открыто';
         });
         EUNet.on('save', data => {
             if (!data || typeof data.save !== 'string') return;
@@ -242,6 +242,14 @@ const EUApp = {
         });
         wrap.appendChild(head);
 
+        if (v.resume) {
+            const box = document.createElement('div');
+            box.innerHTML = EUContentUI.resumeLobby(v, EUNet.state === 'on');
+            for (const b of this.all(box, '[data-resume-seat]')) b.addEventListener('click', () => this.cmd('chooseResumeSeat', { seat: b.getAttribute('aria-pressed') === 'true' ? null : Number(b.dataset.resumeSeat) }));
+            const mine = v.seats.find(s => s.you);
+            this.pick(box, '[data-resume-ready]').addEventListener('click', () => this.cmd('setReady', { ready: !mine?.ready }));
+            wrap.appendChild(box); this.body.appendChild(wrap); return;
+        }
         const seats = document.createElement('div');
         seats.className = 'eu-seats';
         const free = v.opts.maxSeats - v.seats.length;
@@ -308,14 +316,14 @@ const EUApp = {
         save.className = 'eu-btn';
         save.textContent = 'Сохранить';
         save.type = 'button';
-        save.disabled = !EUNet.code || v.you.role !== 'host';
+        save.disabled = !EUNet.code || v?.you.role !== 'host';
         save.addEventListener('click', () => EUNet.save());
         box.appendChild(save);
         const load = document.createElement('button');
         load.type = 'button';
         load.className = 'eu-btn eu-load';
         load.textContent = 'Загрузить';
-        load.disabled = v.you.role !== 'host' || !(v.phase === 'lobby' || v.phase === 'over');
+        load.disabled = !!v && (v.you.role !== 'host' || !(v.phase === 'lobby' || v.phase === 'over'));
         box.appendChild(load);
         // A file picker, not a text box: the browser reads the file and hands the
         // server its text, and the server's own reader says what is wrong with it.
@@ -329,7 +337,7 @@ const EUApp = {
             if (!picked) return;
             const reader = new FileReader();
             reader.onload = () => {
-                if (typeof EUNet !== 'undefined' && EUNet.load) EUNet.load(String(reader.result || ''));
+                if (typeof EUNet !== 'undefined' && EUNet.load) EUNet.load(String(reader.result || ''), this.body.querySelector('[data-name]')?.value || '');
             };
             reader.readAsText(picked);
             file.value = '';
@@ -1934,6 +1942,7 @@ const EUApp = {
         code.addEventListener('keydown', e => {
             if (e.key === 'Enter') this.pick(wrap, '[data-join]').click();
         });
+        wrap.appendChild(this.saveBar(null));
         this.body.appendChild(wrap);
     },
 

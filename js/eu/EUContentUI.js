@@ -16,6 +16,22 @@ const EUContentUI = {
         }
         return fallback;
     },
+    resumeLobby(view, connected) {
+        const { slots, age, round } = view.resume, mine = view.seats.find(s => s.you);
+        const chosen = slots.some(s => s.occupant === mine?.seat);
+        const scenario = view.opts.scenario, page = EU_DATA.scenarios.scenarios.find(s => s.id === scenario);
+        const e = v => this.escape(v);
+        return `<span class="eyebrow">Сохранённая партия</span><h2>${e(page ? this._P()?.scenario?.(scenario, page.title) || page.title : scenario || 'Продолжение партии')}</h2>
+            <p>Эпоха ${e(age)} · Раунд ${e(round)}</p><h3>Выберите своё место</h3>
+            <div class="resume-seats">${slots.map(s => {
+                const owner = view.seats.find(v => v.seat === s.occupant);
+                const status = owner ? (owner.you ? 'Вы' : owner.name) + ' · ' + (!owner.connected ? 'нет связи' : owner.ready ? 'готов' : 'не готов') : 'Свободно';
+                return `<button type="button" data-resume-seat="${e(s.seat)}" aria-pressed="${!!owner?.you}" title="${owner?.you ? 'Освободить место' : 'Выбрать место'}" ${!connected || (owner && !owner.you) ? 'disabled' : ''}>
+                    <b>${e(this._realm(s.realm) || 'Место ' + (s.seat + 1))}</b> · ${e(s.name)}<small>${e(status)}</small></button>`;
+            }).join('')}</div>
+            <p>Готовы: ${view.seats.filter(s => s.connected && s.ready).length} из ${slots.length}. ${slots.length === 1 ? 'Выберите место и подтвердите готовность, чтобы продолжить игру.' : 'Игра продолжится, когда все игроки подтвердят готовность.'}</p>
+            <button type="button" class="lobby-ready" data-resume-ready ${connected && chosen ? '' : 'disabled'}>${mine?.ready ? 'Снять готовность' : 'Готов'}</button>`;
+    },
     _title(v) { const P = this._P(); return P && P.title ? P.title(v) : String(v || ''); },
     _realm(id, fallback) {
         const P = this._P();

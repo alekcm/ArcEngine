@@ -1089,7 +1089,7 @@ const EUView = {
     /** Which state fields does the view read? Used by the guard check. */
     USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log',
         'battles', 'adjacency', 'protection', 'final', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck',
-        'eventDeck', 'eventDisplay', 'bankruptcies', 'peace', 'areaFaiths',
+        'eventDeck', 'eventDisplay', 'roundEventHistory', 'bankruptcies', 'peace', 'areaFaiths',
         // §13/§14.1: Unrest on the Towns of a Realm with no mat is a printed token on
         // the board, and the panel shows who suffers it.
         'nprHoldings', 'nprOverlords', 'scenarioStartAreas', 'scenarioReplacements', 'nprUnrest', 'hreLeft', 'hreReligion', 'dnprLand', 'nprManpower', 'nprAllies', 'annexed', 'revolution', 'illHealthAreas', 'hreReligionLog', 'hreSweep', 'resolvedEvents', 'rebels',

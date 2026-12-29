@@ -1948,6 +1948,15 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .lang-switch { height: 48px; }
 .lang-switch button { min-width: 40px; height: 46px; padding: 0 8px; }
 .top-right-group { display: flex; align-items: center; gap: 16px; margin-left: auto; }
+#eu-lobby.resume-mode .lobby-panel > :not([data-resume-lobby]):not(.lobby-invite):not(.lobby-status),
+#eu-lobby.resume-mode .realm-introduction, #eu-lobby.resume-mode .lobby-caption { display: none; }
+#eu-lobby.resume-mode .lobby-panel { height: auto; overflow-y: auto; }
+[data-resume-lobby] h2 { font: 600 27px var(--serif); margin: 8px 0; }
+[data-resume-lobby] p { font-size: 12px; line-height: 1.5; }
+.resume-seats { display: grid; gap: 6px; }
+.resume-seats button { text-align: left; padding: 8px 12px; }
+.resume-seats small { display: block; }
+.resume-seats [aria-pressed="true"] { border-color: #c7b07a; opacity: 1; }
 .lobby-save { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0; }
 .lobby-save small { flex-basis: 100%; opacity: .8; }
 

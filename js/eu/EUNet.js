@@ -134,7 +134,7 @@ const EUNet = {
      * server's own reader, so a broken file is refused with its reason.
      * @param {string} text
      */
-    load(text) { this.raw({ t: 'load', save: String(text || '') }); return this; },
+    load(text, name = '') { this.raw({ t: 'load', name, save: String(text || '') }); return this; },
 
     /**
      * Send a game command. The server answers `rejected` for a refusal or acks a
