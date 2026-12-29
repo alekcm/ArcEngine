@@ -126,7 +126,7 @@ function viewOf(room, seat) {
     const view = View.build(room.state, seat);
     if (room.resume) {
         const { snapshot, slots } = room.resume;
-        view.resume = { age: snapshot.turn.age, round: snapshot.turn.round, slots: slots.map(slot => {
+        view.resume = { age: snapshot.turn.age, round: snapshot.turn.round, realmCount: snapshot.seats.filter(s => s.realm).length, slots: slots.map(slot => {
             const occupant = room.state.seats.find(s => s.choice === slot.seat);
             return { seat: slot.seat, realm: slot.realm, name: slot.name, occupant: occupant?.seat ?? null };
         }) };

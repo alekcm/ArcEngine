@@ -271,7 +271,7 @@ const EUView = {
                     ...row,
                     played: roundEventHistory(state),
                     taken: mat.eventsTaken || 0,
-                    perRound: EURulesData.TURN.EVENT_PER_ROUND,
+                    perRound: EURules.eventsNeeded(state),
                     clue: EURulesData.EVENT,
                 };
             })(),

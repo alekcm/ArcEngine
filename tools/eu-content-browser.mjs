@@ -95,9 +95,14 @@ function dipFixture() {
 }
 try {
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'resume-lobby') {
-        const P = contentTable(['france','england'], 'S2-01'); P.s.turn.round = 3;
+        const P = contentTable(['france','england','castile','austria','poland','ottomans','muscovy'], 'S2-01');
+        P.s.opts.variants = ['seven-muscovy']; P.s.opts.maxSeats = P.s.seats.length; P.s.turn.round = 3;
+        for (const s of P.s.seats.slice(2)) P.s.mats[s.seat].bot = true;
         P.s.seats[0].name = 'Анна'; P.s.seats[1].name = 'Борис';
         const host = await open(); await host.locator('[data-lobby-name]').fill('Мария'); await uploadSave(host, P);
+        const lobby = host.locator('[data-resume-lobby]');
+        assert.equal(await lobby.locator('h2').innerText(), 'Большая кампания');
+        assert.match(await lobby.innerText(), /Державы: 7/);
         assert.equal(await host.locator('.resume-roster li').count(), 1);
         assert.equal(await host.locator('[data-resume-seat] .realm-shield').count(), 2);
         assert.equal(await host.locator('[data-resume-ready]').isEnabled(), false);
@@ -132,15 +137,19 @@ try {
                 title: el.querySelector('.event-caption strong').textContent, heightOfCard: el.offsetHeight };
         });
         const live = events.locator('[data-event-open="104-1"]'), before = await face(live);
+        const waiting = page.locator('[data-events-waiting]');
+        assert.deepEqual(await waiting.getByRole('img').evaluateAll(els => els.map(el => el.getAttribute('aria-label'))), ['Англия','Франция']);
         await live.click();
         await intent(page,()=>page.locator('[data-event-pick="104-1"][data-event-outcome="A"]').click());
         const history = events.locator('.event-card:last-child.event-played');
         await history.waitFor({timeout:8000});
         assert.equal(await events.locator('[data-event-open="103-1"]').count(),1);
-        assert.match(await history.innerText(),/Англия/);
+        assert.match(await history.locator('.event-picker-badge').innerText(), /Выбрала держава:\s*Англия/);
+        assert.equal(await history.locator('.event-picker-badge .realm-shield').count(), 1);
+        assert.deepEqual(await waiting.getByRole('img').evaluateAll(els => els.map(el => el.getAttribute('aria-label'))), ['Франция']);
         assert.deepEqual(await face(history.locator('button')), before);
         assert.match(await history.evaluate(el => getComputedStyle(el).filter), /brightness\(0\./);
-        await events.screenshot({path:path.join(output,'played-events-list.png')});
+        await page.locator('#eu-events').screenshot({path:path.join(output,'played-events-list.png')});
         await history.locator('button').click();
         const dialog = page.locator('#eu-card-dialog');
         assert.equal(await dialog.locator('.event-selected').count(),1);

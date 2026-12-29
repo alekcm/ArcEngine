@@ -956,7 +956,8 @@ const EUGame3D = {
         const eventsTaken = view.action && view.action.events && Number(view.action.events[this.playerSeat]) || 0;
         const canBot = !!isHost && !!(view.bots && view.bots.canStep);
         this.hud.setHand(view.hand || []);
-        this.hud.setEvents(view.events && view.events.cards || [], !!canAct && eventsTaken < eventsNeeded, view.events?.played);
+        const waitingRealms = view.action?.events ? (view.seats || []).filter(s => s.realm && (view.action.events[s.seat] || 0) < eventsNeeded).map(s => s.realm) : null;
+        this.hud.setEvents(view.events && view.events.cards || [], !!canAct && eventsTaken < eventsNeeded, view.events?.played, waitingRealms);
         this.hud.setDrawTaken(drawTaken);
         if (this.hud.setContent) this.hud.setContent(this._eventContentView(view));
         this._syncEventMapTargets(view);

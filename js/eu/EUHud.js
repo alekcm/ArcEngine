@@ -102,7 +102,7 @@ const EUHud = {
                     <button role="tab" id="eu-tab-info" data-tab="info" aria-controls="eu-info" aria-selected="false"><span data-i18n="hud.tabs.info">${esc(L('hud.tabs.info'))}</span></button>
                     <button role="tab" id="eu-tab-log" data-tab="log" aria-controls="eu-log" aria-selected="false" data-i18n-title="hud.tabs.log" title="${esc(L('hud.tabs.log'))}" aria-label="${esc(L('hud.tabs.log'))}">${icon('book')}</button>
                 </div>
-                <div id="eu-events" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-events"><div class="section-heading"><span data-i18n="hud.eventsHeading">${esc(L('hud.eventsHeading'))}</span><small data-events-note data-i18n="hud.eventsNote">${esc(L('hud.eventsNote'))}</small></div><div data-content-event></div><div data-event-cards></div></div>
+                <div id="eu-events" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-events"><div class="section-heading"><span data-i18n="hud.eventsHeading">${esc(L('hud.eventsHeading'))}</span><small data-events-note data-i18n="hud.eventsNote">${esc(L('hud.eventsNote'))}</small></div><div data-events-waiting hidden></div><div data-content-event></div><div data-event-cards></div></div>
                 <div id="eu-info" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-info" hidden><div class="empty-inspector">${icon('compass')}<h3 data-i18n="hud.infoEmptyTitle">${esc(L('hud.infoEmptyTitle'))}</h3><p data-i18n="hud.infoEmptyNote">${esc(L('hud.infoEmptyNote'))}</p></div></div>
                 <div id="eu-log" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-log" hidden><div class="section-heading"><span data-i18n="hud.logHeading">${esc(L('hud.logHeading'))}</span></div><small>Последние 400 записей партии</small><ol data-log></ol></div>
             </aside>
@@ -1329,7 +1329,7 @@ const EUHud = {
     },
     _eventPickerBadge(record) {
         const P = EUPresentation;
-        return `<span class="event-picker-badge">${P.shield(record.realm, 'mini-shield')}${P._isRu() ? 'Выбрала держава:' : 'Picked by:'} ${P.esc(P.realm(record.realm))}</span>`;
+        return `<span class="event-picker-badge">${t('events.pickedBy')} ${P.shield(record.realm, 'mini-shield')}${P.esc(P.realm(record.realm))}</span>`;
     },
     openActivityEvent(id) {
         const P = EUPresentation, card = P.eventCard && P.eventCard(id);
@@ -2438,7 +2438,7 @@ const EUHud = {
             else this._renderRealmPanel(this._view);
         }
         this.setHand(this._hand);
-        this.setEvents(this._events, this._eventAvailable, this._playedEvents);
+        this.setEvents(this._events, this._eventAvailable, this._playedEvents, this._waitingRealms);
         if (this._lastControls) this.setControls(this._lastControls);
         if (this._lobbyVisible) this.showLobby(this._lobbyView, this._lobbyConnected);
         if (this._els.dialog && this._els.dialog.open) {
@@ -2758,14 +2758,18 @@ const EUHud = {
         }
     },
 
-    setEvents(cards, available, played = []) {
+    setEvents(cards, available, played = [], waitingRealms = null) {
+        this._waitingRealms = waitingRealms;
         this._playedEvents = played;
         const list = Array.isArray(cards) ? cards : []; this._events = list; this._eventAvailable = available;
         const eventCountEl = this.root.querySelector('[data-event-count]'); if (eventCountEl) eventCountEl.textContent = String(list.length);
         this.root.querySelector('[data-events-note]').textContent = available ? 'Выберите одно событие' : 'В фазе действий';
         const lang = typeof EUI18n !== 'undefined' ? EUI18n.lang : 'ru';
-        const key = JSON.stringify([list, played, available, lang]); if (key === this._eventsKey) return; this._eventsKey = key;
+        const key = JSON.stringify([list, played, waitingRealms, available, lang]); if (key === this._eventsKey) return; this._eventsKey = key;
         const P = EUPresentation, L = (k, v) => t(k, v);
+        const waiting = this.root.querySelector('[data-events-waiting]');
+        waiting.hidden = waitingRealms === null;
+        waiting.innerHTML = waitingRealms === null ? '' : waitingRealms.length ? `<b>${L('events.waiting')}</b>${waitingRealms.map(id => `<span role="img" aria-label="${P.esc(P.realm(id))}" title="${P.esc(P.realm(id))}">${P.shield(id)}</span>`).join('')}` : L('events.allPicked');
         const tile = (card, position, record = null) => {
             const art = card.faceUp && P.art(card);
             // Ruler ADM/DIP/MIL numbers stay inside the opened card («Открыть карту»):
@@ -2775,12 +2779,11 @@ const EUHud = {
             const ducatTag = ducats > 0 ? `<b class="event-ducats" title="${P.esc(L(record ? 'events.ducatsCollected' : 'events.ducatsOn'))}">${P.icon('coin')}${ducats}</b>` : '';
             const coat = card.faceUp && card.realm ? `<span class="event-coat" title="${P.esc(P.realm(card.realm))}">${P.shield(card.realm)}</span>` : '';
             const kicker = !card.faceUp ? L('events.closed') : card.realm ? `${L('events.factionOf')} ${P.realm(card.realm)}` : L('events.ofAge');
-            const action = record ? `${P._isRu() ? 'Выбрала держава:' : 'Picked by:'} ${P.realm(record.realm)}`
-                : card.faceUp ? available ? 'Выбрать решение' : 'Осмотреть карту'
+            const action = card.faceUp ? available ? 'Выбрать решение' : 'Осмотреть карту'
                 : card.revealAfter === 'missions' ? L('events.afterMissions') : card.revealAfter > 1 ? L('events.afterSeveral', {n:card.revealAfter}) : L('events.afterNext');
             return `<article class="event-card ${card.faceUp ? '' : 'face-down'} ${card.realm ? 'is-faction' : ''} ${record ? 'event-played' : ''}"><button type="button" class="event-open" ${record ? 'data-activity-event' : 'data-event-open'}="${P.esc(card.id)}" ${card.faceUp ? '' : 'disabled'}>
                 <span class="event-art ${art ? '' : 'engraved'}" ${art ? `style="background-image:url('${art}')"` : ''}>${art ? '' : P.icon('crown')}${coat}${ducatTag}<i>${String(position).padStart(2,'0')}</i></span>
-                <span class="event-caption"><small>${P.esc(kicker).toUpperCase()}</small><strong>${P.esc(card.faceUp ? P.title(card.title || card.id) : 'История ещё не открыта')}</strong><span>${P.esc(action)} ${P.icon('arrow')}</span></span></button></article>`;
+                <span class="event-caption"><small>${P.esc(kicker).toUpperCase()}</small><strong>${P.esc(card.faceUp ? P.title(card.title || card.id) : 'История ещё не открыта')}</strong><span>${record ? this._eventPickerBadge(record) : P.esc(action)} ${P.icon('arrow')}</span></span></button></article>`;
         };
         this._els.eventCards.innerHTML = list.map((card, i) => tile(card, i + 1)).join('') + played.map((record, i) =>
             tile({ ...P.eventCard(record.id), id: record.id, faceUp: true, ducats: record.ducats }, record.position || list.length + i + 1, record)

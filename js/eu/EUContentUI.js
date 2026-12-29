@@ -23,8 +23,8 @@ const EUContentUI = {
         const online = view.seats.filter(s => s.connected).length;
         const scenario = view.opts.scenario, page = EU_DATA.scenarios.scenarios.find(s => s.id === scenario);
         const e = v => this.escape(v);
-        return `<span class="eyebrow">Сохранённая партия</span><h2>${e(page ? this._P()?.scenario?.(scenario, page.title) || page.title : scenario || 'Продолжение партии')}</h2>
-            <p>Эпоха ${e(age)} · Раунд ${e(round)}</p><h3>Выберите своё место</h3>
+        return `<span class="eyebrow">Сохранённая партия</span><h2>${e(page ? this._P()?.scenarioShortTitle?.(scenario, page.title) || page.title : scenario || 'Продолжение партии')}</h2>
+            <p>Эпоха ${e(age)} · Раунд ${e(round)}${view.resume.realmCount != null ? ` · Державы: ${e(view.resume.realmCount)}` : ''}</p><h3>Выберите своё место</h3>
             <div class="resume-seats">${slots.map(s => {
                 const owner = view.seats.find(v => v.seat === s.occupant);
                 const action = owner?.you ? 'Освободить' : owner ? 'Занято' : 'Занять';
