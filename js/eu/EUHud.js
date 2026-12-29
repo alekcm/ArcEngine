@@ -1573,12 +1573,21 @@ const EUHud = {
     },
     _setScenarioExpanded(expanded) {
         const button = this._els.scenarioExpand;
-        button.closest('.lobby-panel').classList.toggle('scenario-expanded', expanded);
+        const panel = button.closest('.lobby-panel');
+        // Keep the existing frame; only redistribute the space inside it.
+        if (expanded) panel.style.setProperty('--catalog-height', `${panel.getBoundingClientRect().height}px`);
+        panel.classList.toggle('scenario-expanded', expanded);
+        if (!expanded) panel.style.removeProperty('--catalog-height');
         button.setAttribute('aria-expanded', String(expanded));
         button.dataset.i18nAria = expanded ? 'scenario.collapse' : 'scenario.expand';
         button.setAttribute('aria-label', t(button.dataset.i18nAria));
-        const selected = this._els.scenarioList.querySelector('[aria-pressed="true"]');
-        selected?.scrollIntoView({block:'nearest'});
+        const list = this._els.scenarioList;
+        const selected = list.querySelector('[aria-pressed="true"]');
+        if (selected) {
+            const row = selected.getBoundingClientRect(), box = list.getBoundingClientRect();
+            if (row.top < box.top) list.scrollTop += row.top - box.top;
+            else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;
+        }
         (expanded ? selected || this._els.scenarioList.querySelector('button:enabled') || button : button).focus({preventScroll:true});
     },
     _setScenarioFilter(filter) {

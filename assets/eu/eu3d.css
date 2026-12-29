@@ -528,7 +528,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .scenario-expand { display: grid; place-items: center; width: 44px; height: 26px; margin: 0 auto 8px; padding: 0; border: 1px solid #84977e66; border-radius: 2px; background: #192c30; color: #e2cc97; }
 .scenario-expand::before { content: ''; width: 0; height: 0; border-inline: 6px solid transparent; border-top: 7px solid currentColor; }
 .scenario-expand[aria-expanded="true"]::before { transform: rotate(180deg); }
-.lobby-panel.scenario-expanded { position: fixed; top: 12px; bottom: 12px; right: clamp(8px, 3vw, 60px); margin: 0; transform: none; width: min(480px, 94vw); max-width: none; max-height: none; display: flex; flex-direction: column; overflow: hidden; z-index: 3; }
+.lobby-panel.scenario-expanded { height: var(--catalog-height); display: flex; flex-direction: column; overflow: hidden; }
 .scenario-expanded .scenario-list { flex: 1 1 auto; min-height: 0; max-height: none; align-content: start; }
 .scenario-expanded .scenario-expand { flex: none; margin-bottom: 0; }
 .scenario-expanded > .scenario-expand ~ * { display: none !important; }
