@@ -352,6 +352,16 @@ test('ideas mark only their researchers; milestones mark only scorers, in award 
     assert.ok(!milestone.includes(P.shield('castile')));
 });
 
+test('milestone cards show the next prestige and printed reward as numbered icons', () => {
+    for (const [kind, power, tone] of [['ducats', null, 'ducat'], ...['adm','dip','mil'].map(p => ['power', p, p])]) {
+        const html = hud._milestonesHtml({ missions:{milestonePrestige:[5,3,1]}, milestones:[{
+            title:'Test', scored:[1], reward:{kind, power, amount:2}
+        }] }, 0);
+        assert.match(html, /eu-tok-prestige[^>]*><b>\+3<\/b><svg/);
+        assert.match(html, new RegExp(`eu-tok-${tone}[^>]*><b>\\+2</b><svg`));
+    }
+});
+
 test('recruit preview prices allied and exhausted cubes and enforces money and mercenary limits', () => {
     const army = { reserve: { available: 2, regularAvailable: 1 }, mercenaryPerTurn: 2,
         prices: { infantry:{regular:2, allied:0, mercenary:4}, artillery:{regular:6, allied:null} },

@@ -1237,7 +1237,7 @@ const EUApp = {
                 ${(v.milestones || []).length ? v.milestones.map(m => `<article class="eu-milestone">
                     <header><b>${esc(m.title)}</b><span>${m.scored.length} из ${missions.milestonePrestige.length}</span></header>
                     <p class="eu-milestone-req">${esc(CardText(m.requirement || ''))}</p>
-                    <footer><span class="eu-hint">${esc(this.milestoneReward(m))}</span>
+                    <footer><span class="eu-hint">${this.milestoneReward(m)}</span>
                         ${m.scored.includes(v.you.seat) ? '<span class="eu-idea-mine">закрыта вами</span>'
                             : 'Автоматический зачёт'}</footer>
                 </article>`).join('') : '<p class="eu-hint">Вех в этой эпохе нет.</p>'}
@@ -1814,10 +1814,11 @@ const EUApp = {
     /** The lower-right corner of a Milestone face, in the words of the mat. */
     milestoneReward(m) {
         const r = m.reward || {};
-        if (r.kind === 'ducats') return `${EUApp.ico('ducats', 12)} ${r.amount}`;
+        if (!Number.isFinite(r.amount)) return '';
+        if (r.kind === 'ducats') return `+${r.amount} ${EUApp.ico('ducats', 12)}`;
         if (r.kind === 'power') {
             const icon = r.power === 'adm' ? 'admin-power' : r.power === 'dip' ? 'dip-power' : 'mil-power';
-            return EUApp.ico(icon, 12) + ' ' + r.amount;
+            return `+${r.amount} ${EUApp.ico(icon, 12)}`;
         }
         return '';
     },

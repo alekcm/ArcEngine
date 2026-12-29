@@ -1181,8 +1181,11 @@ const EUHud = {
                 winner ? 'Победитель: ' + linkRealm(winner) : d.rebelVictory ? 'Победитель: мятежники' : d.defLeft && !d.atkLeft ? 'Победа обороны' : 'Без победителя',
                 atkHits != null && defHits != null && `Последний бросок: ${P.esc(atkHits)} / ${P.esc(defHits)} поп.`,
                 d.atkLeft != null && d.defLeft != null && `В области: атака ${P.esc(d.atkLeft)}, оборона ${P.esc(d.defLeft)}`].filter(Boolean).join(' · ');
-        } else if (kind === 'mission' || kind === 'milestone') {
-            headline = kind === 'mission' ? 'Выполнил миссию' : 'Достиг вехи';
+        } else if (kind === 'milestone') {
+            headline = 'Достиг вехи'; detail = P.title(d.title || d.id || '');
+            detailHtml = [P.esc(detail), P.milestoneRewardHtml(d.prestige, d.reward)].filter(Boolean).join(' · ');
+        } else if (kind === 'mission') {
+            headline = 'Выполнил миссию';
             detail = P.title(d.title || d.id || '');
             const targets = Array.isArray(d.reward) ? eventTargets(d.reward) : '';
             const bonus = d.reward?.ducats ? ` · +${P.esc(d.reward.ducats)} ${P.icon('coin')}`
@@ -3011,10 +3014,9 @@ const EUHud = {
             ${marks.map(m => {
                 const text = P.milestone(m), scored = m.scored || [], mine = scored.includes(seat);
                 const prestige = view.missions?.milestonePrestige?.[scored.length] ?? 0;
-                const reward = m.reward, unit = reward?.kind === 'ducats' ? 'ducats' : reward?.power;
                 return `<article class="realm-card">
                     <h4>${P.esc(text.title)}</h4><p>${P.rich(text.req)}</p>
-                    <small>${P.esc(t('milestone.reward'))}: ${P.esc(t('stat.prestige'))} +${prestige}${unit ? ` · ${P.esc(t('stat.' + unit))} +${P.esc(reward.amount)}` : ''}</small>
+                    <small>${P.esc(t('milestone.reward'))}: ${P.milestoneRewardHtml(prestige, m.reward)}</small>
                     ${this._achievementShields(scored.map(i => view.mats?.[i]?.id), t('milestone.scorers'), true)}
                     ${mine ? `<p>${P.esc(t('milestone.done'))}</p>` : ''}
                 </article>`;

@@ -950,6 +950,15 @@ const EUPresentation = {
         const parts = this.ideaSections(item);
         return `<div class="idea-description">${parts.requirements.map(x => `<p class="idea-requirement">${this.rich(x)}</p>`).join('')}${parts.effects.map(x => `<p>${this.rich(x)}</p>`).join('')}${parts.immediate.map(x => `<p class="idea-immediate">${this.rich(x)}</p>`).join('')}</div>`;
     },
+    milestoneRewardHtml(prestige, reward) {
+        const chips = [];
+        if (prestige != null) chips.push(this.mpChip('prestige', '+' + prestige));
+        // The card describes the reward; the journal records the actual payout.
+        const ducats = reward?.kind === 'ducats' ? reward.amount : reward?.ducats;
+        if (ducats != null) chips.push(this.mpChip('ducats', '+' + ducats));
+        else if (reward?.power) chips.push(this.mpChip(reward.power, '+' + reward.amount));
+        return chips.join(' ');
+    },
     milestone(item) {
         if (!item) return { title: '', req: '', rew: '' };
         const rawReq = item.requirement || item.req || '';

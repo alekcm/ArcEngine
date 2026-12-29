@@ -309,7 +309,8 @@ test('claiming a milestone refreshes the feed with its resource reward, not miss
     const { hud, view } = hudFixture();
     for (const reward of [{ ducats: 5 }, { power: 'adm', amount: 2 }]) {
         const entry = hud.formatLogEntry({ seat: 0, kind: 'milestone', data: { title: 'Full Cabinet', prestige: 3, reward } }, view.seats, view);
-        assert.match(entry.detailHtml, /\+3/);
+        assert.match(entry.detailHtml, /eu-tok-prestige[^>]*><b>\+3<\/b><svg/);
+        assert.match(entry.detailHtml, reward.ducats ? /eu-tok-ducat[^>]*><b>\+5<\/b><svg/ : /eu-tok-adm[^>]*><b>\+2<\/b><svg/);
     }
 });
 
