@@ -2166,6 +2166,9 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .event-selected > strong { color: #e4ca90; font-size: 12px; }
 
 #eu-hud .cb-help { align-self: center; color: #ffdea2; background: #243838; border: 1px solid #b59a67; padding: 4px 7px; font-weight: 700; }
+.info-act-row > .info-war-action { flex: 1; min-width: 0; position: relative; display: flex; }
+.info-war-action > .info-act-btn { padding-inline-end: 42px; }
+#eu-hud .info-war-action > .cb-help { position: absolute; inset-inline-end: 5px; top: 50%; transform: translateY(-50%); width: 32px; min-height: 24px; padding: 2px; justify-content: center; }
 #eu-reference-card:has(.cb-reference) { width: min(790px, 95vw); }
 .help-content.cb-reference { max-width: none; }
 .cb-reference ul { padding: 0; list-style: none; }

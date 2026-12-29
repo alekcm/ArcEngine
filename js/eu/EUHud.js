@@ -4090,7 +4090,8 @@ const EUHud = {
                 : `data-info-act="${P.esc(a.act)}" data-area="${P.esc(a.area || '')}" data-province="${P.esc(a.province || '')}" data-realm="${P.esc(a.realm || '')}" data-to="${P.esc(a.to || '')}" data-slot="${a.slot ? '1' : '0'}" data-npr="${a.npr ? '1' : '0'}"`;
             const term = G && G.termForAction ? G.termForAction(a.confirmWar ? 'declareWar' : a.act) : null;
             const qBtn = term && P.helpBtn ? P.helpBtn(term, 'eu-help-info') : '';
-            return `<div class="info-act-row"><button type="button" class="${cls}" ${attrs} ${a.disabled ? 'disabled' : ''} title="${P.esc(a.title || '')}">${a.icon ? P.icon(a.icon) : ''}<span>${P.esc(a.label)}</span>${a.cost ? `<em>${P.costHtml(a.cost)}</em>` : ''}</button>${a.confirmWar ? this._cbButton(a.confirmWar) : ''}${qBtn}</div>`;
+            const button = `<button type="button" class="${cls}" ${attrs} ${a.disabled ? 'disabled' : ''} title="${P.esc(a.title || '')}">${a.icon ? P.icon(a.icon) : ''}<span>${P.esc(a.label)}</span>${a.cost ? `<em>${P.costHtml(a.cost)}</em>` : ''}</button>`;
+            return `<div class="info-act-row">${a.confirmWar ? `<span class="info-war-action">${button}${this._cbButton(a.confirmWar)}</span>` : button}${qBtn}</div>`;
         }).join('')}</div></div>`;
     },
 

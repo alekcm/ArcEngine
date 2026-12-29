@@ -293,7 +293,14 @@ try {
         assert.match(sources, /Саратов: /);
         assert.equal([...sources.matchAll(/: (\d+)/g)].reduce((sum,m) => sum + Number(m[1]),0),10);
         await page.locator('#eu-info').screenshot({path:path.join(output,'saratov-defence.png')});
-        await page.locator('[data-confirm-war="great-horde"]:visible').first().click();
+        const warAction = page.locator('#eu-info .info-war-action').first();
+        const main = warAction.locator('[data-confirm-war="great-horde"]'), cb = warAction.locator('[data-cb-reference]');
+        const [m, c, cost] = await Promise.all([main.boundingBox(),cb.boundingBox(),main.locator('em').boundingBox()]);
+        assert.ok(c.x >= cost.x + cost.width && c.x + c.width <= m.x + m.width && c.y >= m.y && c.y + c.height <= m.y + m.height);
+        await warAction.locator('..').screenshot({path:path.join(output,'war-action-cb.png')});
+        await cb.click(); await page.locator('#eu-reference-card[open] [data-reference-close]').first().click();
+        assert.equal(await page.locator('#eu-card-dialog[open]').count(),0);
+        await main.click();
         const warDialog = page.locator('#eu-card-dialog'), book = page.locator('#eu-reference-card');
         await warDialog.locator('[data-cb-reference]').click();
         assert.equal(await book.locator('[data-cb-target]').inputValue(),'great-horde');
