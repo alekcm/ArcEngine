@@ -2101,3 +2101,10 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .rebel-die { display:grid; place-items:center; width:30px; height:30px; flex:none; color:#fff0d0; background:#8a433b; border:1px solid #eaab89; border-radius:6px; box-shadow:inset 0 -3px #502a27; }
 .rebel-die svg { width:19px; height:19px; }.rebel-die-effect { margin-left:auto; text-align:right; max-width:45%; color:#e6d6b8; }
 @media(max-width:640px) { #eu-rebel-report { top:65px; right:8px; }.rebel-roll-list { max-height:27vh; } }
+
+.exploration-result { display:flex; align-items:center; gap:10px; padding:5px 0; }
+.exploration-result .exploration-face { display:inline-flex; align-items:center; justify-content:center; gap:2px; flex:none; width:39px; height:39px; border:2px solid #d0b984; border-radius:7px; background:#f0e3bc; color:#182a2c; font:bold 22px/1 var(--serif); box-shadow:inset -2px -3px #b69c6d; }
+.exploration-face.hazardous { background:#f1c396; border-color:#c59466; }
+.exploration-face sup { font:13px/1 sans-serif; }
+.exploration-result strong { display:block; }
+.exploration-cost { display:block; color:#d5c8ab; font-size:11px; }

@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies are required in the game. EU_BROWSER_CASE=horde-forecast, round-walk, round-retreat, rebel-dice, peace-stability, printing-press, election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations, diplomatic-trades or relation-losses
+// dependencies are required in the game. EU_BROWSER_CASE=exploration-die, horde-forecast, round-walk, round-retreat, rebel-dice, peace-stability, printing-press, election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations, diplomatic-trades or relation-losses
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,6 +49,33 @@ function dipFixture() {
     return P;
 }
 try {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'exploration-die') {
+        for (const seed of [7,2]) {
+            const P=contentTable(['muscovy']); P.s.seed=seed; P.s.mats[0].colonists=2;
+            const page=await open(); await load(page,P); await pause(page); page.setDefaultTimeout(8000);
+            await intent(page,()=>page.locator('#eu-actions [data-act=explore]').click());
+            const result=page.locator('#eu-bot-feed [data-activity-item]').filter({has:page.locator('[data-exploration-face]')});
+            await result.waitFor(); assert.match(await result.innerText(),seed===7?/Открыта территория: Урал/:/Нет подходящей территории/);
+            assert.equal(await result.locator('[data-exploration-face]').getAttribute('data-exploration-face'),seed===7?'1':'2');
+            if (seed===2) assert.match(await result.innerText(),/Опасность/);
+            await result.screenshot({path:path.join(output,`explore-${seed}.png`),animations:'disabled'});
+            note('EXPLORE-HUD',{seed,feed:await page.locator('#eu-bot-feed').innerText(),toast:await page.locator('#eu-toast').innerText()});
+            if (seed===7) {
+                await page.locator('[data-search]').fill('Урал');
+                await page.locator('[data-search-results] [data-area-go=URAL]').click();
+                await page.locator('[data-info-act=colonize][data-area=URAL]').first().click();
+                await page.locator('#eu-card-dialog').screenshot({path:path.join(output,'settlement-payment.png')});
+                await intent(page,()=>page.locator('[data-colonize-area=URAL][data-colonize-count="2"]').click());
+                assert.ok(await page.evaluate(()=>EUGame3D.view.mats[0].colonies.some(c=>c.area==='URAL')));
+            }
+            await result.locator('[data-activity-dismiss]').click();
+            if (!(await page.locator('#eu-tab-log').isVisible())) await page.locator('#eu-drawer-toggle').click();
+            await page.locator('#eu-tab-log').click();
+            const archive=page.locator('[data-log] li').filter({has:page.locator('[data-exploration-face]')}); await archive.waitFor();
+            assert.match(await archive.innerText(),seed===7?/Урал/:/Без открытия/i);
+            await page.close();
+        }
+    }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'horde-forecast') {
         const P=contentTable(['muscovy']), page=await open(); await load(page,P); await pause(page);
         page.setDefaultTimeout(8000);
@@ -291,7 +318,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

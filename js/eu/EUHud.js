@@ -1133,6 +1133,14 @@ const EUHud = {
             headline = kind === 'explore' ? 'Исследовал территорию' : kind === 'exploreRoll' ? 'Бросил кубик разведки' : kind === 'colonize' ? 'Колонизировал территорию' : 'Развил колонию';
             const raw = d.area || d.where; detail = raw ? P.entity(raw) : '';
             detailHtml = raw ? location(raw) || P.esc(detail) : '';
+            if ((kind === 'explore' || kind === 'exploreRoll') && Number.isInteger(d.number)) {
+                const hazard = d.hazard ? (ru ? 'Опасность' : 'Hazard') : (ru ? 'Без опасности' : 'No hazard');
+                const outcome = raw ? (ru ? 'Открыта территория: ' : 'Discovered: ') + linkArea(raw)
+                    : d.empty ? (ru ? 'Нет подходящей территории. Исследование завершено без открытия.' : 'No matching territory. Nothing discovered.')
+                    : (ru ? 'Выберите территорию на карте.' : 'Choose a territory on the map.');
+                detailHtml = `<span class="exploration-result"><b class="exploration-face${d.hazard ? ' hazardous' : ''}" data-exploration-face="${P.esc(d.number)}">${P.esc(d.number)}${d.hazard ? '<sup>☠</sup>' : ''}</b><span><strong>${hazard}</strong>${outcome}</span></span>`;
+                if (d.dip != null) detailHtml += `<small class="exploration-cost">${ru ? 'Дипломатия за экспедицию' : 'Expedition DIP cost'}: ${P.esc(d.dip)}</small>`;
+            }
             if (d.colonists != null) detailHtml += ` · колонистов: ${P.esc(d.colonists)}`;
         } else if (kind === 'fire') {
             headline = 'Освободил персонажа от должности'; detail = P.characterName(d.name || '');
@@ -1233,7 +1241,7 @@ const EUHud = {
         const candidate = unrestSummary ? 'unrest' : kind === 'bot' ? botTerms[d.action] : terms[kind];
         const glossary = typeof EUGlossary !== 'undefined' ? EUGlossary : null;
         const term = candidate && (!glossary || glossary.resolveId(candidate)) ? candidate : 'activity';
-        return { realmId: unrestSummary ? null : realmId, realmName: kind === 'phase' || unrestSummary ? '' : realmName, actorName: kind === 'phase' || unrestSummary ? '' : (seat?.name || realmName), headline, detail, detailHtml, nav, term, peace, kind, isBot: kind !== 'phase' && !unrestSummary && !!(view && view.mats && view.mats[authorSeat] && view.mats[authorSeat].bot), at: row.at, seq: row.seq };
+        return { animateExploration: (kind === 'exploreRoll' || kind === 'explore') && Number.isInteger(d.number) && !d.usedSavedRoll, realmId: unrestSummary ? null : realmId, realmName: kind === 'phase' || unrestSummary ? '' : realmName, actorName: kind === 'phase' || unrestSummary ? '' : (seat?.name || realmName), headline, detail, detailHtml, nav, term, peace, kind, isBot: kind !== 'phase' && !unrestSummary && !!(view && view.mats && view.mats[authorSeat] && view.mats[authorSeat].bot), at: row.at, seq: row.seq };
     },
 
     // Older games can contain the delegated player Pass followed by botPass's
@@ -1327,6 +1335,12 @@ const EUHud = {
         this._scheduleActivity(item);
         if (this._botFeedItems.length > 100) clearTimeout(this._botFeedItems.shift().timer);
         this._drawBotFeed();
+        // Animate the server result once, never roll client-side or replay it in the journal.
+        if (entry.animateExploration && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            el.querySelector?.(`[data-activity-item="${id}"] .exploration-face`)?.animate?.([
+                {transform:'translateY(-4px) rotate(-80deg)'}, {transform:'rotate(12deg)'}, {transform:'rotate(0)'}
+            ], {duration:420, easing:'ease-out'});
+        }
     },
     _scheduleActivity(item) {
         clearTimeout(item.timer);
@@ -3416,7 +3430,7 @@ const EUHud = {
         const options = Array.from({ length: max + 1 }, (_, n) => `<button type="button" data-colonize-area="${P.esc(area)}" data-colonize-count="${n}">${n} ${n === 1 ? 'колонист' : n > 1 && n < 5 ? 'колониста' : 'колонистов'} + ${cost - n} ${P.mpChip('adm', '')}</button>`).join('');
         this._lastFocus = typeof document !== 'undefined' ? document.activeElement : null;
         this._dialogCard = null; this._dialogKind = null;
-        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Основное действие</span><h2 id="eu-dialog-title">Колонизовать: ${P.esc(P.area(area))}</h2><p>Выберите оплату. Каждый колонист заменяет одно очко административной власти. Претензия на территории будет заменена вашим малым городом.</p><div class="colonize-options">${options}</div></div>`;
+        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Основное действие</span><h2 id="eu-dialog-title">Колонизовать: ${P.esc(P.area(area))}</h2><p>Броска кубика здесь нет: выберите оплату. Каждый колонист заменяет одно очко административной власти. Претензия на территории будет заменена вашим малым городом.</p><div class="colonize-options">${options}</div></div>`;
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
 

@@ -1054,7 +1054,8 @@ const EUGame3D = {
             if (row.kind === 'keep' || row.kind === 'draw' || row.kind === 'bot' && (d.cmd || d.card && d.action !== 'NavalTrade' || ['EndChart','End Turn','END TURN','EndTurn','Unrest'].includes(d.action))) continue;
             const authorSeat = Number.isInteger(d.seat) && row.kind !== 'eventPending' ? d.seat : row.seat;
             const mine = Number.isInteger(view.you?.seat) ? view.you.seat : this.playerSeat;
-            if (authorSeat === mine && row.kind !== 'battleEnd' && row.kind !== 'phase' && !(row.kind === 'peaceStep' && d.step === 'H')) continue;
+            const expedition = (row.kind === 'explore' || row.kind === 'exploreRoll') && Number.isInteger(d.number);
+            if (authorSeat === mine && !expedition && row.kind !== 'battleEnd' && row.kind !== 'phase' && !(row.kind === 'peaceStep' && d.step === 'H')) continue;
             const systemKinds = new Set(['election', 'nprEmperor', 'scenarioResolution', 'peaceAftermath', 'ruleProcedure', 'alliedReturn', 'phase', 'round', 'income', 'prestige', 'refresh', 'refreshManpower', 'peaceStep', 'peacePass', 'over']);
             if (!view.mats?.[authorSeat] && row.kind !== 'eventPending' && !systemKinds.has(row.kind)) continue;
             if (this.hud && typeof this.hud.formatLogEntry === 'function' && typeof this.hud.pushBotFeed === 'function') {
@@ -1683,7 +1684,7 @@ const EUGame3D = {
             fabricate: { label: T('pick.fabricate', null, 'Претензия'), areas: [] },
             convert: { label: T('pick.convert', null, 'Обращение области'), areas: (v.religion?.areas || []).map(a => a.area) },
             core: { label: T('pick.core', null, 'Щитовая область'), areas: [] },
-            explore: { label: T('pick.explore', null, 'Исследование'), areas: (v.explore?.options || []), strict: true },
+            explore: { roll: v.explore, label: T('pick.explore', null, 'Исследование'), areas: (v.explore?.options || []), strict: true },
             colonize: { label: T('pick.colonize', null, 'Колонизация'), areas: (v.colonizeAreas || []), strict: true },
             declareWar: { label: T('pick.declareWar', null, 'Объявление войны'), areas: [] },
         };
@@ -1729,7 +1730,9 @@ const EUGame3D = {
 
     /** What a pick with a closed list of Areas is waiting for, by name. */
     _areaPickGoal(spec) {
-        return `${spec.label} — ${this._T('pick.oneOf', null, 'выберите на карте')}: ${spec.areas.map(a => EUPresentation.area(a)).join(', ')}`;
+        const roll = spec.roll;
+        const face = roll ? ` · ${roll.number}${roll.hazard ? ' ☠' : ''}` : '';
+        return `${spec.label}${face} — ${this._T('pick.oneOf', null, 'выберите на карте')}: ${spec.areas.map(a => EUPresentation.area(a)).join(', ')}`;
     },
 
     /** Send an Area-targeted order picked in the catalog to the chosen Area. */

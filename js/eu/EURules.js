@@ -8743,7 +8743,7 @@ EURules.add('explore', {
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'explore', data: {
-            seat: ctx.seat, area, number: face.n, hazard: face.hazard, rolls,
+            seat: ctx.seat, area, number: face.n, hazard: face.hazard, rolls, ...(saved ? {usedSavedRoll:true} : {}),
             dip: dipSpent, ship: sail, first: !!first, cardsBack, display: fromDisplay,
             next: turned.data.seat } } };
     },
