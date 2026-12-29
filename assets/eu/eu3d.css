@@ -524,6 +524,12 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .scenario-chip[aria-pressed="true"] em { color: #dec58b; }
 .scenario-chip:disabled { opacity: .5; cursor: default; }
 .scenario-list { display: grid; gap: 4px; max-height: 148px; overflow-y: auto; padding-right: 2px; margin-bottom: 8px; scrollbar-width: thin; scrollbar-color: #8c9c7655 transparent; }
+/* Keep the filters and toggle in place while the expanded catalog scrolls. */
+.scenario-expand { display: block; margin: 0 auto 8px; padding: 4px 12px; font-size: 11px; border: 1px solid #84977e66; border-radius: 2px; background: #192c30; color: #e2cc97; }
+.lobby-panel.scenario-expanded { position: fixed; top: 12px; bottom: 12px; right: clamp(8px, 3vw, 60px); margin: 0; transform: none; width: min(480px, 94vw); max-width: none; max-height: none; display: flex; flex-direction: column; overflow: hidden; z-index: 3; }
+.scenario-expanded .scenario-list { flex: 1 1 auto; min-height: 0; max-height: none; align-content: start; }
+.scenario-expanded .scenario-expand { flex: none; margin-bottom: 0; }
+.scenario-expanded > .scenario-expand ~ * { display: none !important; }
 .scenario-opt { display: grid; gap: 2px; width: 100%; text-align: left; padding: 6px 8px; background: #14272c; border: 1px solid #84977e33; border-radius: 2px; color: #c7d1c1; cursor: pointer; transition: background .15s, border-color .15s; }
 .scenario-opt:hover:not(:disabled) { background: #1e353a; border-color: #a99b7075; }
 .scenario-opt[aria-pressed="true"] { background: #2a3934; border-color: #dec58b; box-shadow: inset 2px 0 0 #d8be82; }

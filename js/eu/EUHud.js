@@ -159,7 +159,8 @@ const EUHud = {
                     <div class="section-heading"><span data-i18n="lobby.newCampaign">НОВАЯ КАМПАНИЯ</span><span class="edition-label">1444</span></div>
                     <div class="scenario-label-row"><label class="field-label" for="eu-lobby-scenario" data-i18n="lobby.scenario">${esc(L('lobby.scenario'))}</label><span class="scenario-count" data-scenario-count>32 / 32</span></div>
                     <div class="scenario-filters" data-scenario-filters role="group" data-i18n-aria="scenario.filterAria" aria-label="${esc(L('scenario.filterAria'))}"></div>
-                    <div class="scenario-list" data-scenario-list role="group" data-i18n-aria="scenario.listAria" aria-label="${esc(L('scenario.listAria'))}"></div>
+                    <div id="eu-scenario-list" class="scenario-list" data-scenario-list role="group" data-i18n-aria="scenario.listAria" aria-label="${esc(L('scenario.listAria'))}"></div>
+                    <button type="button" class="scenario-expand" data-scenario-expand aria-controls="eu-scenario-list" aria-expanded="false" data-i18n="scenario.expand">${esc(L('scenario.expand'))}</button>
                     <select id="eu-lobby-scenario" class="sr-only" data-lobby-scenario aria-describedby="eu-scenario-note">${EU_DATA.scenarios.scenarios.filter(s => /^(S[1-4]-|QA-E[1-4]$)/.test(s.id)).map(s => `<option value="${s.id}" ${s.id === this._scenarioChoice ? 'selected' : ''}>${s.id} · ${esc(P.scenario(s.id, s.title))}</option>`).join('')}</select>
                     <div class="scenario-facts" id="eu-scenario-note"><b>1444–1821 <i>·</i> Эпохи I–IV <i>·</i> ${campaign.realms.length} держав</b><p>Первый ход — Османы. Стартовые владения, войска и колоды — по сценарию.</p><small>Россия и Северная Азия вне игры; торговые узлы остаются доступны.</small></div>
                     <div class="scenario-variants" id="eu-scenario-variants" hidden></div>
@@ -222,7 +223,7 @@ const EUHud = {
             realmPanel: q('#eu-realm-panel'), forces: q('[data-forces]'), guide: q('#eu-guide-banner'), guideSteps: q('[data-guide-steps]'),
             lobby: q('#eu-lobby'), lobbyStatus: q('[data-lobby-status]'), lobbySeats: q('[data-lobby-seats]'),
             lobbyScenario: q('[data-lobby-scenario]'), lobbyScenarioApply: q('[data-lobby-scenario-apply]'),
-            scenarioFilters: q('[data-scenario-filters]'), scenarioList: q('[data-scenario-list]'), scenarioCount: q('[data-scenario-count]'),
+            scenarioFilters: q('[data-scenario-filters]'), scenarioList: q('[data-scenario-list]'), scenarioExpand: q('[data-scenario-expand]'), scenarioCount: q('[data-scenario-count]'),
             invite: q('[data-lobby-invite]'), inviteUrl: q('[data-invite-url]'), inviteNote: q('[data-invite-note]'), lobbySetup: q('[data-lobby-setup]'), lobbyMissions: q('[data-lobby-missions]'), lobbyRealm: document.createElement('select'), lobbyName: q('[data-lobby-name]'), lobbyCode: q('[data-lobby-code]'),
             setupStage: q('#eu-setup'), missionPick: q('#eu-mission-pick'), missionConfirm: q('[data-mission-confirm]'), setupStart: q('[data-setup-start]'), setupReady: q('[data-setup-ready]'), setupBack: q('[data-setup-back]'), lobbyBrief: q('[data-lobby-brief]'),
             lobbyStart: q('[data-lobby-start]'), lobbyReady: q('[data-lobby-ready]'), lobbyCreate: q('[data-lobby-create]'),
@@ -318,6 +319,9 @@ const EUHud = {
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape' && this._els.codexTip && !this._els.codexTip.hidden) {
                 event.preventDefault(); event.stopPropagation(); this._hideCodex(true); return;
+            }
+            if (event.key === 'Escape' && this._lobbyVisible && !this._els.dialog.open && this._els.scenarioExpand.getAttribute('aria-expanded') === 'true') {
+                event.preventDefault(); this._setScenarioExpanded(false); return;
             }
             if (this._els.dialog.open || /** @type {Element} */ (event.target).closest('input,select,textarea,button,[contenteditable]')) return;
             if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -437,8 +441,13 @@ const EUHud = {
         // A DNPR button toggles the minor faction; it never seats the player.
         if (d.realmPick && (this._dnprListNow || []).some(x => x.realm === d.realmPick)) { this._toggleDnpr(d.realmPick); return; }
         if (d.realmPick) { if (d.realmPick === this._realmChoice) this._dropRealm(); else this._chooseRealm(d.realmPick); }
+        if ('scenarioExpand' in d) { this._setScenarioExpanded(b.getAttribute('aria-expanded') !== 'true'); return; }
         if (d.scenarioFilter) { this._setScenarioFilter(d.scenarioFilter); return; }
-        if (d.scenarioPick) { this._selectScenario(d.scenarioPick, true); return; }
+        if (d.scenarioPick) {
+            this._selectScenario(d.scenarioPick, true);
+            if (this._els.scenarioExpand?.getAttribute('aria-expanded') === 'true') this._setScenarioExpanded(false);
+            return;
+        }
         if (d.variantPick) { this._toggleVariant(d.variantPick); return; }
         if ('setupChanges' in d) { this._openSetupChanges(); return; }
         if ('optionalRulesOpen' in d) { this._openOptionalRules(); return; }
@@ -1561,6 +1570,16 @@ const EUHud = {
         if (!active || active === 'all') return all;
         const meta = EUPresentation.scenarioMeta || {};
         return all.filter(s => (meta[s.id]?.tags || []).includes(active));
+    },
+    _setScenarioExpanded(expanded) {
+        const button = this._els.scenarioExpand;
+        button.closest('.lobby-panel').classList.toggle('scenario-expanded', expanded);
+        button.setAttribute('aria-expanded', String(expanded));
+        button.dataset.i18n = expanded ? 'scenario.collapse' : 'scenario.expand';
+        button.textContent = t(button.dataset.i18n);
+        const selected = this._els.scenarioList.querySelector('[aria-pressed="true"]');
+        selected?.scrollIntoView({block:'nearest'});
+        (expanded ? selected || this._els.scenarioList.querySelector('button:enabled') || button : button).focus({preventScroll:true});
     },
     _setScenarioFilter(filter) {
         if (this._scenarioLocked) return;
