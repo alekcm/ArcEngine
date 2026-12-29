@@ -213,7 +213,8 @@ test('DR-04 one central door panel appears only when closed; no side leaves are 
         Scene3D.prototype.updateCorridor.call(host, view, Object.assign({}, c, { door: 'closed', noise: true }));
         assert.ok(n.closedDoor.isEnabled(), c.id + ': the central panel fills the opening when sealed');
         assert.ok(n.lamps.every(l => l.isEnabled()), c.id + ': a sealed doorway lights its red lenses');
-        assert.equal(n.lampActive, true, c.id + ': the closed-door pulse is active');
+        assert.equal(n.lampActive, true, c.id + ': a sealed doorway is lit');
+        assert.equal(n.lampMode, 'steady', c.id + ': the sealed bulkhead burns a steady red');
         assert.ok(!n.noiseLabel.isEnabled(), c.id + ': noise never adds a floating speaker icon');
 
         n.state = null;
@@ -227,6 +228,9 @@ test('DR-04 one central door panel appears only when closed; no side leaves are 
         Scene3D.prototype.updateCorridor.call(host, view, Object.assign({}, c, { door: 'destroyed' }));
         assert.ok(!n.closedDoor.isEnabled(), c.id + ': a destroyed door has no intact panel');
         assert.ok(n.debris.every(d => d.isEnabled()), c.id + ': a wrecked doorway is strewn with debris');
+        assert.ok(n.lamps.every(l => l.isEnabled()), c.id + ': a wreck still carries its warning lamps');
+        assert.equal(n.lampActive, true, c.id + ': and they are lit');
+        assert.equal(n.lampMode, 'blink', c.id + ': a wreck blinks, a seal burns steady');
     }
 });
 
@@ -261,7 +265,7 @@ test('DR-06 a destroyed door becomes the torn bulkhead of the table sketch', () 
     assert.ok(lit.length >= 1 && n.decal.metadata.dt.rec.filter(r => r.text === want && r.kind === 'fill').pop().fill !== '#f1c40f');
 });
 
-test('DR-05 the closed door lamps flash off and on with the same waveform as malfunction rooms', () => {
+test('DR-05 a sealed door burns steady red and a wrecked one blinks', () => {
     const brightTime = Math.PI / 12;
     const darkTime = Math.PI / 6;
     assert.equal(emergencyFlickerLevel(0, 0), 0, 'the shared emergency waveform has a true dark phase');
@@ -293,6 +297,7 @@ test('DR-05 the closed door lamps flash off and on with the same waveform as mal
 
         n.lampPhase = 0;
         const animateLamps = time => Scene3D.prototype.animateDoorLamps.call({ corridorNodes: { [c.id]: n } }, time);
+        // A sealed bulkhead burns a STEADY red: the same brightness whenever it is looked at.
         animateLamps(0);
         const dark = n.lampMaterial.emissiveColor.r;
         const darkDiffuse = n.lampMaterial.diffuseColor.r;
@@ -301,11 +306,28 @@ test('DR-05 the closed door lamps flash off and on with the same waveform as mal
         const bright = n.lampMaterial.emissiveColor.r;
         const brightDiffuse = n.lampMaterial.diffuseColor.r;
         const brightScale = lenses[0].scaling.x;
-        assert.ok(dark < 1e-9 && darkDiffuse < 1e-9, c.id + ': the red light actually goes dark');
-        assert.ok(bright > 1.5 && brightDiffuse > 0.19, c.id + ': the closed-door warning lamps flare brightly');
-        assert.ok(brightScale > darkScale, c.id + ': the lens size pulses with the malfunction lamps');
+        assert.ok(bright > 1.5 && brightDiffuse > 0.19, c.id + ': the closed-door warning lamps burn brightly');
+        assert.equal(dark, bright, c.id + ': a sealed door does not blink — same light at any moment');
+        assert.equal(darkDiffuse, brightDiffuse, c.id + ': the diffused red holds too');
+        assert.equal(darkScale, brightScale, c.id + ': and the lens size never pulses');
         animateLamps(darkTime);
-        assert.ok(n.lampMaterial.emissiveColor.r < 1e-9, c.id + ': the red lenses flash dark again');
+        assert.equal(n.lampMaterial.emissiveColor.r, bright, c.id + ': still lit a moment later');
+
+        // A wreck blinks: the emergency flash the sealed door used to run now belongs to the broken
+        // bulkhead, so a wreck and a seal are not the same picture from across the board.
+        n.state = null;
+        Scene3D.prototype.updateCorridor.call(host, view, Object.assign({}, c, { door: 'destroyed' }));
+        assert.equal(n.lampMode, 'blink', c.id + ': a wreck blinks');
+        animateLamps(0);
+        const wreckDark = n.lampMaterial.emissiveColor.r;
+        animateLamps(brightTime);
+        const wreckBright = n.lampMaterial.emissiveColor.r;
+        animateLamps(darkTime);
+        assert.ok(wreckDark < 1e-9, c.id + ': the wrecked door light actually goes dark between flashes');
+        assert.ok(wreckBright > 1.5, c.id + ': and flares on the bright phase');
+        assert.ok(n.lampMaterial.emissiveColor.r < 1e-9, c.id + ': then flashes dark again');
+        n.state = null;
+        Scene3D.prototype.updateCorridor.call(host, view, Object.assign({}, c, { door: 'closed' }));
 
         n.state = null;
         Scene3D.prototype.updateCorridor.call(host, view, Object.assign({}, c, { door: 'open' }));

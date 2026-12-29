@@ -133,7 +133,8 @@ export function voidPowerCheck(state, it, hits) {
     else if (!arrow && it.type !== 'despoiler' && required !== null && it.hits >= required) { result = 'killed'; killVoid(state, it); }
     const description = INTRUDER_NAMES[it.type] + ': ' + cards.map(c => c.toughness === 'retreat' ? 'стрелка' : c.toughness).join(' / ') +
         ' → ' + (result === 'killed' ? 'уничтожен' : result === 'retreat' ? 'отступление' : 'выжил') + '.';
-    for (const card of cards) fx(state, { type: 'attack', check: true, card: card.id, name: card.name, intruder: it.type, effect: description });
+    for (const card of cards) fx(state, { type: 'attack', check: { hits: it.hits, toughness: required, verdict: result },
+        card: card.id, name: card.name, intruder: it.type, effect: description });
     log(state, 'Проверка стойкости: ' + description, 'combat');
     return { cards: cards.map(c => c.id), result, required };
 }

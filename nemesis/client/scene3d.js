@@ -5579,13 +5579,18 @@ export class Scene3D {
         // One central panel and its red warning lenses appear only while sealed. Opening or wrecking
         // the bulkhead hides that panel completely; there are no side-hinged leaves to remain visible.
         n.closedDoor.setEnabled(closed);
-        n.lampActive = closed;
+        // The lamps read the door's state: a sealed bulkhead burns a steady red, a wrecked one blinks
+        // the emergency flash (the state the closed door used to blink in), and an open door is dark.
+        // Steady vs blinking is the whole difference — colour alone would have made a wreck and a
+        // seal look alike from across the board.
+        n.lampActive = closed || destroyed;
+        n.lampMode = destroyed ? 'blink' : 'steady';
         for (const d of n.debris) d.setEnabled(destroyed);
         for (const b of n.brokenParts) b.setEnabled(destroyed);
         // The floating speaker glyph was distracting across the board; noise still affects corridor
         // lighting/state, but no 3D sound icon is shown.
         n.noiseLabel.setEnabled(false);
-        for (const l of n.lamps) l.setEnabled(closed);          // emergency light only while sealed
+        for (const l of n.lamps) l.setEnabled(closed || destroyed);   // lit while sealed or wrecked
         for (const m of n.ribsA) m.setEnabled(exA); for (const m of n.ribsB) m.setEnabled(exB);
         // arch bands: unlit steel normally, orange glow only while a noise marker sits in the corridor
         const col = c.noise ? NOISE_YELLOW : '#4a5563';
@@ -5960,7 +5965,8 @@ export class Scene3D {
     animateDoorLamps(time = this.t) {
         for (const n of Object.values(this.corridorNodes)) {
             if (!n.lampActive || !n.lampMaterial || !n.lampColor) continue;
-            const flash = emergencyFlickerLevel(time, n.lampPhase);
+            // A sealed bulkhead holds its red steady; a wrecked one blinks the emergency flash.
+            const flash = n.lampMode === 'blink' ? emergencyFlickerLevel(time, n.lampPhase) : 1;
             const mat = n.lampMaterial, base = n.lampColor;
             const diffuse = mat.diffuseColor, emissive = mat.emissiveColor;
             diffuse.r = base.r * 0.2 * flash; diffuse.g = base.g * 0.2 * flash; diffuse.b = base.b * 0.2 * flash;

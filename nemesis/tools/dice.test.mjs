@@ -432,6 +432,34 @@ test('DICE-14: the classic Battle cube prints the publisher symbols, not drawn c
     assert.match(source, /if \(kind === 'combatOriginal'\) \{\s*const img = dieArt\(ORIGINAL_ART\[i % ORIGINAL_ART\.length\]\)/);
 });
 
+test('DICE-16: the classic Battle cube loads the printed sheet, and no face is ever a word', () => {
+    // The table saw «one» printed on the red cube. Two faults, one picture: every other art path in
+    // the client is absolute ('/client/art/…'), this one was relative, so from the page at /client/
+    // the cut-outs were requested as /client/client/art/… and never arrived. With the sheet missing,
+    // the fallback for the «one target» / «two targets» faces was `String(value)` — the words one and
+    // two in Arial. The printed faces are crosshair targets, so the fallback draws a target (or two).
+    const source = fs.readFileSync(new URL('../client/dice.js', import.meta.url), 'utf8');
+    assert.match(source, /const ART_DIR = '\/client\/art\/dice\/';/, 'an absolute path, like every other art');
+    assert.ok(!/ART_DIR = 'client\//.test(source), 'no relative art path is left');
+    // The glyph of a die face is a digit or nothing at all: a face without a number is painted.
+    assert.match(source, /if \(v === 'one' \|\| v === 'two'\) return '';/);
+    assert.match(source, /face\.value === 'one' \|\| face\.value === 'two'/, 'the two target faces are painted');
+    assert.match(source, /paintTarget\(ctx, 64, 64, 46/, 'one target');
+    assert.match(source, /paintTarget\(ctx, 44, 44, 30.*paintTarget\(ctx, 88, 88, 30/s, 'two targets');
+    // And in the die itself: no word reaches the canvas, whatever the sheet does.
+    const drawText = canvasContext.fillText;
+    const words = [];
+    canvasContext.fillText = text => { if (/[a-zA-Z]/.test(String(text))) words.push(text); };
+    try {
+        const ui = Object.create(DiceUI.prototype);
+        const cube = ui.makeDie(scene, 'combatOriginal');
+        assert.deepEqual(cube.faces.map(f => f.value), ['miss', 'small', 'small', 'adult', 'one', 'two']);
+        assert.deepEqual(words, [], 'not one latin word is printed on a die face');
+    } finally {
+        canvasContext.fillText = drawText;
+    }
+});
+
 test('DICE-15: the caption under the cube says hit or miss, never which intruder it hurts', () => {
     // «1 рана (Личинка/Ползун/Охотник)» under the cube made the player read a rule table on the die.
     // The caption is the throw itself now: hit or miss, and the wounds that face deals.

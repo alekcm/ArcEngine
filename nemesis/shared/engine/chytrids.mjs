@@ -254,7 +254,8 @@ export function chyPowerCheck(state, it, wounds) {
     }
     const killed = required <= it.hits;
     const description = 'Проверка стойкости: ' + INTRUDER_NAMES[it.type] + ' · урон ' + it.hits + ' · стойкость ' + required + ' (' + detail + ') → ' + (killed ? 'убит' : 'выжил') + '.';
-    fx(state, { type: 'attack', check: true, card: cards[0].id, name: cards[0].name, intruder: it.type, effect: description });
+    fx(state, { type: 'attack', check: { hits: it.hits, toughness: required, verdict: killed ? 'killed' : 'survived' },
+        card: cards[0].id, name: cards[0].name, intruder: it.type, effect: description });
     log(state, description, 'combat');
     if (killed) { log(state, INTRUDER_NAMES[it.type] + ' погибает.', 'good'); killChytrid(state, it); return { cards: cards.map(c => c.id), result: 'killed' }; }
     return { cards: cards.map(c => c.id), result: 'survived' };

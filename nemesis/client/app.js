@@ -2199,17 +2199,30 @@ function renderHand() {
         if (passBtn) passBtn.onclick = () => { if (enabled) act({ action: 'pass' }); };
         return;
     }
-    el.innerHTML = me.hand.map(c => cardHtml(c, menu ? menu[c] : picking ? { enabled: picking.has(c), reason: picking.has(c) ? '' : 'Нельзя выбрать' } : null, app.selectedCards.has(c))).join('');
+    // Every card in the hand carries the engine's own answer, whether or not the turn menu is up: a
+    // card that cannot be played is dimmed with the printed reason printed on it, and clicking it says
+    // the same sentence instead of doing nothing. The old fan went quiet outside the menu, so a card
+    // simply swallowed the click and the table had to guess what the rules were waiting for.
+    const fallback = pr && pr.player !== app.me ? 'Сейчас не ваш ход'
+        : pr && pr.waiting ? 'Сначала ответьте на вопрос'
+        : pr && pr.kind !== 'turn' ? 'Сначала закончите текущее действие'
+        : 'Сейчас не ваш ход';
+    const infoFor = id => (menu && menu[id]) || (picking
+        ? { enabled: picking.has(id), reason: picking.has(id) ? '' : 'Эту карту сейчас не выбрать' }
+        : { enabled: false, reason: fallback });
+    el.innerHTML = me.hand.map(c => cardHtml(c, infoFor(c), app.selectedCards.has(c))).join('');
     const cards = [...el.querySelectorAll('.card')], mid = (cards.length - 1) / 2;
     cards.forEach((cel, i) => { const k = i - mid; cel.style.setProperty('--fan', (k * 4) + 'deg'); cel.style.setProperty('--lift', (Math.abs(k) * 6) + 'px'); });
     for (const cel of el.querySelectorAll('.card')) cel.onclick = () => {
         const id = cel.dataset.card;
         if (menu && menu[id] && menu[id].enabled) { if (tableFx) tableFx.cardOrigin = { id, rect: cel.getBoundingClientRect() }; act({ action: 'card', cardId: id }); }
+        else if (menu && menu[id]) { warnCentre(menu[id].reason || 'Эту карту сейчас нельзя разыграть', 'Карта недоступна'); }
+        else if (!picking) { warnCentre(infoFor(id).reason, 'Карта недоступна'); }
         else if (picking && picking.has(id)) {
             if (app.selectedCards.has(id)) app.selectedCards.delete(id); else if (app.selectedCards.size < pr.max) app.selectedCards.add(id);
             for (const c2 of el.querySelectorAll('.card')) c2.classList.toggle('selected', app.selectedCards.has(c2.dataset.card));
             const ok = $('cardsOk'); if (ok) ok.disabled = app.selectedCards.size < pr.min || app.selectedCards.size > pr.max;
-        }
+        } else { warnCentre('Эту карту сейчас не выбрать', 'Карта недоступна'); }
     };
 }
 
@@ -2435,7 +2448,15 @@ function onComputerClick(roomId, px, py) {
 /** The rules text of a weapon without «Дальнобойное оружие, N патронов.» — that part is already
  *  in the button line (name, ammo), and the rest is exactly "what the weapon does". */
 function weaponEffect(d) {
-    return String((d && d.text) || '').replace(/^Дальнобойное оружие[^.]*\.\s*/, '').trim();
+    let t = String((d && d.text) || '');
+    // The first sentence of a printed weapon card is its type and its magazine: «Дальнобойное оружие,
+    // 5 патронов.» or «Энергооружие, БОЕЗАПАС: 3.». Both are already on the button's own line
+    // («патронов 3») and energy is what these guns normally are, so repeating them made the row read
+    // «патронов 3 · Энергооружие, БОЕЗАПАС: 3» — the same number twice and a word that says nothing.
+    // No \b here: JavaScript's word boundary is ASCII, so after a Cyrillic word it never matches.
+    t = t.replace(/^(Дальнобойное оружие|Энергооружие|Оружие ближнего боя|Броня)[^.]*\.\s*/i, '');
+    t = t.replace(/(^|\s)БОЕЗАПАС:\s*\d+\.?/gi, ' ');
+    return t.replace(/\s{2,}/g, ' ').replace(/\s+,/g, ',').trim();
 }
 
 function onIntruderClick(uid, roomId, x, y) {

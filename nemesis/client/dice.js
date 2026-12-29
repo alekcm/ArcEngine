@@ -27,7 +27,11 @@ const ORIGINAL_FACES = ['miss', 'small', 'small', 'adult', 'one', 'two'];
 const ORIGINAL_ART = [
     '', 'orig-arc-a.png', 'orig-arc-b.png', 'orig-double-arc.png', 'orig-target.png', 'orig-double-target.png',
 ];
-const ART_DIR = 'client/art/dice/';
+// Absolute, like every other art path in the client: the page is served from /client/, so a relative
+// 'client/art/…' resolved to /client/client/art/… and every cut-out 404'd. The cube then kept its
+// hand-drawn fallback, and the fallback for «one target» / «two targets» was the printed number
+// written out as a word («one»), which is what the table saw on the red cube.
+const ART_DIR = '/client/art/dice/';
 const artCache = new Map();
 // Face painters that still show the hand-drawn fallback: they are re-run as soon as a cut-out of the
 // printed sheet arrives, so the cube never keeps a substitute symbol once the real one is in.
@@ -74,11 +78,14 @@ function faceText(v) {
     if (v === 'encounter') return 'Встреча';
     return String(v);
 }
-/** Short glyph printed on the die face. */
+/** Short glyph printed on the die face. Nothing here is a word: the printed faces of the classic
+ *  Battle die are drawn marks (arcs and crosshair targets), so a face that has no digit falls through
+ *  to a painted symbol instead of printing «one» / «two» in Arial. */
 function faceGlyph(v) {
     if (v === 'silence') return '';
     if (v === 'danger') return '!';
     if (v === 'crit' || v === 'encounter' || v === 'miss' || v === 'small' || v === 'adult') return '';   // painted
+    if (v === 'one' || v === 'two') return '';
     return String(v);
 }
 function dieTitle(die) {
@@ -109,6 +116,29 @@ function paintSkull(ctx, cx, cy, r, color) {
     ctx.strokeStyle = color; ctx.beginPath(); ctx.moveTo(cx - r * 0.28, cy + r * 0.62); ctx.lineTo(cx + r * 0.28, cy + r * 0.62); ctx.stroke();
     ctx.restore();
 }
+/** The crosshair of the classic Battle die: a ring with a cross inside it and four notches on the
+ *  outside. One ring for a single hit, two rings for a double. It stands in for the printed cut-out
+ *  until that image is in (and stays if the file ever fails), so no face is left blank. */
+function paintTarget(ctx, cx, cy, r, color) {
+    ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color;
+    ctx.lineWidth = Math.max(3, r * 0.2); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2); ctx.stroke();
+    // the cross inside the ring
+    const k = r * 0.44;
+    ctx.beginPath();
+    ctx.moveTo(cx - k, cy - k); ctx.lineTo(cx + k, cy + k);
+    ctx.moveTo(cx + k, cy - k); ctx.lineTo(cx - k, cy + k);
+    ctx.stroke();
+    // four notches, one on each side
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + dx * r * 0.78, cy + dy * r * 0.78);
+        ctx.lineTo(cx + dx * r * 1.02, cy + dy * r * 1.02);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
 function paintAlien(ctx, cx, cy, r, color) {
     ctx.save(); ctx.fillStyle = color;
     ctx.beginPath(); ctx.moveTo(cx, cy - r * 0.8);
@@ -319,6 +349,11 @@ export class DiceUI {
                 } else if (face.value === 'miss') {
                     // The miss face of the printed Battle die is bare red: nothing is printed on it.
                     ctx.fillStyle = baseColor; ctx.fillRect(0, 0, 128, 128);
+                } else if (face.value === 'one' || face.value === 'two') {
+                    // A target (one) or two targets (two): the printed sheet's own symbols, drawn by
+                    // hand until the cut-out is loaded.
+                    if (face.value === 'one') paintTarget(ctx, 64, 64, 46, '#f7f2ea');
+                    else { paintTarget(ctx, 44, 44, 30, '#f7f2ea'); paintTarget(ctx, 88, 88, 30, '#f7f2ea'); }
                 } else if (face.value === 'small' || face.value === 'adult') {
                     // One printed claw: the wound that only some intruders can suffer.
                     ctx.strokeStyle = '#f7f2ea'; ctx.lineWidth = 11; ctx.lineCap = 'round';

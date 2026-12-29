@@ -233,7 +233,10 @@ export function carnPowerCheck(state, it, hits) {
     const verdict = required === null ? 'отступление' : it.hits >= required ? 'убит' : 'выжил';
     const description = 'Проверка стойкости: ' + INTRUDER_NAMES[it.type] + ' · урон ' + it.hits +
         (required === null ? ' · стрелка' : ' · стойкость ' + required) + ' → ' + verdict + '.';
-    fx(state, { type: 'attack', check: true, card: id, name: card.name, intruder: it.type, effect: description });
+    // The table card wants the three numbers, not the sentence: wounds taken, the toughness that has
+    // to be beaten, and what came of it. The sentence stays in the log, where prose is what is read.
+    fx(state, { type: 'attack', check: { hits: it.hits, toughness: required, verdict }, card: id,
+        name: card.name, intruder: it.type, effect: description });
     log(state, description, 'combat');
     if (required === null) {
         repelIntruder(state, it);

@@ -12,8 +12,10 @@ import { createGame } from '../shared/engine/setup.mjs';
 import { searchRoom } from '../shared/engine/items.mjs';
 import { drawItem } from '../shared/engine/rooms.mjs';
 import { ROOM_TILES } from '../shared/ship.mjs';
+import { voidPowerCheck } from '../shared/engine/voidseeders.mjs';
 
 const src = fs.readFileSync(new URL('../client/fx.js', import.meta.url), 'utf8');
+const css = fs.readFileSync(new URL('../client/style.css', import.meta.url), 'utf8');
 
 function fresh() {
     const state = createGame({
@@ -160,4 +162,43 @@ test('CFX-06 reset cancels the current effect and stale callbacks cannot interfe
     assert.equal(c.busy, true, 'old completion cannot finish the new effect');
     assert.equal(c.skipNext, null);
     assert.equal(nodes.length, 2);
+});
+
+test('CFX-10 a toughness check is three numbers and a verdict, not a paragraph', () => {
+    // «Проверка стойкости» printed the whole sentence the log keeps — «… · урон 3 · стойкость 4 (две
+    // карты 2 + 2) → выжил» — on top of the printed attack card. Nothing could be read mid-fight. The
+    // card is now: Ранения N (red), Стойкость M (blue), a verdict word in its own colour.
+    const s = createGame({ seed: 'chkfx', enemySet: 'voidseeders', draft: false,
+        players: [{ name: 'A', charId: 'soldier' }, { name: 'B', charId: 'scout' }] });
+    s.queue = []; s.prompt = null; s.fx = [];
+    const it = { uid: 'v1', type: 'lurker', room: s.players[0].room, hits: 0 };
+    s.intruders = { v1: it };
+    const res = voidPowerCheck(s, it, 2);
+    const checks = s.fx.filter(f => f.type === 'attack' && f.check && typeof f.check === 'object');
+    assert.ok(checks.length, 'the check reaches the table as an object, not as a flag');
+    for (const f of checks) {
+        assert.equal(f.check.hits, 2, 'the wounds the intruder carries');
+        assert.equal(f.check.toughness, res.required, 'the toughness it has to reach');
+        assert.ok(['killed', 'survived', 'retreat'].includes(f.check.verdict), 'and what came of it');
+    }
+    // no engine keeps the bare flag any more
+    for (const file of ['carnomorphs.mjs', 'chytrids.mjs', 'voidseeders.mjs']) {
+        const engine = fs.readFileSync(new URL('../shared/engine/' + file, import.meta.url), 'utf8');
+        assert.ok(!/check: true/.test(engine), file + ': the flag is gone');
+        assert.match(engine, /check: \{ hits: it\.hits, toughness: /, file + ': the numbers travel');
+    }
+    // the client prints exactly the four lines: two rows and a verdict, no card name, no sentence
+    assert.match(src, /const chk = k === 'attack' && f\.check && typeof f\.check === 'object' \? f\.check : null;/);
+    assert.match(src, /verdictWord = \{ killed: 'умерло', survived: 'выжило', retreat: 'отступило' \}/);
+    assert.ok(src.includes('class="chk-row hits"><span class="chk-lbl">Ранения<'), 'the wounds row is labelled');
+    assert.ok(src.includes('class="chk-row tough"><span class="chk-lbl">Стойкость<'), 'the toughness row is labelled');
+    assert.match(src, /class="chk-verdict ' \+ esc\(chk\.verdict \|\| 'survived'\)/, 'the verdict keeps its own colour class');
+    // and the long sentence never reaches a check card
+    assert.match(src, /chk \? chkHtml :/, 'a check shows the block instead of name + effect paragraphs');
+    // colours: red wounds, blue toughness, green/red/yellow verdicts
+    assert.match(css, /\.chk-row\.hits \.chk-val \{ color: #ff8a80; \}/);
+    assert.match(css, /\.chk-row\.tough \.chk-val \{ color: #6fc2ff; \}/);
+    assert.match(css, /\.chk-verdict\.killed \{ color: #63e08a/);
+    assert.match(css, /\.chk-verdict\.survived \{ color: #ff8a80/);
+    assert.match(css, /\.chk-verdict\.retreat \{ color: #f1c40f/);
 });

@@ -232,10 +232,25 @@ export class TableFX {
                 // the table: the effect the runner really suffers (`effect`). The rest of the card is
                 // somebody else's business and only makes the hit harder to read.
                 const only = k === 'attack' && f.effect && f.text && f.effect !== f.text;
-                const face = (art ? '<div class="fc-art" style="background-image:url(' + art + ')"></div>' : '') + '<small>' + esc(title) + '</small><b>' + esc(f.name || '') + '</b>' +
-                    (f.effect ? '<p class="fc-eff">' + esc(f.effect) + '</p>' : '') +
-                    (f.text && f.text !== f.effect && !only ? '<p>' + esc(f.text) + '</p>' : '') +
-                    (pname && k === 'attack' ? '<em>→ ' + esc(pname) + '</em>' : '');
+                // A toughness check is three numbers and a verdict, nothing else. It used to print the
+                // whole sentence the log carries («… · урон 3 · стойкость 4 (две карты 2 + 2) → выжил»)
+                // on top of the printed attack card, and the table had to read a paragraph mid-fight.
+                // Colours do the reading now: wounds red, toughness blue, the verdict green / red /
+                // yellow, so the eye finds the one line it came for.
+                const chk = k === 'attack' && f.check && typeof f.check === 'object' ? f.check : null;
+                const verdictWord = { killed: 'умерло', survived: 'выжило', retreat: 'отступило' };
+                const chkHtml = chk ? '<div class="chk">' +
+                    '<div class="chk-row hits"><span class="chk-lbl">Ранения</span><b class="chk-val">' + esc(chk.hits) + '</b></div>' +
+                    '<div class="chk-row tough"><span class="chk-lbl">Стойкость</span><b class="chk-val">' +
+                        (chk.toughness === null || chk.toughness === undefined ? '—' : esc(chk.toughness)) + '</b></div>' +
+                    '<div class="chk-verdict ' + esc(chk.verdict || 'survived') + '">' + esc(verdictWord[chk.verdict] || 'выжило') + '</div>' +
+                    '</div>' : '';
+                const face = (art ? '<div class="fc-art" style="background-image:url(' + art + ')"></div>' : '') + '<small>' + esc(title) + '</small>' +
+                    (chk ? chkHtml :
+                        '<b>' + esc(f.name || '') + '</b>' +
+                        (f.effect ? '<p class="fc-eff">' + esc(f.effect) + '</p>' : '') +
+                        (f.text && f.text !== f.effect && !only ? '<p>' + esc(f.text) + '</p>' : '') +
+                        (pname && k === 'attack' ? '<em>→ ' + esc(pname) + '</em>' : ''));
                 const el = this.makeCard(DECK_COLORS[k], face, art ? 220 : 170, art ? 330 : 236);
                 Snd.play('card');
                 this.fly(el, from || mid, mid, 550, { rotA: -10, rotB: 0, scaleA: 0.5, scaleB: 1, arc: 30 }, async () => {

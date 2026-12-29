@@ -110,13 +110,46 @@ test('HUD-04: a weapon button in the intruder card says what the weapon does', a
     const { ITEMS } = await import('../shared/data/cards.mjs');
     assert.match(app, /function weaponEffect\(/, 'the rules text is reduced to the effect');
     assert.match(app, /weaponEffect\(d\)/, 'and used on the weapon buttons');
-    assert.ok(app.includes('Дальнобойное оружие[^.]*\\.\\s*'), 'the same preamble is stripped');
-    // every printed weapon text carries that preamble, so the rest is the effect
+    // Both printings of that preamble are stripped: «Дальнобойное оружие, 5 патронов.» (Redux) and
+    // «Энергооружие, БОЕЗАПАС: 3.» (2018). The ammo is already on the button line and energy is what
+    // these guns normally are, so repeating them read as «патронов 3 · Энергооружие, БОЕЗАПАС: 3».
     for (const key of ['soldierGun', 'handgun', 'flamethrower']) {
         assert.match(ITEMS[key].text, /^Дальнобойное оружие[^.]*\./, key + ' starts with the preamble');
     }
-    const eff = String(ITEMS.soldierGun.text).replace(/^Дальнобойное оружие[^.]*\.\s*/, '').trim();
-    assert.equal(eff, 'Выстрел: если это первый выстрел в ходу, нанесите 1 доп. ранение.');
+    assert.match(ITEMS.origArmWeapon.text, /^Энергооружие, БОЕЗАПАС: 3\./, 'the 2018 print says it its own way');
+    // The real function from the client, never a copy of it: a copy once hid a doubled backslash and
+    // every regex inside it had quietly become a no-op.
+    const at = app.indexOf('function weaponEffect(d) {');
+    const weaponEffect = new Function('return ' + app.slice(at, app.indexOf('\n}\n', at) + 3))();
+    assert.equal(weaponEffect(ITEMS.origArmWeapon),
+        'При результате «два прицела» вы наносите 1 дополнительную рану. Нельзя обменять или сбросить.');
+    assert.ok(!/БОЕЗАПАС|Энергооружие/.test(weaponEffect(ITEMS.origArmWeapon)),
+        'neither the magazine nor «энергетическое» is repeated');
+    assert.equal(weaponEffect(ITEMS.soldierGun), 'Выстрел: если это первый выстрел в ходу, нанесите 1 доп. ранение.');
+    assert.equal(weaponEffect(ITEMS.assaultShotgun),
+        'Когда чужой атакует вас, можете сбросить ВСЕ патроны: он получает 1 ранение, атака предотвращена.');
+});
+
+test('HUD-10: a card that cannot be played is refused in the hand, with the printed reason', () => {
+    // «Я использую карту и ничего не могу сделать»: the fan only knew the engine's answer while the
+    // turn menu was up. Outside it every card looked playable, and a click on one that the rules
+    // refuse did nothing at all — no refusal, no reason. Now every card carries the answer, dims when
+    // it is no, prints the why on its own foot, and a click repeats that sentence on the table.
+    assert.match(app, /const infoFor = id => \(menu && menu\[id\]\) \|\| \(picking/,
+        'every card asks for its own answer');
+    assert.match(app, /: \{ enabled: false, reason: fallback \}\);/);
+    assert.match(app, /const fallback = pr && pr\.player !== app\.me \? 'Сейчас не ваш ход'/,
+        'off turn it says whose turn it is, not «не выполнены условия»');
+    assert.match(app, /el\.innerHTML = me\.hand\.map\(c => cardHtml\(c, infoFor\(c\), app\.selectedCards\.has\(c\)\)\)\.join\(''\);/);
+    assert.match(app, /else if \(menu && menu\[id\]\) \{ warnCentre\(menu\[id\]\.reason/, 'the refusal is shown, not swallowed');
+    assert.match(app, /else if \(!picking\) \{ warnCentre\(infoFor\(id\)\.reason, 'Карта недоступна'\); \}/);
+    // the reason sits on the card: .cwhy is an overlay strip, and the card is visibly dimmed
+    const cards = fs.readFileSync(new URL('../client/cards.js', import.meta.url), 'utf8');
+    assert.ok(cards.includes("info && !info.enabled && info.reason ? '<div class=\"cwhy\">'"), 'the card prints why');
+    const style = fs.readFileSync(new URL('../client/style.css', import.meta.url), 'utf8');
+    assert.match(style, /\.card\.disabled \{ opacity: 0\.5; filter: saturate\(0\.55\); \}/);
+    assert.match(style, /\.card \.cwhy \{ position: absolute; left: 4px; right: 4px; bottom: 4px;/,
+        'the reason is pinned across the card, not lost in its small print');
 });
 
 test('HUD-05: the end-of-game button starts a new game and lets the host change the settings', async () => {

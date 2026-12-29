@@ -105,6 +105,13 @@ test('DIE-08: the «Опасность» token banner is yellow, so a cancelled 
     assert.match(app, /const tone = effect === 'danger' \? 'danger' : effect === 'silence' \? 'quiet' : '';/);
     assert.match(app, /el\.className = 'turn-center-banner show' \+ \(tone \? ' ' \+ tone : ''\);/);
     assert.match(css, /\.turn-center-banner\.danger \{[^}]*#f1c40f/, 'the danger banner is the noise yellow');
+    // «Тишина» gets a colour of its own — blue — so the two roll-cancelling tokens are told apart at
+    // a glance instead of both reading as the same yellow banner.
+    const quiet = css.slice(css.indexOf('.turn-center-banner.quiet {'));
+    const quietBody = quiet.slice(0, quiet.indexOf('}'));
+    assert.match(quietBody, /#4aa3df/, 'the silence banner is blue');
+    assert.ok(!/f1c40f|ffe89a/.test(quietBody), 'and never the danger yellow');
+    assert.notEqual(quietBody, css.slice(css.indexOf('.turn-center-banner.danger {')).slice(0, 10), 'two different tones');
 });
 
 test('DIE-05: the room flip is held for every ruleset, not just the original one', () => {
