@@ -2185,3 +2185,29 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .cb-reference td, .cb-reference th { padding: 8px; text-align: left; vertical-align: top; border-bottom: 1px solid #78938466; }
 .cb-reference th { color: #e7cc94; background: #20383d; }
 .cb-reference tbody tr:nth-child(even) { background: #1c3338; }
+
+/* A granted recruit is one order, not a stack of independent choices. */
+#eu-decision .content-event:has(.recruit-choice) { max-height: min(68dvh, 640px); background: #14282e; }
+.content-event:has(.recruit-choice) .original-title { margin-bottom: 0; }
+.recruit-choice { gap: 10px; }
+.recruit-choice > .content-instruction { margin: 0; padding: 8px 12px; background: #203538; border-inline-start: 2px solid #a9925e; }
+.recruit-choice .action-rows-title { display: block; margin-bottom: 6px; color: #e2cc9a; }
+.recruit-choice [data-action-row] { margin-bottom: 6px; padding: 10px 12px; border: 1px solid #84968760; border-radius: 3px; background: #192e34; }
+.recruit-choice [data-action-row] > [data-action-group] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 7em; gap: 9px 12px; }
+.recruit-choice [data-action-field] { min-width: 0; }
+.recruit-choice label { gap: 3px; color: #cbd2c3; }
+.recruit-choice select:not([multiple]), .recruit-choice input[type=number] { box-sizing: border-box; width: 100%; height: 32px; padding: 4px 7px; background: #10232b; color: #eee5d6; border: 1px solid #81948780; }
+.recruit-choice [data-action-kind=bool] { display: flex; align-items: center; gap: 6px; grid-column: 1 / -1; }
+.recruit-choice input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: #d7bc83; }
+.recruit-choice details { grid-column: 1 / -1; border-top: 1px solid #82948455; padding-top: 6px; }
+.recruit-choice summary { color: #d6c394; font-size: 12px; cursor: pointer; }
+.recruit-choice details label { margin-top: 6px; }
+.recruit-choice select[multiple] { height: 6em; }
+.recruit-choice [data-action-row]:only-child > [data-action-remove], .recruit-choice .content-error:empty { display: none; }
+.recruit-choice [data-action-add], .recruit-choice [data-action-remove] { min-height: 28px; padding: 4px 9px; border-color: #81948770; }
+.recruit-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px solid #84968760; }
+.recruit-footer button { min-height: 34px; padding: 6px 12px; }
+@media (max-width: 540px) {
+    .recruit-choice [data-action-row] > [data-action-group] { grid-template-columns: minmax(0, 1fr) 7em; }
+    .recruit-choice [data-action-field=where] { grid-column: 1 / -1; grid-row: 2; }
+}

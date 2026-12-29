@@ -158,6 +158,8 @@ const EUContentUI = {
     },
     form(decision, command, id, disabled = false, eventId = null, optKey = null) {
         const esc = value => this.escape(value), variants = decision && decision.variants || [];
+        const recruit = command === 'answerEvent' && variants.length === 2 && variants[0].action?.command === 'recruit'
+            && variants[1].id === 'decline' && !variants[1].action && !variants[1].choices?.length;
         const missionLabel = s => {
             if (command !== 'scoreMission') return s;
             const ru = !this._P() || !this._P()._isRu || this._P()._isRu();
@@ -204,11 +206,11 @@ const EUContentUI = {
         const autoOk = command === 'answerEvent' && variants.length > 0
             && (hasTargets || variants.length === 1)
             && !variants.some(v => v.action || (v.choices || []).some(c => c.optional));
-        return `<form class="content-choice ${decision.kind === 'battleCasualties' ? 'battle-loss-choice' : ''}" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}${autoOk ? ' data-content-auto="1"' : ''}>
+        return `<form class="content-choice ${recruit ? 'recruit-choice' : ''} ${decision.kind === 'battleCasualties' ? 'battle-loss-choice' : ''}" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}${autoOk ? ' data-content-auto="1"' : ''}>
             ${decision.effectSource ? this._P()?.secondaryExplanation?.(decision.effectSource.symbol, decision.effectSource.card) || '' : ''}
             ${shownText ? `<p class="content-instruction">${fmt(decision.text)}</p>` : ''}
             ${decision.kind === 'battleCasualties' ? '<p class="battle-loss-help">Выберите один отряд для текущего попадания. Доступные варианты учитывают обязательный порядок потерь; после подтверждения появится следующее попадание.</p>' : ''}
-            ${variants.length > 1 ? `<div class="content-variant-list" role="group" aria-label="Выберите действие">${variants.map((v, i) => `<button type="button" data-content-pick="${esc(v.id)}" aria-pressed="${i === 0}" ${disabled ? 'disabled' : ''}><strong>${variantLabel(v)}</strong></button>${v.realm ? `<button type="button" class="eu-maplink variant-locate" data-map-kind="realm" data-map-id="${esc(v.realm)}" data-map-label="${esc(this._realm(v.realm, v.realm))}">${esc(this._realm(v.realm, v.realm))} · на карте</button>` : ''}`).join('')}</div>` : ''}
+            ${variants.length > 1 && !recruit ? `<div class="content-variant-list" role="group" aria-label="Выберите действие">${variants.map((v, i) => `<button type="button" data-content-pick="${esc(v.id)}" aria-pressed="${i === 0}" ${disabled ? 'disabled' : ''}><strong>${variantLabel(v)}</strong></button>${v.realm ? `<button type="button" class="eu-maplink variant-locate" data-map-kind="realm" data-map-id="${esc(v.realm)}" data-map-label="${esc(this._realm(v.realm, v.realm))}">${esc(this._realm(v.realm, v.realm))} · на карте</button>` : ''}`).join('')}</div>` : ''}
             ${variants.map((v, index) => `<fieldset data-content-variant="${esc(v.id)}" ${index ? 'hidden' : ''}>
                 ${variants.length === 1 && String(v.label || 'Без дополнительного действия') !== shownText ? `<legend>${fmt(v.label || 'Без дополнительного действия')}</legend>` : ''}
                 ${(v.choices || []).map(c => {
@@ -221,15 +223,15 @@ const EUContentUI = {
                     ${targetOptions(c)}</select></label>`).join('')}
                     ${!c.count ? '<small>Нет применимых целей.</small>' : ''}</div>`;
                 }).join('')}
-                ${v.action ? `<div class="content-action" data-action-command="${esc(v.action.command)}"><div data-action-group>${v.action.fields.map(f => this.actionField(f)).join('')}</div></div>` : ''}
+                ${v.action ? `<div class="content-action" data-action-command="${esc(v.action.command)}"><div data-action-group>${v.action.fields.map(f => this.actionField(f, v.action.command)).join('')}</div></div>` : ''}
             </fieldset>`).join('')}
             <select hidden aria-hidden="true" tabindex="-1" data-content-reward ${variants.length ? '' : 'disabled'}>${variants.map(v =>
                 `<option value="${esc(v.id)}">${esc(fmtPlain(v.label) || 'Без дополнительного действия')}</option>`).join('')}</select>
-            ${autoOk ? '' : `<button type="submit" class="primary" ${disabled || !variants.length ? 'disabled' : ''}>${command === 'playCard' ? 'Сыграть карту' : command === 'useDisplay' ? 'Выполнить действие' : 'Подтвердить выбор'}</button>`}
+            ${recruit ? `<div class="recruit-footer"><button type="button" data-content-pick="decline" ${disabled ? 'disabled' : ''}>Отказаться от набора</button><button type="submit" class="primary" ${disabled ? 'disabled' : ''}>Подтвердить набор</button></div>` : autoOk ? '' : `<button type="submit" class="primary" ${disabled || !variants.length ? 'disabled' : ''}>${command === 'playCard' ? 'Сыграть карту' : command === 'useDisplay' ? 'Выполнить действие' : 'Подтвердить выбор'}</button>`}
             <small class="content-error" role="status" aria-live="polite"></small>
         </form>`;
     },
-    actionField(field) {
+    actionField(field, command) {
         const esc = v => this.escape(v), label = field.label || ({ lines: 'Отряды', type: 'Тип', where: 'Место', count: 'Количество', mercenary: 'Наёмники', from: 'Откуда', to: 'Куда', realm: 'Держава', area: 'Область', rerolls: 'Перебросы', ship: 'Движение корабля' })[field.name] || field.name;
         const attr = `data-action-field="${esc(field.name)}" data-action-kind="${esc(field.kind || 'select')}"`;
         const optionMarkup = o => {
@@ -245,8 +247,10 @@ const EUContentUI = {
                     : mapRealm ? ` data-map-realm="${esc(mapRealm)}"` : '';
             return `<option value="${esc(o)}"${mapAttr}>${esc(labelText)}</option>`;
         };
-        if (field.kind === 'rows') return `<div ${attr}><span>${esc(label)}</span><div data-action-rows><div data-action-row><div data-action-group>${field.columns.map(f => this.actionField(f)).join('')}</div><button type="button" data-action-remove>Убрать строку</button></div></div><button type="button" data-action-add>Добавить строку</button></div>`;
-        if (field.kind === 'optionalObject') return `<div ${attr}><label><input type="checkbox" data-action-enabled>${esc(label)}</label><div data-action-group>${field.columns.map(f => this.actionField(f)).join('')}</div></div>`;
+        if (field.kind === 'rows') return `<div ${attr}><strong class="action-rows-title">${esc(label)}</strong><div data-action-rows><div data-action-row><div data-action-group>${field.columns.map(f => this.actionField(f, command)).join('')}</div><button type="button" data-action-remove>${command === 'recruit' ? 'Убрать отряд' : 'Убрать строку'}</button></div></div><button type="button" data-action-add>${command === 'recruit' ? '+ Добавить отряд' : 'Добавить строку'}</button></div>`;
+        if (field.kind === 'optionalObject') return `<div ${attr}><label><input type="checkbox" data-action-enabled>${esc(label)}</label><div data-action-group>${field.columns.map(f => this.actionField(f, command)).join('')}</div></div>`;
+        if (command === 'recruit' && field.name === 'sources' && field.kind === 'set' && field.optional)
+            return `<details ${attr}><summary>Указать провинции набора вручную</summary><label>${esc(label)}<select data-action-value multiple>${(field.options || []).map(optionMarkup).join('')}</select></label></details>`;
         if (field.kind === 'set') return `<label ${attr}>${esc(label)}<select data-action-value multiple ${field.optional ? '' : 'required'}>${(field.options || []).map(optionMarkup).join('')}</select></label>`;
         if (field.kind === 'bool') return `<label ${attr}><input type="checkbox" data-action-value>${esc(label)}</label>`;
         if (field.kind === 'number') return `<label ${attr}>${esc(label)}<input data-action-value type="number" step="1" min="${esc(field.min)}" ${field.max == null ? '' : `max="${esc(field.max)}"`} value="${esc(field.value ?? field.min ?? 0)}" required></label>`;
