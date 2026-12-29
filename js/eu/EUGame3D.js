@@ -1067,7 +1067,7 @@ const EUGame3D = {
             const authorSeat = Number.isInteger(d.seat) && row.kind !== 'eventPending' ? d.seat : row.seat;
             const mine = Number.isInteger(view.you?.seat) ? view.you.seat : this.playerSeat;
             const expedition = (row.kind === 'explore' || row.kind === 'exploreRoll') && Number.isInteger(d.number);
-            if (authorSeat === mine && !expedition && row.kind !== 'battleEnd' && row.kind !== 'phase' && !(row.kind === 'peaceStep' && d.step === 'H')) continue;
+            if (authorSeat === mine && !expedition && row.kind !== 'event' && row.kind !== 'battleEnd' && row.kind !== 'phase' && !(row.kind === 'peaceStep' && d.step === 'H')) continue;
             const systemKinds = new Set(['election', 'nprEmperor', 'scenarioResolution', 'peaceAftermath', 'ruleProcedure', 'alliedReturn', 'phase', 'round', 'income', 'prestige', 'refresh', 'refreshManpower', 'peaceStep', 'peacePass', 'over']);
             if (!view.mats?.[authorSeat] && row.kind !== 'eventPending' && !systemKinds.has(row.kind)) continue;
             if (this.hud && typeof this.hud.formatLogEntry === 'function' && typeof this.hud.pushBotFeed === 'function') {

@@ -280,7 +280,7 @@ const EUGlossary = {
             icon: 'skull', tone: 'muted', cat: ['Персонажи', 'Characters'],
             title: ['Символ смертности', 'Mortality symbol'],
             summary: ['Когда последующий эффект события совпадает с символом персонажа, персонаж получает нездоровье; второй жетон приводит к смерти.', 'When an Event mortality symbol matches a character, that character gains Ill Health; a second token causes death.'],
-            rules: [['Сравниваются значки правителей, советников и полководцев. Последствия смерти правителя разрешаются по правилам наследования.', 'The symbols of rulers, advisors and leaders are compared. A ruler’s death triggers succession.']],
+            rules: [['Сравниваются значки правителей, советников и полководцев. При междуцарствии все три навыка правителя равны 1.', 'The symbols of rulers, advisors and leaders are compared. During an interregnum all three ruler skills count as 1.']],
             related: ['secondaryEffects', 'ruler', 'leader', 'advisor', 'illHealth'],
         },
         milestone: {
@@ -374,7 +374,7 @@ const EUGlossary = {
             title: ['DNPR (динамическая нейтральная держава)', 'DNPR (Dynamic Neutral Power)'],
             summary: ['Нейтральная держава, которую страница сценария печатает стартовой: Дания, Португалия и Мамлюки в S2-01.', 'A neutral realm the scenario page prints as a starting DNPR: Denmark, Portugal and Mamluks in S2-01.'],
             rules: [
-                ['До активации это обычная нейтральная держава: влияние, войны и союзы с ней идут по общим правилам малых держав.', 'Until activated it is an ordinary neutral realm: influence, wars and alliances follow the minor-realm rules.'],
+                ['До активации это нейтральная малая держава: в её областях можно размещать влияние, с ней можно заключить союз или объявить ей войну.', 'Until activated it is a neutral minor realm: you can place influence in its areas, ally with it or declare war on it.'],
                 ['События с символом DNPR активируют её по цвету — держава расширяется в соседнюю нейтральную провинцию. Отдельные карты создают DNPR из города или нейтральной державы напрямую.', 'Events with the DNPR symbol activate it by colour — the realm expands into an adjacent neutral province. Some cards create a DNPR from a town or a neutral realm directly.'],
                 ['В лобби хост выбирает, какие стартовые DNPR сценария выходят на карту и в каких цветах; варианты сценария могут добавлять свои DNPR.', 'In the lobby the host chooses which of the scenario starting DNPRs enter play and in which colours; scenario variants can add DNPRs of their own.'],
             ],
@@ -447,7 +447,7 @@ const EUGlossary = {
             cost: 'от 1 ВОЕН · ход',
             summary: ['Захват (оккупация) вражеского города армией, стоящей в его области.', 'Capture (occupy) an enemy town using your army stationed in its area.'],
             rules: [
-                ['Стоимость: 1 военная власть за действие и первый участвующий отряд, плюс 1 за каждый следующий участвующий отряд. По правилам можно выбрать участников; пока в игре участвует вся армия, и стоимость рассчитывается за все её отряды.', 'Cost: 1 Military Power for the action and first participating unit, plus 1 for each additional participating unit. The rules allow you to choose units; currently the game uses and charges for the entire army.'],
+                ['Стоимость: 1 военная власть за действие и первый участвующий отряд, плюс 1 за каждый следующий участвующий отряд. В осаде участвует вся выбранная армия: плата рассчитывается за все её отряды.', 'Cost: 1 Military Power for the action and first participating unit, plus 1 for each additional participating unit. The entire selected army participates; you pay for all its units.'],
                 ['Требуется ваше войско в области с чужим городом во время войны и без вражеской армии в ней.', 'Requires your army in an area with an enemy town during war and no enemy army present.'],
                 ['Сила осады: пехота 1, кавалерия 0,5, артиллерия 2 (округляется вниз). Она должна быть не меньше суммы налогов осаждаемых городов.', 'Siege strength: infantry 1, cavalry 0.5, artillery 2 (rounded down). It must at least match the total tax of besieged towns.'],
                 ['Занятые города приближают полную победу и позволяют требовать их в мирном договоре.', 'Occupied towns count toward total victory and can be demanded in peace treaties.'],
@@ -1211,13 +1211,13 @@ const EUGlossary = {
         secondaryReligious: {
             icon: 'cross', tone: 'gold', cat: ['Последующий эффект', 'Subsequent effect'],
             title: ['Распространение религии', 'Religious spread'],
-            summary: ['Религиозные идеи распространяются на карте по правилам текущей эпохи.', 'Religious ideas spread on the map under the current Age rules.'],
+            summary: ['Рядом с группой протестантских или контрреформированных областей положите жетон той же веры. Православные и мусульманские области выбрать нельзя.', 'Place a matching faith token next to a cluster of Protestant or Counter-Reformed areas. Orthodox and Muslim areas cannot be chosen.'],
             rules: [], related: ['stateReligion'],
         },
         secondaryRevolution: {
             icon: 'torch', tone: 'gold', cat: ['Последующий эффект', 'Subsequent effect'],
             title: ['Распространение революции', 'Revolution spreads'],
-            summary: ['Революция распространяется на карте по правилам текущей эпохи.', 'Revolution spreads on the map under the current Age rules.'],
+            summary: ['Положите революционный жетон рядом с группой таких жетонов. Если на карте их ещё нет, положите по одному в две столичные области держав игроков.', 'Place a Revolutionary token next to a Revolutionary cluster. If none are on the board, place one in each of two player capital areas.'],
             rules: [], related: ['revolution'],
         },
         secondaryPowerStruggle: {

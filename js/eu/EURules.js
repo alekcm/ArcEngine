@@ -16516,7 +16516,7 @@ function eventCards() {
 }
 
 function eventById(id) {
-    if (String(id).startsWith('SCENARIO:')) { const sc = EU_DATA.scenarios.scenarios.find(s => 'SCENARIO:' + s.id === id); return sc ? { id, title: sc.title || sc.name || sc.id, options: [], text: 'Решение по правилам сценария' } : null; }
+    if (String(id).startsWith('SCENARIO:')) { const sc = EU_DATA.scenarios.scenarios.find(s => 'SCENARIO:' + s.id === id); return sc ? { id, title: sc.title || sc.name || sc.id, options: [], text: 'Выберите вариант ниже.' } : null; }
     const event = eventCards().find(c => c.id === id);
     if (event) return event;
     const mission = EU_DATA.scenarios.scenarios.flatMap(sc => sc.tierMissions || []).find(c => c.id === id);
@@ -16711,12 +16711,15 @@ EURules.eventOptionBlocked = function eventOptionBlocked(state, id, option, seat
 EURules.eventRow = function eventRow(state) {
     const row = state.eventDisplay || [];
     const pile = state.eventDeck || { draw: [] };
+    const opening = setupGoalsPending(state);
+    let hiddenAhead = 0;
     return {
-        cards: row.map(slot => {
+        cards: row.map((slot, i) => {
             const card = eventById(slot.id) || {};
             return {
                 id: slot.faceUp ? slot.id : null,
                 faceUp: slot.faceUp,
+                ...(!slot.faceUp ? {revealAfter: opening && i < EURulesData.EVENT.FACE_UP ? 'missions' : ++hiddenAhead} : {}),
                 ducats: slot.ducats || 0,
                 // A face-down card shows nothing until it is revealed: the panel
                 // prints the back, not the card.
@@ -17963,7 +17966,7 @@ function finishTakenEvent(state, card, slot, seat, cmd, played) {
                 kind: 'event',
                 data: {
                     event: card ? card.id : null,
-                    option: cmd.option || null,
+                    seat, option: cmd.option || null,
                     ducats: collected,
                     title: card ? card.title : '',
                     // The printed effects that took hold, and the ones left to the
@@ -19055,6 +19058,7 @@ function scriptRun(state) {
                 const keys = (eventById(p.id)?.options || []).map(o => o.key);
                 const chosen = choices.find(c => c.id === p.initialOption) || (keys.includes(p.initialOption) && choices[keys.indexOf(p.initialOption)]) || null;
                 if (!chosen) { if (mat?.bot) { p.option = p.initialOption; p.initialOption = null; continue; } throw new Error('этот вариант сейчас нельзя выполнить: выберите другой (§16.3)'); }
+                recordEventChoice(p, p.actor, s, chosen);
                 p.initialOption = null; p.option = chosen.id; scriptQueue(state, chosen.steps, task); continue;
             }
             scriptQuestion(state, task, 'choice', choices); continue;
@@ -19117,6 +19121,13 @@ function scriptRun(state) {
     }
     return { ok: true };
 }
+// Keep confirmed card choices (including automatic bot answers), never previews
+// or targets from a player's hand. The last responder is not the card taker.
+function recordEventChoice(p, seat, step, choice) {
+    if (p.source !== 'event' || p.tail || step.op !== 'choice') return;
+    (p.eventAnswers ||= []).push(step.main ? {seat, option:choice.id} :
+        {seat, label:choice.label || scriptChoiceLabel(choice.steps)});
+}
 function scriptAnswer(state, cmd, bot = false) {
     const p = state.contentEvent, q = relationGainQuestion(state, p.question);
     if (!q || cmd.decision !== q.token) throw new Error('решение устарело; обновите состояние стола');
@@ -19127,6 +19138,7 @@ function scriptAnswer(state, cmd, bot = false) {
     if (q.kind === 'choice') {
         const chosen = q.choices.find(c => c.id === cmd.reward);
         if (!chosen || !scriptChoiceLegal(state, task, chosen)) throw new Error('этот вариант события недоступен');
+        recordEventChoice(p, q.seat, s, chosen);
         if (s.main) p.option = chosen.id;
         scriptQueue(state, chosen.steps, task);
     } else if (q.kind === 'targets') {
@@ -19429,7 +19441,7 @@ function scriptFinish(state) {
     state.contentEvent = null;
     const slot = state.eventDisplay.find(s => s.id === p.id);
     const result = finishTakenEvent(state, card, slot, p.actor, { option: p.option, collected: p.collected }, { steps: p.steps, refused: [], secondary: p.secondary });
-    if (p.legacyAnswers) result.log.data.decisions = p.legacyAnswers;
+    if (p.legacyAnswers || p.eventAnswers) result.log.data.decisions = p.legacyAnswers || p.eventAnswers;
     return result;
 }
 
@@ -22776,13 +22788,16 @@ function beginCollectiveEvent(state, card, slot, seat, cmd) {
 
 function resolveEventAnswer(state, cmd) {
     const pending = state.contentEvent, card = eventById(pending.id), seat = pending.queue[0], mat = state.mats[seat];
-    const planned = contentPlan(state, mat, recipientEventVariants(state, card, mat), cmd);
+    const variants = recipientEventVariants(state, card, mat);
+    const planned = contentPlan(state, mat, variants, cmd);
     if (!planned.ok) return planned;
     const steps = planned.steps;
     const draft = EUState.clone(state), check = applyContentPlan(draft, draft.mats[seat], steps);
     if (!check.ok) return check;
     const done = applyContentPlan(state, mat, steps);
-    pending.answers.push({ seat, option: cmd.reward });
+    const variant = variants.find(v => v.id === cmd.reward);
+    pending.answers.push({ seat, option: cmd.reward, ...(variant && !card.options?.some(o => o.key === cmd.reward)
+        ? {label:variant.label || legacyVariantLabel(card, variant)} : {}) });
     pending.steps.push(...done.steps.map(s => ({ ...s, who: mat.id })));
     pending.queue.shift();
     if (pending.queue.length) return { ok: true };
@@ -28245,7 +28260,7 @@ function scriptPeacePackage(state,task){
     const set=(name,label,options)=>({name,label,kind:'set',options,optional:true});
     const sales=EUSiege.provinces(state).filter(r=>[m.id,target.id].includes(r.owner)&&!r.capital&&r.kind!=='vassal').map(r=>r.name);
     const areas=[...new Set((m.influence||[]).map(i=>i.area))];
-    const fields=[{name:'cutTies',label:'Cut Ties (штрафы по обычным правилам)',kind:'optionalObject',columns:[
+    const fields=[{name:'cutTies',label:'Разрыв связей',kind:'optionalObject',columns:[
         set('alliances','Расторгнуть союзы',m.alliances||[]),set('claims','Вернуть Claims',m.claims||[]),
         ...(areas.length?[{name:'influence',label:'Добровольно вернуть Influence (0 — не возвращать)',kind:'rows',columns:[{name:'area',options:areas},number('count','Кубиков',0,5)]}]:[])]},
         {name:'diplomacy',label:'Player-to-Player Diplomacy с '+target.name,kind:'optionalObject',columns:[

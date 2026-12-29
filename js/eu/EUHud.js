@@ -999,22 +999,27 @@ const EUHud = {
         } else if (kind === 'event' || kind === 'takeEvent') {
             const card = d.event && P.eventCard ? P.eventCard(d.event) : null;
             const title = P.title(d.title || (card && card.title) || d.event || '');
-            const opt = d.option ? ` (${ru ? 'вар.' : 'opt.'} ${d.option})` : '';
+            const separate = d.decisions?.some(a => a.option);
+            const opt = !separate && d.option ? ` (${ru ? 'вар.' : 'opt.'} ${d.option})` : '';
             const noFx = Array.isArray(d.steps) && d.steps.length === 1 && d.steps[0].op === 'botNoApplicableEffects';
-            detail = `«${title}»${opt}${noFx ? (ru ? ' · без эффекта' : ' · no effect') : ''}`;
-            const chosen = card && d.option && (card.options || []).find(o => (o.key || o.choice) === d.option);
+            const suffix = `${opt}${noFx ? (ru ? ' · без эффекта' : ' · no effect') : ''}`;
+            detail = `«${title}»${suffix}`;
+            const chosen = !separate && card && d.option && (card.options || []).find(o => (o.key || o.choice) === d.option);
             const localized = chosen && P.eventOption(card.id, chosen);
-            const rules = localized?.text || (!chosen && card ? P.eventText(card) : '');
+            const rules = localized?.text || (!d.decisions?.length && !chosen && card ? P.eventText(card) : '');
             const targets = eventTargets(d.steps, d.secondary);
             const answers = (d.decisions || []).map(answer => {
                 const who = (seats || []).find(s => Number(s.seat) === Number(answer.seat));
                 const option = card?.options?.find(o => (o.key || o.choice) === answer.option || (o.key || o.choice) === String(answer.option).split('-')[0]);
                 const loc = option && P.eventOption(card.id, option);
-                return `${P.esc(who?.realm ? P.realm(who.realm) : who?.name || 'Игрок')}: ${P.esc(answer.option || '')}${loc?.title ? ' · ' + P.rich(loc.title) : ''}${loc?.text ? ' — ' + P.rich(loc.text) : ''}`;
+                const name = who?.realm ? linkRealm(who.realm) : P.esc(who?.name || 'Игрок');
+                const answerText = answer.label ? P.rich(answer.label) : [P.esc(answer.option || ''), loc?.title && P.rich(loc.title), loc?.text && P.rich(loc.text)].filter(Boolean).join(' · ');
+                return `${name}: ${answerText}`;
             }).join('<br>');
-            detailHtml = P.esc(detail) + (localized?.title ? ' · <b>' + P.rich(localized.title) + '</b>' : '')
-                + (rules ? '<div class="activity-event-text"><b>Текст события:</b> ' + P.rich(rules) + '</div>' : '')
-                + (answers ? '<div class="activity-event-text"><b>Решения игроков:</b><br>' + answers + '</div>' : '')
+            const eventLink = card ? `<button type="button" class="activity-card-link" data-activity-event="${P.esc(card.id)}">«${P.esc(title)}»</button>` : P.esc('«' + title + '»');
+            detailHtml = eventLink + P.esc(suffix) + (localized?.title ? ' · <b>' + P.rich(localized.title) + '</b>' : '')
+                + (rules ? '<span class="activity-event-rules"><br><b>Текст события:</b> ' + P.rich(rules) + '</span>' : '')
+                + (answers ? '<span class="activity-event-answers"><br><b>Решения игроков:</b><br>' + answers + '</span>' : '')
                 + (targets ? '<div class="activity-targets">' + targets + '</div>' : '');
         } else if (kind === 'eventPending') {
             const card = d.event && P.eventCard ? P.eventCard(d.event) : null;
@@ -1359,6 +1364,7 @@ const EUHud = {
     },
     _scheduleActivity(item) {
         clearTimeout(item.timer);
+        if (item.entry.kind === 'event') return; // Keep the decisions available until dismissed.
         item.deadline = Date.now() + item.remaining;
         item.timer = setTimeout(() => this._fadeActivity(item.id), item.remaining);
         if (item.timer && typeof item.timer.unref === 'function') item.timer.unref();
@@ -1376,7 +1382,7 @@ const EUHud = {
         const item = (this._botFeedItems || []).find(it => it.id === String(id));
         if (!item || item.paused) return;
         clearTimeout(item.timer); item.paused = true;
-        item.remaining = item.fading ? 1000 : Math.max(0, item.deadline - Date.now());
+        if (item.timer) item.remaining = item.fading ? 1000 : Math.max(0, item.deadline - Date.now());
         item.fading = false;
         this._els?.botFeed?.querySelector?.(`[data-activity-item="${item.id}"]`)?.classList?.remove('is-fading');
     },
@@ -2746,7 +2752,7 @@ const EUHud = {
             const kicker = !card.faceUp ? L('events.closed') : card.realm ? `${L('events.factionOf')} ${P.realm(card.realm)}` : L('events.ofAge');
             return `<article class="event-card ${card.faceUp ? '' : 'face-down'} ${card.realm ? 'is-faction' : ''}"><button class="event-open" data-event-open="${P.esc(card.id)}" ${card.faceUp ? '' : 'disabled'}>
                 <span class="event-art ${art ? '' : 'engraved'}" ${art ? `style="background-image:url('${art}')"` : ''}>${art ? '' : P.icon('crown')}${coat}${ducatTag}<i>${String(i + 1).padStart(2,'0')}</i></span>
-                <span class="event-caption"><small>${P.esc(kicker).toUpperCase()}</small><strong>${P.esc(card.faceUp ? P.title(card.title || card.id) : 'История ещё не открыта')}</strong><span>${card.faceUp ? available ? 'Выбрать решение' : 'Осмотреть карту' : 'Будет раскрыто по правилам'} ${P.icon('arrow')}</span></span></button></article>`;
+                <span class="event-caption"><small>${P.esc(kicker).toUpperCase()}</small><strong>${P.esc(card.faceUp ? P.title(card.title || card.id) : 'История ещё не открыта')}</strong><span>${card.faceUp ? available ? 'Выбрать решение' : 'Осмотреть карту' : card.revealAfter === 'missions' ? L('events.afterMissions') : card.revealAfter > 1 ? L('events.afterSeveral', {n:card.revealAfter}) : L('events.afterNext')} ${P.icon('arrow')}</span></span></button></article>`;
         }).join('') || '<div class="empty-inspector">' + P.icon('book') + '<p>События появятся с началом раунда.</p></div>';
     },
 

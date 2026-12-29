@@ -359,3 +359,29 @@ test('rebel reports follow the affected realm, not the seat which advanced the s
     assert.equal(T.View.build(T.s,0).log.filter(r=>r.kind==='peaceStep').length,1);
     assert.equal(T.s.log.at(-3).data.done.length,4);
 });
+
+test('each realm’s confirmed event decision survives into the visible notification', async () => {
+    const {beginEvent,finishChoices} = await import('./eu-content-support.mjs');
+    const P = contentTable(['england','france']);
+    for (const m of Object.values(P.s.mats)) { m.monarch.adm=6; m.monarch.mil=6; }
+    beginEvent(P,'452B'); finishChoices(P,q=>q.seat===0?'0':'1');
+    const row=P.s.log.find(r=>r.kind==='event');
+    assert.equal(row.data.seat,0);
+    const {hud}=hudFixture(), view=P.View.build(P.s,0);
+    hud.pushBotFeed(hud.formatLogEntry(row,view.seats,view));
+    const html=hud._els.botFeed.innerHTML;
+    assert.match(html,/data-activity-event="452B"/);
+    assert.match(html,/data-map-id="england"[\s\S]*?Заплатить[\s\S]*?data-map-id="france"[\s\S]*?стабильности[\s\S]*?беспорядки/);
+    assert.equal(hud._botFeedItems[0].timer,null);
+});
+
+test('face-down cards disclose when, but not which card, will be revealed', () => {
+    const P=contentTable(['england','france']);
+    P.s.eventDisplay=['101-1','102-1','103-1','104-1','105-1'].map(id=>({id,faceUp:false}));
+    P.s.mats[1].missionsPending=2;
+    const cards=()=>P.R.eventRow(P.s).cards;
+    assert.deepEqual(plain(cards().map(c=>c.revealAfter)),['missions','missions','missions',1,2]);
+    assert.ok(cards().every(c=>c.id===null && !c.title));
+    delete P.s.mats[1].missionsPending;P.R.revealStartingEvents(P.s);
+    assert.deepEqual(plain(cards().slice(3).map(c=>c.revealAfter)),[1,2]);
+});
