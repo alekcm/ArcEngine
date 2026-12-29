@@ -262,7 +262,7 @@ try {
         }
     }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'horde-forecast') {
-        const P=contentTable(['muscovy']), page=await open(); P.s.mats[0].monarch.dip = 0; await load(page,P); await pause(page);
+        const P=contentTable(['muscovy']), page=await open(); P.s.mats[0].monarch.dip = 0; P.s.mats[0].claims = ['SARATOV']; await load(page,P); await pause(page);
         page.setDefaultTimeout(45000);
         const trade = page.locator('#eu-actions [data-act=trade]'), hint = page.locator('.eu-disabled-tip');
         assert.equal(await trade.isDisabled(), true); await trade.hover(); await hint.waitFor();
@@ -278,6 +278,18 @@ try {
         assert.equal([...sources.matchAll(/: (\d+)/g)].reduce((sum,m) => sum + Number(m[1]),0),10);
         await page.locator('#eu-info').screenshot({path:path.join(output,'saratov-defence.png')});
         await page.locator('[data-confirm-war="great-horde"]:visible').first().click();
+        const warDialog = page.locator('#eu-card-dialog'), book = page.locator('#eu-reference-card');
+        await warDialog.locator('[data-cb-reference]').click();
+        assert.equal(await book.locator('[data-cb-target]').inputValue(),'great-horde');
+        assert.match(await book.locator('[data-cb="claim"].cb-match').innerText(),/Подходит/);
+        assert.equal(await book.locator('tbody tr').count(),8);
+        await book.screenshot({path:path.join(output,'cb-reference.png')});
+        await book.locator('[data-cb-peace-go]').click();
+        assert.equal(await book.locator('[data-cb-peace]').evaluate(el=>el===document.activeElement),true);
+        await book.locator('[data-cb-target]').selectOption('france');
+        assert.equal(await book.locator('[data-cb=claim].cb-match').count(),0);
+        assert.equal(await page.evaluate(()=>confirmations.some(a=>a.cmd==='warOnNpr')),false);
+        await book.locator('[data-reference-close]').click();
         const war=page.locator('[data-war-forecast]'); await war.waitFor();
         assert.match(await war.innerText(),/Саратов: пехота × 10/);
         await page.locator('#eu-card-dialog').screenshot({path:path.join(output,'horde-before-war.png')});

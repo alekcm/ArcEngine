@@ -852,6 +852,7 @@ const EUView = {
                 warPower: EURulesData.DIPLO.WAR_POWER,
                 warStability: EURulesData.DIPLO.WAR_STABILITY,
                 lawfulWars: EURules.lawfulWars(state, seat),
+                cbMatches: this.cbReference(state, seat, boardProvinces),
                 surrenderPrestige: EURulesData.DIPLO.SURRENDER_PRESTIGE,
             },
             // Ideas and Missions (§08, §17): the display with the Tag chits on
@@ -1002,6 +1003,59 @@ const EUView = {
                 : null,
             swapPower: EURulesData.IDEAS.SWAP_POWER,
         };
+    },
+
+    // Printed CB conditions (§9.1), for the reference only. A call or an event
+    // is not a reusable discount for the ordinary declareWar command.
+    cbReference(state, seat, provinces) {
+        const mat = state.mats?.[seat], matches = {};
+        if (!mat || state.phase !== 'play') return matches;
+        const add = (id, cause) => {
+            if (!id || id === mat.id) return;
+            const list = matches[id] ||= [];
+            if (!list.includes(cause)) list.push(cause);
+        };
+        const catholic = EURulesData.CURIA.CATHOLIC.includes(mat.religion);
+        const disputed = new Set(Object.values(state.mats).flatMap(m => (m.marriages || []).filter(marriageDisputed).map(marriageRealmOf)));
+        for (const id of disputed) {
+            add(id, 'succession');
+            for (const w of state.wars || []) if (!w.ended && [w.attacker,w.defender].includes(id)) {
+                const enemy = w.attacker === id ? w.defender : w.attacker;
+                if (matOf(state,enemy)) add(enemy,'succession');
+            }
+        }
+        for (const id of mat.casusBelli || []) add(id,'token');
+        if (catholic) add(state.excommunicated?.realm || state.excommunicated,'excommunication');
+        const ca = state.pendingWar;
+        if (ca?.ally === mat.id) {
+            const call = ctaContext(state,ca.of,mat.id,ca.war);
+            if (call && ctaCanAccept(state,mat,call)) for (const id of call.enemies) add(id,'call');
+        }
+        const event = state.contentEvent, q = event?.question;
+        if (event?.source === 'event' && q?.seat === seat && q.task?.who === mat.id) {
+            if (q.task.step?.op === 'war' && q.kind === 'targets') for (const opt of q.choices) add(opt.id,'event');
+            if (q.kind === 'action' && q.form?.command === 'declareWar') {
+                for (const id of q.form.fields.find(f => f.name === 'realm')?.options || []) add(id,'event');
+            }
+        }
+        const crusade = state.curia?.crusade?.area;
+        if (hasContentIdea(mat,'Deus Vult')) for (const id of new Set(provinces.map(p => p.npr || p.owner))) {
+            if (deusVultCasus(state,mat,id)) add(id,'deusVult');
+        }
+        const imperial = new Set(), capitals = new Map();
+        for (const p of provinces) {
+            const owner = p.npr || p.owner, control = p.occupiedBy?.realm || owner;
+            if (mat.claims?.includes(p.area)) { add(owner,'claim'); add(control,'claim'); }
+            if (mat.cores?.includes(p.area)) { add(owner,'core'); add(control,'core'); }
+            if (catholic && crusade && p.area === crusade && scriptFaithMatches(missionRealmFaith(state,owner),'muslim')) add(owner,'crusade');
+            if (mat.emperor && !p.territory) {
+                const hre = EUGeography.province(p.name,state)?.hre === true && !areaLeftHre(state,p.area);
+                if (p.capital && p.kind !== 'vassal') capitals.set(owner,hre);
+                if (hre) { imperial.add(control); if (p.kind === 'vassal') imperial.add(owner); }
+            }
+        }
+        for (const id of imperial) if (capitals.get(id) === false) add(id,'imperial');
+        return matches;
     },
 
     /**

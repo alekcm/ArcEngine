@@ -248,6 +248,7 @@ const EUHud = {
         hud.addEventListener('click', event => this._click(event));
         hud.addEventListener('change', async event => {
             const input = /** @type {HTMLInputElement} */ (event.target);
+            if (input?.matches?.('[data-cb-target]')) { this.openCBReference(input.value); this._els.referenceBody.querySelector('select')?.focus(); return; }
             if (!input?.matches?.('[data-save-file]')) return;
             const file = input.files?.[0]; input.value = '';
             if (!file) return;
@@ -355,6 +356,12 @@ const EUHud = {
         const hit = (sel, key) => { const el = target.closest(sel); return el && el.dataset && (key in el.dataset) ? el : null; };
         const stop = () => { if (event.stopPropagation) event.stopPropagation(); if (event.preventDefault) event.preventDefault(); };
         if (hit('[data-reference-close]', 'referenceClose')) { stop(); this._els.referenceCard?.close(); return; }
+        if (hit('[data-cb-peace-go]', 'cbPeaceGo')) { stop(); this._els.referenceBody.querySelector('[data-cb-peace]').focus(); return; }
+        const cb = hit('[data-cb-reference]', 'cbReference');
+        if (cb) {
+            stop(); const picker = cb.closest('.war-picker-row')?.querySelector('select');
+            this.openCBReference(picker?.value || cb.dataset.cbReference); return;
+        }
         if (hit('[data-reference-spy]', 'referenceSpy')) { stop(); this.openSpyNetworkReference(); return; }
         if (hit('[data-rebel-report-close]', 'rebelReportClose')) { this.hideRebelReport(); return; }
         if (hit('[data-tip-close]', 'tipClose')) { stop(); this._hideCodex(true); return; }
@@ -709,6 +716,11 @@ const EUHud = {
         if (!view) return;
         if (this._view && this._els.dialog.open && (this._view.turn?.phase !== view.turn?.phase || this._view.turn?.seat !== view.turn?.seat)) this.closeDialog();
         this._view = view;
+        if (this._els.referenceCard?.open) {
+            const picker = this._els.referenceBody.querySelector('[data-cb-target]');
+            if (picker && view.phase === 'play') this.openCBReference(picker.value);
+            else if (picker) this._els.referenceCard.close();
+        }
         const budget = view.income?.budget, total = this.root.querySelector('[data-income-total]'), detail = this.root.querySelector('[data-income-detail]');
         if (total) total.textContent = budget ? (budget.total >= 0 ? '+' : '') + budget.total : '—';
         const mySeat = (view.seats || []).find(s => s.you)?.seat, myMat = view.mats?.[mySeat];
@@ -3068,8 +3080,8 @@ const EUHud = {
                 const foe = w.attacker === myId ? w.defender : w.attacker;
                 return `<li>${P.shield(foe, 'mini-shield')}<span><b>${P.esc(P.realm(foe))}</b><small>${w.attacker === myId ? 'Вы атаковали' : 'Оборона'}</small></span></li>`;
             }).join('')}${nprEnemies.map(e => `<li>${P.shield(e.id, 'mini-shield')}<span><b>${P.esc(P.realm(e.id) || e.name)}</b><small>Малая держава · ${P.esc(e.provinces)} пров.</small></span></li>`).join('')}</ul>` : `<p class="muted small-note">${P.esc(L('realm.noWars'))}</p>`}
-            ${otherPrs.length ? `<div class="war-picker-row"><select data-war-pr-select aria-label="${P.esc(L('realm.warPr'))}">${otherPrs.map(m => `<option value="${P.esc(m.id)}">${P.esc(P.realm(m.id))}</option>`).join('')}</select><button type="button" class="danger-btn" ${active ? '' : 'disabled'} data-war-pr-go title="${P.esc(active ? '' : L('action.notYourTurn'))}">${P.esc(L('info.declareWar'))}</button></div>` : ''}
-            ${otherNprs.length ? `<details class="compact-details"><summary>${P.esc(L('realm.warNpr'))}</summary><div class="war-picker-row"><select data-war-npr-select aria-label="${P.esc(L('realm.warNpr'))}">${otherNprs.map(r => `<option value="${P.esc(r.id)}">${P.esc(P.realm(r.id) || r.name)}</option>`).join('')}</select><button type="button" class="danger-btn" ${active ? '' : 'disabled'} data-war-npr-go>${P.esc(L('info.declareWar'))}</button></div></details>` : ''}
+            ${otherPrs.length ? `<div class="war-picker-row"><select data-war-pr-select aria-label="${P.esc(L('realm.warPr'))}">${otherPrs.map(m => `<option value="${P.esc(m.id)}">${P.esc(P.realm(m.id))}</option>`).join('')}</select><button type="button" class="danger-btn" ${active ? '' : 'disabled'} data-war-pr-go title="${P.esc(active ? '' : L('action.notYourTurn'))}">${P.esc(L('info.declareWar'))}</button>${this._cbButton()}</div>` : ''}
+            ${otherNprs.length ? `<details class="compact-details"><summary>${P.esc(L('realm.warNpr'))}</summary><div class="war-picker-row"><select data-war-npr-select aria-label="${P.esc(L('realm.warNpr'))}">${otherNprs.map(r => `<option value="${P.esc(r.id)}">${P.esc(P.realm(r.id) || r.name)}</option>`).join('')}</select><button type="button" class="danger-btn" ${active ? '' : 'disabled'} data-war-npr-go>${P.esc(L('info.declareWar'))}</button>${this._cbButton()}</div></details>` : ''}
         </section>`;
     },
     /** Face-up cards and markers only; the hidden draw order never reaches the HUD. */
@@ -3565,6 +3577,64 @@ const EUHud = {
             <h3>Этим городом станет: ${P.mapLink('city', target)}</h3>` : '<p>Жетон беспокойства не добавляется.</p>'}
             <p data-conversion-dice>Кубики повстанцев: ${dice.length}.</p></section>`, 'Обратить область', confirm);
     },
+    _cbButton(target = '') {
+        const P = EUPresentation;
+        return `<button type="button" class="cb-help" data-cb-reference="${P.esc(target)}" aria-label="${P._isRu() ? 'CB: поводы для войны и условия мира' : 'CB: causes for war and peace terms'}">CB</button>`;
+    },
+    openCBReference(target = '') {
+        const P = EUPresentation, view = this._view, ru = P._isRu(), L = (r,e) => ru ? r : e;
+        const matches = view?.diplo?.cbMatches || {};
+        const mine = view?.mats?.[this._mySeat(view)]?.id;
+        const realms = new Set([target, ...Object.keys(matches), ...Object.values(view?.mats || {}).map(m => m.id), ...(view?.sieges?.provinces || []).map(p => P.owner(p))]);
+        realms.delete(mine); realms.delete(''); realms.delete(null); realms.delete(undefined);
+        const causes = [
+            ['claim', L('Завоевание: претензия','Conquest: claim'), L('В области с вашей претензией противник владеет провинцией или контролирует её.','The enemy owns or controls a province in an area you claim.')],
+            ['core', L('Завоевание: щит','Conquest: core'), L('Ваш щит в области считается постоянной претензией.','Your core in the area counts as a permanent claim.')],
+            ['call', L('Призыв союзника','Call to arms'), L('Принятие призыва даёт повод вступить в войну против врага союзника. При отказе этот повод исчезает.','Accept a call to join your ally against their enemy. Refusal forfeits this cause.')],
+            ['token', L('Жетон CB','CB token'), L('На столице противника лежит ваш жетон CB, например за отказ союзника от призыва. Жетон снимается в начале фазы мира.','You have a CB token on the enemy capital, for example after a refused call. It expires at the start of the peace phase.')],
+            ['event', L('Объявление войны по событию','Event declaration'), L('Событие прямо разрешает объявить эту войну. Повод действует при выполнении события, а не в любой следующий ход.','The event explicitly grants this declaration. Use it during that event, not on a later turn.')],
+            ['succession', L('Спорное наследство','Disputed succession'), L('На столице цели лежит жетон спорного наследства, либо цель — игровая держава, воюющая с такой державой.','The target capital has a disputed succession token, or the target is a player realm at war with that realm.')],
+            ['excommunication', L('Отлучение от церкви','Excommunication'), L('Ваша держава католическая, а на правителе противника ещё лежит жетон отлучения.','Your realm is Catholic and the enemy ruler is currently excommunicated.')],
+            ['deusVult', L('Священная война: Deus Vult','Holy war: Deus Vult'), L('Идея Deus Vult даёт повод против соседних заморских держав и держав другой государственной веры (христианская держава не получает религиозный повод против других христиан).','Deus Vult grants a cause against adjacent distant realms and realms of a different state religion (not other Christian realms on religious grounds).')],
+            ['crusade', L('Священная война: крестовый поход','Holy war: crusade'), L('Вы католик, а мусульманская держава владеет провинцией в области действующего крестового похода.','You are Catholic and the Muslim realm owns a province in the current crusade area.')],
+            ['imperial', L('Имперское освобождение','Imperial liberation'), L('Вы император СРИ. Столица цели вне Империи, но цель контролирует имперскую провинцию или имеет там вассала.','You are Emperor. The target has its capital outside the HRE but controls an imperial province or has a vassal there.')],
+        ];
+        const terms = ru ? [
+            ['Белый мир','Автоматически, если ни одна сторона не оккупирует провинции другой (включая вассалов и активных союзников). При полной победе можно навязать.','Провинции возвращаются владельцам без компенсации; каждая игровая держава теряет 1 престиж.'],
+            ['Договорный мир','Только между людьми, по согласию обеих сторон.','Стороны выбирают одно допустимое условие, кроме вассализации и полной аннексии.'],
+            ['Сохранение владений','Частичная или полная победа.','Столицы возвращаются за выкуп; прочие оккупированные провинции можно оставить. Победитель также может обменять их, вернуть за деньги или освободить.'],
+            ['Унижение','Против игрока или бота: частичная или полная победа и оккупация столицы либо сдача противника.','Все провинции возвращаются. Победитель получает, а проигравший теряет удвоенную налоговую ценность возвращённых ему провинций в престиже (до 10).'],
+            ['Вассализация','Против малой державы: занята её столица и хотя бы одна её провинция в другой области, если такая есть. Нужна победа.','Побеждённая держава становится вассалом; провинции, оккупированные другими игровыми державами, не передаются.'],
+            ['Обращение в веру','Нужна победа над державой иной веры: занята столица и под контролем вся столичная область.','Проигравший принимает веру победителя и обращает столичную область. Победителю +3 престижа, проигравшему −5.'],
+            ['Решение спора о наследстве','Нужна победа и оккупация столицы с жетоном спорного наследства.','Провинции возвращаются. Со столицы снимают чужие жетоны браков и союзов; победитель может получить влияние в малой державе или заменить правителя игровой державы.'],
+            ['Полная аннексия','Только полная победа над малой державой или ботом.','Все законные провинции противника входят в состав державы победителя.'],
+        ] : [
+            ['White peace','Automatic if neither side occupies enemy provinces, including those of vassals and active allies. Enforceable with total victory.','Return occupied provinces without compensation; each player realm loses 1 prestige.'],
+            ['Negotiated peace','Two human players must agree.','Agree on one eligible term other than vassalization or full annexation.'],
+            ['Keep current board state','Partial or total victory.','Return capitals for ransom; keep other occupied provinces. The victor may exchange, ransom or liberate provinces instead.'],
+            ['Humiliation','Partial or total victory over a player or bot; occupy their capital unless they surrendered.','Return all provinces. Transfer prestige equal to twice the tax value returned to the loser, up to 10.'],
+            ['Vassalization','Victory over an NPR; occupy its capital and a province in another area if it has one.','The loser becomes your vassal; provinces occupied by other player realms are excluded.'],
+            ['Force conversion','Victory; different religions; occupy the capital and control its whole area.','The loser and its capital area adopt your religion. Victor gains 3 prestige; loser loses 5.'],
+            ['Secure desired succession','Victory; occupy the capital with the disputed succession token.','Return provinces, remove other marriages and alliances; gain influence in an NPR or replace a player realm’s ruler.'],
+            ['Full annexation','Total victory against an NPR or bot only.','The victor incorporates all the loser’s de jure provinces.'],
+        ];
+        const body = this._els.referenceBody, dialog = this._els.referenceCard;
+        const html = `<div class="help-content cb-reference"><span class="eyebrow">${L('Справка · объявление войны','Reference · declaration of war')}</span><h2 id="eu-reference-card-title">Casus belli</h2>
+            <p>${L('Повод снимает штраф −2 стабильности за необоснованную войну. Он не определяет условия мира.','A cause removes the −2 stability penalty for an unjustified war. It does not determine peace terms.')}</p>
+            <label>${L('Противник','Enemy')} <select data-cb-target><option value="">${L('Выберите державу','Choose a realm')}</option>${[...realms].sort((a,b) => P.realm(a).localeCompare(P.realm(b))).map(id=>`<option value="${P.esc(id)}" ${id===target?'selected':''}>${P.esc(P.realm(id))}</option>`).join('')}</select></label> <button type="button" data-cb-peace-go>${L('К таблице условий мира ↓','Jump to peace terms ↓')}</button>
+            ${target ? `<p>${matches[target]?.length ? L('Галочкой отмечены подходящие поводы. Призыв и событие действуют только в момент ответа.', 'Checked causes apply. Calls and events apply only when resolving that decision.') : L('Против этой державы сейчас нет подтверждённого повода.', 'No current cause is confirmed against this realm.')}</p>` : ''}
+            ${target && matches[target]?.length && !view?.diplo?.lawfulWars?.includes(target) ? `<p>${L('Обычная команда объявления войны сейчас не засчитывает этот повод. Проверяйте штраф в окне подтверждения.', 'The ordinary declaration command does not currently count this cause. Check its stability cost before confirming.')}</p>` : ''}
+            <ul>${causes.map(([id,title,text])=>{ const ok = matches[target]?.includes(id); return `<li data-cb="${id}" class="${ok?'cb-match':''}"><b>${ok?'✓ ':''}${P.esc(title)}</b>${ok?` <small>${L('Подходит','Applies')}</small>`:''}<p>${P.esc(text)}</p></li>`; }).join('')}</ul>
+            <h3 tabindex="-1" data-cb-peace>${L('Условия мира','Peace terms')}</h3><p>${L('На каждого противника выбирают одно условие. Полная победа: заняты все его законные провинции и у него не осталось развёрнутых сухопутных отрядов. При частичной победе или сдаче нельзя требовать полной аннексии. Без победителя возможен белый мир, между людьми — также договорный; иначе война продолжается.','Choose one term per enemy. Total victory requires occupying all their de jure provinces and no deployed enemy land units. Partial victory or surrender excludes full annexation. Without a victor, seek white peace or negotiate with a human; otherwise the war continues.')}</p>
+            <p>${L('Для частичной победы над человеком нужно превосходство сухопутных отрядов не менее 2:1 или его сдача. Против бота или малой державы у вас должно быть больше отрядов, чем у противника и повстанцев в ваших областях вместе. Не считают отряды на дальнем континенте, где у другой стороны нет города.', 'For partial victory over a human, outnumber their deployed land units at least 2:1 or receive their surrender. Against a bot or NPR, outnumber enemy land units plus rebels in your areas. Exclude units on distant continents where the other realm has no town.')}</p>
+            <table><thead><tr>${[L('Условие','Term'),L('Когда','When'),L('Результат','Outcome')].map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${terms.map(row=>`<tr>${row.map(s=>`<td>${P.esc(s)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+        if (!dialog.open || this._cbHtml !== html || !body.querySelector('[data-cb-target]')) {
+            this._cbHtml = html;
+            body.innerHTML = html;
+        }
+        if (!dialog.open) { this._hideCodex(true); dialog.showModal(); }
+    },
+
     openConfirmWar(realmId, realmName, isNpr = false) {
         const P = EUPresentation, L = (k, v) => t(k, v);
         const mp = this._view?.diplo?.warPower ?? 1;
@@ -3587,7 +3657,7 @@ const EUHud = {
             ${defHtml}
             ${isNpr ? `<div data-war-forecast><b>Оборона без фигурок на карте</b><p>При вторжении держава выставит пехоту. Её численность зависит от области.</p>${(this._view?.npr?.frontierDefence?.[realmId] || []).map(f=>`<div>${P.esc(P.area(f.area))}: пехота × ${P.esc(f.units)}</div>`).join('')}<small>Оценка у ваших армий, без союзников; при нескольких боях силы могут распределиться.</small></div>` : ''}
             <div class="detail-actions">
-                <button type="button" class="danger-btn primary-danger" data-realm-cmd="${isNpr ? 'warOnNpr' : 'declareWar'}" data-realm="${P.esc(realmId)}" data-close-dialog="1">${P.icon('swords')} ${P.esc(L('war.confirmBtn'))} ${P.mpChip('mil', mp)}</button>
+                <button type="button" class="danger-btn primary-danger" data-realm-cmd="${isNpr ? 'warOnNpr' : 'declareWar'}" data-realm="${P.esc(realmId)}" data-close-dialog="1">${P.icon('swords')} ${P.esc(L('war.confirmBtn'))} ${P.mpChip('mil', mp)}</button>${this._cbButton(realmId)}
                 <button type="button" data-dialog-close>${P.esc(L('guide.cancel'))}</button>
             </div>
         </div>`;
@@ -3953,7 +4023,7 @@ const EUHud = {
                 <div class="catalog-head"><b>${P.esc(title)}</b><span class="cost-chip ${kind}">${P.costHtml(cost)}</span></div>
                 <small>${P.rich ? P.rich(desc) : P.esc(desc)}</small>
             </div>
-            <span class="act-pair"><button type="button" ${attrs} ${disabled ? 'disabled' : ''}>${P.esc(btnLabel)}</button>${helpTerm && P.helpBtn ? P.helpBtn(helpTerm, 'eu-help-inline') : ''}</span>
+            <span class="act-pair"><button type="button" ${attrs} ${disabled ? 'disabled' : ''}>${P.esc(btnLabel)}</button>${helpTerm === 'act.declareWar' ? this._cbButton() : ''}${helpTerm && P.helpBtn ? P.helpBtn(helpTerm, 'eu-help-inline') : ''}</span>
         </div>`;
         const pickHint = L('catalog.pickHint');
         this._lastFocus = document.activeElement; this._dialogCard = null;
@@ -4020,7 +4090,7 @@ const EUHud = {
                 : `data-info-act="${P.esc(a.act)}" data-area="${P.esc(a.area || '')}" data-province="${P.esc(a.province || '')}" data-realm="${P.esc(a.realm || '')}" data-to="${P.esc(a.to || '')}" data-slot="${a.slot ? '1' : '0'}" data-npr="${a.npr ? '1' : '0'}"`;
             const term = G && G.termForAction ? G.termForAction(a.confirmWar ? 'declareWar' : a.act) : null;
             const qBtn = term && P.helpBtn ? P.helpBtn(term, 'eu-help-info') : '';
-            return `<div class="info-act-row"><button type="button" class="${cls}" ${attrs} ${a.disabled ? 'disabled' : ''} title="${P.esc(a.title || '')}">${a.icon ? P.icon(a.icon) : ''}<span>${P.esc(a.label)}</span>${a.cost ? `<em>${P.costHtml(a.cost)}</em>` : ''}</button>${qBtn}</div>`;
+            return `<div class="info-act-row"><button type="button" class="${cls}" ${attrs} ${a.disabled ? 'disabled' : ''} title="${P.esc(a.title || '')}">${a.icon ? P.icon(a.icon) : ''}<span>${P.esc(a.label)}</span>${a.cost ? `<em>${P.costHtml(a.cost)}</em>` : ''}</button>${a.confirmWar ? this._cbButton(a.confirmWar) : ''}${qBtn}</div>`;
         }).join('')}</div></div>`;
     },
 
