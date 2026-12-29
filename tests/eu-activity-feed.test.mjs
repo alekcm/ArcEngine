@@ -399,3 +399,19 @@ test('played events keep each public decision independently of the journal, unti
     P.s.roundEventHistory=[played]; P.s.log=[]; assert.deepEqual(records(),[played]);
     P.R.dealEvents(P.s); assert.deepEqual(records(),[]);
 });
+
+test('botEvent journals the Polish succession picked by France once, including after restoring an older save', () => {
+    const P = contentTable(['france','poland','england']), s = P.s;
+    s.mats[0].bot = s.mats[1].bot = true;
+    s.eventDisplay = [{id:'107-1',faceUp:true,ducats:2}];
+    assert.equal(P.run({t:'botEvent'}).ok,true);
+    const logs = s.log.filter(e => e.kind === 'event' && e.data.event === '107-1');
+    assert.equal(logs.length,1);
+    assert.equal(s.roundEventHistory.length,1);
+    const read = () => plain(P.View.build(s,2).events.played);
+    const expected = read(); assert.equal(expected[0].realm,'france'); assert.equal(expected[0].ducats,2);
+    s.roundEventHistory.push(plain(expected[0]));
+    assert.deepEqual(read(),expected);
+    s.log.push(plain(logs[0])); delete s.roundEventHistory;
+    assert.deepEqual(read(),expected);
+});

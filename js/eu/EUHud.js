@@ -2837,7 +2837,7 @@ const EUHud = {
         this._waitingRealms = waitingRealms;
         this._playedEvents = played;
         const list = Array.isArray(cards) ? cards : []; this._events = list; this._eventAvailable = available;
-        const eventCountEl = this.root.querySelector('[data-event-count]'); if (eventCountEl) eventCountEl.textContent = String(list.length);
+        for (const counter of this.root.querySelectorAll('[data-event-count]')) counter.textContent = String(list.length);
         this.root.querySelector('[data-events-note]').textContent = available ? 'Выберите одно событие' : 'В фазе действий';
         const lang = typeof EUI18n !== 'undefined' ? EUI18n.lang : 'ru';
         const key = JSON.stringify([list, played, waitingRealms, available, lang]); if (key === this._eventsKey) return; this._eventsKey = key;

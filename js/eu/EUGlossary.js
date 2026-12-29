@@ -271,7 +271,7 @@ const EUGlossary = {
             summary: ['Политическое присутствие вашей державы в областях на карте. Ключ к союзам и вассалам.', 'Your political sway in map areas. Essential for alliances, vassals, and claims.'],
             rules: [
                 ['За одно действие первый жетон стоит 1 ДИП, каждый следующий — 1 ДИП или 3 дуката.', 'In one action the first cube costs 1 DIP; each extra costs 1 DIP or 3 ducats.'],
-                ['Ограничения: не более 2 жетонов в одну область за ход и не более 5 жетонов всего в области.', 'Limits: max 2 cubes per area per turn, and max 5 cubes total per area.'],
+                ['Обычным действием можно добавить не более 2 жетонов в одну область за ход. В области помещается до 5 жетонов всех держав вместе. В конце раунда влияние не сбрасывают до двух.', 'The normal action places at most 2 cubes per area per turn. Each area holds up to 5 cubes across all realms. Influence is not reduced to two at the end of a round.'],
                 ['Размещается в соседних областях, прибрежных к вашим морям или по условиям карт.', 'Placed in adjacent areas, reachable coastlines, or via card effects.'],
             ],
             related: ['act.forgeAlliance', 'claim', 'act.cutTies', 'dip'],

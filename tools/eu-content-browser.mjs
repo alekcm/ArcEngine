@@ -149,6 +149,10 @@ try {
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'played-events') {
         const P = contentTable(['england','france']); P.s.mats[1].bot = true;
         P.s.eventDisplay = ['104-1','103-1'].map(id=>({id,faceUp:true,ducats:id==='104-1'?4:0}));
+        // Older saves journalled a bot's completed event twice. The card is
+        // still inspectable once, alongside distinct cards played afterwards.
+        const old = {id:'107-1',realm:'france',choices:[{realm:'france',option:'B'}],ducats:2,position:2};
+        P.s.roundEventHistory = [old, {...old}];
         const page = await open(); await load(page,P); await pause(page);
         const events = page.locator('[data-event-cards]');
         if (!await page.locator('#eu-tab-events').isVisible()) await page.locator('#eu-drawer-toggle').click();
@@ -160,15 +164,18 @@ try {
                 coins: art.querySelector('.event-ducats').textContent, kicker: el.querySelector('.event-caption small').textContent,
                 title: el.querySelector('.event-caption strong').textContent, heightOfCard: el.offsetHeight };
         });
+        assert.equal(await events.locator('[data-activity-event="107-1"]').count(),1);
+        assert.equal(await page.locator('#eu-tab-events [data-event-count]').innerText(),'2');
         const live = events.locator('[data-event-open="104-1"]'), before = await face(live);
         const waiting = page.locator('[data-events-waiting]');
         assert.equal(await page.locator("#eu-events > [data-event-cards] + [data-events-waiting]:last-child").count(), 1);
         assert.deepEqual(await waiting.getByRole('img').evaluateAll(els => els.map(el => el.getAttribute('aria-label'))), ['Англия','Франция']);
         await live.click();
         await intent(page,()=>page.locator('[data-event-pick="104-1"][data-event-outcome="A"]').click());
-        const history = events.locator('.event-card:last-child.event-played');
+        const history = events.locator('.event-played').filter({has:page.locator('[data-activity-event="104-1"]')});
         await history.waitFor({timeout:8000});
         assert.equal(await events.locator('[data-event-open="103-1"]').count(),1);
+        assert.equal(await page.locator('#eu-tab-events [data-event-count]').innerText(),'1');
         assert.match(await history.locator('.event-picker-badge').innerText(), /Выбрала держава:\s*Англия/);
         assert.equal(await history.locator('.event-picker-badge .realm-shield').count(), 1);
         assert.deepEqual(await waiting.getByRole('img').evaluateAll(els => els.map(el => el.getAttribute('aria-label'))), ['Франция']);

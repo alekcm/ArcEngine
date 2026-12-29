@@ -14446,8 +14446,10 @@ EURules.add('botEvent', {
             { seat: ctx.seat, now: ctx.now });
         // Taking an Event spends the Turn; the bot's own counter is what the chart
         // reads, and `takeEvent` already moved the Turn on.
+        // The nested command already journalled its result (completed Event or
+        // pending decision). Echoing its log here records the same card twice.
         if (!res.ok) return res;
-        return { ok: true, log: res.result && res.result.log ? res.result.log : { kind: 'bot', data: { roll } } };
+        return res.result?.log ? { ok: true } : { ok: true, log: { kind: 'bot', data: { roll } } };
     },
 });
 
@@ -16719,8 +16721,13 @@ function playedEventRecord(state, entry) {
 function roundEventHistory(state) {
     // Existing saves may predate the per-round list. Recover public decisions
     // still present in their journal, never the deck order or private targets.
-    return state.roundEventHistory ?? state.log.filter(e => e.at === `${state.turn.age}.${state.turn.round}`)
+    const records = state.roundEventHistory ?? state.log.filter(e => e.at === `${state.turn.age}.${state.turn.round}`)
         .map(e => playedEventRecord(state, e)).filter(Boolean);
+    // Older botEvent wrappers echoed takeEvent's result immediately. Repair the
+    // public projection without rewriting the save, merging titles, or dropping
+    // different decisions. Both the persisted list and journal fallback can contain it.
+    return records.filter((r, i) => !i || r.id !== records[i-1].id || r.realm !== records[i-1].realm
+        || JSON.stringify(r) !== JSON.stringify(records[i-1]));
 }
 /**
  * The row of Events on the table, read for a panel: the card as printed plus
