@@ -4439,19 +4439,30 @@ const EUHud = {
         }).join('');
     },
 
+    _lastTurnNotice(view) {
+        const a = view?.action;
+        if (view?.phase !== 'play' || view.turn?.phase !== 'action' || !a?.passed?.length) return '';
+        if (!(view.seats || []).some(s => s.realm && !a.passed.includes(s.seat))) return '';
+        // The two-player rule grants a budget of turns, not the normal final wave.
+        if (a.twoPlayers ? a.twoPlayers.extraTurns?.[view.turn.seat] !== 1 : !a.final) return '';
+        return t('guide.lastTurnNotice', {n:a.passed.length});
+    },
+
     setGuide(banner, steps) {
         const P = EUPresentation;
         const el = this._els.guide;
         if (el) {
-            if (!banner || this._lobbyVisible) {
+            const notice = this._lastTurnNotice(this._view);
+            if ((!banner && !notice) || this._lobbyVisible) {
                 el.hidden = true;
                 if (this.root.classList) this.root.classList.toggle('has-guide', false);
             } else {
-                const bKey = JSON.stringify(banner);
+                const bKey = JSON.stringify([banner, notice]);
                 if (bKey !== this._guideKey) {
                     this._guideKey = bKey;
-                    el.className = 'guide-' + (banner.tone || 'info');
-                    el.innerHTML = `${banner.icon ? P.icon(banner.icon) : ''}<span>${P.costHtml(banner.text)}</span>${(banner.buttons || []).map(btn => `<button type="button" class="${btn.primary ? 'primary' : ''}" ${btn.act ? `data-act="${P.esc(btn.act)}"` : ''} ${btn.viewAct ? `data-view-act="${P.esc(btn.viewAct)}"` : ''} ${btn.openTab ? `data-open-tab="${P.esc(btn.openTab)}"` : ''}>${P.esc(btn.label)}</button>`).join('')}`;
+                    el.className = 'guide-' + (banner?.tone || 'info') + (notice ? ' guide-final-turn' : '');
+                    const headline = notice ? `<strong class="final-turn-notice">${P.esc(notice)}</strong>` : '';
+                    el.innerHTML = headline + (banner ? `${banner.icon ? P.icon(banner.icon) : ''}<span>${P.costHtml(banner.text)}</span>${(banner.buttons || []).map(btn => `<button type="button" class="${btn.primary ? 'primary' : ''}" ${btn.act ? `data-act="${P.esc(btn.act)}"` : ''} ${btn.viewAct ? `data-view-act="${P.esc(btn.viewAct)}"` : ''} ${btn.openTab ? `data-open-tab="${P.esc(btn.openTab)}"` : ''}>${P.esc(btn.label)}</button>`).join('')}` : '');
                 }
                 el.hidden = false;
                 if (this.root.classList) this.root.classList.toggle('has-guide', true);

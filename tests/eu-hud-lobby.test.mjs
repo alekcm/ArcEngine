@@ -278,3 +278,22 @@ test('lobby heading names the chosen scenario year, not a hardcoded 1444', () =>
     }
     assert.doesNotMatch(hud._lobbySubtitle(), /\{year\}/, 'the placeholder is substituted');
 });
+
+test('final turn headline follows the table and keeps pending decision controls', () => {
+    const { hud, el, view } = lobby();
+    view.phase = 'play'; view.turn = {phase:'action', seat:2};
+    view.seats = [0,1,2].map(seat => ({seat,realm:'realm'+seat}));
+    view.action = {passed:[0],final:false};
+    hud._view = view; hud._lobbyVisible = false; hud._positionActivityFeed = () => {};
+    const guide = el('#eu-guide-banner');
+    hud.setGuide(null,[]); assert.ok(guide.hidden);
+    view.action.passed.push(1); view.action.final = true;
+    hud.setGuide({text:'Решите событие', buttons:[{label:'Открыть',openTab:'events'}]},[]);
+    assert.equal(guide.hidden,false); assert.match(guide.innerHTML,/СПАСОВАЛО ИГРОКОВ: 2\. ПОСЛЕДНИЙ ХОД В РАУНДЕ!/);
+    assert.match(guide.innerHTML,/data-open-tab="events"/);
+    view.turn.phase = 'peace'; hud.setGuide(null,[]); assert.ok(guide.hidden);
+    view.turn.phase = 'action'; view.seats.splice(1,1); view.action = {passed:[0],final:false,twoPlayers:{extraTurns:{2:2}}};
+    hud.setGuide(null,[]); assert.ok(guide.hidden);
+    view.action.twoPlayers.extraTurns[2] = 1; hud.setGuide(null,[]);
+    assert.equal(guide.hidden,false); assert.match(guide.innerHTML,/СПАСОВАЛО ИГРОКОВ: 1/);
+});

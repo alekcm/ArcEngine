@@ -1002,6 +1002,8 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 #eu-guide-banner > span { color: #f3ead0; }
 #eu-guide-banner button { flex: 0 0 auto; min-height: 26px; padding: 4px 10px; font-size: 10px; border-radius: 2px; border: 1px solid #d8bc7b80; background: #223836; color: #efe3c2; white-space: nowrap; }
 #eu-guide-banner button.primary { background: #d4b672; color: #132125; border-color: #f0d79a; font-weight: 700; }
+#eu-guide-banner.guide-final-turn { flex-wrap: wrap; }
+#eu-guide-banner .final-turn-notice { flex: 1 0 100%; color: #ffe09b; font-size: clamp(14px, 1.3vw, 20px); line-height: 1.2; text-align: center; }
 #eu-guide-banner.guide-info { background: #142a30f2; border: 1px solid #b5a36f66; }
 #eu-guide-banner.guide-info .eu-icon { color: var(--gold); }
 #eu-guide-banner.guide-mode { background: #18362ef5; border: 1px solid #79c492; box-shadow: 0 0 0 1px #79c49244, 0 6px 18px #05121699; }
