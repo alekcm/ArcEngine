@@ -360,3 +360,18 @@ test('MIL-03 keeps the second march available while the first army is waiting fo
     assert.equal(P.s.turn.seat,0); assert.equal(P.s.mats[0].freeActivations,undefined);
     success(P.run({t:'fight',where:'LOIRE'}));
 });
+
+test('Suppress Unrest is one main action: one MIL per distinct legal town or vassal, or no mutation', () => {
+    const P=contentTable(['france','austria']), m=P.s.mats[0], cmd=(...provinces)=>({t:'suppressUnrest',provinces});
+    m.towns=[{name:'Paris',area:'SEINE',unrest:true},{name:'Orléans',area:'LOIRE',unrest:true}];
+    m.vassals=[{name:'Berry',area:'LOIRE',unrest:true}]; m.monarch.mil=1;
+    reject(P,cmd()); reject(P,cmd('Paris','Paris')); reject(P,cmd('Paris','Berry')); reject(P,cmd('Wien'));
+    m.monarch.mil=2; m.rebelUnits=[{where:'SEINE',count:1}];
+    assert.match(P.View.build(P.s,0).suppression.rows.find(r=>r.name==='Paris').blocked,/мятежников/);
+    reject(P,cmd('Berry','Paris')); m.rebelUnits=[];
+    m.towns[0].occupiedBy={realm:'austria',seat:1}; reject(P,cmd('Paris')); delete m.towns[0].occupiedBy;
+    P.s.wars=[{attacker:'france',defender:'austria'}]; P.s.mats[1].armies=[{where:'SEINE',units:[{type:'infantry',count:1}]}];
+    reject(P,cmd('Paris')); P.s.wars=[]; reject(P,cmd('Paris'),1);
+    success(P.run(cmd('Paris','Berry'))); assert.equal(P.s.mats[0].monarch.mil,0); assert.equal(P.s.turn.seat,1);
+    assert.deepEqual(plain(P.s.mats[0].towns.map(t=>t.unrest)),[false,true]); assert.equal(P.s.mats[0].vassals[0].unrest,false);
+});

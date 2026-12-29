@@ -64,7 +64,7 @@ const EUView = {
             'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'diplomacy', 'withdrawDiplomacy', 'forgeAlliance', 'declareWar', 'surrender', 'peace', 'peacePass', 'callToArms', 'ctaAnswer', 'subjugate',
             'research', 'swapIdea', 'changeFocus', 'increaseStability', 'cutTies',
             'scoreMission', 'swapMission', 'finishMissionChoice', 'coreToken', 'trade', 'tradePay',
-            'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
+            'appoint', 'fireCharacter', 'siege', 'suppressUnrest', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
             'warOnNpr', 'defendNpr', 'defendNprSea', 'nprInvade',
             'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria',
@@ -83,7 +83,7 @@ const EUView = {
             'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'diplomacy', 'withdrawDiplomacy', 'forgeAlliance', 'declareWar', 'surrender', 'peace', 'peacePass', 'callToArms', 'ctaAnswer', 'subjugate',
             'research', 'swapIdea', 'changeFocus', 'increaseStability', 'cutTies',
             'scoreMission', 'swapMission', 'finishMissionChoice', 'coreToken', 'trade', 'tradePay',
-            'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
+            'appoint', 'fireCharacter', 'siege', 'suppressUnrest', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
             'warOnNpr', 'defendNpr', 'defendNprSea', 'nprInvade',
             'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria',
@@ -290,6 +290,7 @@ const EUView = {
                     clue: EURulesData.EVENT,
                 };
             })(),
+            suppression: own ? EURules.suppression(state, seat) : null,
             sieges: (() => {
                 const mat = state.mats[seat] || {};
                 const rows = boardProvinces;

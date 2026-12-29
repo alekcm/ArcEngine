@@ -4067,6 +4067,43 @@ function bankrupt(state, mat) {
     state.bankruptcies = (state.bankruptcies || 0) + 1;
 }
 
+/** §5.5: one main action, one MIL per province. Return blocked rows too so
+ * the inspector can explain why a particular town cannot be cleared. */
+EURules.suppression = function suppression(state, seat) {
+    const mat = state.mats[seat], pool = mat?.monarch?.mil || 0;
+    const rows = [], seen = new Set();
+    for (const r of mat ? scriptTownRows(state) : []) {
+        if (r.owner !== mat.id || !r.token.unrest || seen.has(r.name)) continue;
+        seen.add(r.name);
+        const area = r.area || EUGeography.province(r.name,state)?.area;
+        const enemy = Object.entries(state.mats).some(([i,m]) => (state.wars || []).some(w => !w.ended &&
+            ((w.attacker===mat.id && w.defender===m.id) || (w.defender===mat.id && w.attacker===m.id))) && unitsIn(state,+i,area,false)>0);
+        const blocked = r.token.occupiedBy || r.token.rebel ? 'Провинция оккупирована.' : EURules.isOffLimits(state,area) ? 'Область вне игры.'
+            : rebelCount(state,area)>0 ? 'В области есть отряды мятежников.' : enemy ? 'В области есть вражеские войска.' : '';
+        rows.push({name:r.name, area, blocked});
+    }
+    const blocked = !isActive(state,seat) || !mat || mat.hasPassed ? 'Доступно в свой ход в фазе действий.'
+        : state.contentEvent || battleAt(state) || mat.freeActivations?.move || state.explore || state.trade?.cards?.length ? 'Сначала завершите текущее действие.'
+        : requiredAction(state,seat) ? 'В этот ход требуется другое действие.' : pool<1 ? 'Нужна 1 военная власть.' : '';
+    return {rows, pool, blocked};
+};
+EURules.add('suppressUnrest', {
+    hint:'подавить беспорядки в своих провинциях', fields:{provinces:'array'},
+    apply(state,cmd,ctx) {
+        const mat=state.mats[ctx.seat], {rows,pool,blocked}=EURules.suppression(state,ctx.seat), names=cmd.provinces;
+        if (blocked) return {ok:false,reason:blocked};
+        if (!names.length || new Set(names).size!==names.length) return {ok:false,reason:'Выберите разные провинции.'};
+        if (names.length>pool) return {ok:false,reason:'Не хватает военной власти.'};
+        for (const name of names) {
+            const row=rows.find(r=>r.name===name);
+            if (!row || row.blocked) return {ok:false,reason:row?.blocked || 'Нужна своя провинция с беспорядками.'};
+        }
+        for (const r of scriptTownRows(state)) if (r.owner===mat.id && names.includes(r.name)) r.token.unrest=false;
+        mat.monarch.mil-=names.length; mat.hasTakenTurn=true; advanceTurn(state,ctx.seat);
+        return {ok:true,log:{kind:'suppressUnrest',data:{seat:ctx.seat,provinces:names,mil:names.length}}};
+    },
+});
+
 /**
  * Unrest — a Matter of the table, not of a Turn: an Event (§16.3) and Phase 3
  * steps G/H both add it, and a Rebel Die may remove it.
@@ -5139,7 +5176,7 @@ function requiredAction(state, seat) {
     return null;
 }
 
-const MAIN_ACTIONS = new Set(['pass', 'takeEvent', 'changeFocus', 'increaseStability', 'trade', 'explore', 'colonize',
+const MAIN_ACTIONS = new Set(['suppressUnrest', 'pass', 'takeEvent', 'changeFocus', 'increaseStability', 'trade', 'explore', 'colonize',
     'influence', 'research', 'convertArea', 'stateReligion', 'fabricateClaims', 'forgeAlliance', 'diplomacy',
     'royalMarriage', 'alliance', 'warOnNpr', 'declareWar', 'raiseAuthority', 'coreToken', 'subjugate',
     'move', 'naval', 'siege', 'recruit', 'playCard', 'useDisplay']);

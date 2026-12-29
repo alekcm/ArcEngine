@@ -1020,7 +1020,7 @@ const EUGame3D = {
 
     _emitBotFeed(view) {
         const log = view && view.log || [];
-        const interesting = new Set(['bot', 'covert', 'draw', 'keep', 'event', 'eventPending', 'influence', 'move', 'recruit', 'naval', 'declareWar', 'warOnNpr', 'diplomacy', 'alliance', 'marriage', 'peace', 'playCard', 'trade', 'pass', 'research', 'swapIdea', 'claim', 'core', 'convert', 'religion', 'focus', 'siege', 'fight', 'subjugate', 'displayAction', 'surrender', 'colonize', 'colony', 'explore', 'exploreRoll', 'appoint', 'relocate', 'fire', 'retire', 'characterDeath', 'characterIllHealth', 'rulerChange', 'leaderChange', 'battleEnd', 'retreat', 'disband', 'mission', 'milestone', 'loan', 'repay', 'stability', 'rebels', 'unrest', 'election', 'papal', 'cardinal', 'tradePay', 'tradeDecline', 'tradePending', 'fabricateClaims', 'powerStruggle', 'eventAction', 'eventBattle', 'botPeace', 'alliedReturn', 'war', 'botNaval', 'nprBattle', 'occupied', 'tradeGold', 'tradeDraw', 'scenarioResolution', 'imperialSolidarity', 'nprEmperor', 'ruleProcedure', 'peaceAftermath', 'stabilityOverflow', 'battle', 'movementResolution', 'phase', 'round', 'income', 'prestige', 'refresh', 'refreshManpower', 'peaceStep', 'peacePass', 'over', 'peaceDeclined', 'peaceWithdrawn', 'diplomacyDeclined', 'diplomacyWithdrawn']);
+        const interesting = new Set(['bot', 'covert', 'draw', 'keep', 'event', 'eventPending', 'influence', 'move', 'recruit', 'naval', 'declareWar', 'warOnNpr', 'diplomacy', 'alliance', 'marriage', 'peace', 'playCard', 'trade', 'pass', 'research', 'swapIdea', 'claim', 'core', 'convert', 'religion', 'focus', 'siege', 'fight', 'subjugate', 'displayAction', 'surrender', 'colonize', 'colony', 'explore', 'exploreRoll', 'appoint', 'relocate', 'fire', 'retire', 'characterDeath', 'characterIllHealth', 'rulerChange', 'leaderChange', 'battleEnd', 'retreat', 'disband', 'mission', 'milestone', 'loan', 'repay', 'stability', 'rebels', 'unrest', 'suppressUnrest', 'election', 'papal', 'cardinal', 'tradePay', 'tradeDecline', 'tradePending', 'fabricateClaims', 'powerStruggle', 'eventAction', 'eventBattle', 'botPeace', 'alliedReturn', 'war', 'botNaval', 'nprBattle', 'occupied', 'tradeGold', 'tradeDraw', 'scenarioResolution', 'imperialSolidarity', 'nprEmperor', 'ruleProcedure', 'peaceAftermath', 'stabilityOverflow', 'battle', 'movementResolution', 'phase', 'round', 'income', 'prestige', 'refresh', 'refreshManpower', 'peaceStep', 'peacePass', 'over', 'peaceDeclined', 'peaceWithdrawn', 'diplomacyDeclined', 'diplomacyWithdrawn']);
         // Entries created by a single command share a sequence number. Count
         // each occurrence, not just seq, so an Event and the Bot card that
         // triggered it both survive duplicate broadcasts and reconnects.
@@ -1798,6 +1798,7 @@ const EUGame3D = {
 
     _handleInfoAction(payload) {
         const { act, area, province, to, slot } = payload || {};
+        if (act === 'suppressUnrest') return this.hud.openSuppression(this.view,province);
         if (act === 'recruit') {
             if (this.hud.openRecruit) this.hud.openRecruit(this.view, { area: area || this.selectedArea || '', province: province || this.selected || '' });
             return;
@@ -1985,6 +1986,13 @@ const EUGame3D = {
             (v.diplo?.wars || []).some(w => !w.ended && ((w.attacker === myId && w.defender === owner) || (w.defender === myId && w.attacker === owner)))
             || (v.npr?.enemies || []).some(e => e.id === owner)));
 
+        const unrestHere = (v.suppression?.rows || []).filter(r => r.area === area && (!province || r.name === province.name));
+        if (unrestHere.length) {
+            const target = unrestHere.find(r=>!r.blocked) || unrestHere[0];
+            const reason = target.blocked || v.suppression.blocked;
+            actions.push({act:'suppressUnrest', area, province:target.name, label:T('action.suppressUnrest'), icon:'flame', cost:'1 MIL',
+                primary:!reason, disabled:!!reason, title:reason || 'Выбрать провинции · основное действие'});
+        }
         if (ownArmy) {
             // The march is always ordered FROM the Area where the army stands; the
             // targets light up on the map. The chip shows the cheapest route and
@@ -2169,6 +2177,7 @@ const EUGame3D = {
             if ((this.view.explore || {}).number) return this._startAreaPick('explore');
             return this._order({ t: 'explore' });
         }
+        if (action === 'suppressUnrest') return this.hud.openSuppression(this.view);
         if (action === 'colonize') return this._startAreaPick('colonize');
         if (action === 'catalog') {
             if (this.hud.openCatalog) {

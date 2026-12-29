@@ -2250,3 +2250,6 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .colonize-options button:is(:hover,:focus-visible):not(:disabled) { background:#33514a; border-color:#efd79a; }
 .colonize-options button:disabled { cursor:not-allowed; background:#203031; border-color:#596361; color:#b8bfba; }
 .province-tags button.province-hazard { display:flex; align-items:center; gap:6px; justify-self:start; padding:4px 7px; border:1px dotted #ce9b66; color:#ffc38d; cursor:help; }
+.suppression-form label { display:flex; align-items:center; gap:.65rem; padding:.55rem .25rem; border-bottom:1px solid var(--line); }
+.suppression-form label small { display:block; color:var(--muted); }
+.suppression-form button { margin-top:.8rem; min-height:38px; padding:6px 12px; border:1px solid var(--line); }

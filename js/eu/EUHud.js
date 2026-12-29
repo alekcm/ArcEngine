@@ -996,7 +996,9 @@ const EUHud = {
             }
             return out.join('<br>');
         };
-        if (kind === 'phase') {
+        if (kind === 'suppressUnrest') {
+            detail = (d.provinces || []).map(n=>P.city(n)).join(', ') + ` · −${d.mil} MIL`;
+        } else if (kind === 'phase') {
             const phases = {
                 draw: [ru ? 'Началась фаза добора карт' : 'Card draw phase started', ru ? 'Игроки выбирают и оплачивают карты действий.' : 'Players draw and pay for action cards.'],
                 action: [ru ? 'Началась фаза действий' : 'Action phase started', ru ? 'Державы по очереди выполняют действия, пока все не спасуют.' : 'Realms take turns performing actions until everyone passes.'],
@@ -3684,6 +3686,31 @@ const EUHud = {
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
 
+    openSuppression(view, province = '') {
+        const spec = view?.suppression, P = EUPresentation;
+        if (!spec || spec.blocked) return this.toast(spec?.blocked || 'Действие недоступно.');
+        const first = province || spec.rows.find(r => !r.blocked)?.name;
+        this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogKind = null;
+        this._els.dialogBody.innerHTML = `<form class="help-content suppression-form" data-suppression>
+            <span class="eyebrow">Основное военное действие</span><h2 id="eu-dialog-title">${P.esc(t('action.suppressUnrest'))}</h2>
+            <p>Отметьте провинции. За каждую — 1 военная власть. После оплаты ход завершится.</p>
+            ${spec.rows.map(r => `<label><input type="checkbox" value="${P.esc(r.name)}" ${r.blocked ? 'disabled' : r.name === first ? 'checked' : ''}><span>${P.esc(P.city(r.name))} · ${P.esc(P.area(r.area))}${r.blocked ? `<small>${P.esc(r.blocked)}</small>` : ''}</span></label>`).join('')}
+            <button class="primary" type="submit"></button> <button type="button" data-dialog-close>Отмена</button></form>`;
+        const form = this._els.dialogBody.querySelector('[data-suppression]'), submit = form.querySelector('[type="submit"]');
+        const selected = () => [...form.querySelectorAll('input:checked:not(:disabled)')].map(el=>el.value);
+        const update = () => {
+            const cost = selected().length;
+            submit.textContent = `Подавить · ${cost} воен. власти (в запасе: ${spec.pool})`;
+            submit.disabled = !cost || cost > spec.pool;
+        };
+        update(); form.addEventListener('change',update);
+        form.addEventListener('submit',e=>{
+            e.preventDefault(); update(); if (submit.disabled) return;
+            this._onContent?.({t:'suppressUnrest', provinces:selected()}); this.closeDialog();
+        });
+        if (!this._els.dialog.open) this._els.dialog.showModal();
+    },
+
     openColonize(view, area) {
         const seat = this._mySeat(view), mat = seat != null && view?.mats?.[seat];
         if (!mat || !area) return;
@@ -4064,6 +4091,7 @@ const EUHud = {
                 </section>
                 <section>
                     <h3>${P.esc(L('catalog.catMilitary'))}</h3>
+                    ${item('flame', L('action.suppressUnrest'), 'Снять жетоны в выбранных своих провинциях.', '1 MIL за провинцию · ход', 'main', OPEN, act('suppressUnrest'), !!v?.suppression?.blocked || !v?.suppression?.rows.some(r=>!r.blocked), 'unrest')}
                     ${item('flag', 'Марш войска (M)', 'Переместите свою армию до 2 соседних областей: выберите армию и подсвеченную цель.', `${v?.army?.recruitMP ?? 1} MIL · ход`, 'main', GO, act('move'), !ctx.canMove, 'act.move')}
                     ${item('ship', 'Поход флота (N)', 'Направьте корабли к соседним морям, портам или ячейкам охраны торговли.', `${econ.navalMP ?? 1} MIL · ход`, 'main', GO, act('naval'), !ctx.canNaval, 'act.naval')}
                     ${item('castle', 'Осада', `Осадить чужие провинции в области, где стоит ваше войско. ${pickHint}`, 'Ход', 'main', GO, pick('siege'), !active || !ctx.canMove && !(v?.sieges?.armies || []).some(a => a.mine), 'act.siege')}
@@ -4444,7 +4472,7 @@ const EUHud = {
             const texts = {
                 war: { t: ru ? 'Война' : 'War', d: ru ? 'Держава города ведёт войну — вражеские города можно осаждать.' : "The city's realm is at war — enemy cities can be besieged." },
                 occupation: { t: (ru ? 'Оккупация' : 'Occupation') + (province.occupier ? ': ' + P.realm(province.occupier) : ''), d: ru ? 'Город занят чужой армией — оккупированные города не дают дохода хозяину.' : 'The city is held by a foreign army — occupied cities pay no income to their owner.' },
-                unrest: { t: ru ? 'Беспорядки' : 'Unrest', d: ru ? 'В фазе III за каждый город или вассала с беспорядками бросьте кубик мятежников. При восстании вы теряете отряд в этой области, а если отрядов нет — контроль над провинцией.' : 'In Phase III, roll one Rebel Die for each Town or Vassal with Unrest. A rebellion costs you a unit in that Area, or control of a province if no units remain.' },
+                unrest: { t: ru ? 'Беспорядки' : 'Unrest', d: ru ? 'В фазе III: +1 кубик повстанцев. Чтобы снять жетон, откройте город → «Подавить беспорядки» (1 военная власть).' : 'Phase III: +1 Rebel Die. To clear the token, open the town and choose Suppress Unrest (1 Military Power).' },
                 rebel: { t: ru ? 'Мятеж' : 'Rebellion', d: ru ? 'Город восстал: в нём поднялись мятежники.' : 'The city has risen in rebellion.' },
             };
             const row = texts[province.badge] || { t: province.badge, d: '' };
