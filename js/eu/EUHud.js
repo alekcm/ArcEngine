@@ -3414,18 +3414,13 @@ const EUHud = {
     openConversionForecast(view, area, confirm) {
         const P = EUPresentation, cost = view.religion.steps.convert, row = view.religion.areas.find(a=>a.area===area);
         if (!row?.unrest) return this.toast('Нет актуального прогноза для этой области. Выберите её ещё раз.');
-        const {target, places, dice} = row.unrest;
-        const city = name => P.esc(P.city(name));
-        const reasons = {rebel:'город под контролем повстанцев', occupied:'город оккупирован', unrest:'беспокойство уже есть'};
-        const other = places.filter(p => p.name !== target);
+        const {target, dice} = row.unrest;
         this._confirmForecast(`<span class="eyebrow">Перед обращением · религия</span><h2 id="eu-dialog-title">Обратить область: ${P.esc(P.area(area))}</h2>
             <p>${row?.faith ? P.esc(P.religion(row.faith).label)+' → ' : ''}${P.esc(P.religion(view.religion.religion).label)}</p>
             <p><b>Стоимость: ${P.costHtml({adm:cost.power, ducats:cost.ducats, influence:row?.influence})}</b></p>
-            <section data-conversion-unrest><h3>${target ? 'Беспокойство получит: ' + city(target) : 'Новое беспокойство не появится'}</h3>
-            <p>${target ? 'При смене веры беспокойство добавляется в один город. ' + city(target) + ' — первый в списке ваших владений этой области без беспокойства, оккупации и повстанцев.'
-                : places.length ? 'Ни в одном из ваших городов области нельзя добавить ещё один жетон:' : 'В области у вас нет ни города, ни вассальной провинции, куда можно добавить жетон.'}</p>
-            ${other.length ? `<ul>${other.map(p => `<li>${city(p.name)} — ${reasons[p.blocked] || 'останется спокойным: жетон получает только один город' }.</li>`).join('')}</ul>` : ''}
-            <p data-conversion-dice>${dice.length ? `<b>Кубики повстанцев: ${dice.length}.</b> По одному за каждую провинцию с беспокойством: ${dice.map(city).join(', ')}.` : 'Кубики повстанцев бросать не придётся: в области нет учитываемого беспокойства.'}</p></section>`, 'Обратить область', confirm);
+            <section data-conversion-unrest>${target ? `<h3>Новый жетон беспокойства: ${P.esc(P.city(target))}</h3>
+            <p>При обращении жетон получает первый ваш город в области без беспокойства, оккупации и контроля повстанцев.</p>` : '<p>Новых жетонов беспокойства: 0.</p>'}
+            <p data-conversion-dice>Кубики повстанцев: ${dice.length}.</p></section>`, 'Обратить область', confirm);
     },
     openConfirmWar(realmId, realmName, isNpr = false) {
         const P = EUPresentation, L = (k, v) => t(k, v);

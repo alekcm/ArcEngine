@@ -4243,13 +4243,12 @@ function removeInfluence(state, mat, count, from) {
 // Keep the mat order: a conversion places one marker, not one per eligible city.
 function unrestPlacementRows(mat, area) {
     const key = String(area).toUpperCase();
-    return EURebels.provinces(mat).filter(p => String(p.area || '').toUpperCase() === key)
-        .map(p => ({name:p.name, blocked:p.rebel ? 'rebel' : p.occupied ? 'occupied' : p.unrest ? 'unrest' : null}));
+    return EURebels.provinces(mat).filter(p => String(p.area || '').toUpperCase() === key && !p.rebel && !p.occupied && !p.unrest);
 }
 
 /** Add Unrest to the first `count` Provinces of one Area of a Realm that can take it. */
 function addUnrestSomewhereIn(state, mat, area, count) {
-    const rows = unrestPlacementRows(mat, area).filter(p => !p.blocked);
+    const rows = unrestPlacementRows(mat, area);
     const added = [];
     for (const row of rows.slice(0, Math.max(0, count))) {
         const got = addUnrest(state, mat, row.name, 1);

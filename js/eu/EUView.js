@@ -658,12 +658,11 @@ const EUView = {
                 return {
                     religion: read.religion || (mat && mat.religion) || null,
                     areas: read.areas.map(a => {
-                        const places = unrestPlacementRows(mat, a.area);
-                        const target = places.find(p => !p.blocked)?.name || null;
+                        const target = unrestPlacementRows(mat, a.area)[0]?.name || null;
                         const dice = new Set(existing.filter(r => r.area === a.area).map(r => r.name));
                         if (target) dice.add(target);
                         return {...a, influence:scenarioConversion(state,mat,a.area)?.influence || 0,
-                            unrest:{target, places, dice:[...dice]}};
+                            unrest:{target, dice:[...dice]}};
                     }),
                     unprinted: read.unprinted,
                     faiths: EURules.faiths(state),
