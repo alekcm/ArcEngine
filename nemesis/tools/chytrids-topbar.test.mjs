@@ -169,6 +169,22 @@ test('CHY-UI-06: a growth on a room tile is a growth, not a square', () => {
     assert.ok(!css.includes('#tbPop .tbhead'), 'the track table is gone, and so is its style');
 });
 
+test('CHY-UI-12: the green things on the deck are named where they are seen', () => {
+    // «Что за зелёные штуки?» — the moss and the growth sit on the floor of the room, and the room
+    // hover is the only place they can be read in words. One line per mark: what it is, and what
+    // loses the ship. No rules tour, no count (the topbar already carries the numbers).
+    assert.match(app, /if \(rs\.chyGerm\) chyNotes\.push\('Нарост — колония хитридов в отсеке: из неё выходят отростки\.'\)/);
+    assert.match(app, /if \(rs\.chyMycelium\) chyNotes\.push\('Мицелий — отсек уже захвачен: когда мицелий некуда положить, корабль потерян\.'\)/);
+    assert.match(app, /if \(chyNotes\.length\) html \+= '<div class="dim">' \+ chyNotes\.join\(' '\) \+ '<\/div>';/);
+    // the notes come after the flags line, so the icons stay together and the words sit under them
+    const flagsAt = app.indexOf("html += '<div>' + flags.join(' · ') + '</div>';");
+    const notesAt = app.indexOf('if (chyNotes.length) html += ');
+    assert.ok(flagsAt > 0 && notesAt > flagsAt, 'the words follow the icons');
+    // and nothing in the room hover is a rules lecture
+    const body = app.slice(notesAt - 500, notesAt + 500);
+    assert.ok(!/Вы можете|Не забудьте|Совет/.test(body), 'no advice, only what it is and what loses');
+});
+
 test('CHY-UI-07: the weakness names keep their rules text', () => {
     const v = midGame();
     v.chyWeaknesses = ['slowReaction', 'parasitism'];

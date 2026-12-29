@@ -1656,6 +1656,15 @@ test('CHY scene: distinct placeholders and finite, replaceable room colony marke
         'no plain cube left in the marker');
     assert.equal(l3.filter(m => m.name === 'growthLevel').length, 3, 'one nodule per point of Toughness');
     assert.ok(l3.filter(m => m.name === 'growthCap').length >= 5, 'a cap per mound, so it reads as a growth');
+    // The caps are the growth's OWN colour, not pale cream: a pale cap on a stalk read as a small white
+    // mushroom standing next to the green creature, i.e. as a different thing on the deck. Only the
+    // level nodules stay pale, because their count is the Toughness.
+    const hex = m => m.material.diffuseColor.toHexString().toLowerCase().replace('#', '');
+    const caps = l3.filter(m => m.name === 'growthCap');
+    assert.ok(caps.every(m => ['8143b8', '4f9e33'].includes(hex(m))),
+        'the cap carries the colony colour: ' + Array.from(new Set(caps.map(hex))).join(', '));
+    assert.ok(l3.filter(m => m.name === 'growthLevel').every(m => hex(m) === 'eaf7cf'),
+        'the level nodules stay the pale ones, so the count reads');
     const growth=node.chyRoot; scene.syncChyMarker(node,{chyMycelium:true}); assert.ok(growth.isDisposed());
     assert.ok(node.chyRoot.getChildMeshes().length > l3.length);
     scene.syncChyMarker(node,{}); assert.equal(node.chyRoot,null);
@@ -1776,7 +1785,9 @@ test('CHY scene: chytrids are rooted in the deck and grow the colony around them
     // The complaint: the chytrid figures hopped about like the mobile Intruders and stood on their
     // stands, so a growth looked like a mushroom that had wandered in rather than the tip of a
     // mycelium. They are now planted just under the floor finish and each one drags a patch of
-    // mounds, caps, spores and hyphae along with it — decoration only, nothing pickable.
+    // moss, spores and hyphae along with it — decoration only, nothing pickable. The patch carries no
+    // stalks and no caps: small mushrooms on the deck read as a second creature, and the pale caps
+    // looked like white mushrooms standing around the green one.
     const v = JSON.parse(JSON.stringify(view));
     const room = v.players[0].room;
     v.intruders = {
@@ -1799,11 +1810,18 @@ test('CHY scene: chytrids are rooted in the deck and grow the colony around them
         const patch = scene.intr.chyA.patch;
         assert.ok(patch && !patch.isDisposed(), 'a chytrid brings its colony with it');
         const names = patch.getChildMeshes().map(m => m.name);
-        for (const want of ['chyMound', 'chyBulk', 'chyStalk', 'chyCap', 'chySpore', 'chyHypha']) {
+        for (const want of ['chyMound', 'chyBulk', 'chySpore', 'chyHypha']) {
             assert.ok(names.includes(want), 'the patch needs ' + want);
         }
+        for (const gone of ['chyStalk', 'chyCap']) {
+            assert.ok(!names.includes(gone), 'the patch grows no little mushrooms: no ' + gone);
+        }
         assert.ok(names.filter(n => n === 'chySpore').length >= 6, 'a drift of spores, not one puff');
-        assert.ok(names.filter(n => n === 'chyCap').length >= 4, 'several mounds, not one');
+        assert.ok(names.filter(n => n === 'chyMound').length >= 4, 'several mossy patches, not one');
+        // the moss lies flat on the deck, and nothing in the patch stands up like a stalk
+        assert.ok(patch.getChildMeshes().filter(m => m.name === 'chyMound').every(m => m.position.y < 0.05),
+            'the moss is flat on the floor');
+        assert.ok(patch.getChildMeshes().every(m => m.position.y < 1), 'nothing rises to the height of the figure');
         assert.ok(patch.getChildMeshes().every(m => m.isPickable === false), 'the colony is not clickable');
         assert.ok(!scene.intr.mob.patch, 'only chytrids drag a patch');
 

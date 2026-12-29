@@ -37,7 +37,6 @@ const GLYPHS = {
     bug: svg(C(12, 14, 4) + P('M12 10V5') + P('M8 12l-4-2') + P('M16 12l4-2') + P('M8 16l-4 2') + P('M16 16l4 2') + P('M10 5l2-2 2 2')),
     worm: svg(P('M3 15c3 0 3-5 6-5s3 5 6 5 3-4 6-4') + C(20, 10, 1.2)),
     scorpion: svg(P('M8 8l-3-4') + P('M16 8l3-4') + P('M12 8v6') + P('M8 10c-3 2-3 6 0 8') + P('M16 10c3 2 3 6 0 8') + P('M9 18l-2 3') + P('M15 18l2 3') + C(12, 7, 2)),
-    mushroom: svg(P('M4 12a8 8 0 0 1 16 0z') + P('M10 12v6a2 2 0 0 0 4 0v-6')),
     // The two Metagorger bag tokens used to be a bare red and blue circle. Both are the same grub —
     // hunched body, six legs, fanged maw — and only the colour of the print tells them apart.
     metagorgerRed: metagorger('gi-metagorger-red'),
@@ -62,14 +61,22 @@ const GLYPHS = {
     // The chytrid spore: a pustule with a germ tube whose tip has already swollen into the next
     // spore, plus a hypha creeping away — the marker grows into a Growth, so the drawing shows the
     // growth rather than a mushroom (the mushroom stays the Stinkhorn and Deathcap figures).
-    // The outgrowth (stinkhorn) token: a lumpy head on a bent stalk that climbs out of a root mat,
-    // flinging off the next spores. Deliberately NOT a mushroom — no even cap over a straight stem —
-    // because the mushroom emoji read as the Deathcap figure and hid what the token is.
+    // The outgrowth (stinkhorn) token: a low lump of the colony's own moss on the deck, with the next
+    // spores already lifting off it. Deliberately NOT a mushroom: an even cap over a straight stem is
+    // the Deathcap's picture, so the outgrowth must not look like one (and the 🍄 emoji came out as a
+    // small red mushroom on Windows, which read as the Deathcap figure standing in the room).
     outgrowth: '<svg class="gi gi-outgrowth" viewBox="0 0 24 24" aria-hidden="true">' +
-        P('M4 21c3.2.5 5.6-.4 7.4-2.2 1.8 1.8 4.2 2.7 7.4 2.2') +
-        P('M12.1 18.6c.1-2 .5-3.5 1-5.2') +
-        P('M13 13.4c1.6.4 3.2-.4 3.6-2 .5-1.7-.6-3.1-2-3.4-.2-1.7-2.3-2.4-3.5-1.1-1.7-.1-2.8 1.6-2.1 3.1-.5 1.7.7 3.3 2.4 3.4z') +
-        P('M10.9 6.2l-1-1.7') + P('M13 4.6V2.8') + P('M15.3 5.5l1.1-1.6') + '</svg>',
+        P('M3.6 20.5h16.8') +
+        P('M6.1 20.3c-1.7-1.2-1.7-3.9.2-5-.7-2.2 1.3-4.1 3.3-3.4 1-1.7 3.5-1.6 4 .4 1.9-.5 3.3 1.5 2.3 3 1.3 1.3.7 3.6-1 4.2-.9 1.6-3 1.8-4.1.4-1.7.6-3.5.3-4.7-.6z') +
+        C(9.7, 15.4, 0.8) + C(13.2, 14.3, 0.62) +
+        C(18.5, 7.3, 0.95) + C(6.3, 8.7, 0.7) + '</svg>',
+    // The Deathcap («Шляпка»): the token that used to be the 🍄 emoji, drawn on the same grid as the
+    // rest — an even spotted cap on a flared white stem, so it is the Deathcap and nothing else.
+    deathcap: '<svg class="gi gi-deathcap" viewBox="0 0 24 24" aria-hidden="true">' +
+        P('M4.4 11.6c0-4 3.4-6.8 7.6-6.8s7.6 2.8 7.6 6.8c0 .8-.8 1.3-1.9 1.3H6.3c-1.1 0-1.9-.5-1.9-1.3z') +
+        P('M6.6 13.1h10.8') +
+        P('M10.3 14.5c0 3.1-.9 4.3-2.2 5.5h7.8c-1.3-1.2-2.2-2.4-2.2-5.5') +
+        C(8.6, 10.3, 0.68) + C(12.3, 8.4, 0.92) + C(16, 10.4, 0.6) + '</svg>',
     // Mycelium: the mat left behind when a growth matures — a web of hyphae that joins the room's
     // nodes. Nothing like the room-coloured dot it is counted by.
     mycelium: '<svg class="gi gi-mycelium" viewBox="0 0 24 24" aria-hidden="true">' +
@@ -177,7 +184,7 @@ export const ICONS = Object.freeze(Object.assign({}, GLYPHS, {
 /** Legacy emoji (and a few symbols that sat in the same places) → our icon. */
 export const EM_ALIASES = Object.freeze({
     '🧬': 'dna', '🐕': 'dog', '👾': 'alien', '🐛': 'bug', '🪱': 'worm', '🦂': 'scorpion',
-    '🍄': 'mushroom', '🧠': 'brain', '👁': 'eye', '🦷': 'tooth', '🍖': 'meat', '🧑': 'person',
+    '🍄': 'deathcap', '🧠': 'brain', '👁': 'eye', '🦷': 'tooth', '🍖': 'meat', '🧑': 'person',
     '🧍': 'person', '🤖': 'robot', '🥚': 'egg', '☠': 'skull', '☠️': 'skull', '👑': 'crown',
     '🛡': 'shield', '🛡️': 'shield', '❤': 'heart', '❤️': 'heart', '🌑': 'moon', '🩸': 'blood',
     '🩹': 'bandage', '🧫': 'tissue', '🎲': 'die', '🂠': 'cardBack', '🃏': 'cardJoker', '📜': 'scroll',

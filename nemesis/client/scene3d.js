@@ -5068,7 +5068,10 @@ export class Scene3D {
         const green = rs.chyGerm ? rs.chyGerm.color === 'green' : !rs.chyMycelium;
         const flesh = this.M(green ? '#6fbf45' : '#a462cf', 0.12);          // the living mass
         const deep = this.M(green ? '#3f7a2e' : '#6c2f8c', 0.1);            // its shadowed underside
-        const capMat = this.M(green ? '#e9f5c8' : '#f0d9ff', 0.25);         // the caps and the spores
+        // The caps are the growth's own colour, not pale cream: a pale cap on a stalk read as a
+        // small white mushroom, i.e. a different creature than the green chytrid standing next to it.
+        const capMat = this.M(green ? '#4f9e33' : '#8143b8', 0.3);
+        const nodMat = this.M('#eaf7cf', 0.35);                             // the level nodules stay pale
         if (rs.chyGerm) {
             // A patch that spreads with its level: three mounds, then four, then five.
             const n = 2 + rs.chyGerm.level;
@@ -5083,12 +5086,12 @@ export class Scene3D {
                 const st = B().MeshBuilder.CreateCylinder('growthStalk', { diameterTop: 0.11, diameterBottom: 0.17, height: h, tessellation: 7 }, S);
                 st.parent = root; st.position.set(x + 0.06, 0.42 * big + h / 2, z + 0.04);
                 st.rotation.z = (rnd() - 0.5) * 0.5; st.rotation.x = (rnd() - 0.5) * 0.5;
-                st.material = capMat; st.isPickable = false;
+                st.material = flesh; st.isPickable = false;
                 const cap = B().MeshBuilder.CreateSphere('growthCap', { diameter: 0.4 * big, segments: 6 }, S);
                 cap.parent = st; cap.position.y = h / 2; cap.scaling.y = 0.62; cap.material = capMat; cap.isPickable = false;
                 // The level is the little row of glowing nodules on the central mound — one per point of
                 // Toughness, which is what a hit has to chew through.
-                if (i === 0) for (let k = 0; k < rs.chyGerm.level; k++) ball('growthLevel', 0.24, x - 0.34 + k * 0.34, 0.62 * big, z + 0.2, capMat);
+                if (i === 0) for (let k = 0; k < rs.chyGerm.level; k++) ball('growthLevel', 0.24, x - 0.34 + k * 0.34, 0.62 * big, z + 0.2, nodMat);
             }
         } else if (rs.chySpore) {
             // A spore bloom is the whole deck dusted with spores: many SMALL puffs spread over the
@@ -5791,7 +5794,7 @@ export class Scene3D {
         let seed = 11;
         for (const ch of String(n.uid)) seed = (seed * 131 + ch.charCodeAt(0)) % 100003;
         const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-        const flesh = this.M('#6fbf45', 0.12), deep = this.M('#3f7a2e', 0.1), capMat = this.M('#e9f5c8', 0.25);
+        const flesh = this.M('#6fbf45', 0.12), deep = this.M('#3f7a2e', 0.1);
         const sporeMat = this.M('#9fe06a', 0.45), hypha = this.M('#5f9448', 0.16);
         const add = m => { m.parent = root; m.isPickable = false; return m; };
         const ball = (name, d, x, y, z, mat, squash = 1) => {
@@ -5799,19 +5802,16 @@ export class Scene3D {
             m.position.set(x, y, z); m.scaling.y = squash; m.material = mat;
             return m;
         };
-        // Six mounds on a jittered ring: the same colony the room markers use, on a smaller radius so
-        // nothing pokes through the figure's own footprint.
+        // Flat moss on a jittered ring — patches, not little mushrooms. The patch is scenery: it must
+        // never be mistaken for a Growth marker (which is what the cube on the track turns into), so it
+        // carries no stalks and no caps at all, only the same green mat the creature grows out of.
+        const nodMat = this.M('#cdf0a2', 0.3);
         for (let i = 0; i < 6; i++) {
             const a = (i / 6) * Math.PI * 2 + (rnd() - 0.5) * 0.7, r = 0.62 + rnd() * 0.6;
-            const x = Math.cos(a) * r, z = Math.sin(a) * r, big = 0.4 + rnd() * 0.32;
-            ball('chyMound', 0.95 * big, x, 0.03, z, deep, 0.26);                     // the mass on the deck
-            ball('chyBulk', 0.62 * big, x, 0.13 * big, z, flesh, 0.58);                // the hump on top of it
-            const h = 0.24 + rnd() * 0.22;
-            const st = add(B().MeshBuilder.CreateCylinder('chyStalk', { diameterTop: 0.07, diameterBottom: 0.11, height: h, tessellation: 6 }, S));
-            st.position.set(x + 0.03, 0.2 * big + h / 2, z + 0.02);
-            st.rotation.z = (rnd() - 0.5) * 0.7; st.rotation.x = (rnd() - 0.5) * 0.7; st.material = capMat;
-            const cap = B().MeshBuilder.CreateSphere('chyCap', { diameter: 0.26 * big + 0.06, segments: 6 }, S);
-            cap.parent = st; cap.position.y = h / 2; cap.scaling.y = 0.6; cap.material = capMat; cap.isPickable = false;
+            const x = Math.cos(a) * r, z = Math.sin(a) * r, big = 0.5 + rnd() * 0.4;
+            ball('chyMound', 1.15 * big, x, 0.015, z, deep, 0.12);                    // the mat on the deck
+            ball('chyBulk', 0.72 * big, x, 0.05 * big, z, flesh, 0.26);               // a low hump on it
+            if (rnd() > 0.45) ball('chyNodule', 0.12 + rnd() * 0.06, x, 0.1 * big, z, nodMat, 0.8);
         }
         // Spores hanging over the patch, close to the deck so they read as settled dust, not lights.
         for (let i = 0; i < 8; i++) {

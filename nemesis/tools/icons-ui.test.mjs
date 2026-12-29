@@ -138,8 +138,10 @@ test('the chytrid marks are drawn: no green dot that reads as a green room, no m
     assert.match(APP, /flags\.push\(ic\('spore'\) \+ ' споры'\)/);
     assert.match(APP, /flags\.push\(ic\('mycelium'\) \+ ' мицелий'\)/);
     assert.match(APP, /<span class="tag green">' \+ ic\('spore'\) \+ ' спора/, 'the spore tag on a character');
-    // The outgrowth token is the one the user pointed at: a lumpy head on a stalk out of a root mat,
-    // nothing like a mushroom cap on a stem and nothing like an emoji.
+    // The outgrowth token is the one the user pointed at twice: first it was the 🍄 emoji, then a lumpy
+    // head on a bent stalk that still read as a mushroom. It is a lump of the colony's own moss on the
+    // deck now, with the next spores lifting off it — no even cap over a straight stem, because that
+    // shape belongs to the Deathcap.
     assert.equal(bagTokenGlyph('stinkhorn'), 'outgrowth');
     assert.equal(bagTokenGlyph({ type: 'stinkhorn', value: 1 }), 'outgrowth');
     const out = ICONS.outgrowth;
@@ -147,14 +149,38 @@ test('the chytrid marks are drawn: no green dot that reads as a green room, no m
     assert.match(out, /<svg class="gi gi-outgrowth" viewBox="0 0 24 24"/);
     assert.ok(!/🍄|蘑菇/.test(out), 'no mushroom inside the outgrowth');
     assert.ok(!/[\u{1F000}-\u{1FAFF}]/u.test(out), 'the drawing is made of paths, not a typed picture');
-    assert.ok(out.split('<path').length > 5, 'a lumpy head, a stalk and a root mat, not a dot');
+    // a ground line, the lump sitting on it, and spores in the air around it
+    assert.match(out, /d="M3\.6 20\.5h16\.8"/, 'the deck it sits on');
+    assert.ok(out.split('<path').length >= 3, 'the lump is drawn, not implied');
+    assert.ok(out.split('<circle').length >= 4, 'and its spores are in the air, not in a cap');
     // The mycelium mat gets its own drawing too, so the mushroom is gone from the room flags entirely.
     assert.match(ICONS.mycelium, /<svg class="gi gi-mycelium" viewBox="0 0 24 24"/);
     assert.notEqual(ICONS.outgrowth, ICONS.mycelium, 'a growth and the mat it leaves are different pictures');
     assert.notEqual(ICONS.outgrowth, ICONS.spore);
     assert.match(CSS, /\.gi-outgrowth, \.gi-mycelium \{ stroke: var\(--green\); \}/);
     // Both are stroke-only outlines: a filled dot would still be a green Room.
-    for (const key of ['spore', 'outgrowth', 'mycelium']) {
+    for (const key of ['spore', 'outgrowth', 'mycelium', 'deathcap']) {
         assert.ok(!/fill="(?!none)/.test(ICONS[key]), key + ' is an outline, not a filled dot');
     }
+});
+
+test('the Deathcap token is drawn, not the red mushroom the system font picked', () => {
+    // «🍄 Шляпка» on the bag: the mushroom emoji comes out as a small red-capped mushroom on Windows,
+    // so the table saw a red mushroom where its own Chytrid token should have been. The token is a
+    // drawing of this set now — an even spotted cap over a flared stem, in the Chytrid purple.
+    const BAG = fs.readFileSync(path.join(ROOT, 'shared', 'bag-tokens.mjs'), 'utf8');
+    assert.ok(!/🍄/.test(BAG.replace(/^\s*\/\/.*$/gm, '')), 'the bag types no mushroom anywhere');
+    assert.equal(bagTokenGlyph('deathcap'), 'deathcap');
+    assert.equal(bagTokenGlyph({ type: 'deathcap', value: 2 }), 'deathcap');
+    const cap = ICONS.deathcap;
+    assert.ok(cap, 'the Deathcap is part of the icon set');
+    assert.match(cap, /<svg class="gi gi-deathcap" viewBox="0 0 24 24"/);
+    assert.ok(!/[\u{1F000}-\u{1FAFF}]/u.test(cap), 'a drawing, not a typed picture');
+    // a cap with spots, the gills line under it, and a stem reaching the ground: the Deathcap's shape
+    assert.ok(cap.split('<circle').length >= 4, 'the cap carries its spots');
+    assert.match(cap, /d="M6\.6 13\.1h10\.8"/, 'the gills line under the cap');
+    assert.notEqual(cap, ICONS.outgrowth, 'the Deathcap and the outgrowth are different creatures');
+    assert.ok(!ICONS.mushroom, 'the flat mushroom glyph is gone with the emoji that used it');
+    assert.equal(EM_ALIASES['🍄'], 'deathcap', 'a legacy text with the emoji resolves to the Deathcap drawing');
+    assert.match(CSS, /\.gi-deathcap \{ stroke: var\(--purple\); \}/, 'a purple Chytrid token, not a red mushroom');
 });

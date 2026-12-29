@@ -21,6 +21,7 @@ import { makeBannerQueue } from '../client/banner-queue.mjs';
 const clientFile = rel => fileURLToPath(new URL('../client/' + rel, import.meta.url));
 const app = fs.readFileSync(clientFile('app.js'), 'utf8');
 const scene = fs.readFileSync(clientFile('scene3d.js'), 'utf8');
+const css = fs.readFileSync(clientFile('style.css'), 'utf8');
 
 /** A queue wired to a die that this test can pick up and put down. */
 function rig(onTable) {
@@ -62,12 +63,48 @@ test('DIE-03: two tokens in one breath arrive in order, on one line', () => {
 });
 
 test('DIE-04: the client sends the token banner through that queue, never straight to the screen', () => {
-    assert.match(app, /const exploreBanners = makeBannerQueue\(text => showCenterTurnBanner\(text\)\);/);
+    assert.match(app, /const exploreBanners = makeBannerQueue\(\(text, tone\) => showCenterTurnBanner\(text, tone\)\);/);
     assert.match(app, /exploreBanners\.setGate\(\(\) => !!\(dice && dice\.isVisible\(\)\)\)/,
         'the gate is the die on screen, and nothing else');
-    assert.match(app, /exploreBanners\.push\('Жетон исследования: ' \+ explorationTokenLabel\(en\.token\)\)/);
+    assert.match(app, /exploreBanners\.push\('Жетон исследования: ' \+ explorationTokenLabel\(en\.token\), tone\)/);
     assert.ok(!app.includes("showCenterTurnBanner('Жетон исследования: '"),
         'the banner must not be shown on arrival: that is what put the token before the die');
+});
+
+test('DIE-08: the «Опасность» token banner is yellow, so a cancelled roll does not look broken', () => {
+    // Under both rulesets the danger token turns the noise roll over itself: the die either never
+    // leaves the table or is forced to its Danger face. A plain banner read as «the roll did not
+    // happen», i.e. as a bug, so the token that cancels a roll is painted the noise yellow.
+    const t = rig(true);
+    t.q.push('Жетон исследования: Опасность', 'danger');
+    assert.deepEqual(t.shown, [], 'the tone does not break the die gate');
+    t.dieGone();
+    t.q.flush();
+    assert.deepEqual(t.shown, ['Жетон исследования: Опасность'], 'the text is still the token name');
+    // what the queue hands the screen
+    const shown = [];
+    const q = makeBannerQueue((text, tone) => shown.push([text, tone]));
+    q.push('Жетон исследования: Опасность', 'danger');
+    q.push('Жетон исследования: Тишина', 'quiet');
+    assert.deepEqual(shown, [['Жетон исследования: Опасность', 'danger'], ['Жетон исследования: Тишина', 'quiet']]);
+    // when several waited, the strongest tone wins the one line
+    const mixed = [];
+    const q2 = makeBannerQueue((text, tone) => mixed.push([text, tone]));
+    let shut = true;
+    q2.setGate(() => shut);
+    q2.push('Жетон исследования: Пожар');
+    q2.push('Жетон исследования: Опасность', 'danger');
+    q2.push('Жетон исследования: Тишина', 'quiet');
+    shut = false;
+    q2.flush();
+    assert.equal(mixed.length, 1);
+    assert.equal(mixed[0][0], 'Жетон исследования: Пожар · Жетон исследования: Опасность · Жетон исследования: Тишина');
+    assert.equal(mixed[0][1], 'danger', 'yellow outranks the quieter tones');
+    // the client reads the effect off the token and passes it on
+    assert.match(app, /const effect = en\.token && typeof en\.token === 'object' \? en\.token\.effect : en\.token;/);
+    assert.match(app, /const tone = effect === 'danger' \? 'danger' : effect === 'silence' \? 'quiet' : '';/);
+    assert.match(app, /el\.className = 'turn-center-banner show' \+ \(tone \? ' ' \+ tone : ''\);/);
+    assert.match(css, /\.turn-center-banner\.danger \{[^}]*#f1c40f/, 'the danger banner is the noise yellow');
 });
 
 test('DIE-05: the room flip is held for every ruleset, not just the original one', () => {

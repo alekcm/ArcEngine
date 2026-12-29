@@ -115,7 +115,7 @@ const PANIC_BY_ID = Object.fromEntries(VOID_PANIC_CARDS.map(c => [c.id, c]));
 let scene = null, preview = null, dice = null, tableFx = null;
 // Everything that answers a noise die queues behind it: the token banner (this queue), the room flip
 // (scene.setTokenHold) and the follow-up question (dice.onLanded). The gate is the die on the table.
-const exploreBanners = makeBannerQueue(text => showCenterTurnBanner(text));
+const exploreBanners = makeBannerQueue((text, tone) => showCenterTurnBanner(text, tone));
 exploreBanners.setGate(() => !!(dice && dice.isVisible()));
 /** Is the noise die still on screen? While it is, nothing may answer it. */
 function dieOnTable() { return !!(dice && dice.isVisible()); }
@@ -167,8 +167,13 @@ function onMessage(m) {
                 const en = m.view.exploreNotice;
                 if (en && en.n > (app.exploreNoticeSeen || 0)) {
                     app.exploreNoticeSeen = en.n;
+                    // A «Опасность» token turns the noise of that entry over itself (under the original
+                    // rules the die never even leaves the table), which looks like a roll that broke.
+                    // The banner is painted the noise yellow, so the table reads a special token.
+                    const effect = en.token && typeof en.token === 'object' ? en.token.effect : en.token;
+                    const tone = effect === 'danger' ? 'danger' : effect === 'silence' ? 'quiet' : '';
                     // Held while the noise die of this very entry is still on the table.
-                    exploreBanners.push('Жетон исследования: ' + explorationTokenLabel(en.token));
+                    exploreBanners.push('Жетон исследования: ' + explorationTokenLabel(en.token), tone);
                 }
             }
             if (app.gallery) closeGallery();       // the table started while the gallery was open
@@ -281,7 +286,7 @@ function explorationTokenLabel(token) {
     const labels = { danger: 'Опасность', silence: 'Тишина', slime: 'Слизь', fire: 'Огонь', malfunction: 'Поломка', corpse: 'Труп', turret: 'Турель', door: 'Дверь' };
     return labels[token] || String(token || 'неизвестен');
 }
-function showCenterTurnBanner(text = 'Ваш ход') {
+function showCenterTurnBanner(text = 'Ваш ход', tone = '') {
     let el = $('turnCenterBanner');
     if (!el) {
         el = document.createElement('div');
@@ -289,7 +294,7 @@ function showCenterTurnBanner(text = 'Ваш ход') {
         document.body.appendChild(el);
     }
     el.textContent = text;
-    el.className = 'turn-center-banner show';
+    el.className = 'turn-center-banner show' + (tone ? ' ' + tone : '');
     clearTimeout(el._timer);
     el._timer = setTimeout(() => {
         el.classList.remove('show');
@@ -2271,6 +2276,13 @@ function onRoomHover(id, x, y) {
             : (p.locked ? 'заперта' : 'открыта') + (p.occupants.length ? ', занято ' + p.occupants.length + '/2' : ''))).join(' · ') + '</div>';
     }
     if (flags.length) html += '<div>' + flags.join(' · ') + '</div>';
+    // The green things on the deck, in words: the room hover is the one place a player sees the moss
+    // and the growth without knowing what they are, so it says what each mark is and what loses the
+    // ship — and nothing else (no rules tour, no numbers that the topbar already counts).
+    const chyNotes = [];
+    if (rs.chyGerm) chyNotes.push('Нарост — колония хитридов в отсеке: из неё выходят отростки.');
+    if (rs.chyMycelium) chyNotes.push('Мицелий — отсек уже захвачен: когда мицелий некуда положить, корабль потерян.');
+    if (chyNotes.length) html += '<div class="dim">' + chyNotes.join(' ') + '</div>';
     html += '<div class="dim">Выходы: ' + r.exits.map(e => (e.nums || [e.num]).join('/') + '→' + e.to + (v.ship.corridors[e.corridor].door === 'closed' ? ' 🚪' : v.ship.corridors[e.corridor].door === 'destroyed' ? ' 💥' : '') + (v.ship.corridors[e.corridor].noise ? ' 🔊' : '')).join(', ') + '</div>';
     el.innerHTML = html; el.classList.remove('hidden');
     el.style.left = Math.min(window.innerWidth - 300, x + 16) + 'px'; el.style.top = Math.min(window.innerHeight - 160, y + 16) + 'px';

@@ -13,9 +13,13 @@
 // by the dice gate in app.js (`onLanded`) — three gates, one rule: nothing answers the die until the
 // die is gone.
 
+/** A tone carries meaning to the reader: «danger» paints a banner yellow, because an exploration
+ *  token that cancels the noise roll otherwise looks like a roll that never happened. */
+const TONE_RANK = { danger: 2, warn: 1, quiet: 1, '': 0 };
+
 /**
- * @param {(text: string) => void} show  how to put a banner on screen
- * @returns {{setGate(fn?: () => boolean): object, push(text: string): boolean,
+ * @param {(text: string, tone?: string) => void} show  how to put a banner on screen
+ * @returns {{setGate(fn?: () => boolean): object, push(text: string, tone?: string): boolean,
  *            flush(): boolean, readonly size: number}}
  */
 export function makeBannerQueue(show) {
@@ -25,9 +29,16 @@ export function makeBannerQueue(show) {
         /** Teach the queue what «the die is still on the table» means. */
         setGate(fn) { busy = typeof fn === 'function' ? fn : () => false; return api; },
         /** Show it now, or keep it for `flush()`. Returns true when it was shown at once. */
-        push(text) { if (busy()) { waiting.push(text); return false; } show(text); return true; },
+        push(text, tone = '') { if (busy()) { waiting.push({ text, tone }); return false; } show(text, tone); return true; },
         /** The gate opened: show what waited as one line. A no-op while the gate is still shut. */
-        flush() { if (busy() || !waiting.length) return false; show(waiting.splice(0).join(' · ')); return true; },
+        flush() {
+            if (busy() || !waiting.length) return false;
+            const items = waiting.splice(0);
+            // One line, one tone: the strongest of the entries wins.
+            const tone = items.reduce((best, it) => (TONE_RANK[it.tone] > TONE_RANK[best] ? it.tone : best), '');
+            show(items.map(it => it.text).join(' · '), tone);
+            return true;
+        },
         get size() { return waiting.length; },
     };
     return api;
