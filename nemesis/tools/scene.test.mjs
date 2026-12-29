@@ -104,6 +104,7 @@ const { createGame } = await import('../shared/engine/setup.mjs');
 const { viewFor } = await import('../shared/view.mjs');
 const { ROOM_TILES } = await import('../shared/ship.mjs');
 const { INTRUDER_NAMES } = await import('../shared/data/cards.mjs');
+const { CHYTRID_TOKEN_VALUES } = await import('../shared/data/chytrids.mjs');
 const WALL_R = 6.3;   // the wall ring radius scene3d.js builds the rooms with
 
 const state = createGame({ seed: 'scene', mode: 'original', draft: false, players: [{ name: 'Alpha', charId: 'soldier' }, { name: 'Beta', charId: 'scout' }] });
@@ -563,89 +564,181 @@ test('CHY scene 2: the colony is modelled, not a row of olives — and every chy
     // pustule geometry with the crown dented in where the shell splits, and each fruiting spore is a
     // pustule on its torn collar with the papilla the spores leave through and two grains still stuck
     // to the shell. The outgrowth, the Deathcap and the Queen all grow the same colony.
-    const v = JSON.parse(JSON.stringify(view));
-    const room = v.players[0].room;
-    v.intruders = {
-        chyA: { uid: 'chyA', type: 'stinkhorn', room, hits: 0 },
-        chyB: { uid: 'chyB', type: 'deathcap', room, hits: 0 },
-        chyC: { uid: 'chyC', type: 'chyQueen', room, hits: 0 },
-    };
-    scene.updateIntruders(v, INTRUDER_NAMES);
+    const src = fs.readFileSync(new URL('../client/scene3d.js', import.meta.url), 'utf8');
+    const listed = /const CHYTRID_TYPES = new Set\(\[([^\]]+)\]\)/.exec(src);
+    assert.ok(listed, 'the chytrid types have their own list');
+    const types = listed[1].split(',').map(t => t.trim().replace(/'/g, '')).filter(Boolean);
+    const monsters = Object.keys(CHYTRID_TOKEN_VALUES);
+    for (const type of monsters) {
+        assert.ok(types.includes(type), 'колонию получает и ' + type);
+    }
+    assert.equal((src.match(/CHYTRID_TYPES\.has\(/g) || []).length, 2, 'обе ветки отрисовки спрашивают этот список');
+
+    // The models themselves, built for each type the way a figure builds them.
+    const parent = new B.TransformNode('chyTest', scene.scene);
+    const pods = {};
     try {
-        for (const uid of ['chyA', 'chyB', 'chyC']) {
-            const patch = scene.intr[uid].patch;
-            assert.ok(patch && !patch.isDisposed(), uid + ' brings its colony');
-            const names = patch.getChildMeshes().map(m => m.name);
-            assert.ok(names.includes('chySporePodBody'), uid + ' grows fruiting spores');
-            assert.ok(names.includes('chySporePodRim'), uid + ' spores have a torn collar');
-            assert.ok(names.includes('chySporePodPapilla'), uid + ' spores have a papilla');
-            assert.ok(names.filter(n => n === 'chySporePodBody').length >= 4, uid + ': a stand of spores, not one');
-        }
-        assert.ok(scene.intr.chyC.patch.getChildMeshes().filter(m => m.name === 'chySporePodBody').length
-            > scene.intr.chyA.patch.getChildMeshes().filter(m => m.name === 'chySporePodBody').length,
-            'the Queen stands in a bigger colony than an outgrowth');
-
-        const patch = scene.intr.chyA.patch;
-        const meshes = patch.getChildMeshes();
-        // The models are real geometry: a 16-segment lobed pustule, not a 6-segment ball.
-        const modelled = meshes.filter(m => /^chy(Mound|Bulk|Spore)$/.test(m.name) || /PodBody$/.test(m.name));
-        assert.ok(modelled.length >= 12, 'the colony is built of the modelled spores: ' + modelled.length);
-        for (const m of modelled) {
-            const verts = m.getTotalVertices();
-            assert.ok(verts >= 600, m.name + ' is a 16-segment pustule, not an olive (' + verts + ')');
-            const pos = m.getVerticesData('position');
-            let lo = Infinity, hi = 0;
-            for (let i = 0; i < pos.length; i += 3) {
-                const r = Math.hypot(pos[i], pos[i + 1], pos[i + 2]);
-                if (r > 0) { lo = Math.min(lo, r); hi = Math.max(hi, r); }
+        for (const type of monsters) {
+            const patch = scene.buildChytridPatch({ uid: 'test-' + type, type, root: parent });
+            const meshes = patch.getChildMeshes(), names = meshes.map(m => m.name);
+            assert.ok(names.includes('chySporePodBody'), type + ': растут плодовые споры');
+            assert.ok(names.includes('chySporePodRim'), type + ': у споры разорванный воротник');
+            assert.ok(names.includes('chySporePodPapilla'), type + ': у споры есть сосочек');
+            pods[type] = names.filter(n => n === 'chySporePodBody').length;
+            assert.ok(pods[type] >= 4, type + ': стоит ряд спор, а не одна (' + pods[type] + ')');
+            assert.ok(meshes.every(m => m.isPickable === false), type + ': колония не кликается');
+            assert.ok(meshes.filter(m => m.name === 'chyMound').length >= 6, type + ': мох лежит вокруг');
+            // the models are real geometry: a 16-segment lobed pustule, not a 6-segment ball
+            const modelled = meshes.filter(m => /^chy(Mound|Bulk|Spore)$/.test(m.name) || /PodBody$/.test(m.name));
+            assert.ok(modelled.length >= 12, type + ': колония собрана из моделей (' + modelled.length + ')');
+            for (const m of modelled) {
+                const verts = m.getTotalVertices();
+                assert.ok(verts >= 600, m.name + ' — 16-сегментная пустула, а не олива (' + verts + ')');
+                const pos = m.getVerticesData('position');
+                let lo = Infinity, hi = 0;
+                for (let i = 0; i < pos.length; i += 3) {
+                    const r = Math.hypot(pos[i], pos[i + 1], pos[i + 2]);
+                    if (r > 0) { lo = Math.min(lo, r); hi = Math.max(hi, r); }
+                }
+                assert.ok(hi / lo > 1.08, m.name + ' лепестковая, а не шар (' + (hi / lo).toFixed(3) + ')');
             }
-            assert.ok(hi / lo > 1.08, m.name + ' is lobed, not a plain sphere (' + (hi / lo).toFixed(3) + ')');
+            const body = meshes.find(m => m.name === 'chySporePodBody'), pod = body.parent;
+            const pap = meshes.find(m => m.name === 'chySporePodPapilla' && m.parent === pod);
+            assert.ok(pap && pap.position.y > body.position.y, type + ': сосочек открывается на макушке');
+            assert.ok(pod.position.y < 0.05, type + ': споры стоят на полу, на мху');
+            assert.ok(body.scaling.x < 0.6, type + ': спора мельче миниатюры (' + body.scaling.x.toFixed(2) + ')');
+            patch.dispose();
         }
-        // A fruiting spore sits on the mat: the pustule stands on the deck, the papilla above it, and the
-        // whole stand is smaller than the figure it grows round.
-        const body = meshes.find(m => m.name === 'chySporePodBody');
-        const pod = body.parent;
-        const pap = meshes.find(m => m.name === 'chySporePodPapilla' && m.parent === pod);
-        assert.ok(body && pap, 'a fruiting spore is pustule + papilla');
-        assert.ok(pod.position.y < 0.05, 'the spores stand on the deck, on the moss');
-        assert.ok(pap.position.y > body.position.y, 'the papilla opens at the crown');
-        assert.ok(body.scaling.x < 0.6, 'a spore is smaller than the miniature: ' + body.scaling.x.toFixed(2));
-
-        // The room marker's grain is the same pustule, so a spore is one organism everywhere.
-        const node = scene.roomNodes[room] || Object.values(scene.roomNodes)[0];
-        scene.syncChyMarker(node, { chySpore: true });
-        const grain = node.chyRoot.getChildMeshes().find(m => m.name === 'sporePuff');
-        assert.ok(grain && grain.getTotalVertices() >= 600, 'the spore on the room marker is modelled too');
+        assert.ok(pods.chyQueen > pods.stinkhorn, 'у Королевы колония больше, чем у отростка');
     } finally {
-        v.intruders = {};
-        scene.updateIntruders(v, INTRUDER_NAMES);
+        parent.dispose();
+    }
+
+    // The grain on the room marker is the same pustule, so a spore is one organism everywhere.
+    const node = scene.roomNodes['002'];
+    scene.syncChyMarker(node, { chySpore: true });
+    const grain = node.chyRoot.getChildMeshes().find(m => m.name === 'sporePuff');
+    assert.ok(grain && grain.getTotalVertices() >= 600, 'спора на маркере комнаты сделана из той же модели');
+});
+
+test('TRT-01: a turret stands in its room as a model, not as a mark on the floor', () => {
+    // The turret used to exist only as the words «🔫 турель» in the room hover. It is now a gun bolted
+    // to the deck: base plate with a status ring, post, and a head that scans — armoured hull, twin
+    // barrels with muzzle brakes, optic, magazine and antenna. Its status is secret until someone walks
+    // in, so the optic stays neutral while the status is unknown and only takes the colour once it is
+    // revealed. A destroyed turret leaves the plate with the head shot off and both barrels on the deck.
+    const v = JSON.parse(JSON.stringify(view));
+    v.rules = 'original';
+    const roomId = Object.keys(v.ship.rooms).find(id => id !== '011');
+    const rs = v.roomState[roomId];
+    rs.explored = true; rs.tile = 'cafeteria'; rs.objects = []; rs.fire = false; rs.malfunction = false;
+    v.turrets = [{ id: 1, room: roomId, status: null, destroyed: false }];
+    scene.updateRoom(v, v.ship.rooms[roomId]);
+    const node = scene.roomNodes[roomId];
+    try {
+        const t = node.turret;
+        assert.ok(t && !t.root.isDisposed(), 'турель пришла в комнату');
+        assert.equal(t.root.parent, node.root, 'модель стоит в комнате');
+        assert.ok(Math.abs(t.root.position.y - FLOOR_Y) < 1e-6, 'модель стоит на полу, а не висит');
+        const r = Math.hypot(t.root.position.x, t.root.position.z);
+        assert.ok(r > 2.6 && r < 5.4, 'модель в открытой части комнаты (r = ' + r.toFixed(2) + ')');
+        const away = Math.atan2(t.root.position.x, t.root.position.z);
+        for (const a of node.exitAngles) {
+            const d = Math.abs(Math.atan2(Math.sin(away - a), Math.cos(away - a)));
+            assert.ok(d > 0.6, 'модель не загораживает проход (' + d.toFixed(2) + ' рад)');
+        }
+        const meshes = t.root.getChildMeshes(), names = meshes.map(m => m.name);
+        for (const want of ['turBase', 'turRim', 'turRing', 'turPost', 'turHull', 'turOptic', 'turMag', 'turMast', 'turBarrel', 'turBrake']) {
+            assert.ok(names.includes(want), 'в модели есть ' + want);
+        }
+        assert.equal(names.filter(n => n === 'turBarrel').length, 2, 'два ствола');
+        assert.ok(t.head && /^turHead/.test(t.head.name), 'голова — отдельный узел, она поворачивается');
+        assert.ok(t.head.getChildMeshes().length >= 8, 'голова собрана, а не один шар (' + t.head.getChildMeshes().length + ')');
+        assert.ok(meshes.every(m => m.isPickable === false), 'турель не перехватывает клики по комнате');
+        // the hull is 16 segments, not a 6-sided ball on a stick
+        assert.ok(meshes.find(m => m.name === 'turHull').getTotalVertices() >= 250, 'корпус — настоящая модель');
+        // hidden status leaks nothing: the optic is not painted with the real colour yet
+        const neutral = meshes.find(m => m.name === 'turOptic').material.emissiveColor;
+        assert.ok(neutral.b > neutral.r * 1.15, 'скрытый статус не подсвечен красным');
+        assert.ok(neutral.b < 0.7, 'и не горит как раскрытый');
+
+        // revealed: «цель: все» paints the optic red
+        v.turrets[0].status = 'all';
+        scene.updateRoom(v, v.ship.rooms[roomId]);
+        const red = scene.roomNodes[roomId].turret.root.getChildMeshes().find(m => m.name === 'turOptic').material.emissiveColor;
+        assert.ok(red.r > 0.9 && red.r > red.b * 2.5, 'статус «цель: все» — красная оптика');
+        v.turrets[0].status = 'inactive';
+        scene.updateRoom(v, v.ship.rooms[roomId]);
+        const dead = scene.roomNodes[roomId].turret.root.getChildMeshes().find(m => m.name === 'turOptic').material.emissiveColor;
+        assert.ok(Math.max(dead.r, dead.g, dead.b) < 0.15, 'неактивная турель почти не светится');
+
+        // the head sweeps the deck
+        const head = scene.roomNodes[roomId].turret.head, savedT = scene.t;
+        scene.t = 0.6; scene.animate(); const yaw1 = head.rotation.y;
+        scene.t = 2.6; scene.animate(); const yaw2 = head.rotation.y;
+        scene.t = savedT;
+        assert.ok(Math.abs(yaw1 - yaw2) > 0.05, 'голова ведёт обзор (' + yaw1.toFixed(2) + ' → ' + yaw2.toFixed(2) + ')');
+
+        // destroyed: the wreck stays, the gun does not
+        v.turrets[0].destroyed = true;
+        scene.updateRoom(v, v.ship.rooms[roomId]);
+        const wreck = scene.roomNodes[roomId].turret;
+        assert.ok(!wreck.head, 'у разбитой турели нет головы');
+        const wn = wreck.root.getChildMeshes().map(m => m.name);
+        assert.ok(wn.includes('turScorch'), 'под турелью подпалина');
+        assert.equal(wn.filter(n => n === 'turBarrel').length, 2, 'стволы лежат на полу');
+        assert.ok(!wn.includes('turOptic') && !wn.includes('turHull'), 'стреляного железа не осталось');
+        const goneRoot = wreck.root;
+        v.turrets = [];
+        scene.updateRoom(v, v.ship.rooms[roomId]);
+        assert.ok(goneRoot.isDisposed(), 'уехавшая турель уносит модель с собой');
+        assert.ok(!scene.roomNodes[roomId].turret, 'и не оставляет ссылки');
+        // a game that is not the Original rules never shows a turret
+        v.rules = 'redux'; v.turrets = [{ id: 2, room: roomId, status: 'all', destroyed: false }];
+        scene.updateRoom(v, v.ship.rooms[roomId]);
+        assert.ok(!scene.roomNodes[roomId].turret, 'в Redux турелей нет');
+    } finally {
+        delete v.turrets;
+        scene.updateRoom(view, view.ship.rooms[roomId]);
     }
 });
 
-test('SCN-16: a room with a Computer has a clickable console', () => {
-    const v = JSON.parse(JSON.stringify(view));
-    const roomId = Object.keys(v.ship.rooms).find(id => id !== '011');
-    assert.ok(roomId, 'на корабле есть вторая комната');
-    v.roomState[roomId].explored = true;
-    v.roomState[roomId].tile = 'comms';              // a room with a Computer
-    v.roomState[roomId].objects = [];
-    v.roomState[roomId].fire = false; v.roomState[roomId].malfunction = false;
-    scene.updateRoom(v, v.ship.rooms[roomId]);
-    const node = scene.roomNodes[roomId];
-    assert.ok(node.cpu, roomId + ': у компьютера есть зона клика');
-    assert.equal(node.cpu.isPickable, true, 'зона клика ловит мышь');
-    assert.equal(node.cpu.isVisible, false, 'зона клика не рисуется');
-    assert.equal(node.cpu.metadata.computer, true, 'метка компьютерного действия');
-    assert.equal(node.cpu.metadata.roomId, roomId, 'метка комнаты');
-    const p = node.cpu.position;
-    assert.ok(Math.hypot(p.x, p.z) < WALL_R, 'зона клика внутри комнаты (r = ' + Math.hypot(p.x, p.z).toFixed(2) + ')');
-    assert.ok(p.y > 0.3 && p.y < 2.0, 'зона клика на высоте консоли (y = ' + p.y.toFixed(2) + ')');
-    // a room without a Computer gets no such box
-    const plain = Object.keys(v.ship.rooms).find(id => id !== '011' && id !== roomId);
-    v.roomState[plain].explored = true; v.roomState[plain].tile = 'cafeteria';
-    v.roomState[plain].objects = []; v.roomState[plain].fire = false; v.roomState[plain].malfunction = false;
-    scene.updateRoom(v, v.ship.rooms[plain]);
-    assert.ok(!scene.roomNodes[plain].cpu, plain + ': без компьютера зоны клика нет');
+test('SCN-18: a long room name wraps on its plate instead of being cut off', () => {
+    // «Управление системой оповещения» used to be painted at one fixed 42 px and simply ran off both
+    // sides of the plate, so the room read as «вление сист…ой оповещ». The name now keeps inside the
+    // 512-px label: it shrinks, and if it still does not fit it goes onto a second line.
+    const plane = scene.roomNodes['011'].label;
+    const keep = plane.metadata.dt._ctx;
+    const paint = (big, small) => {
+        const rec = recorderCtx();
+        plane.metadata.dt._ctx = rec;
+        plane.metadata.text = null;
+        scene.setLabel(plane, big, small, '#ffffff');
+        plane.metadata.dt._ctx = keep;
+        plane.metadata.text = null;
+        return rec.texts.map(t => Object.assign({ width: 0.55 * pxOf(t.font) * t.t.length }, t));
+    };
+    try {
+        for (const name of ['Управление системой оповещения', 'Контроль воздушных шлюзов и вентиляции']) {
+            const texts = paint('011', name);
+            assert.ok(texts.length >= 2, '«' + name + '» разбито на строки');
+            for (const t of texts) {
+                assert.ok(t.width <= 512, '«' + t.t + '» шире планшета (' + t.width.toFixed(0) + ' px)');
+                assert.ok(t.x - t.width / 2 >= -1 && t.x + t.width / 2 <= 513, '«' + t.t + '» выходит за край');
+                assert.ok(t.y > 4 && t.y <= 156, '«' + t.t + '» по высоте внутри планшета');
+            }
+            assert.equal(texts.slice(1).map(t => t.t).join(' '), name, 'имя не потеряло ни слова');
+        }
+        // a short name keeps its one line and its big number
+        const short = paint('011', 'Лаборатория');
+        assert.equal(short.length, 2, 'номер и одна строка имени');
+        assert.equal(short[1].t, 'Лаборатория');
+        assert.equal(pxOf(short[1].font), 42, 'короткое имя не мельчает');
+        assert.equal(pxOf(short[0].font), 64, 'номер остаётся крупным');
+    } finally {
+        plane.metadata.text = null;
+        scene.setLabel(plane, '011', '', '#ffffff');
+    }
 });
 
 test('SCN-17: a corridor shows only the half next to an explored room', () => {

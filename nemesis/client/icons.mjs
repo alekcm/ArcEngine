@@ -132,7 +132,12 @@ const GLYPHS = {
 
     // --- ship and gear -------------------------------------------------------
     microscope: svg(P('M9 21h10') + P('M6 17h9') + P('M12 17a4 4 0 0 0 0-8') + P('M9 9l4-5 3 3-3 4') + P('M5 21h3')),
-    pistol: svg(P('M3 8h13l3 4H9l-3 6H3l2-6H3z') + L(8, 12, 8, 14)),
+    // A turret, not a pistol: the pistols in this game are held in a character's hand, and a turret is
+    // bolted to the deck. Tripod, armoured head, optic, twin barrels with a muzzle brake.
+    turret: svg(L(12, 19.8, 12, 14.8) + L(12, 19.8, 6.6, 21.2) + L(12, 19.8, 17.4, 21.2)
+        + P('M6 14.8h8.6l2.4-1.6v-3.8a1.6 1.6 0 0 0-1.6-1.6H6z')
+        + L(16.4, 9.6, 21.2, 6.2) + L(16.4, 11.8, 21.2, 8.4) + L(20, 5.4, 22.2, 7.2)
+        + C(8.4, 11.6, 1.05, 'fill="currentColor"')),
     swords: svg(P('M4 4l10 10-2 2L2 6z') + P('M14 4l6 6-2 2-6-6z') + P('M4 14l2 2-2 4 4-2 2 2')),
     dagger: svg(P('M12 2l2 10-2 2-2-2z') + L(8, 16, 16, 16) + L(12, 14, 12, 22)),
     target: svg(C(12, 12, 9) + C(12, 12, 5) + C(12, 12, 1.3)),
@@ -192,7 +197,7 @@ export const EM_ALIASES = Object.freeze({
     '📍': 'pin', '⚡': 'bolt', '🔥': 'flame', '❄': 'snow', '❄️': 'snow', '💥': 'burst',
     '☢': 'radioactive', '☣': 'biohazard', '⚙': 'gear', '⚙️': 'gear', '⚠': 'warn', '⚠️': 'warn',
     '⛔': 'noEntry', '🌀': 'swirl', '⏱': 'clock', '🔄': 'refresh', '✔': 'check', '✔️': 'check',
-    '✓': 'check', '✕': 'close', '✖': 'close', '✚': 'plus', '🔬': 'microscope', '🔫': 'pistol',
+    '✓': 'check', '✕': 'close', '✖': 'close', '✚': 'plus', '🔬': 'microscope', '🔫': 'turret',
     '⚔': 'swords', '⚔️': 'swords', '🗡': 'dagger', '🗡️': 'dagger', '🎯': 'target', '🚀': 'rocket',
     '📡': 'satellite', '💻': 'computer', '🕳': 'hole', '🕳️': 'hole', '🧭': 'compass', '🏆': 'trophy',
     '🧪': 'testTube', '🔎': 'search', '🔍': 'search', '📁': 'folder', '💣': 'bomb', '💾': 'disk', '📂': 'folder', '⬇': 'down', '⬇️': 'down',

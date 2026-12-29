@@ -431,7 +431,7 @@ export class Scene3D {
         const qm = this.makeLabel('qm_' + r.id, '?', '', root, 0, 0.13, 0, 7.5);
         qm.rotation.set(Math.PI / 2, 0, 0); qm.billboardMode = 0; qm.isPickable = false;
         { const ctx = qm.metadata.dt.getContext(); ctx.clearRect(0, 0, 512, 160); ctx.font = 'bold 150px Segoe UI, Arial'; ctx.textAlign = 'center'; ctx.fillStyle = '#56687c'; ctx.fillText('?', 256, 138); qm.metadata.dt.update(); qm.metadata.text = 'qm'; }
-        this.roomNodes[r.id] = { root, plat, sel, label, altLabel, qm, data: r, exitAngles, techAngle, techLeds, techDecal, shell: null, shellKey: null, strips: null, emergency: [], malfunction: false, flicker: Math.random() * 10, flip: null, pop: null, podsRoot: null, podKey: null, fireRoot: null, fireOn: null, fireParts: [], cpu: null, cpuBoxes: [], cpuKey: null, cpuSpots: null };
+        this.roomNodes[r.id] = { root, plat, sel, label, altLabel, qm, data: r, exitAngles, techAngle, techLeds, techDecal, shell: null, shellKey: null, strips: null, emergency: [], malfunction: false, flicker: Math.random() * 10, flip: null, pop: null, podsRoot: null, podKey: null, fireRoot: null, fireOn: null, fireParts: [], cpu: null, cpuBoxes: [], cpuKey: null, cpuSpots: null, turret: null };
     }
 
     /** Technical-corridor entrance: a short tunnel through the wall line, ringed with blue LEDs.
@@ -4880,6 +4880,21 @@ export class Scene3D {
         ctx.moveTo(cx + r * 0.5, cy - r * 0.5); ctx.lineTo(cx - r * 0.5, cy + r * 0.5); ctx.stroke();
         ctx.restore();
     }
+    /** Greedy word wrap for one line of a label: the fewest lines that keep every line inside the
+     *  plate. A single word longer than the plate is left whole — the caller shrinks the font for it. */
+    wrapLabel(ctx, text, maxWidth) {
+        const words = String(text == null ? '' : text).split(/\s+/).filter(Boolean);
+        const lines = [];
+        let line = '';
+        for (const w of words) {
+            const next = line ? line + ' ' + w : w;
+            if (line && ctx.measureText(next).width > maxWidth) { lines.push(line); line = w; }
+            else line = next;
+        }
+        if (line) lines.push(line);
+        return lines.length ? lines : [''];
+    }
+
     setLabel(plane, big, small, color = '#ffffff', outline = 0) {
         const key = big + '|' + small + '|' + color + '|' + outline;
         if (plane.metadata.text === key) return;
@@ -4887,23 +4902,44 @@ export class Scene3D {
         const dt = plane.metadata.dt; const ctx = dt.getContext();
         ctx.clearRect(0, 0, 512, 160);
         ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 8;
-        // long room names (the gallery prints them in full) shrink to fit instead of being clipped
-        let size = 64;
         const font = px => 'bold ' + px + 'px Segoe UI, Arial';
+        const nameFont = px => '600 ' + px + 'px Segoe UI, Arial';
+        // The name under the number was drawn at one fixed 42 px and simply ran off both sides of the
+        // plate: «Управление системой оповещения» came out as «вление сист…ой оповещ». It now shrinks
+        // to the plate, and a name that still does not fit breaks over two lines instead of being cut.
+        let lines = small ? [small] : [];
+        let nameSize = 42;
+        if (small) {
+            for (;;) {
+                ctx.font = nameFont(nameSize);
+                lines = this.wrapLabel(ctx, small, 496);
+                if (lines.length <= 2 && lines.every(l => ctx.measureText(l).width <= 496)) break;
+                if (nameSize <= 24) break;
+                nameSize -= 2;
+            }
+        }
+        const twoLines = lines.length > 1;
+        // long room names (the gallery prints them in full) shrink to fit instead of being clipped
+        let size = twoLines ? 46 : 64;
         ctx.font = font(size);
         while (size > 26 && ctx.measureText(big).width > 496) { size -= 4; ctx.font = font(size); }
         ctx.fillStyle = color;
+        const bigY = twoLines ? 54 : (small ? 70 + (64 - size) * 0.25 : 100);
         // A speaker mark for a noise token is drawn, not typed: the emoji font used to decide what
         // the board's noise warning looked like, and it was the only coloured glyph on the ship.
         if (outline > 0) {
             // a heavy black contour under the fill keeps a white digit legible on a bright disc
             ctx.strokeStyle = '#000'; ctx.lineWidth = outline; ctx.lineJoin = 'round';
-            ctx.strokeText(big, 256, small ? 70 + (64 - size) * 0.25 : 100);
+            ctx.strokeText(big, 256, bigY);
         }
-        if (big === 'icon:speaker' && this.paintSpeaker) this.paintSpeaker(ctx, 256, small ? 64 : 90, 54, color);
-        else if (big === 'icon:hit' && this.paintHit) this.paintHit(ctx, 256, small ? 64 : 90, 50, color);
-        else ctx.fillText(big, 256, small ? 70 + (64 - size) * 0.25 : 100);
-        if (small) { ctx.font = '600 42px Segoe UI, Arial'; ctx.fillStyle = '#dfe6ee'; ctx.fillText(small, 256, 130); }
+        if (big === 'icon:speaker' && this.paintSpeaker) this.paintSpeaker(ctx, 256, twoLines ? 48 : (small ? 64 : 90), 54, color);
+        else if (big === 'icon:hit' && this.paintHit) this.paintHit(ctx, 256, twoLines ? 48 : (small ? 64 : 90), 50, color);
+        else ctx.fillText(big, 256, bigY);
+        if (small) {
+            ctx.font = nameFont(nameSize); ctx.fillStyle = '#dfe6ee';
+            const ys = twoLines ? [104, 104 + nameSize + 4] : [130];
+            for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i], 256, ys[i]);
+        }
         dt.update();
     }
 
@@ -5028,12 +5064,150 @@ export class Scene3D {
         }
         this.syncFire(node, !!rs.fire);
         this.syncChyMarker(node, rs);
+        this.syncTurret(node, view);
         let k = 0;
         this.owner('room:' + r.id + ':obj', () => { for (const o of rs.objects) this.addObject(o.type, node.root, k++, r.id, k - 1); });
         if (tile === 'nest' && rs.explored) for (let i = 0; i < view.nestEggs; i++) this.addObject('egg', node.root, 10 + i);
         // Escape pods in their section (rules p. 2 step 7: 2 pods for 1-2 players, 3 for 3-4, 4 for 5,
         // alternating A/B). The tiles are hidden until explored, so the pods appear with the room.
         this.syncPods(node, view, tile === 'evacA' ? 'A' : tile === 'evacB' ? 'B' : null);
+    }
+
+    /** Where a turret stands: the emptiest direction in the room — as far as possible from every
+     *  doorway, from the technical entrance and from the standing zone the figures are put down in —
+     *  at a radius that keeps it in the open floor, not against the wall. */
+    turretSpot(node) {
+        const taken = (node.exitAngles || []).slice();
+        if (node.techAngle != null) taken.push(node.techAngle);
+        const zoneA = Math.atan2(ZONE_C.x, ZONE_C.z), R = 4.0;
+        let best = 0, bestScore = -1;
+        for (let i = 0; i < 36; i++) {
+            const a = i / 36 * Math.PI * 2;
+            let score = 9;
+            for (const t of taken) score = Math.min(score, Math.abs(Math.atan2(Math.sin(a - t), Math.cos(a - t))));
+            score = Math.min(score, Math.abs(Math.atan2(Math.sin(a - zoneA), Math.cos(a - zoneA))) * 1.15);
+            if (score > bestScore) { bestScore = score; best = a; }
+        }
+        // the same angle convention the exits use: a direction is (sin a, cos a)
+        return { x: Math.sin(best) * R, z: Math.cos(best) * R, ry: best + Math.PI };
+    }
+
+    /** An Aftermath turret standing in its room: a bolted base plate with a status ring, a post, and a
+     *  head that scans the deck — armoured hull, twin barrels with muzzle brakes, an optic and a
+     *  magazine with its feed. The status of a turret is secret until someone enters, so the optic is
+     *  plain steel-blue while it is unknown and only takes the real colour once it has been revealed.
+     *  A destroyed turret leaves the plate with the head shot off and both barrels on the deck. */
+    buildTurret(parent, t) {
+        const S = this.scene, Bx = B();
+        const root = new (Bx.TransformNode)('turret_' + t.id, S);
+        root.parent = parent;
+        const steel = this.M('#3b4650'), dark = this.M('#222931'), light = this.M('#5b6773'), black = this.M('#15191d');
+        const lamp = { all: ['#ff5346', 0.95], intruders: ['#ffb648', 0.95], inactive: ['#7c8794', 0.1], wreck: ['#ff7a2a', 0.45] }[t.destroyed ? 'wreck' : t.status]
+            || ['#bfe6ff', 0.55];
+        const glow = this.M(lamp[0], lamp[1]);
+        const fix = m => { m.parent = root; m.isPickable = false; return m; };
+        // base plate, its rim and the six bolts that hold it to the deck
+        const plate = fix(Bx.MeshBuilder.CreateCylinder('turBase', { diameterBottom: 1.2, diameterTop: 1.04, height: 0.1, tessellation: 24 }, S));
+        plate.position.y = 0.05; plate.material = dark;
+        const rim = fix(Bx.MeshBuilder.CreateTorus('turRim', { diameter: 1.04, thickness: 0.07, tessellation: 24 }, S));
+        rim.position.y = 0.11; rim.rotation.x = Math.PI / 2; rim.material = steel;
+        for (let i = 0; i < 6; i++) {
+            const a = i / 6 * Math.PI * 2;
+            const bolt = fix(Bx.MeshBuilder.CreateCylinder('turBolt', { diameter: 0.1, height: 0.05, tessellation: 8 }, S));
+            bolt.position.set(Math.cos(a) * 0.46, 0.12, Math.sin(a) * 0.46); bolt.material = light;
+        }
+        // the status ring in the plate: the one place the colour of the turret shows
+        const ring = fix(Bx.MeshBuilder.CreateTorus('turRing', { diameter: 0.76, thickness: 0.04, tessellation: 28 }, S));
+        ring.position.y = 0.107; ring.rotation.x = Math.PI / 2; ring.material = glow;
+        if (t.destroyed) {
+            // shot off: a charred stump, the head gone, both barrels lying where they fell, and a
+            // scorch mark under the whole thing
+            const scorch = fix(Bx.MeshBuilder.CreateDisc('turScorch', { radius: 1.15, tessellation: 22 }, S));
+            scorch.rotation.x = Math.PI / 2; scorch.position.y = 0.008;
+            scorch.material = flatMat(S, '#0d0c0c', { alpha: 0.62, spec: 0 });
+            const stump = fix(Bx.MeshBuilder.CreateCylinder('turStump', { diameterTop: 0.24, diameterBottom: 0.46, height: 0.34, tessellation: 16 }, S));
+            stump.position.y = 0.27; stump.material = this.M('#2c2724'); stump.convertToFlatShadedMesh();
+            // the torn collar the head was sheared off at, tipped over, and the embers still glowing in it
+            const tear = fix(Bx.MeshBuilder.CreateCylinder('turTear', { diameterTop: 0.3, diameterBottom: 0.24, height: 0.06, tessellation: 16 }, S));
+            tear.position.set(0.03, 0.45, -0.02); tear.rotation.z = 0.2; tear.material = steel;
+            const ember = fix(Bx.MeshBuilder.CreateSphere('turEmber', { diameter: 0.18, segments: 10 }, S));
+            ember.position.y = 0.42; ember.scaling.y = 0.5; ember.material = glow;
+            for (let k = 0; k < 2; k++) {
+                const a = 1.1 + k * 2.4;
+                const barrel = fix(Bx.MeshBuilder.CreateCylinder('turBarrel', { diameterTop: 0.055, diameterBottom: 0.08, height: 0.62, tessellation: 12 }, S));
+                barrel.position.set(Math.cos(a) * 0.62, 0.06, Math.sin(a) * 0.62);
+                barrel.rotation.set(Math.PI / 2, 0, a + 0.4); barrel.material = dark;
+            }
+            return { root, head: null, phase: t.id * 1.7 };
+        }
+        // post and collar
+        const post = fix(Bx.MeshBuilder.CreateCylinder('turPost', { diameterBottom: 0.58, diameterTop: 0.4, height: 0.4, tessellation: 20 }, S));
+        post.position.y = 0.32; post.material = steel;
+        const collar = fix(Bx.MeshBuilder.CreateTorus('turCollar', { diameter: 0.44, thickness: 0.09, tessellation: 20 }, S));
+        collar.position.y = 0.52; collar.rotation.x = Math.PI / 2; collar.material = light;
+        // the head turns in the collar
+        const head = new (Bx.TransformNode)('turHead_' + t.id, S);
+        head.parent = root; head.position.y = 0.6;
+        const part = m => { m.parent = head; m.isPickable = false; return m; };
+        for (const side of [-1, 1]) {   // the yoke the hull swings in
+            const plateY = part(Bx.MeshBuilder.CreateBox('turYoke', { width: 0.09, height: 0.3, depth: 0.34 }, S));
+            plateY.position.set(side * 0.27, 0.16, -0.03); plateY.material = steel;
+            const pin = part(Bx.MeshBuilder.CreateCylinder('turPin', { diameter: 0.12, height: 0.06, tessellation: 12 }, S));
+            pin.position.set(side * 0.3, 0.18, -0.03); pin.rotation.z = Math.PI / 2; pin.material = light;
+        }
+        // hull: a 16-segment sphere squashed into armour, not a ball on a stick
+        const hull = part(Bx.MeshBuilder.CreateSphere('turHull', { diameter: 0.68, segments: 16 }, S));
+        hull.position.y = 0.17; hull.scaling.set(0.94, 0.8, 1.18); hull.material = steel;
+        const cheekL = part(Bx.MeshBuilder.CreateBox('turCheek', { width: 0.05, height: 0.18, depth: 0.3 }, S));
+        cheekL.position.set(-0.3, 0.14, 0.06); cheekL.material = light;
+        const cheekR = part(Bx.MeshBuilder.CreateBox('turCheek', { width: 0.05, height: 0.18, depth: 0.3 }, S));
+        cheekR.position.set(0.3, 0.14, 0.06); cheekR.material = light;
+        for (const side of [-1, 1]) {   // twin barrels, each with a muzzle brake and a dark bore
+            const barrel = part(Bx.MeshBuilder.CreateCylinder('turBarrel', { diameterTop: 0.055, diameterBottom: 0.09, height: 0.72, tessellation: 12 }, S));
+            barrel.position.set(side * 0.12, 0.17, 0.47); barrel.rotation.x = Math.PI / 2; barrel.material = dark;
+            const brake = part(Bx.MeshBuilder.CreateCylinder('turBrake', { diameterTop: 0.12, diameterBottom: 0.1, height: 0.12, tessellation: 12 }, S));
+            brake.position.set(side * 0.12, 0.17, 0.86); brake.rotation.x = Math.PI / 2; brake.material = light;
+            const bore = part(Bx.MeshBuilder.CreateCylinder('turBore', { diameter: 0.075, height: 0.02, tessellation: 12 }, S));
+            bore.position.set(side * 0.12, 0.17, 0.92); bore.rotation.x = Math.PI / 2; bore.material = black;
+        }
+        // optic under a small hood, and a sensor bead on the other cheek
+        // the optic sits in the face of the hull, half sunk into it, under a small brow — a lamp that
+        // floats in front of the armour reads as a separate object
+        const hood = part(Bx.MeshBuilder.CreateBox('turHood', { width: 0.26, height: 0.05, depth: 0.2 }, S));
+        hood.position.set(0, 0.32, 0.24); hood.rotation.x = -0.35; hood.material = light;
+        const optic = part(Bx.MeshBuilder.CreateSphere('turOptic', { diameter: 0.17, segments: 12 }, S));
+        optic.position.set(0, 0.26, 0.33); optic.material = glow;
+        const bead = part(Bx.MeshBuilder.CreateSphere('turBead', { diameter: 0.08, segments: 8 }, S));
+        bead.position.set(0.3, 0.2, 0.14); bead.material = glow;
+        // magazine on the left flank, with the feed running into the hull
+        const mag = part(Bx.MeshBuilder.CreateBox('turMag', { width: 0.16, height: 0.22, depth: 0.3 }, S));
+        mag.position.set(-0.34, 0.02, -0.06); mag.material = light;
+        const feed = part(Bx.MeshBuilder.CreateCylinder('turFeed', { diameter: 0.06, height: 0.34, tessellation: 8 }, S));
+        feed.position.set(-0.26, 0.12, 0.08); feed.rotation.z = 1.05; feed.material = black;
+        // antenna, so the gun reads as a watched mount and not a barrel on a box
+        const mast = part(Bx.MeshBuilder.CreateCylinder('turMast', { diameterTop: 0.016, diameterBottom: 0.03, height: 0.46, tessellation: 6 }, S));
+        mast.position.set(0.18, 0.5, -0.22); mast.rotation.z = -0.22; mast.material = light;
+        const tip = part(Bx.MeshBuilder.CreateSphere('turTip', { diameter: 0.055, segments: 8 }, S));
+        tip.position.set(0.23, 0.72, -0.22); tip.material = glow;
+        return { root, head, phase: t.id * 1.7 };
+    }
+
+    /** A turret comes and goes with the game state. The model is keyed by id, status and the wreck
+     *  flag, so a revealed status only swaps the optic and never rebuilds the gun. */
+    syncTurret(node, view) {
+        const t = view && view.rules === 'original'
+            ? (view.turrets || []).find(x => x.room === node.data.id)
+            : null;
+        const key = t ? t.id + '|' + (t.destroyed ? 'wreck' : (t.status || 'hidden')) : '';
+        if (node.turret && node.turret.key === key) return;
+        if (node.turret) { node.turret.root.dispose(); node.turret = null; }
+        if (!t) return;
+        const built = this.buildTurret(node.root, t);
+        const spot = this.turretSpot(node);
+        built.root.position.set(spot.x, FLOOR_Y, spot.z);
+        built.root.rotation.y = spot.ry;
+        built.key = key;
+        node.turret = built;
     }
 
     /** The geometry of one chytrid spore, built once per scene and shared by every spore on the
@@ -6113,6 +6287,12 @@ export class Scene3D {
                 if (q >= 1) { n.shell.root.scaling.y = 1; n.pop = null; }
             }
             if (n.sel.isEnabled()) n.sel.scaling.setAll(1 + 0.04 * Math.sin(t * 5));
+            // a turret is never still: the head sweeps the deck, which is what tells a player the gun is
+            // live rather than a prop left lying in the room
+            if (n.turret && n.turret.head) {
+                n.turret.head.rotation.y = Math.sin(t * 0.42 + n.turret.phase) * 0.42;
+                n.turret.head.rotation.x = -0.05 + Math.sin(t * 0.31 + n.turret.phase) * 0.04;
+            }
             if (n.malfunction && n.shell) {
                 // main lights dead, red emergency lamps flicker
                 const f = emergencyFlickerLevel(t, n.flicker);

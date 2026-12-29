@@ -38,6 +38,28 @@ test('the client shows the emoji as typed: nothing swaps them on render', () => 
     assert.match(APP, /🧬 Мутация/);
 });
 
+test('the turret is drawn as a turret, not as a toy pistol', () => {
+    // The room hover said «🔫 турель»: a pistol emoji is a small arm held in a hand, and a turret is a
+    // gun bolted to the deck. The gun on the tripod in the drawn set replaces it, and the emoji alias
+    // points at it, so a stray 🔫 anywhere on the table becomes the same picture.
+    const turret = ic('turret');
+    assert.ok(turret.length > 200, 'иконка турели нарисована');
+    assert.ok(turret.startsWith('<svg class="gi"'), 'это иконка набора, а не эмодзи');
+    assert.ok(!EMOJI.test(turret), 'в иконке нет эмодзи');
+    EMOJI.lastIndex = 0;
+    assert.ok(turret.split('<path').length >= 5, 'трипод, корпус и стволы — это несколько линий');
+    assert.equal(EM_ALIASES['🔫'], 'turret', 'пистолетный эмодзи ведёт к турели');
+    assert.ok(!ICONS.pistol, 'игрушечного пистолета в наборе больше нет');
+    // the hover uses the drawn icon; no pistol emoji is left next to the word «турель»
+    assert.match(APP, /if \(turret\) flags\.push\(ic\('turret'\) \+ ' турель'/);
+    assert.ok(!/flags\.push\('🔫 турель/.test(APP), 'в подсказке комнаты не осталось пистолета');
+    // a weapon carried by a character keeps its own mark: that pistol is in a hand, not on the deck
+    assert.match(APP, /ITEMS\[i\.item\]\.weapon \? '🔫'/);
+    for (const name of ['Лаборатория', 'Управление системой оповещения']) {
+        assert.ok(iconize('🔫 ' + name) === turret + ' ' + name, 'текст с эмодзи получает нарисованную турель');
+    }
+});
+
 test('an empty hand shows the pass button in the hand s place', () => {
     assert.match(APP, /if \(!me\.hand\.length\) \{/);
     assert.match(APP, /id="handPass"/);

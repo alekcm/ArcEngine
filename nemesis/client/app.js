@@ -2273,7 +2273,9 @@ function onRoomHover(id, x, y) {
     if (rs.chyMycelium) flags.push(ic('mycelium') + ' мицелий');
     if (rs.fire) flags.push('🔥 огонь'); if (rs.malfunction) flags.push('⚠ поломка'); if (r.tech) flags.push('🕳 тех. вход');
     const turret = v.rules === 'original' && (v.turrets || []).find(t => !t.destroyed && t.room === id);
-    if (turret) flags.push('🔫 турель' + (turret.status ? ' · ' + ({ inactive: 'неактивна', all: 'цель: все', intruders: 'цель: пришельцы' }[turret.status] || '') : ' · статус скрыт'));
+    // The turret is drawn, not typed: the pistol emoji read as a toy gun in a character's hand, and a
+    // turret is a gun bolted to the deck.
+    if (turret) flags.push(ic('turret') + ' турель' + (turret.status ? ' · ' + ({ inactive: 'неактивна', all: 'цель: все', intruders: 'цель: пришельцы' }[turret.status] || '') : ' · статус скрыт'));
     const intr = Object.values(v.intruders).filter(i => i.room === id);
     if (intr.length) flags.push('👾 ' + intr.map(i => INTRUDER_NAMES[i.type] + (i.hits ? '(' + i.hits + ')' : '')).join(', '));
     const objs = rs.objects.map(o => ({ corpse: 'труп', charCorpse: 'труп персонажа', carcass: 'туша', egg: 'яйцо' })[o.type]);
