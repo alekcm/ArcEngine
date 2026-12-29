@@ -647,3 +647,13 @@ test('Cardinal and Curia help renders income and discounts as interactive resour
         assert.doesNotMatch(html, /\bADM\b|\bDIP\b|УПР|ДИП|\[Administrative Power\]/);
     }
 });
+
+test('CB reference vocabulary resolves to the same explanations in causes and peace terms', () => {
+    const G = loadGlossaryEnv().get('EUGlossary');
+    for (const [lang, text, id] of [
+        ['ru', 'жетон спорного наследства', 'disputedSuccession'], ['ru', 'с жетоном спорного наследства', 'disputedSuccession'],
+        ['en', 'disputed succession token', 'disputedSuccession'], ['en', 'CB token', 'cbToken'], ['ru', 'жетон CB', 'cbToken'],
+        ['ru', 'жетон отлучения', 'excommunication'], ['en', 'excommunicated', 'excommunication'],
+        ['ru', 'действующего крестового похода', 'crusade'], ['en', 'current crusade area', 'crusade'],
+    ]) assert.ok(G.annotateHtml(text, {lang, map:false}).includes(`data-term="${id}"`), text);
+});

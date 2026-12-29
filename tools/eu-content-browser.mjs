@@ -312,6 +312,14 @@ try {
         await other.locator('summary').click();
         assert.equal(await book.locator('tbody tr').count(),8);
         await book.screenshot({path:path.join(output,'cb-reference.png')});
+        const succession = book.locator('[data-cb=succession]');
+        await succession.locator('summary').click();
+        await succession.locator('[data-term=disputedSuccession]').click();
+        const tip = book.locator('#eu-codex-tip');
+        assert.match(await tip.locator('.codex-summary').innerText(), /перевёрнутый жетон династического брака/);
+        await book.screenshot({path:path.join(output,'cb-succession.png')});
+        await tip.locator('[data-tip-close]').click();
+        assert.equal(await book.locator('tbody [data-term=disputedSuccession]').count(),1);
         await book.locator('[data-cb-peace-go]').click();
         assert.equal(await book.locator('[data-cb-peace]').evaluate(el=>el===document.activeElement),true);
         await book.locator('[data-cb-target]').selectOption('france');
