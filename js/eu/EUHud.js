@@ -1649,13 +1649,17 @@ const EUHud = {
             el.innerHTML = `<div class="scenario-empty"><span>${P.esc(L('scenario.empty'))}</span><button type="button" data-scenario-filter="all">${P.esc(L('scenario.resetFilter'))}</button></div>`;
             return;
         }
-        const rd = L('scenario.roundShort'), rm = L('scenario.realmShort'), locked = !!this._scenarioLocked;
+        const locked = !!this._scenarioLocked;
         el.innerHTML = list.map(s => {
             const info = P.scenarioInfo ? P.scenarioInfo(s.id) : null;
             const title = P.scenarioShortTitle ? P.scenarioShortTitle(s.id, s.title) : P.scenario(s.id, s.title);
             const active = s.id === this._scenarioChoice;
+            const meta = P.scenarioMeta[s.id];
+            const players = meta?.playerRange?.join('–') ?? s.players;
+            const rounds = meta?.roundRange?.join('–') ?? s.rounds;
+            const stats = L('scenario.catalogStats', { players, rounds });
             return `<button type="button" class="scenario-opt" data-scenario-pick="${P.esc(s.id)}" aria-pressed="${active}" ${locked ? 'disabled' : ''}>
-                <span class="scenario-opt-top"><span class="scenario-opt-code">${P.esc(s.id)}</span><b class="scenario-opt-title">${P.esc(title)}</b><span class="scenario-opt-stat">${s.rounds} ${P.esc(rd)} · ${s.realms.length} ${P.esc(rm)}</span></span>
+                <span class="scenario-opt-top"><span class="scenario-opt-code">${P.esc(s.id)}</span><b class="scenario-opt-title">${P.esc(title)}</b><span class="scenario-opt-stat">${P.esc(stats)}</span></span>
                 ${info ? `<span class="scenario-opt-sub"><em class="scenario-badge">${P.esc(info.badge)}</em><span>${P.esc(info.hook)}</span></span>` : ''}
             </button>`;
         }).join('');

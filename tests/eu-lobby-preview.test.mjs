@@ -272,3 +272,21 @@ test('gold and NPR manpower use separate 3D city tokens; territories keep their 
     assert.match(w._territoryLabelHtml({gold:true, territory:3}, 'Minas'), /data-term="goldProvince"/);
     assert.doesNotMatch(w._territoryLabelHtml({gold:false, territory:3}, 'Territory'), /map-gold-marker/);
 });
+
+test('scenario list shows printed human and round bounds, independent of the selected setup', () => {
+    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUI18n.js', 'js/eu/EUPresentation.js', 'js/eu/EUHud.js']);
+    const hud = env.get('EUHud');
+    hud._els = { scenarioList: {} };
+    function stats() {
+        hud._renderScenarioList();
+        return Object.fromEntries([...hud._els.scenarioList.innerHTML.matchAll(/data-scenario-pick="([^"]+)"[^>]*>[\s\S]*?class="scenario-opt-stat">([^<]+)</g)].map(m => m.slice(1)));
+    }
+    const rows = stats();
+    assert.equal(Object.keys(rows).length, 32);
+    assert.equal(rows['S1-01'], 'Игроки: 3–5 · Раунды: 4–12');
+    assert.equal(rows['S4-08'], 'Игроки: 5 · Раунды: 8–12'); // Five humans plus OttomanBot.
+    assert.equal(rows['S1-06'], 'Игроки: 1 · Раунды: 12');
+    assert.equal(rows['S2-02'], 'Игроки: 3–6 · Раунды: 12–16'); // Optional Age IV.
+    hud._scenarioChoice = 'S1-01'; hud._variantChoice = ['3p', 'one-age'];
+    assert.deepEqual(stats(), rows);
+});

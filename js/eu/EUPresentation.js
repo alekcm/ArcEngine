@@ -372,7 +372,8 @@ const EUPresentation = {
         { id: 'trade', label: ['Торговля', 'Trade'] },
         { id: 'bot', label: ['С ботом', 'With a Bot'] },
     ],
-    /** Concise, rule-verified lobby descriptions for the 32 Book I–IV scenarios. */
+    // Catalog bounds include printed variants and optional ages. Fixed counts use
+    // the scenario’s players (humans, not realms) and rounds from Key Information.
     scenarioMeta: {
         'S1-00': {
             tags: ['short'],
@@ -385,6 +386,7 @@ const EUPresentation = {
             diff: ['Без СРИ, Курии, идей и колоний · Фиксированные миссии · 3 державы', 'No HRE, Curia, ideas, or colonies · Fixed missions · 3 realms'],
         },
         'S1-01': {
+            playerRange: [3, 5], roundRange: [4, 12],
             tags: ['explore', 'faith'],
             badge: ['Классика', 'Classic'],
             hook: ['Западная Европа: открытия, торговля и Реформация', 'Western Europe: discovery, trade and Reformation'],
@@ -405,6 +407,7 @@ const EUPresentation = {
             diff: ['Без выборов Императора · Бот-Австрия · Сжатая карта', 'No Imperial elections · Bot Austria · Compact map'],
         },
         'S1-03': {
+            playerRange: [3, 4],
             tags: ['explore'],
             badge: ['Колонизация', 'Colonization'],
             hook: ['Гонка морских держав за далёкими землями и торговлей', 'A race of sea powers for distant lands and trade'],
@@ -415,6 +418,7 @@ const EUPresentation = {
             diff: ['Старт 1492 · Идея открытий у Португалии · Фокус на море', '1492 start · Portugal starts with exploration · Naval focus'],
         },
         'S1-04': {
+            playerRange: [2, 3],
             tags: ['faith', 'war'],
             badge: ['Раскол веры', 'Religious Strife'],
             hook: ['Старт сразу в эпоху Реформации. Главный конфликт — битва за веру.', 'Starts straight in the Reformation. The main conflict is the battle for faith.'],
@@ -425,6 +429,7 @@ const EUPresentation = {
             diff: ['Эпохи II–III · 5 готовых идей · +2 к власти на старте', 'Ages II–III · 5 starter ideas · +2 starting power'],
         },
         'S1-05': {
+            playerRange: [4, 6], roundRange: [6, 8],
             tags: ['short', 'war'],
             badge: ['Блиц-конфликт', 'Mid-Game Blitz'],
             hook: ['Тридцатилетняя война: Европа 1618 года в огне', 'Thirty Years’ War: Europe of 1618 in flames'],
@@ -445,6 +450,7 @@ const EUPresentation = {
             diff: ['1 игрок vs 2 бота · Мгновенная победа за 3 столицы', '1 player vs 2 bots · Instant win via 3 capitals'],
         },
         'S2-01': {
+            playerRange: [6, 7], roundRange: [8, 16],
             tags: ['long', 'diplo', 'explore', 'war'],
             badge: ['Флагман', 'Grand Campaign'],
             hook: ['Вся Европа, все 4 эпохи и полный набор механик', 'All of Europe, all 4 Ages, and the full ruleset'],
@@ -455,6 +461,7 @@ const EUPresentation = {
             diff: ['Эпохи I–IV · Вся карта открыта · 6 борьб за власть', 'Ages I–IV · Full map open · 6 Power Struggles'],
         },
         'S2-02': {
+            playerRange: [3, 6], roundRange: [12, 16],
             tags: ['long', 'war'],
             badge: ['Восточный фронт', 'Eastern Front'],
             hook: ['Сухопутное столкновение империй Востока и Османов', 'A land clash of the Eastern empires and the Ottomans'],
@@ -465,6 +472,7 @@ const EUPresentation = {
             diff: ['Запад закрыт · 4 борьбы за власть · Упор на сушу', 'West closed · 4 Power Struggles · Land warfare'],
         },
         'S2-03': {
+            playerRange: [5, 6], roundRange: [8, 12],
             tags: ['long', 'explore', 'war'],
             badge: ['Морская торговля', 'Maritime Control'],
             hook: ['Борьба флотов и торговли за ключевые порты Средиземноморья', 'Fleets and trade fight over the key Mediterranean ports'],
@@ -515,6 +523,7 @@ const EUPresentation = {
             diff: ['12 миссий (4 уровня) · Стартовые дип-карты · Интриги', '12 tiered missions · Starter DIP cards · Espionage'],
         },
         'S3-01': {
+            playerRange: [4, 5],
             tags: ['long', 'explore', 'diplo'],
             badge: ['Книга III · кампания', 'Book III · Campaign'],
             hook: ['Четыре амбициозные державы в тени гигантов', 'Four ambitious realms in the shadow of giants'],
@@ -535,6 +544,7 @@ const EUPresentation = {
             diff: ['2 игрока + 2 бота · Двойной налог · 18 торговых карт · 3 раунда', '2 players + 2 bots · Double tax · 18 trade cards · 3 rounds'],
         },
         'S3-03': {
+            playerRange: [3, 5],
             tags: ['long', 'diplo', 'war'],
             badge: ['Книга III · интриги', 'Book III · Intrigue'],
             hook: ['Раздел Речи Посполитой: три соседа и польский Сейм', 'Partition of Poland: three neighbours and the Polish Sejm'],
@@ -555,6 +565,7 @@ const EUPresentation = {
             diff: ['Без миссий · 6 императорских милостей · Перемешанные борьбы за власть', 'No missions · 6 Imperial Favors · Shuffled Power Struggles'],
         },
         'S3-05': {
+            playerRange: [1, 4],
             tags: ['long', 'solo', 'explore'],
             badge: ['Книга III · экзотика', 'Book III · Asymmetric'],
             hook: ['Пробудите империю Инков до прибытия европейцев', 'Awaken the Inca Empire before the Europeans arrive'],
@@ -565,6 +576,7 @@ const EUPresentation = {
             diff: ['15 уникальных миссий Инков · Религия Инти · 3 племенных DNPR', '15 unique Inca missions · Inti faith · 3 native DNPRs'],
         },
         'S3-06': {
+            playerRange: [1, 3], roundRange: [4, 12],
             tags: ['long', 'solo', 'war', 'explore'],
             badge: ['Книга III · север', 'Book III · Baltic'],
             hook: ['Битва за Балтику: Швеция, Московия и Польша', 'Battle for the Baltic: Sweden, Muscovy and Poland'],
@@ -595,6 +607,7 @@ const EUPresentation = {
             diff: ['4 раунда · 12 стартовых идей · Доп. налог · Борьба по расписанию', '4 rounds · 12 opening ideas · Bonus tax · Scheduled Power Struggles'],
         },
         'S4-01': {
+            playerRange: [6, 7],
             tags: ['long', 'war', 'diplo'],
             badge: ['Книга IV · Defying Destiny', 'Book IV · Defying Destiny'],
             hook: ['Большая кампания за альтернативные державы 1444 года', 'A grand campaign for the alternative realms of 1444'],
@@ -605,6 +618,7 @@ const EUPresentation = {
             diff: ['6 держав DD · Шиизм и Республики · ДНПР ×2 · 16 раундов', '6 DD realms · Shia & Republics · DNPR ×2 · 16 rounds'],
         },
         'S4-02': {
+            playerRange: [2, 3], roundRange: [4, 8],
             tags: ['short', 'war', 'trade'],
             badge: ['Книга IV · дуэль', 'Book IV · Duel'],
             hook: ['Шотландия против Норвегии: дуэль на севере Европы', 'Scotland against Norway: a duel in Europe’s north'],
@@ -615,6 +629,7 @@ const EUPresentation = {
             diff: ['2 игрока · OR16 (2 р./эпоху) · Без курии · ДНПР Англия/Дания/Франция', '2 players · OR16 (2 r/Age) · No Curia · England/Denmark/France DNPRs'],
         },
         'S4-03': {
+            playerRange: [1, 5], roundRange: [4, 12],
             tags: ['medium', 'war', 'trade'],
             badge: ['Книга IV · Азия', 'Book IV · Asia'],
             hook: ['Четыре исламские державы от Балкан до Азии', 'Four Islamic realms from the Balkans to Asia'],
@@ -625,6 +640,7 @@ const EUPresentation = {
             diff: ['Все исламские · Степная орда и шиизм · Восточная Европа + Азия', 'All-Muslim · Steppe Horde & Shia · Eastern Europe + Asia'],
         },
         'S4-04': {
+            playerRange: [3, 4], roundRange: [4, 6],
             tags: ['short', 'diplo', 'trade'],
             badge: ['Книга IV · Италия', 'Book IV · Italy'],
             hook: ['Флоренция, Милан, Папа и Савойя: Итальянские войны', 'Florence, Milan, the Pope and Savoy: the Italian Wars'],
@@ -635,6 +651,7 @@ const EUPresentation = {
             diff: ['OR16 (2 р./эпоху) · Только Италия · Без правил СРИ · 4 внешних ДНПР', 'OR16 (2 r/Age) · Italy focus · No HRE rules · 4 external DNPRs'],
         },
         'S4-05': {
+            playerRange: [5, 7], roundRange: [4, 12],
             tags: ['medium', 'diplo', 'war'],
             badge: ['Книга IV · СРИ', 'Book IV · HRE'],
             hook: ['Шесть князей Империи: борьба за трон и выживание', 'Six princes of the Empire: a fight for the throne and survival'],
@@ -645,6 +662,7 @@ const EUPresentation = {
             diff: ['6 князей · Поле «СРИ и Италия» · OR17–OR19 · Австрия-император ДНПР', '6 princes · HRE & Italy board · OR17–OR19 · Austria DNPR Emperor'],
         },
         'S4-06': {
+            playerRange: [4, 5],
             tags: ['medium', 'trade', 'war'],
             badge: ['Книга IV · торговля', 'Book IV · Trade'],
             hook: ['Западное Средиземноморье: корсары, порты и торговля', 'Western Mediterranean: corsairs, ports and trade'],
@@ -665,6 +683,7 @@ const EUPresentation = {
             diff: ['Команды 2×2 · Сторона 1618 · Старт со 2-й пол. эпохи II · Идеи 4×3', 'Teams 2v2 · 1618 side · Starts 2nd half Age II · 4×3 ideas'],
         },
         'S4-08': {
+            roundRange: [8, 12],
             tags: ['medium', 'war', 'bot'],
             badge: ['Книга IV · босс-бот', 'Book IV · Boss Bot'],
             hook: ['Пятеро европейцев против усиленного Османского бота', 'Five Europeans against a strengthened Ottoman bot'],
