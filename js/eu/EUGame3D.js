@@ -2049,10 +2049,11 @@ const EUGame3D = {
         });
         const armies = (this.view?.sieges?.armies || []).filter(a => String(a.where).toLowerCase() === area.toLowerCase());
         const printed = this.map.areaByName && this.map.areaByName[area];
+        const colony = printed?.territory && rows.find(r => r.name === area);
         if (this.hud.showArea) this.hud.showArea(area, cities, armies, { open,
             faith: EUPresentation.areaFaith(area, this.view, printed?.religion), hre: printed?.hre, gold: !!(printed?.territory && printed?.gold),
             hreLeft: EUPresentation.leftHre(area, this.view), offLimits: (this.view?.scenarioLobby?.offLimitsAreas || []).includes(area),
-            territoryRealm: printed?.territory ? EUPresentation.provinceRealm(rows.find(r => r.name === area)) : null,
+            territoryRealm: colony ? EUPresentation.provinceRealm(colony) : null, colonySize: colony?.size,
             actions: this._areaActions(area, null, null), badges: this._areaBadges(area) });
     },
 

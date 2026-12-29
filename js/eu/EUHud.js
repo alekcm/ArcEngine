@@ -4134,7 +4134,7 @@ const EUHud = {
     },
     showArea(name, cities, armies, meta = {}) {
         const P = EUPresentation, L = key => t(key);
-        const count = cities.length;
+        const heading = meta.colonySize ? L('info.territory') + ' · ' + L(meta.colonySize === 'large' ? 'info.largeCity' : 'info.smallCity') : L('info.areaEyebrow') + cities.length + L('info.areaCities');
         const badges = (meta.badges || []).length ? `<div class="inspector-badges">${meta.badges.map(b => `<span class="insp-badge ${P.esc(b.tone || '')}" ${b.term ? `data-term="${P.esc(b.term)}"` : ''}>${b.icon ? P.icon(b.icon) : ''}${P.esc(b.label)}</span>`).join('')}</div>` : '';
         const infList = this._view && P.areaInfluence ? P.areaInfluence(this._view, name) : [];
         const infTotal = infList.reduce((s, x) => s + x.value, 0);
@@ -4152,7 +4152,7 @@ const EUHud = {
             if (st.ally) tags.push(`<i class="cb cb-ally${st.allyMine ? ' mine' : ''}" title="${P.esc(L('info.allies'))}: ${P.esc(P.realm(st.ally))}">★</i>`);
             return tags.length ? `<span class="city-badges">${tags.join('')}</span>` : '';
         };
-        this._els.info.innerHTML = `<div class="province-heading"><span class="eyebrow">${P.esc(L('info.areaEyebrow') + count + P.esc(L('info.areaCities')))}</span><h3 class="area-title">${P.esc(P.area(name))}</h3>${badges}</div>
+        this._els.info.innerHTML = `<div class="province-heading"><span class="eyebrow">${P.esc(heading)}</span><h3 class="area-title">${P.esc(P.area(name))}</h3>${badges}</div>
             ${meta.territoryRealm ? `<button class="province-owner" data-realm-go="${P.esc(meta.territoryRealm)}">${P.shield(meta.territoryRealm)}${P.esc(P.realm(meta.territoryRealm))}</button>` : ''}
             ${meta.offLimits ? `<p class="area-closed">${P.esc(L('info.areaClosed'))}</p>` : ''}
             ${this._renderInspectorActions(meta.actions)}
@@ -4160,7 +4160,7 @@ const EUHud = {
             <dl class="province-facts"><div><dt>${P.esc(L('fact.religion'))}</dt><dd${this._faithTermAttr(meta.faith)}>${P.esc(L('faith.' + (meta.faith || 'unknown')))}</dd></div><div><dt>${P.esc(L('fact.hre'))}</dt><dd>${P.esc(this._hreText(meta.hre, meta.hreLeft))}</dd></div>${meta.gold ? `<div><dt>${P.esc(L('info.goldProvince'))}</dt><dd data-term="goldProvince">${P.esc(L('info.goldPresent'))}</dd></div>` : ''}</dl>
             <div class="area-city-list">${cities.map(p => `<button data-province-go="${P.esc(p.name)}">${P.shield(p.owner)}<span><b class="${p.capital ? 'is-capital' : ''}">${P.esc(P.city(p.name))}</b>${cityTags(p)}<small>${P.esc(P.realm(p.owner))}${p.size === 'large' ? ' · ' + P.esc(L('info.largeCity')) : ''}${p.hre ? ' · ' + this._hreText(p.hre, meta.hreLeft) : ''}</small></span>${P.icon('arrow')}</button>`).join('')}</div>
             <div class="province-tags">${armies.map(a => `<span>${P.icon('flag')}${P.esc(P.realm(a.realm))} · ${P.esc(L('info.force'))} ${P.esc(a.strength)}</span>`).join('')}</div>
-            <p class="inspector-note">${P.esc(L('info.clickCityHint'))}</p>`;
+            ${cities.length ? `<p class="inspector-note">${P.esc(L('info.clickCityHint'))}</p>` : ''}`;
         if (meta.open !== false) this.setTab('info');
     },
     /** Open-information dossier for any Player Realm (PR) or Non-Player Realm (NPR). */

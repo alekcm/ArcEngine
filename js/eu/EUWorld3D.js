@@ -23,7 +23,7 @@ const DISTANT_UNIT_OVERVIEW_SCALE = 3;
 const EUWorld3D = {
     engine: null, scene: null, camera: null, shadow: null, sun: null,
     _map: null, _atlas: null, _tiles: {}, _areaTiles: {}, _cityRadii: {}, _cityTemplates: {}, _offLimits: new Set(), _tokens: [], _moving: [], _materials: {},
-    _colonial: new Set(), _colonialMarkers: new Map(), _roads: [], _seaBoundaries: [], _seaBoundaryMat: null, _seaBoundaryLine: null, _seaTicks: null,
+    _colonial: new Set(), _colonyTowns: new Map(), _colonialMarkers: new Map(), _roads: [], _seaBoundaries: [], _seaBoundaryMat: null, _seaBoundaryLine: null, _seaTicks: null,
     _tradeRoot: null, _tradeMerchantsRoot: null, _tradeShipsRoot: null, _tradeNodes: new Map(), _tradeSlots: new Map(), _tradeTokenKey: '', _tradeLabels: [],
     _worldMode: false, _schematic: false, _cityParts: [], _townHouseMeshes: [], _portTokens: {},
     _modelTemplates: {}, _modelLoads: {}, _ownerRows: new Map(),
@@ -1345,6 +1345,7 @@ const EUWorld3D = {
         if (this._overviewScaleApplied != null && Math.abs(t - this._overviewScaleApplied) < .002) return;
         this._overviewScaleApplied = t;
         const claimScale = Math.pow(DISTANT_CITY_OVERVIEW_SCALE, t);
+        for (const town of this._colonyTowns.values()) town.root.scaling.setAll(claimScale);
         for (const group of this._territoryClaimGroups || []) group.scaling.set(claimScale, claimScale, claimScale);
         for (const rec of this._overviewCityList) {
             if (!rec.root || !rec.root.scaling) continue;
@@ -1513,7 +1514,7 @@ const EUWorld3D = {
         this._hreFills = {}; this._hreRoot = null; this._occupationMarks = new Map();
         for (const root of this._siegeLadders.values()) root.dispose(false, false);
         this._siegeLadders.clear();
-        this._colonial = new Set(); this._colonialMarkers = new Map(); this._roads = []; this._seaBoundaries = [];
+        this._colonial = new Set(); this._colonyTowns.clear(); this._colonialMarkers = new Map(); this._roads = []; this._seaBoundaries = [];
         this._seaBoundaryMat = null; this._seaBoundaryLine = null; this._seaTicks = null;
         this._cityParts = []; this._portTokens = {}; this._distantOverviewCities = {}; this._resourceTokens = new Map();
         this._areaInfluence = new Map(); this._areaClaims = new Map(); this._areaCores = new Map(); this._areaTokenObstacles = []; this._territoryClaimGroups = []; this._influenceKey = '';
@@ -1929,6 +1930,80 @@ const EUWorld3D = {
         if (changed) this._buildTownHouses(live);
     },
 
+    /** Shared miniature for printed distant towns and towns founded during play. */
+    _distantTownModel(p, radius, meta) {
+        const root = new BABYLON.TransformNode('overviewCity:' + p.name, this.scene);
+        root.position.set(p.x, 39, p.z);
+        const rim = BABYLON.MeshBuilder.CreateCylinder('overviewCityRim:' + p.name,
+            { diameter: radius * 2, height: 4, tessellation: 32 }, this.scene);
+        rim.parent = root; rim.position.y = 2; rim.material = this._mat('cityRim', '#e2cf9f');
+        const face = BABYLON.MeshBuilder.CreateCylinder('overviewCityFace:' + p.name,
+            { diameter: radius * 1.72, height: 4, tessellation: 32 }, this.scene);
+        face.parent = root; face.position.y = 5;
+        for (const mesh of [rim, face]) { mesh.isPickable = true; mesh.metadata = meta; }
+        // Recreate the town miniature at the enlarged marker's scale.  The
+        // regular buildings are merged and hidden in schematic mode, so they
+        // cannot be scaled independently for each distant city.
+        const size = radius * (p.capital ? .7 : p.size ? .67 : .62);
+        const tower = BABYLON.MeshBuilder.CreateBox('overviewCityTower:' + p.name,
+            { width: size, depth: size * .8, height: size * 1.3 }, this.scene);
+        tower.parent = root; tower.position.y = 7 + size * .65;
+        tower.material = this._mat('cityStone', '#f2e4c0');
+        const roof = BABYLON.MeshBuilder.CreateCylinder('overviewCityRoof:' + p.name,
+            { diameterTop: 0, diameterBottom: size * 1.45, height: size * .8, tessellation: 4 }, this.scene);
+        roof.parent = root; roof.rotation.y = Math.PI / 4; roof.position.y = 7 + size * 1.7;
+        roof.material = this._mat('cityRoof', '#465b51');
+        const buildings = [tower, roof];
+        // Same visual language as the Europe board: the roofed annex marks
+        // the LARGE town (not just a capital).
+        if (p.capital || p.size) {
+            const annexW = size * .62, annexH = size * .72;
+            const annex = BABYLON.MeshBuilder.CreateBox('overviewCityAnnex:' + p.name,
+                { width: annexW, depth: size * .85, height: annexH }, this.scene);
+            annex.parent = root; annex.position.set(size * .68, 7 + annexH * .5, size * .18);
+            annex.material = tower.material;
+            const annexRoof = BABYLON.MeshBuilder.CreateCylinder('overviewCityAnnexRoof:' + p.name,
+                { diameterTop: 0, diameterBottom: annexW * 1.5, height: size * .5, tessellation: 4 }, this.scene);
+            annexRoof.parent = root; annexRoof.rotation.y = Math.PI / 4;
+            annexRoof.position.set(size * .68, 7 + annexH + size * .25, size * .18);
+            annexRoof.material = roof.material;
+            buildings.push(annex, annexRoof);
+        }
+        for (const mesh of buildings) {
+            mesh.isPickable = true; mesh.metadata = meta;
+            mesh.receiveShadows = true;
+        }
+        return {root, face, rim, buildings};
+    },
+    /** Numbered territories have coordinates but no printed province. Reconcile
+     * their pieces from the same public ownership rows used for political paint. */
+    _syncColonyTowns() {
+        for (const t of this._atlas?.territories || []) {
+            const row = this._ownerRows.get(t.name);
+            const realm = !this._lobby && !this._offLimits.has(t.name) && EUPresentation.owner(row);
+            const old = this._colonyTowns.get(t.name);
+            if (!realm) {
+                if (old) { old.root.dispose(); this._colonyTowns.delete(t.name); }
+                continue;
+            }
+            if (old?.realm === realm && old.size === row.size) continue;
+            old?.root.dispose();
+            const meta = {kind:'area', name:t.name};
+            const {root, face} = this._distantTownModel({...t, size:row.size === 'large'}, 20, meta);
+            face.material = this._mat('cityOwner:' + realm, this.colorForRealm(realm), true);
+            const shield = BABYLON.MeshBuilder.CreatePlane('colonyShield:' + t.name, {size:30}, this.scene);
+            shield.parent = root; shield.position.set(-16, 33, 0);
+            shield.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL;
+            if (typeof EUBoardLabels !== 'undefined') {
+                const coat = EUBoardLabels.coatMaterial(realm), [u0,v0,u1,v1] = coat.uv;
+                shield.setVerticesData(BABYLON.VertexBuffer.UVKind, [u0,v0,u1,v0,u1,v1,u0,v1]);
+                shield.material = coat.mat;
+            } else shield.material = this._claimMat(realm, false, 'shield');
+            shield.metadata = meta;
+            this._colonyTowns.set(t.name, {root, realm, size:row.size});
+            root.scaling.setAll(Math.pow(DISTANT_CITY_OVERVIEW_SCALE, this._overviewZoomT()));
+        }
+    },
     /** Larger city and harbour markers with matching 3D buildings for the overview.
      *  The regular town models come back on zoom-in. */
     _buildDistantOverviewCities() {
@@ -1938,47 +2013,7 @@ const EUWorld3D = {
             const nearest = Math.min(...cities.filter(q => q !== p).map(q => Math.hypot(p.x - q.x, p.z - q.z)));
             // Reserve room for the projecting harbour as well as the city disc.
             const radius = Math.min((this._cityRadii[p.name] || 20) * DISTANT_CITY_OVERVIEW_SCALE, nearest * .30);
-            const root = new BABYLON.TransformNode('overviewCity:' + p.name, this.scene);
-            root.position.set(p.x, 39, p.z);
-            const rim = BABYLON.MeshBuilder.CreateCylinder('overviewCityRim:' + p.name,
-                { diameter: radius * 2, height: 4, tessellation: 32 }, this.scene);
-            rim.parent = root; rim.position.y = 2; rim.material = this._mat('cityRim', '#e2cf9f');
-            const face = BABYLON.MeshBuilder.CreateCylinder('overviewCityFace:' + p.name,
-                { diameter: radius * 1.72, height: 4, tessellation: 32 }, this.scene);
-            face.parent = root; face.position.y = 5;
-            for (const mesh of [rim, face]) { mesh.isPickable = true; mesh.metadata = { kind: 'province', name: p.name }; }
-            // Recreate the town miniature at the enlarged marker's scale.  The
-            // regular buildings are merged and hidden in schematic mode, so they
-            // cannot be scaled independently for each distant city.
-            const size = radius * (p.capital ? .7 : p.size ? .67 : .62);
-            const tower = BABYLON.MeshBuilder.CreateBox('overviewCityTower:' + p.name,
-                { width: size, depth: size * .8, height: size * 1.3 }, this.scene);
-            tower.parent = root; tower.position.y = 7 + size * .65;
-            tower.material = this._mat('cityStone', '#f2e4c0');
-            const roof = BABYLON.MeshBuilder.CreateCylinder('overviewCityRoof:' + p.name,
-                { diameterTop: 0, diameterBottom: size * 1.45, height: size * .8, tessellation: 4 }, this.scene);
-            roof.parent = root; roof.rotation.y = Math.PI / 4; roof.position.y = 7 + size * 1.7;
-            roof.material = this._mat('cityRoof', '#465b51');
-            const buildings = [tower, roof];
-            // Same visual language as the Europe board: the roofed annex marks
-            // the LARGE town (not just a capital).
-            if (p.capital || p.size) {
-                const annexW = size * .62, annexH = size * .72;
-                const annex = BABYLON.MeshBuilder.CreateBox('overviewCityAnnex:' + p.name,
-                    { width: annexW, depth: size * .85, height: annexH }, this.scene);
-                annex.parent = root; annex.position.set(size * .68, 7 + annexH * .5, size * .18);
-                annex.material = tower.material;
-                const annexRoof = BABYLON.MeshBuilder.CreateCylinder('overviewCityAnnexRoof:' + p.name,
-                    { diameterTop: 0, diameterBottom: annexW * 1.5, height: size * .5, tessellation: 4 }, this.scene);
-                annexRoof.parent = root; annexRoof.rotation.y = Math.PI / 4;
-                annexRoof.position.set(size * .68, 7 + annexH + size * .25, size * .18);
-                annexRoof.material = roof.material;
-                buildings.push(annex, annexRoof);
-            }
-            for (const mesh of buildings) {
-                mesh.isPickable = true; mesh.metadata = { kind: 'province', name: p.name };
-                mesh.receiveShadows = true;
-            }
+            const {root, face, rim, buildings} = this._distantTownModel(p, radius, {kind:'province', name:p.name});
             let port = null;
             const detailPort = this._portTokens[p.name], info = this._portInfo(p.name);
             if (detailPort && info) {
@@ -3177,6 +3212,7 @@ const EUWorld3D = {
         if (this._lobby && this._preview) for (const a of this._preview.offLimits) this._offLimits.add(a);
         this._refreshClosedSeas(this._lobby && this._preview ? [...this._preview.offLimitsSeas || []] : (view.scenarioLobby && view.scenarioLobby.offLimitsSeas || []));
         this._refreshClosedLand();
+        this._syncColonyTowns();
         if (this._previewDirty || this._lobby !== this._previewWasLobby) {
             // A new preview (or leaving the lobby) re-tints every printed town.
             this._previewDirty = false; this._previewWasLobby = this._lobby;

@@ -363,6 +363,15 @@ try {
                 await page.locator('#eu-card-dialog').screenshot({path:path.join(output,'settlement-payment.png')});
                 await intent(page,()=>page.locator('[data-colonize-area=URAL][data-colonize-count="2"]').click());
                 assert.ok(await page.evaluate(()=>EUGame3D.view.mats[0].colonies.some(c=>c.area==='URAL')));
+                const town=await page.evaluate(()=>{
+                    const w=EUWorld3D, t=w._atlas.territories.find(t=>t.name==='URAL');
+                    w.jumpTo(t.x,t.z,300,.94); w._applyOverviewCityScale(); w.scene.render(); w._updateLabels(); w.scene.render();
+                    const roof=w.scene.getMeshByName('overviewCityRoof:URAL'), shield=w.scene.getMeshByName('colonyShield:URAL');
+                    return {centered:roof.parent.position.x===t.x && roof.parent.position.z===t.z, owner:shield.material===EUBoardLabels.coatMaterial('muscovy').mat && w._colonyTowns.get('URAL').realm,
+                        shown:roof.isEnabled() && shield.isEnabled(), claim:!!w.scene.getMeshByName('claim:URAL:muscovy')};
+                });
+                assert.deepEqual(town,{centered:true,owner:'muscovy',shown:true,claim:false});
+                await page.screenshot({path:path.join(output,'ural-colony.png')});
             }
             await result.locator('[data-activity-dismiss]').click();
             if (!(await page.locator('#eu-tab-log').isVisible())) await page.locator('#eu-drawer-toggle').click();

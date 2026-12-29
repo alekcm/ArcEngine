@@ -960,3 +960,22 @@ test('colonial claims use the vacant territory node, follow city zoom, and leave
         world._offLimits.add('URAL'); refresh(); assert.equal(face(),null);
     } finally { env.engine.dispose(); }
 });
+
+test('settled territories render the live distant town and owner shield, including snapshot replacement', () => {
+    const env=scene(); prepareMap();
+    try {
+        world._lobby=false;
+        const sync=()=>world._syncColonyTowns(), shield=()=>env.scene.getMeshByName('colonyShield:URAL');
+        sync(); assert.equal(shield(),null);
+        world._ownerRows.set('URAL',{name:'URAL',owner:'muscovy',size:'small'}); sync();
+        const first=shield(); assert.equal(first.material.name,'claim:muscovy:shield');
+        const roof=env.scene.getMeshByName('overviewCityRoof:URAL'); assert.equal(roof.parent,first.parent);
+        assert.deepEqual(roof.metadata,{kind:'area',name:'URAL'}); sync(); assert.equal(shield(),first);
+        world._ownerRows.set('URAL',{name:'URAL',owner:'france',size:'large'}); sync();
+        assert.equal(first.isDisposed(),true); assert.equal(shield().material.name,'claim:france:shield');
+        assert.ok(env.scene.getMeshByName('overviewCityAnnex:URAL'));
+        world._offLimits.add('URAL'); sync(); assert.equal(shield(),null);
+        world._offLimits.clear(); sync(); assert.ok(shield());
+        world._ownerRows.clear(); sync(); assert.equal(shield(),null); assert.equal(env.scene.getMeshByName('overviewCityRoof:URAL'),null);
+    } finally { env.engine.dispose(); }
+});
