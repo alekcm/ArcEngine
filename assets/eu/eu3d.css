@@ -459,6 +459,8 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .action-group button.on { border-color: #e5cb88; background: #655a36; color: #fff0c4; }
 .phase-actions { border-left: 1px solid var(--line); padding-left: 14px; }
 #eu-toast { position: absolute; top: 139px; left: 50%; transform: translate(-50%, -5px); max-width: min(520px, calc(100vw - 30px)); padding: 11px 18px; background: #12262ef5; border: 1px solid #d0b77790; box-shadow: 0 5px 20px #0004; color: #ede2c1; font-size: 11px; opacity: 0; text-align: center; transition: opacity .2s, transform .2s; z-index: 60; }
+#eu-toast:not(.show) { visibility: hidden; }
+#eu-toast.show :is([data-map-kind], [data-term]) { pointer-events: auto; }
 #eu-toast.show { opacity: 1; transform: translate(-50%, 0); }
 #eu-connection { position: absolute; top: 80px; left: 50%; transform: translateX(-50%); color: #f6d6b3; background: #623c30; padding: 12px 20px; border: 1px solid #c58b66; z-index: 70; }
 

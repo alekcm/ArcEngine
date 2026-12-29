@@ -341,3 +341,21 @@ test('death alert is assertive, longer lived, and does not replace another chara
     assert.ok(timers[1].ms > timers[0].ms); timers[0].fn(); assert.equal(nodes.length,1); assert.equal(hud._els.mortalityNotices.hidden,false);
     timers[1].fn(); assert.equal(hud._els.mortalityNotices.hidden,true);
 });
+
+test('rebel reports follow the affected realm, not the seat which advanced the shared phase', () => {
+    const T = contentTable(['france', 'england']);
+    const steps = (who, province) => [
+        {op:'rebelDice', who, rolls:[{province,result:'nothing'}]},
+        {op:'rebelResult', who, rolledFor:province, result:'nothing'}];
+    const fr = steps('france','Paris'), en = steps('england','London');
+    T.s.log.push({kind:'peaceStep',seat:1,data:{step:'I',done:[...fr,...en]}},
+        {kind:'ruleProcedure',seat:1,data:{conversion:{who:'france'},steps:fr}});
+    for (const [seat, expected] of [[0,fr],[1,en],[-1,null]]) {
+        const log = T.View.build(T.s,seat).log;
+        assert.deepEqual(plain(log.findLast(r=>r.kind==='peaceStep')?.data.done || null),expected);
+        assert.equal(log.some(r=>r.data?.conversion), seat===0);
+    }
+    T.s.log.push({kind:'peaceStep',seat:0,data:{step:'I',done:en}});
+    assert.equal(T.View.build(T.s,0).log.filter(r=>r.kind==='peaceStep').length,1);
+    assert.equal(T.s.log.at(-3).data.done.length,4);
+});

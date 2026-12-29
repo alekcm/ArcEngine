@@ -271,6 +271,11 @@ try {
         assert.ok(await report.locator('.eu-tok-ducat').filter({hasText:'−2'}).first().isVisible());
         for (const text of ['−2','Без последствий','Потерян отряд','Беспокойство снято']) assert.ok(seen.includes(text), seen);
         await report.screenshot({path:path.join(output,'rebel-roll-results.png')});
+        const paris = report.locator('[data-map-kind="city"][data-map-id="Paris"]').first();
+        await paris.hover(); await page.locator('#eu-codex-tip:not([hidden])').waitFor();
+        await paris.click();
+        assert.ok(await page.evaluate(() => EUWorld3D._highlight.labels.some(l => l.province === 'Paris')));
+
         await report.locator('[data-rebel-report-close]').click(); assert.equal(await report.isVisible(), false);
         if (!(await page.locator('#eu-tab-log').isVisible())) await page.locator('#eu-drawer-toggle').click();
         await page.locator('#eu-tab-log').click();
@@ -290,6 +295,15 @@ try {
         assert.equal(await autoReport.locator('.eu-tok-ducat').innerText(),'−2');
         assert.equal(await auto.evaluate(() => EUGame3D.view.turn.phase), 'income');
         await auto.close(); note('REBEL-DICE-AUTOMATIC', { visibleAfterPass:true });
+        const away = contentTable(['france','austria']);
+        away.s.mats[0].eventsTaken = 1; away.s.mats[0].autoIncome = false;
+        away.s.mats[1].hasPassed = true; away.s.mats[1].bot = true; away.s.mats[1].towns[0].unrest = true;
+        const observer = await open(); await load(observer, away); await pause(observer);
+        await intent(observer, () => observer.locator('[data-act=pass]').click());
+        await observer.waitForFunction(() => EUGame3D.view.turn.phase === 'income');
+        assert.equal(await observer.locator('#eu-rebel-report').isVisible(), false);
+        assert.equal(await observer.evaluate(() => EUGame3D.view.log.some(r=>r.kind==='peaceStep' && r.data.step==='I')), false);
+        await observer.close(); note('FOREIGN-REBEL-DICE', { reported:false });
     }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'peace-stability') {
         for (const choice of ['Paris', 'decline']) {

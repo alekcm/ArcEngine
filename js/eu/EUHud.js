@@ -913,9 +913,9 @@ const EUHud = {
         let headline = activityLabels[kind] || (kindText === kindKey ? 'Действие игры' : kindText);
         let detail = '';
         let detailHtml = '';
-        const linkArea = a => `<button type="button" class="eu-maplink" data-map-kind="area" data-map-id="${P.esc(a)}" data-map-label="${P.esc(P.area(a))}">${P.esc(P.area(a))}</button>`;
-        const linkRealm = id => `<button type="button" class="eu-maplink" data-map-kind="realm" data-map-id="${P.esc(id)}" data-map-label="${P.esc(P.realm(id))}">${P.esc(P.realm(id))}</button>`;
-        const linkCity = name => `<button type="button" class="eu-maplink" data-map-kind="city" data-map-id="${P.esc(name)}" data-map-label="${P.esc(P.city(name))}">${P.esc(P.city(name))}</button>`;
+        const linkArea = a => P.mapLink('area', a);
+        const linkRealm = id => P.mapLink('realm', id);
+        const linkCity = name => P.mapLink('city', name);
         const linkIdea = id => {
             const data = typeof EU_DATA !== 'undefined' ? EU_DATA.ideas : null;
             const face = [...(data?.ideas || []), ...(data?.ddIdeas || []), ...(data?.governmentForms || [])].find(f => f.id === id || f.title === id);
@@ -1147,7 +1147,7 @@ const EUHud = {
                 const outcome = raw ? (ru ? 'Открыта территория: ' : 'Discovered: ') + linkArea(raw)
                     : d.empty ? (ru ? 'Нет подходящей территории. Исследование завершено без открытия.' : 'No matching territory. Nothing discovered.')
                     : (ru ? 'Выберите территорию на карте.' : 'Choose a territory on the map.');
-                detailHtml = `<span class="exploration-result"><b class="exploration-face${d.hazard ? ' hazardous' : ''}" data-exploration-face="${P.esc(d.number)}">${P.esc(d.number)}${d.hazard ? '<sup>☠</sup>' : ''}</b><span><strong>${hazard}</strong>${outcome}</span></span>`;
+                detailHtml = `<span class="exploration-result"><b class="exploration-face${d.hazard ? ' hazardous' : ''}" data-exploration-face="${P.esc(d.number)}">${P.esc(d.number)}${d.hazard ? '<sup>☠</sup>' : ''}</b><span><strong data-term="act.explore" tabindex="0">${hazard}</strong>${outcome}</span></span>`;
                 if (d.dip != null) detailHtml += `<small class="exploration-cost">${ru ? 'За исследование' : 'Exploration'}: ${P.mpChip('dip', d.dip)}</small>`;
             }
             if (d.colonists != null) detailHtml += ` · ${P.costHtml({colonists:d.colonists, adm:d.adm})}`;
@@ -1214,7 +1214,7 @@ const EUHud = {
             const place = d.area ? location(d.area) : '';
             const faith = d.to ? P.religion(d.to).label : '';
             detail = faith; detailHtml = [place, faith && P.esc(faith)].filter(Boolean).join(' · ');
-            if (d.action === 'convertArea' && !d.rebel?.rolls?.length) detailHtml += this._conversionReport(d) + EUContentUI.rebelRolls([]);
+            if (d.action === 'convertArea' && d.seat === view?.you?.seat && !d.rebel?.rolls?.length) detailHtml += this._conversionReport(d) + EUContentUI.rebelRolls([]);
         } else if (kind === 'draw') {
             headline = 'Взял карты действий'; detail = `${d.count || 0} карт${Array.isArray(d.cards) ? ': ' + d.cards.join(', ') : ''}`;
         } else if (kind === 'keep') {
@@ -2939,6 +2939,7 @@ const EUHud = {
         const seat = (view.seats || []).find(s => Number(s.seat) === Number(pending.seat));
         const name = (seat && seat.name) || 'Игрок';
         const P = EUPresentation;
+        if (pending.rebelStep && pending.rebelStep.who !== view.mats?.[mySeat]?.id) return 'Ожидание: ' + name + ' принимает решение';
         const entry = pending.effectSource && P._glossary()?.get(P.secondaryTerm(pending.effectSource.symbol));
         const what = [entry && entry.title[P._isRu() ? 0 : 1], pending.wait || pending.title].filter(Boolean).join(' · ');
         return 'Ожидание: ' + name + ' принимает решение' + (what ? ': ' + what : '');
@@ -3419,10 +3420,10 @@ const EUHud = {
         this._lastFocus = document.activeElement; this._dialogCard = null;
         this._els.dialogBody.innerHTML = `<section class="help-content war-confirm-dialog" data-march-forecast>
             <span class="eyebrow">Перед маршем · сухопутный бой</span>
-            <h2 id="eu-dialog-title">Оборона: ${P.esc(P.area(route.to))}</h2>
-            <div class="march-balance"><div><small>Ваш марш</small><b>${P.esc(d.marching)} отр.</b><span>${P.esc(P.area(route.from))}</span></div>
-            <div><small>Оборона</small><b>${P.esc(d.total)} отр.</b><span>${P.esc(P.area(route.to))}</span></div></div>
-            ${d.forces.map(f=>`<div class="march-defender">${P.shield(f.realm,'mini-shield')} ${P.esc(P.realm(f.realm))} · ${f.npr?'Пехота':'Войска'} × ${P.esc(f.units)}</div>`).join('')}
+            <h2 id="eu-dialog-title">Оборона: ${P.mapLink('area', route.to)}</h2>
+            <div class="march-balance"><div><small>Ваш марш</small><b>${P.esc(d.marching)} отр.</b><span>${P.mapLink('area', route.from)}</span></div>
+            <div><small>Оборона</small><b>${P.esc(d.total)} отр.</b><span>${P.mapLink('area', route.to)}</span></div></div>
+            ${d.forces.map(f=>`<div class="march-defender">${P.shield(f.realm,'mini-shield')} ${P.mapLink('realm', f.realm)} · ${f.npr?'Пехота':'Войска'} × ${P.esc(f.units)}</div>`).join('')}
             <p>Неигровая держава выставляет пехоту при входе в область, даже если на карте нет фигурки армии.${d.possibleLeader?' В начале боя защита может получить полководца из военной колоды.':''}</p>
             <div class="detail-actions"><button type="button" class="primary" data-confirm-march>Начать марш ${P.mpChip('mil',route.mil)}</button><button type="button" data-dialog-close>Не идти</button></div>
         </section>`;
@@ -3439,21 +3440,22 @@ const EUHud = {
     },
     openNavalForecast(route, ships, from, to, confirm) {
         const P = EUPresentation, d = route.opposition;
-        this._confirmForecast(`<span class="eyebrow">Перед походом · морской бой</span><h2 id="eu-dialog-title">${P.esc(to)}</h2>
-            <div class="march-balance"><div><small>Отправляется</small><b>${P.esc(ships)} кор.</b><span>${P.esc(from)}</span></div>
-            <div><small>Оборона</small><b>${P.esc(d.total)} кор.</b><span>${P.esc(to)}</span></div></div>
-            ${d.forces.map(f=>`<div class="march-defender">${P.shield(f.realm,'mini-shield')} ${P.esc(P.realm(f.realm))} · ${f.npr?'Лёгкие корабли':'Корабли'} × ${P.esc(f.units)}</div>`).join('')}
+        const place = (id, label) => /^port:/i.test(id) ? P.mapLink('city', id.slice(5), label) : P.mapLink('sea', id, label);
+        this._confirmForecast(`<span class="eyebrow">Перед походом · морской бой</span><h2 id="eu-dialog-title">${place(route.to, to)}</h2>
+            <div class="march-balance"><div><small>Отправляется</small><b>${P.esc(ships)} кор.</b><span>${place(route.from, from)}</span></div>
+            <div><small>Оборона</small><b>${P.esc(d.total)} кор.</b><span>${place(route.to, to)}</span></div></div>
+            ${d.forces.map(f=>`<div class="march-defender">${P.shield(f.realm,'mini-shield')} ${P.mapLink('realm', f.realm)} · ${f.npr?'Лёгкие корабли':'Корабли'} × ${P.esc(f.units)}</div>`).join('')}
             <p>При входе в морскую зону начнётся сражение.</p>`, 'Плыть '+P.mpChip('mil',this._view?.economy?.navalMP ?? 1),confirm);
     },
     openConversionForecast(view, area, confirm) {
         const P = EUPresentation, cost = view.religion.steps.convert, row = view.religion.areas.find(a=>a.area===area);
         if (!row?.unrest) return this.toast('Нет актуального прогноза для этой области. Выберите её ещё раз.');
         const {target, dice} = row.unrest;
-        this._confirmForecast(`<span class="eyebrow">Перед обращением · религия</span><h2 id="eu-dialog-title">Обратить область: ${P.esc(P.area(area))}</h2>
+        this._confirmForecast(`<span class="eyebrow">Перед обращением · религия</span><h2 id="eu-dialog-title">Обратить область: ${P.mapLink('area', area)}</h2>
             <p>${row?.faith ? P.esc(P.religion(row.faith).label)+' → ' : ''}${P.esc(P.religion(view.religion.religion).label)}</p>
             <p><b>Стоимость: ${P.costHtml({adm:cost.power, ducats:cost.ducats, influence:row?.influence})}</b></p>
             <section data-conversion-unrest>${target ? `<p>При обращении жетон беспокойства получает первый ваш город в области без беспокойства, оккупации и контроля повстанцев.</p>
-            <h3>Этим городом станет: ${P.esc(P.city(target))}</h3>` : '<p>Жетон беспокойства не добавляется.</p>'}
+            <h3>Этим городом станет: ${P.mapLink('city', target)}</h3>` : '<p>Жетон беспокойства не добавляется.</p>'}
             <p data-conversion-dice>Кубики повстанцев: ${dice.length}.</p></section>`, 'Обратить область', confirm);
     },
     openConfirmWar(realmId, realmName, isNpr = false) {
@@ -4054,7 +4056,7 @@ const EUHud = {
             <p><b>${ru ? 'Союзы' : 'Alliances'}:</b> ${links(data.allies || [])}</p>
             <p><b>${ru ? 'Династические браки' : 'Royal marriages'}:</b> ${links(data.marriages || [])}</p>
             <small>${data.isVassal ? P.esc(L('realm.vassalRealmNote')) : ru ? '<b>Сюзерен</b> управляет вассалом, который остаётся отдельной державой. <b>Брак</b> — династическая связь, не союз и не подчинение.' : '<b>Suzerain</b> governs a vassal, which remains a separate realm. A <b>royal marriage</b> is a dynastic tie, not an alliance or subordination.'}</small></section>`;
-        const compactCities = (data.cities || []).slice(0, 8).map(c => `<button type="button" data-province-go="${P.esc(c.name)}">${P.shield(id, 'mini-shield')}<span>${P.esc(P.city(c.name))}<small>${P.esc(P.area(c.area))}</small></span>${P.icon('arrow')}</button>`).join('');
+        const compactCities = (data.cities || []).slice(0, 8).map(c => `<button type="button" data-province-go="${P.esc(c.name)}">${P.shield(id, 'mini-shield')}<span>${P.esc(P.city(c.name))}<small>${P.mapLink('area', c.area)}</small></span>${P.icon('arrow')}</button>`).join('');
         const stats = data.isPr ? [miniStat(L('stat.prestige'), data.mat?.prestige), miniStat(L('stat.stability'), data.mat?.stability), miniStat(L('stat.ducats'), data.mat?.ducats), miniStat(L('stat.provinces'), data.cities.length)]
             : [miniStat(ru ? 'Общий налог' : 'Total tax', data.totalTax), miniStat(ru ? 'Беспорядки' : 'Unrest', data.unrestCount), miniStat(L('fact.religion'), data.religion ? L('faith.' + data.religion) : '—'), miniStat(L('stat.provinces'), data.cities.length)];
         this._els.info.innerHTML = `<div class="realm-compact" data-compact-realm="${P.esc(id)}"><header class="province-heading dossier-heading">${P.shield(id, 'dossier-shield')}<div><span class="eyebrow">${P.esc(eyebrow)}</span><h3>${P.esc(title)}</h3>${badges ? `<div class="inspector-badges">${badges}</div>` : ''}</div></header>
@@ -4508,12 +4510,12 @@ const EUHud = {
     },
     _conversionReport(c) {
         const P=EUPresentation;
-        return `<p><b>${P.esc(P.area(c.area))}</b> · Уплачено: ${P.costHtml({adm:c.power, ducats:c.ducats, influence:c.influence}) || P.mpChip('ducats', 0)}</p><p>Беспокойство добавлено: ${(c.unrest || []).map(n=>P.esc(P.city(n))).join(', ') || 'нет'}.</p>`;
+        return `<p><b>${P.mapLink('area', c.area)}</b> · Уплачено: ${P.costHtml({adm:c.power, ducats:c.ducats, influence:c.influence}) || P.mpChip('ducats', 0)}</p><p>Беспокойство добавлено: ${(c.unrest || []).map(n=>P.mapLink('city', n)).join(', ') || 'нет'}.</p>`;
     },
     showRebelReport(row) {
         const el = this.root?.querySelector('#eu-rebel-report');
         if (!el || typeof EUContentUI === 'undefined') return;
-        el.innerHTML = `<header><div><small class="rebel-kicker">${row.data.conversion ? 'После обращения области' : 'Мир и повстанцы · Шаг I'} · ${EUPresentation.esc(row.at)}</small><h3>Бросок кубиков повстанцев</h3></div><button type="button" data-rebel-report-close aria-label="Закрыть результаты">×</button></header>
+        el.innerHTML = `<header><div><small class="rebel-kicker">${row.data.conversion ? 'После обращения области' : 'Мир и повстанцы · Шаг I'} · ${EUPresentation.esc(row.at)}</small><h3 data-term="rebelDice" tabindex="0">Бросок кубиков повстанцев</h3></div><button type="button" data-rebel-report-close aria-label="Закрыть результаты">×</button></header>
             <div class="rebel-roll-list">${row.data.conversion ? this._conversionReport(row.data.conversion) : ''}${EUContentUI.rebelRolls(row.data.done || row.data.steps)}</div><small>Результаты сохранены в журнале.</small>`;
         el.hidden = false;
     },
@@ -4531,7 +4533,7 @@ const EUHud = {
         const name = P.characterName(character.name || '');
         el.className = 'mortality-notice' + (dead ? ' is-death' : '');
         el.setAttribute('role', dead ? 'alert' : 'status');
-        el.innerHTML = `${P.icon('skull')}<div><strong>${P.esc(t(dead ? 'mortality.death' : 'mortality.token'))}</strong><span>${P.esc([role, name].filter(Boolean).join(' · '))}</span></div>`;
+        el.innerHTML = `${P.icon('skull')}<div><strong data-term="illHealth" tabindex="0">${P.esc(t(dead ? 'mortality.death' : 'mortality.token'))}</strong><span>${P.esc([role, name].filter(Boolean).join(' · '))}</span></div>`;
         if (dead) stack.prepend(el); else stack.appendChild(el);
         stack.hidden = false;
         // A non-modal top-layer notice remains visible over an open card dialog.
@@ -4542,7 +4544,9 @@ const EUHud = {
         }, dead ? 12000 : 7000);
     },
     toast(message, bottom = false) {
-        this._els.toast.textContent = message; this._els.toast.classList.toggle('is-bottom', !!bottom);
+        const P = EUPresentation, markup = P.esc(message);
+        this._els.toast.innerHTML = P._glossary()?.annotateHtml(markup, {lang: P._isRu() ? 'ru' : 'en'}) ?? markup;
+        this._els.toast.classList.toggle('is-bottom', !!bottom);
         this._els.toast.classList.add('show'); clearTimeout(this._toastTimer);
         this._positionActivityFeed();
         this._toastTimer = setTimeout(() => { this._els.toast.classList.remove('show'); this._positionActivityFeed(); }, 3500);

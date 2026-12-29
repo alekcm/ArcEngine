@@ -19257,7 +19257,7 @@ function scriptView(state, seat) {
     const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle, ...(p.battle ? {battleId:p.battle} : {}), ...(p.option ? { option: p.option } : {}),
         wait: /** @type {string|undefined} */ (undefined) };
     if ((p.source === 'phase3' && p.phaseStep === 'I' || p.conversion) && q?.task.step.op === 'rebelResult') {
-        Object.assign(out, {rebelStep: {steps:p.steps.filter(s => s.op === 'rebelDice' || s.op === 'rebelResult'),
+        Object.assign(out, {rebelStep: {steps:p.steps.filter(s => s.who === state.mats[seat]?.id && (s.op === 'rebelDice' || s.op === 'rebelResult')),
             conversion:p.conversion, who:q.task.who, province:q.task.step.rolledFor}});
     }
     if (p.source === 'phase3' && p.phaseStep === 'H' && q?.task.step.op === 'phaseUnrest') {

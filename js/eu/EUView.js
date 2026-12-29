@@ -914,6 +914,14 @@ const EUView = {
                     canFinishMissions: own && state.turn.cardDraw.stage === 'missions' && !state.turn.cardDraw.initial && state.turn.cardDraw.order.includes(seat) && !state.turn.cardDraw.ready.includes(seat) && !state.contentEvent,
                 } : null },
             log: state.log.slice(-400).map(entry => {
+                // Step I is one shared log entry. `who` is the affected mat at roll
+                // time (including vassals), not necessarily the command's author.
+                if (entry.kind === 'peaceStep' && entry.data?.step === 'I') {
+                    const done = (entry.data.done || []).filter(s => s.who === state.mats[seat]?.id);
+                    if (!done.some(s => s.op === 'rebelDice' && s.rolls?.length)) return null;
+                    return {...entry, data:{...entry.data, done}};
+                }
+                if (entry.kind === 'ruleProcedure' && entry.data?.conversion && entry.data.conversion.who !== state.mats[seat]?.id) return null;
                 // Hiding the private reveal panel is insufficient if its cards
                 // still travel to every client in the shared journal payload.
                 if (entry.seat === seat) return entry;
@@ -928,7 +936,7 @@ const EUView = {
                     return { ...entry, data };
                 }
                 return entry;
-            }),
+            }).filter(Boolean),
             you: { seat: Number.isInteger(seat) ? seat : null, role, name: me ? me.name : null },
             actions: this.ACTIONS[role] || [],
         };

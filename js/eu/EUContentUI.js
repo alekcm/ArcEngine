@@ -282,6 +282,9 @@ const EUContentUI = {
         }
         return { reward: variant.id, targets };
     },
+    _place(kind, id) {
+        return this._P()?.mapLink?.(kind, id) ?? this.escape(this['_' + kind](id));
+    },
     rebelRolls(steps, active = null) {
         const esc = value => this.escape(value), P = this._P();
         const groups = (steps || []).filter(s => s.op === 'rebelDice');
@@ -292,27 +295,27 @@ const EUContentUI = {
         const effect = s => {
             if (!s) return '';
             if (s.paid === 'bankrupt') return 'Банкротство';
-            if (s.paid === 'botPower') return s.amount ? '−' + s.amount + ' к силе бота' : 'Без дополнительной потери силы';
-            if (s.paid) return '−' + s.amount + ' дуката' + (s.paid === 'loan' ? ' · заём' : '');
+            if (s.paid === 'botPower') return s.amount ? this._chip('botpower', '−' + s.amount) : 'Без дополнительной потери силы';
+            if (s.paid) return this._chip('ducats', '−' + s.amount) + (s.paid === 'loan' ? ' · заём' : '');
             if (s.effect === 'noTarget') return 'Нет подходящей цели';
             if (s.result === 'nothing') return 'Без последствий';
-            if (s.result === 'power') return '−1 · ' + this._entity(s.choice);
-            if (s.result === 'unrest') return 'Беспокойство снято: ' + this._city(s.choice);
-            if (s.effect === 'liberated') return 'Освобождена провинция: ' + this._city(s.choice);
-            if (s.effect === 'rebel-town') return 'Занято повстанцами: ' + this._city(s.choice);
-            if (s.unit) return 'Потерян отряд: ' + this._entity(s.unit);
+            if (s.result === 'power') return this._chip(s.choice, '−1');
+            if (s.result === 'unrest') return 'Беспокойство снято: ' + this._place('city', s.choice);
+            if (s.effect === 'liberated') return 'Освобождена провинция: ' + this._place('city', s.choice);
+            if (s.effect === 'rebel-town') return 'Занято повстанцами: ' + this._place('city', s.choice);
+            if (s.unit) return 'Потерян отряд: ' + esc(this._entity(s.unit));
             if (s.result === 'manpower') {
                 if (s.choice === 'reserve') return '−1 из резерва';
-                try { const [area, type] = JSON.parse(s.choice); return 'Истощён отряд: ' + this._entity(type) + ' · ' + this._area(area); } catch (_) { return 'Истощён отряд'; }
+                try { const [area, type] = JSON.parse(s.choice); return 'Истощён отряд: ' + esc(this._entity(type)) + ' · ' + this._place('area', area); } catch (_) { return 'Истощён отряд'; }
             }
             return '';
         };
         if (!groups.length) return '<p class="rebel-empty">Кубики не бросали: нет провинций с учитываемым беспокойством.</p>';
-        const groupHtml = g => `<section class="rebel-roll-group"><h4>${esc(g.area ? this._area(g.area) : 'Общий бросок бота')} <small>${esc(this._realm(g.who))} · Кубики: ${g.rolls.length}</small></h4>${g.rolls.map(r => {
+        const groupHtml = g => `<section class="rebel-roll-group"><h4>${g.area ? this._place('area', g.area) : 'Общий бросок бота'} <small>${this._place('realm', g.who)} · Кубики: ${g.rolls.length}</small></h4>${g.rolls.map(r => {
             const [icon, name] = faces[r.result] || ['', r.result], current = active?.who === g.who && active.province === r.province;
             const outcome = resolved.get(JSON.stringify([g.who, r.province]));
             const why = effect(outcome);
-            return `<div class="rebel-die-row${current ? ' current' : ''}" data-rebel-face="${esc(r.result)}"><span class="rebel-die" aria-hidden="true">${icon ? P?.icon?.(icon) || '' : '—'}</span><div><strong>${esc(name)}</strong><small>${esc(this._city(r.province))}</small></div><span class="rebel-die-effect">${outcome?.paid && outcome.paid !== 'bankrupt' && outcome.paid !== 'botPower' ? this._chip('ducats', '−' + outcome.amount) + (outcome.paid === 'loan' ? ' · заём' : '') : esc(why || (current ? 'Ваш выбор ниже' : active ? 'Ожидает решения' : ''))}</span></div>`;
+            return `<div class="rebel-die-row${current ? ' current' : ''}" data-rebel-face="${esc(r.result)}"><span class="rebel-die" aria-hidden="true">${icon ? P?.icon?.(icon) || '' : '—'}</span><div><strong data-term="rebelDice" tabindex="0">${esc(name)}</strong><small>${this._place('city', r.province)}</small></div><span class="rebel-die-effect">${why || (current ? 'Ваш выбор ниже' : active ? 'Ожидает решения' : '')}</span></div>`;
         }).join('')}</section>`;
         // Keep the die being resolved and the player's buttons together. The
         // other areas are still inspectable without scrolling past them first.
@@ -329,9 +332,9 @@ const EUContentUI = {
         if (!rows.length) return '<small>Беспокойство не изменилось.</small>';
         return `<ul class="unrest-changes">${rows.map(s => {
             const changed = !!s.province, reason = this.unrestCause(s.cause);
-            const label = changed ? (s.remove ? 'Снято' : 'Добавлено') + ': ' + this._city(s.province)
+            const label = changed ? (s.remove ? 'Снято' : 'Добавлено') + ': ' + this._place('city', s.province)
                 : s.outcome === 'declined' ? 'Игрок отказался' : 'Нет подходящей провинции';
-            return `<li><b class="unrest-delta ${!changed ? 'neutral' : s.remove ? 'relief' : 'gain'}">${changed ? (s.remove ? '−1' : '+1') : '0'}</b><span>${esc(this._realm(s.who))} · ${esc(label)}${reason ? `<small>${esc(reason)}</small>` : ''}</span></li>`;
+            return `<li><b class="unrest-delta ${!changed ? 'neutral' : s.remove ? 'relief' : 'gain'}">${changed ? (s.remove ? '−1' : '+1') : '0'}</b><span>${this._place('realm', s.who)} · ${label}${reason ? `<small>${esc(reason)}</small>` : ''}</span></li>`;
         }).join('')}</ul>`;
     },
     unrestDecision(pending, seat) {
@@ -348,6 +351,8 @@ const EUContentUI = {
         if (!pending) return '';
         const esc = value => this.escape(value), P = this._P();
         const seat = (view.seats || []).find(s => s.seat === pending.seat);
+        if (pending.rebelStep && !pending.decision && pending.rebelStep.who !== view.mats?.[view.you?.seat]?.id)
+            return `<p>Выбор делает ${this._place('realm', pending.rebelStep.who)}.</p>`;
         if (pending.rebelStep) return `<section class="content-event rebel-step" aria-live="polite"><small class="rebel-kicker">${pending.rebelStep.conversion ? 'После обращения области' : 'Мир и повстанцы · Шаг I'}</small><h3>Бросок кубиков повстанцев</h3><div class="rebel-roll-list">${this.rebelRolls(pending.rebelStep.steps, pending.decision ? pending.rebelStep : {})}</div>
             ${pending.decision ? this.form(pending.decision, 'answerEvent', pending.id) : `<p>Выбор делает ${esc(this._realm(pending.rebelStep.who))}.</p>`}</section>`;
         if (pending.unrestStep) return this.unrestDecision(pending, seat);

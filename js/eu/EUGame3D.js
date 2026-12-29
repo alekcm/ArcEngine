@@ -1032,7 +1032,7 @@ const EUGame3D = {
             if (n <= (this._feedSeen.get(seq) || 0) || !interesting.has(row.kind)) continue;
             if (this.hud?._isNestedBotPass?.(row, index, log)) continue;
             const d = row.data || {};
-            if (row.kind === 'religion' && d.action === 'convertArea' && !d.rebel?.rolls?.length) {
+            if (row.kind === 'religion' && d.action === 'convertArea' && d.seat === view.you?.seat && !d.rebel?.rolls?.length) {
                 this.hud?.showRebelReport?.({...row,data:{conversion:d,steps:[]}}); continue;
             }
             if (row.kind === 'ruleProcedure' && d.conversion) { this.hud?.showRebelReport?.(row); continue; }

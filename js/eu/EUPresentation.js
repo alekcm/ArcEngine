@@ -950,6 +950,9 @@ const EUPresentation = {
         const parts = this.ideaSections(item);
         return `<div class="idea-description">${parts.requirements.map(x => `<p class="idea-requirement">${this.rich(x)}</p>`).join('')}${parts.effects.map(x => `<p>${this.rich(x)}</p>`).join('')}${parts.immediate.map(x => `<p class="idea-immediate">${this.rich(x)}</p>`).join('')}</div>`;
     },
+    mapLink(kind, id, label = this[kind](id)) {
+        return `<button type="button" class="eu-maplink" data-map-kind="${this.esc(kind)}" data-map-id="${this.esc(id)}" data-map-label="${this.esc(label)}">${this.esc(label)}</button>`;
+    },
     milestoneRewardHtml(prestige, reward) {
         const chips = [];
         if (prestige != null) chips.push(this.mpChip('prestige', '+' + prestige));
