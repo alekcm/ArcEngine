@@ -94,6 +94,19 @@ function dipFixture() {
     return P;
 }
 try {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'religion-borders') {
+        const page = await open(); await load(page,contentTable(['france'])); await pause(page);
+        for (const layer of ['religion','political']) {
+            await page.locator(`#eu-view-tools [data-layer=${layer}]`).click();
+            const state = await page.evaluate(() => {
+                const mesh = name => EUWorld3D.scene.getMeshByName(name);
+                return [mesh('sharedSlotEdges').isEnabled(),mesh('borderMountainsShared').isEnabled(),
+                    mesh('areaBorders').isEnabled(),mesh('area:KAZAN').isPickable];
+            });
+            assert.deepEqual(state,[layer !== 'religion',layer !== 'religion',true,true]);
+        }
+        await page.close(); note('RELIGION-BORDERS',{layerSwitch:true});
+    }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'peace-help') {
         const P=contentTable(['england','france']); P.s.turn.phase='peace'; P.s.turn.step='D';
         P.s.wars=[{id:'help',attacker:'england',defender:'denmark',npr:true}];
@@ -709,7 +722,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['peace-help','suppress-unrest','logistics-march','war-unrest','peace-board','battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['religion-borders','peace-help','suppress-unrest','logistics-march','war-unrest','peace-board','battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

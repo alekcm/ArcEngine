@@ -5389,7 +5389,8 @@ EURules.convertCheck = function convertCheck(state, realmId, area) {
     if (target === 'diverse') return { ok: false, reason: 'область «Diverse Faiths» не обращается' };
     if (!mat.religion) return { ok: false, reason: 'у державы нет государственной веры' };
     if (scriptFaithMatches(target, String(mat.religion).toLowerCase())) return { ok: false, reason: 'область уже вашей веры' };
-    const inArea = p => String(p.area || '').toUpperCase() === name.toUpperCase();
+    const affected = EUGeography.religionGroup(name,state);
+    const inArea = p => affected.includes(String(p.area || '').toUpperCase());
     const scenario = scenarioConversion(state, mat, name);
     if (scenario) return scenario;
     const mine = EURules.landOf(state, mat).filter(inArea);
@@ -5630,7 +5631,8 @@ function scenarioConversion(state, mat, area) {
     const rival = mat.id === 'papal-states' ? 'brandenburg' : 'papal-states';
     const theirFaith = missionRealmFaith(state, rival), from = EURules.faithOf(area, state);
     if (!scriptFaithMatches(from, theirFaith) || effectiveInfluence(state, mat, area) < 1) return null;
-    const provinces = EUSiege.provinces(state).filter(p => p.area === area);
+    const group = EUGeography.religionGroup(area,state);
+    const provinces = EUSiege.provinces(state).filter(p => group.includes(p.area));
     const hostiles = provinces.filter(p => scriptFaithMatches(missionRealmFaith(state, p.owner === 'npr' ? p.npr : p.owner), theirFaith));
     const influence = influenceCost(state, mat, Math.ceil(hostiles.reduce((n, p) => n + EUSiege.taxValue(p), 0) / 2), [area]).price;
     const otherFaiths = provinces.filter(p => p.owner !== mat.id && !hostiles.includes(p) && !scriptFaithMatches(missionRealmFaith(state, p.owner === 'npr' ? p.npr : p.owner), missionRealmFaith(state, mat.id)));
@@ -6788,7 +6790,8 @@ function missionRealmFaith(state, id) {
     // §15.2: NPRs/Vassal Realms follow a changed Capital Area, except the
     // Papal States; Diverse Faiths never become a Realm's State Religion.
     if (id === 'papal-states') return 'catholic';
-    const cap = EUGeography.capitalAreaFor(r, state), faith = cap && state.areaFaiths?.[cap];
+    const cap = EUGeography.capitalAreaFor(r, state);
+    const faith = cap && sharedFaithToken(state, EUGeography.religionGroup(cap, state));
     return faith && faith !== 'diverse' ? String(faith).toLowerCase()
         : String(r['religion' + EUGeography.year(state)] || '').toLowerCase();
 }
@@ -8925,16 +8928,24 @@ EURules.add('convertArea', {
         EURules.setFaith(state, area, mat.religion);
         // "add Unrest to 1 of your affected Towns, and roll Rebel Dice for all your
         // Unrest in the affected Area(s)."
-        const unrest = addUnrestSomewhereIn(state, mat, area, 1);
-        const rolled = rollRebelArea(state, mat, area);
+        const affected = EUGeography.religionGroup(area,state);
+        const targetArea = affected.find(a => unrestPlacementRows(mat,a).length);
+        const unrest = targetArea ? addUnrestSomewhereIn(state,mat,targetArea,1) : {added:[]};
         const spent = {power:mat.bot ? 0 : power, ducats:mat.bot ? 0 : convertDucats, ...(check.influence ? {influence:check.influence} : {})};
-        if (rolled.ok) state.procedureQueue.at(-1).step.conversion = {area,who:mat.id,...spent,unrest:unrest.added};
+        let rebel = null;
+        for (const a of affected) {
+            const result = rollRebelArea(state,mat,a);
+            if (!result.ok) continue;
+            state.procedureQueue.at(-1).step.conversion = {area,who:mat.id,...spent,unrest:unrest.added};
+            if (!rebel) rebel = {...result, rolls:result.rolls.slice(), seats:result.seats?.slice()};
+            else { rebel.rolls.push(...result.rolls); rebel.seats?.push(...result.seats); }
+        }
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'religion', data: {
             seat: ctx.seat, action: 'convertArea', area, from: target, to: mat.religion,
             ...spent, unrest: unrest.added,
-            rebel: rolled.ok ? rolled : null, next: turned.data.seat } } };
+            rebel, next: turned.data.seat } } };
     },
 });
 
@@ -17193,6 +17204,14 @@ function applyEventStep(state, step) {
 //  An Area without a printed faith stays null, never filled in by region.
 // ---------------------------------------------------------------------------
 
+// Old saves may key a shared token by any member. Prefer the printed holder
+// if a pre-linkage save contains conflicting overrides; explicit null counts.
+function sharedFaithToken(state, group) {
+    const overlay = state?.areaFaiths || {};
+    const key = group.find(a => Object.hasOwn(overlay, a));
+    return key === undefined ? undefined : overlay[key];
+}
+
 /**
  * Every Area's faith: the selected board side in data/geography.json, then what
  * the table has changed since (`state.areaFaiths` — a converted Area, a token of a
@@ -17201,11 +17220,13 @@ function applyEventStep(state, step) {
  * @returns {Record<string, string|null>}
  */
 EURules.faiths = function faiths(state) {
-    const book = EUGeography.snapshot(state);
-    const out = {};
-    for (const area of book.areas || []) out[area.name] = area.religion || null;
-    const changed = (state && state.areaFaiths) || {};
-    for (const [area, faith] of Object.entries(changed)) out[area] = faith || null;
+    const book = EUGeography.snapshot(state), out = {}, changed = state?.areaFaiths || {};
+    for (const area of book.areas) out[area.name] = area.religion || null;
+    for (const name of Object.keys(changed)) {
+        const group = EUGeography.religionGroup(name,state);
+        const token = sharedFaithToken(state, group);
+        for (const a of group) out[a] = token || null;
+    }
     return out;
 };
 
@@ -17215,8 +17236,10 @@ EURules.setFaith = function setFaith(state, area, faith) {
     if (!name) return null;
     state.areaFaiths = state.areaFaiths || {};
     const before = EURules.faithOf(name, state);
-    state.areaFaiths[name] = faith ? String(faith).toLowerCase() : null;
-    scenarioFaithTrigger(state, name, before, state.areaFaiths[name]);
+    const group = EUGeography.religionGroup(name,state), after = faith ? String(faith).toLowerCase() : null;
+    state.areaFaiths[group[0]] = after;
+    for (const member of group.slice(1)) delete state.areaFaiths[member];
+    for (const member of group) scenarioFaithTrigger(state, member, before, after);
     return name;
 };
 
@@ -17227,7 +17250,8 @@ EURules.setFaith = function setFaith(state, area, faith) {
 EURules.faithOf = function faithOf(area, state) {
     const name = areaNameOf(area, state);
     if (!name) return null;
-    return EURules.faiths(state)[name] || null;
+    const group = EUGeography.religionGroup(name, state), token = sharedFaithToken(state, group);
+    return token !== undefined ? token : EUGeography.area(group[0], state)?.religion || null;
 };
 
 /**

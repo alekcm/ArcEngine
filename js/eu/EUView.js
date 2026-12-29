@@ -696,10 +696,11 @@ const EUView = {
                 return {
                     religion: read.religion || (mat && mat.religion) || null,
                     areas: read.areas.map(a => {
-                        const target = unrestPlacementRows(mat, a.area)[0]?.name || null;
-                        const dice = new Set(existing.filter(r => r.area === a.area).map(r => r.name));
+                        const affected = EUGeography.religionGroup(a.area,state);
+                        const target = affected.flatMap(name => unrestPlacementRows(mat,name))[0]?.name || null;
+                        const dice = new Set(existing.filter(r => affected.includes(r.area)).map(r => r.name));
                         if (target) dice.add(target);
-                        return {...a, influence:scenarioConversion(state,mat,a.area)?.influence || 0,
+                        return {...a, affected, influence:scenarioConversion(state,mat,a.area)?.influence || 0,
                             unrest:{target, dice:[...dice]}};
                     }),
                     unprinted: read.unprinted,

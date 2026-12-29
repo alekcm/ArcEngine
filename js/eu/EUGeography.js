@@ -177,6 +177,24 @@ const EUGeography = {
         return names.get(key);
     },
 
+    /** The printed arrows name the area holding the shared religion token.
+     * The holder is first, including when reading older area-keyed overlays. */
+    religionGroup(name, stateOrYear) {
+        const book = this.snapshot(stateOrYear);
+        this._religionGroups ||= new WeakMap();
+        if (!this._religionGroups.has(book)) {
+            const groups = new Map(), byArea = new Map();
+            for (const a of book.areas) {
+                const slot = a.religionFrom || a.name;
+                if (!groups.has(slot)) groups.set(slot,[slot]);
+                if (a.religionFrom) groups.get(slot).push(a.name);
+                byArea.set(a.name,groups.get(slot));
+            }
+            this._religionGroups.set(book,byArea);
+        }
+        return this._religionGroups.get(book).get(name) || [name];
+    },
+
     area(raw, stateOrYear) {
         const name = this.areaName(raw, stateOrYear);
         return this.snapshot(stateOrYear).areas.find(a => a.name === name) || null;

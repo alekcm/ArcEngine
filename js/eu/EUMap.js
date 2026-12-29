@@ -387,7 +387,7 @@ const EUMap = {
         for (const a of areas) {
             areaByName[a.name] = { name: a.name, provinces: a.provinces.slice(), region: a.region,
                 distant: !!a.distant, territory: a.territory || null, gold: !!a.gold,
-                religion: a.religion || null, hre: a.hre || 'outside', elector: !!a.elector };
+                religion: a.religion || null, religionFrom: a.religionFrom || null, hre: a.hre || 'outside', elector: !!a.elector };
             const list = [];
             for (const name of a.provinces || []) {
                 const p = provs[name], anchor = atlas.provinces[name] || (extra && ({

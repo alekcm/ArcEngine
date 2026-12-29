@@ -1482,8 +1482,9 @@ const EUWorld3D = {
         this._buildDistantPieces();
         this._buildColonialMarkers();
         this._buildColonialRoads();
-        this._lines('areaBorders', Object.entries(this._atlas.areas || {})
-            .filter(([area]) => !this._colonial.has(area)).flatMap(([, rings]) => rings), 33.2, '#f0e5bf', .75);
+        this._sharedBorders = new BABYLON.TransformNode('sharedReligionSlotBorders', this.scene);
+        this._sharedBorders.setEnabled(this._layer !== 'religion');
+        this._buildAreaBorders();
         this._lines('coastline', this._atlas.land.flatMap(l => l.rings), 33, '#ddcf9f', .65);
         this._buildSeaBoundaries();
         this._buildTradeLayer();
@@ -1496,6 +1497,36 @@ const EUWorld3D = {
         if (typeof EUBoardLabels !== 'undefined') EUBoardLabels.finish();
         this._buildCompass();
         this._applySchematic();
+    },
+
+    _religionSlot(area) { return this._map.areaByName[area]?.religionFrom || area; },
+
+    _buildAreaBorders() {
+        // The two atlas sides store shared edges with identical end points,
+        // sometimes in reverse order. Compare within a printed slot only.
+        const holders = new Set(Object.values(this._map.areaByName).map(a => a.religionFrom).filter(Boolean));
+        const groups = new Map(), permanent = [], internal = [];
+        for (const [area,rings] of Object.entries(this._atlas.areas)) {
+            if (this._colonial.has(area)) continue;
+            const slot = this._religionSlot(area);
+            for (const ring of rings) {
+                if (!holders.has(slot)) { permanent.push([...ring,ring[0]]); continue; }
+                if (!groups.has(slot)) groups.set(slot,new Map());
+                const edges = groups.get(slot);
+                ring.forEach((p,i) => {
+                    const q = ring[(i+1) % ring.length], key = [p.join(','),q.join(',')].sort().join('|');
+                    const edge = edges.get(key);
+                    if (edge) edge.shared ||= edge.area !== area;
+                    else edges.set(key,{area, path:[p,q], shared:false});
+                });
+            }
+        }
+        for (const edges of groups.values()) for (const edge of edges.values()) {
+            (edge.shared ? internal : permanent).push(edge.path);
+        }
+        this._lines('areaBorders', permanent, 33.2, '#f0e5bf', .75, false);
+        const seams = this._lines('sharedSlotEdges', internal, 33.2, '#f0e5bf', .75, false);
+        if (seams) seams.parent = this._sharedBorders;
     },
 
     setMap(map) {
@@ -2242,18 +2273,25 @@ const EUWorld3D = {
         // Mountain ranges are line graphics, not physical miniatures: a thick
         // line follows the printed ridge, and a dashed hairline runs under it for
         // the same edge read at any zoom.
-        const paths = this._atlas.mountains.flatMap(r => r.paths);
-        this._lines('mountainBorders', paths, 33.8, '#415447', .5, false);
-        this._dashed('mountainHairline', paths, 33.6, '#2f3d34', .5, 10, 8, false);
+        // A few Norwegian ridges trace the entire shared-slot seam.
+        const shared = r => this._religionSlot(r.from) === this._religionSlot(r.to);
+        this._buildMountainGroup(this._atlas.mountains.filter(r => !shared(r)));
+        this._buildMountainGroup(this._atlas.mountains.filter(shared), this._sharedBorders, 'Shared');
+    },
+    _buildMountainGroup(ridges, parent = null, suffix = '') {
+        const paths = ridges.flatMap(r => r.paths);
+        const line = this._lines('mountainBorders'+suffix, paths, 33.8, '#415447', .5, false);
+        if (line) line.parent = parent;
+        for (const mesh of this._dashed('mountainHairline'+suffix, paths, 33.6, '#2f3d34', .5, 10, 8, false)) mesh.parent = parent;
         const tubes = [];
-        for (const ridge of this._atlas.mountains) for (const path of ridge.paths) {
+        for (const ridge of ridges) for (const path of ridge.paths) {
             const tube = this._tube('mountain:' + ridge.from + ':' + ridge.to, path, 1.9, 33.9, '#415447', 'mountainLine');
-            if (tube) tubes.push(tube);
+            if (tube) { tube.parent = parent; tubes.push(tube); }
         }
         if (tubes.length) {
             try {
                 const merged = BABYLON.Mesh.MergeMeshes(tubes, true, true);
-                if (merged) { merged.name = 'borderMountains'; merged.isPickable = false; merged.receiveShadows = false; }
+                if (merged) { merged.parent = parent; merged.name = 'borderMountains'+suffix; merged.isPickable = false; merged.receiveShadows = false; }
             } catch (e) { /* individual tubes stay visible */ }
         }
     },
@@ -3615,6 +3653,7 @@ const EUWorld3D = {
     setLayer(layer) {
         if (!Object.hasOwn(EUPresentation.mapLayers, layer)) return false;
         this._layer = layer; this._political = layer === 'political';
+        this._sharedBorders?.setEnabled(layer !== 'religion');
         const isTrade = layer === 'trade';
         if (this._tradeRoot) {
             this._tradeRoot.setEnabled(isTrade);

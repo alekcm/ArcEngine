@@ -979,3 +979,35 @@ test('settled territories render the live distant town and owner shield, includi
         world._ownerRows.clear(); sync(); assert.equal(shield(),null); assert.equal(env.scene.getMeshByName('overviewCityRoof:URAL'),null);
     } finally { env.engine.dispose(); }
 });
+
+test('only printed shared-slot seams disappear on the religion layer on both board sides', () => {
+    const env = scene(); prepareMap();
+    try {
+        for (const year of [1444,1618]) {
+            if (world._map.year !== year) world._map = EUMap.build(year);
+            world._atlas = world._map.atlas; world._colonial = new Set();
+            world._sharedBorders = new B.TransformNode('shared',env.scene);
+            world._buildAreaBorders(); world._buildMountains();
+            const meshes = name => env.scene.meshes.filter(m=>m.name === name).at(-1);
+            const edges = mesh => {
+                const p = mesh.getVerticesData(B.VertexBuffer.PositionKind), ix = mesh.getIndices(), found = new Set();
+                const vertex = i => [p[3*i],p[3*i+2]].map(x=>x.toFixed(1)).join(',');
+                for(let i=0;i<ix.length;i+=2) found.add([vertex(ix[i]),vertex(ix[i+1])].sort().join('|'));
+                return found;
+            };
+            const seam = meshes('sharedSlotEdges'), outer = meshes('areaBorders');
+            const hidden = edges(seam), visible = edges(outer);
+            const key = '3228.7,4086.0|3566.6,3916.3'; // Kazan–Saratov
+            assert.ok(hidden.has(key) && !visible.has(key));
+            // Tunisia and Tripolitania share a slot, even where two arrows meet.
+            assert.ok(hidden.has('683.0,2011.6|767.5,2217.9'));
+            assert.ok(visible.has('3281.3,4421.1|3686.7,4368.5')); // Kazan's outer edge
+            for (const layer of ['religion','political','religion','hre','trade']) {
+                assert.equal(world.setLayer(layer),true);
+                assert.equal(seam.isEnabled(),layer !== 'religion');
+                assert.equal(meshes('borderMountainsShared').isEnabled(),layer !== 'religion');
+                assert.ok(outer.isEnabled());
+            }
+        }
+    } finally { world._sharedBorders = null; env.engine.dispose(); }
+});

@@ -224,3 +224,34 @@ test('вера с карты расстановки: свои области н�
         }
     }
 });
+
+test('one printed religion token governs the entire group, from either side of the arrow', () => {
+    const P = page(), state = party(P);
+    for (const year of [1444,1618]) {
+        state.opts.startYear = year;
+        state.areaFaiths = {KAZAN:'protestant'}; // pre-linkage save
+        assert.equal(P.R.faithOf('SARATOV',state),'protestant');
+        P.R.setFaith(state,'KAZAN','orthodox');
+        assert.equal(P.R.faiths(state).SARATOV,'orthodox');
+        P.R.setFaith(state,'SARATOV','catholic');
+        assert.equal(P.R.faithOf('KAZAN',state),'catholic');
+        P.R.setFaith(state,'TRIPOLITANIA','orthodox');
+        for (const a of ['NORTH SAHARA','TUNISIA','TRIPOLITANIA']) assert.equal(P.R.faiths(state)[a],'orthodox');
+        assert.equal(P.R.faithOf('EGYPT',state),'muslim');
+    }
+});
+
+test('Convert Area checks ownership and rolls for unrest on both sides of a shared slot', () => {
+    const P = page(), state = party(P), mat = state.mats[0];
+    mat.religion = 'protestant'; mat.ducats = 12;
+    const town = (name,area,unrest=false) => ({name,area,unrest,size:'small'});
+    mat.towns = [town('Hälsingland','NORRLAND',true)];
+    assert.equal(P.R.convertCheck(state,mat.id,'NORRLAND').ok,false);
+    mat.towns.push(town('Stockholm','SVEALAND'),town('Bergslagen','SVEALAND'));
+    const res = P.R.apply(state,{t:'convertArea',area:'NORRLAND'},{seat:0});
+    assert.ok(res.ok,res.reason);
+    const data = state.log.findLast(l=>l.kind==='religion').data;
+    assert.deepEqual([...data.unrest],['Stockholm']);
+    assert.deepEqual(data.rebel.rolls.map(r=>r.province).join('|'),'Stockholm|Hälsingland');
+    assert.equal(P.R.faithOf('SVEALAND',state),'protestant');
+});

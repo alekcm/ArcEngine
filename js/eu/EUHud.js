@@ -3585,6 +3585,7 @@ const EUHud = {
         this._confirmForecast(`<span class="eyebrow">Перед обращением · религия</span><h2 id="eu-dialog-title">Обратить область: ${P.mapLink('area', area)}</h2>
             <p>${row?.faith ? P.esc(P.religion(row.faith).label)+' → ' : ''}${P.esc(P.religion(view.religion.religion).label)}</p>
             <p><b>Стоимость: ${P.costHtml({adm:cost.power, ducats:cost.ducats, influence:row?.influence})}</b></p>
+            ${row.affected?.length > 1 ? `<p>Общий жетон: вера изменится вместе в областях ${row.affected.map(a=>P.mapLink('area',a)).join(', ')}.</p>` : ''}
             <section data-conversion-unrest>${target ? `<p>При обращении жетон беспокойства получает первый ваш город в области без беспокойства, оккупации и контроля повстанцев.</p>
             <h3>Этим городом станет: ${P.mapLink('city', target)}</h3>` : '<p>Жетон беспокойства не добавляется.</p>'}
             <p data-conversion-dice>Кубики повстанцев: ${dice.length}.</p></section>`, 'Обратить область', confirm);
