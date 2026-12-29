@@ -76,7 +76,8 @@ try {
             await order.click(); await preview.waitFor(); assert.equal(await preview.locator('.eu-tok-adm:visible').innerText(),'1');
             assert.equal(await preview.locator('.eu-tok-ducat:visible').innerText(),'3');
             const forecast=preview.locator('[data-conversion-unrest]');
-            assert.equal(await forecast.locator('h3').innerText(),'Жетон беспокойства: Вильнюс');
+            assert.match(await forecast.locator('p:first-child').innerText(),/^При обращении/);
+            assert.equal(await forecast.locator('p:first-child + h3').innerText(),'Этим городом станет: Вильнюс');
             if(seed===37) {
                 assert.doesNotMatch(await preview.innerText(),/Каунас|Жемайтия|Kaunas|Zemaitija/i);
                 assert.equal(await forecast.locator('[data-conversion-dice]').innerText(),'Кубики повстанцев: 2.');
