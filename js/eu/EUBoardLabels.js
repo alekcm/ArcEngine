@@ -225,7 +225,8 @@ const EUBoardLabels = {
     refreshLanguage() {
         const w = this.world;
         for (const r of this.labels) {
-            if (r.province) r.text = EUPresentation.city(r.province);
+            if (r.settlement) r.text = EUPresentation.area(r.area);
+            else if (r.province) r.text = EUPresentation.city(r.province);
             else if (r.areaLabel) r.text = EUPresentation.area(r.area);
             else if (r.seaLabel) r.text = w._seaLabel(r.seaName);
         }
@@ -459,13 +460,14 @@ const EUBoardLabels = {
         }
         const entries = [];
         for (const rec of this.labels) {
+            if (rec.settlement && !w._distantOverviewCities[rec.province]?.visible) continue;
             const pinned = !!(w._lobby && w._preview && rec.province && w._preview.capitals && w._preview.capitals.has(rec.province));
             const inArea = rec.province && w._selectionArea && rec.area === w._selectionArea;
             const important = pinned || rec.province && (rec.province === w._selection || rec.province === w._hoverName || w._moveNames.has(rec.province))
                 || rec.areaLabel && rec.area === w._selectionArea
                 || w._highlight && (w._highlight.labels || []).includes(rec);
             const cityProv = rec.province && w._map && w._map.provinceByName[rec.province];
-            const distantCity = !!(cityProv && cityProv.board && cityProv.board !== 'europe');
+            const distantCity = rec.settlement || !!(cityProv && cityProv.board && cityProv.board !== 'europe');
             const lod = distantCity ? true : rec.seaLabel ? (rec.distant ? radius >= 3200 : radius < (w._layer === 'trade' ? 12500 : 10200))
                 : rec.areaLabel ? (rec.distant ? radius < 13500 : radius < (w._schematic ? 8600 : 4800))
                 : rec.capital ? radius < (w._lobby ? 7400 : 5600)
@@ -544,7 +546,7 @@ const EUBoardLabels = {
             const i=rec.index%512, col=i%8, row=Math.floor(i/8);
             const uv=[(col*256+rec.cellLeft)/2048,1-(row+1)/64,(col*256+rec.cellLeft+rec.cellWidth)/2048,1-row/64];
             const surfaceY = rec.seaLabel ? (rec.closed ? 1.85 : -4.7) : (w._layer === 'hre' ? 34.45 : 32.55);
-            const meta = rec.province ? { kind: 'province', name: rec.province } : rec.areaLabel ? { kind: 'area', name: rec.area } : null;
+            const meta = rec.settlement ? {kind:'area', name:rec.area} : rec.province ? { kind: 'province', name: rec.province } : rec.areaLabel ? { kind: 'area', name: rec.area } : null;
             if (showLabel) {
                 if (rec.province) {
                     addPlaqueSides(rec, x, z, width, height, surfaceY, surfaceY + 2.6, meta);
@@ -564,7 +566,7 @@ const EUBoardLabels = {
                     const visible = w._schematic ? !!overview : (overview ? true : !!(w._tiles[rec.province] && w._tiles[rec.province].isVisible));
                     if (visible) {
                         const radius = overview ? overview.radius * distantScale(overview) : (w._cityRadii[rec.province] || 16);
-                        const size = radius * (rec.capital ? .7 : rec.major ? .67 : .62);
+                        const size = radius * (rec.capital ? .7 : rec.major || overview?.territory?.size ? .67 : .62);
                         const roof = (overview ? 46 : 37) + size * 2.1;
                         // A vassal town flies the suzerain's big coat; the
                         // vassal's own mark is the round disc medallion drawn

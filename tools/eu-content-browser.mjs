@@ -123,8 +123,11 @@ try {
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'suppress-unrest') {
         const P=contentTable(['france','austria']), m=P.s.mats[0];
         for (const name of ['Paris','Champagne']) m.towns.find(t=>t.name===name).unrest=true;
-        m.monarch.mil=2;
-        const page=await open(); await load(page,P); await pause(page);
+        m.monarch.mil=2; Object.assign(P.s.turn,{age:2,round:1});
+        const page=await open(); await load(page,P);
+        await page.reload(); await page.waitForFunction(()=>EUGame3D.view?.phase==='play');
+        await page.evaluate(() => { window.confirmations=[]; window.rejections=[]; EUNet.on('ack',a=>confirmations.push(a)); EUNet.on('rejected',r=>rejections.push(r)); });
+        assert.equal(await page.locator('[data-turn-year]').innerText(),'1517'); await pause(page);
         await page.locator('[data-search]').fill('Paris'); await page.locator('[data-search-results] [data-province-go=Paris]').click();
         const button=page.locator('[data-info-act=suppressUnrest]'); await button.waitFor();
         await page.screenshot({path:path.join(output,'suppress-inspector.png')}); await button.click();
@@ -407,11 +410,12 @@ try {
                 const town=await page.evaluate(()=>{
                     const w=EUWorld3D, t=w._atlas.territories.find(t=>t.name==='URAL');
                     w.jumpTo(t.x,t.z,300,.94); w._applyOverviewCityScale(); w.scene.render(); w._updateLabels(); w.scene.render();
-                    const roof=w.scene.getMeshByName('overviewCityRoof:URAL'), shield=w.scene.getMeshByName('colonyShield:URAL');
-                    return {centered:roof.parent.position.x===t.x && roof.parent.position.z===t.z, owner:shield.material===EUBoardLabels.coatMaterial('muscovy').mat && w._colonyTowns.get('URAL').realm,
-                        shown:roof.isEnabled() && shield.isEnabled(), claim:!!w.scene.getMeshByName('claim:URAL:muscovy')};
+                    const city=w._distantOverviewCities.URAL, label=EUBoardLabels.labels.find(l=>l.settlement && l.area==='URAL');
+                    return {centered:city.root.position.x===t.x && city.root.position.z===t.z, owner:label.owner,
+                        plaque:EUBoardLabels.pickLabels.some(l=>l.meta.name==='URAL' && l.meta.kind==='area'),
+                        shown:city.root.isEnabled(), emptyPad:w._colonialMarkers.get('territory:URAL').station.isEnabled(), claim:!!w.scene.getMeshByName('claim:URAL:muscovy')};
                 });
-                assert.deepEqual(town,{centered:true,owner:'muscovy',shown:true,claim:false});
+                assert.deepEqual(town,{centered:true,owner:'muscovy',plaque:true,shown:true,emptyPad:false,claim:false});
                 await page.screenshot({path:path.join(output,'ural-colony.png')});
             }
             await result.locator('[data-activity-dismiss]').click();

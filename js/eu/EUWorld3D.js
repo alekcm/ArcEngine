@@ -23,7 +23,7 @@ const DISTANT_UNIT_OVERVIEW_SCALE = 3;
 const EUWorld3D = {
     engine: null, scene: null, camera: null, shadow: null, sun: null,
     _map: null, _atlas: null, _tiles: {}, _areaTiles: {}, _cityRadii: {}, _cityTemplates: {}, _offLimits: new Set(), _tokens: [], _moving: [], _materials: {},
-    _colonial: new Set(), _colonyTowns: new Map(), _colonialMarkers: new Map(), _roads: [], _seaBoundaries: [], _seaBoundaryMat: null, _seaBoundaryLine: null, _seaTicks: null,
+    _colonial: new Set(), _colonialMarkers: new Map(), _roads: [], _seaBoundaries: [], _seaBoundaryMat: null, _seaBoundaryLine: null, _seaTicks: null,
     _tradeRoot: null, _tradeMerchantsRoot: null, _tradeShipsRoot: null, _tradeNodes: new Map(), _tradeSlots: new Map(), _tradeTokenKey: '', _tradeLabels: [],
     _worldMode: false, _schematic: false, _cityParts: [], _townHouseMeshes: [], _portTokens: {},
     _modelTemplates: {}, _modelLoads: {}, _ownerRows: new Map(),
@@ -1345,7 +1345,6 @@ const EUWorld3D = {
         if (this._overviewScaleApplied != null && Math.abs(t - this._overviewScaleApplied) < .002) return;
         this._overviewScaleApplied = t;
         const claimScale = Math.pow(DISTANT_CITY_OVERVIEW_SCALE, t);
-        for (const town of this._colonyTowns.values()) town.root.scaling.setAll(claimScale);
         for (const group of this._territoryClaimGroups || []) group.scaling.set(claimScale, claimScale, claimScale);
         for (const rec of this._overviewCityList) {
             if (!rec.root || !rec.root.scaling) continue;
@@ -1545,7 +1544,7 @@ const EUWorld3D = {
         this._hreFills = {}; this._hreRoot = null; this._occupationMarks = new Map();
         for (const root of this._siegeLadders.values()) root.dispose(false, false);
         this._siegeLadders.clear();
-        this._colonial = new Set(); this._colonyTowns.clear(); this._colonialMarkers = new Map(); this._roads = []; this._seaBoundaries = [];
+        this._colonial = new Set(); this._colonialMarkers = new Map(); this._roads = []; this._seaBoundaries = [];
         this._seaBoundaryMat = null; this._seaBoundaryLine = null; this._seaTicks = null;
         this._cityParts = []; this._portTokens = {}; this._distantOverviewCities = {}; this._resourceTokens = new Map();
         this._areaInfluence = new Map(); this._areaClaims = new Map(); this._areaCores = new Map(); this._areaTokenObstacles = []; this._territoryClaimGroups = []; this._influenceKey = '';
@@ -1803,7 +1802,7 @@ const EUWorld3D = {
         this._refreshDistantPaint();
         for (const name of Object.keys(this._distantOverviewCities || {})) {
             const row = this._ownerRows.get(name), p = this._map.provinceByName[name];
-            this._syncDistantOverviewCity(name, row ? EUPresentation.owner(row) : p.owner);
+            this._syncDistantOverviewCity(name, row ? EUPresentation.owner(row) : p?.owner);
         }
     },
     /** Station discs, Territory pads and their rings of closed distant Areas go quiet. */
@@ -2012,27 +2011,21 @@ const EUWorld3D = {
         for (const t of this._atlas?.territories || []) {
             const row = this._ownerRows.get(t.name);
             const realm = !this._lobby && !this._offLimits.has(t.name) && EUPresentation.owner(row);
-            const old = this._colonyTowns.get(t.name);
-            if (!realm) {
-                if (old) { old.root.dispose(); this._colonyTowns.delete(t.name); }
-                continue;
-            }
-            if (old?.realm === realm && old.size === row.size) continue;
+            const cities = this._distantOverviewCities, old = cities[t.name];
+            const marker = this._colonialMarkers.get('territory:' + t.name);
+            for (const mesh of [marker?.station, marker?.ring, marker?.port]) mesh?.setEnabled(!realm);
+            if (!realm && !old || realm && old?.size === row.size && old.realm === realm) continue;
             old?.root.dispose();
-            const meta = {kind:'area', name:t.name};
-            const {root, face} = this._distantTownModel({...t, size:row.size === 'large'}, 20, meta);
-            face.material = this._mat('cityOwner:' + realm, this.colorForRealm(realm), true);
-            const shield = BABYLON.MeshBuilder.CreatePlane('colonyShield:' + t.name, {size:30}, this.scene);
-            shield.parent = root; shield.position.set(-16, 33, 0);
-            shield.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL;
-            if (typeof EUBoardLabels !== 'undefined') {
-                const coat = EUBoardLabels.coatMaterial(realm), [u0,v0,u1,v1] = coat.uv;
-                shield.setVerticesData(BABYLON.VertexBuffer.UVKind, [u0,v0,u1,v0,u1,v1,u0,v1]);
-                shield.material = coat.mat;
-            } else shield.material = this._claimMat(realm, false, 'shield');
-            shield.metadata = meta;
-            this._colonyTowns.set(t.name, {root, realm, size:row.size});
-            root.scaling.setAll(Math.pow(DISTANT_CITY_OVERVIEW_SCALE, this._overviewZoomT()));
+            delete cities[t.name];
+            if (realm) {
+                const p = {...t, area:t.name, size:row.size === 'large'};
+                const rec = this._buildDistantCity(p, {kind:'area', name:t.name}, marker?.port);
+                Object.assign(rec,{realm, size:row.size, territory:p});
+                this._syncDistantOverviewCity(t.name, realm);
+            }
+            this._overviewCityCacheFor = this._overviewScaleApplied = null;
+            this._lastPose = '';
+            if (typeof EUBoardLabels !== 'undefined') EUBoardLabels.dirty = true;
         }
     },
     /** Larger city and harbour markers with matching 3D buildings for the overview.
@@ -2041,24 +2034,7 @@ const EUWorld3D = {
         this._distantOverviewCities = {};
         const cities = this._map.provinces.filter(p => p.board && p.board !== 'europe');
         for (const p of cities) {
-            const nearest = Math.min(...cities.filter(q => q !== p).map(q => Math.hypot(p.x - q.x, p.z - q.z)));
-            // Reserve room for the projecting harbour as well as the city disc.
-            const radius = Math.min((this._cityRadii[p.name] || 20) * DISTANT_CITY_OVERVIEW_SCALE, nearest * .30);
-            const {root, face, rim, buildings} = this._distantTownModel(p, radius, {kind:'province', name:p.name});
-            let port = null;
-            const detailPort = this._portTokens[p.name], info = this._portInfo(p.name);
-            if (detailPort && info) {
-                const dx = detailPort.position.x - p.x, dz = detailPort.position.z - p.z;
-                const len = Math.hypot(dx, dz) || 1;
-                const faceUV = [new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, 1, 1)];
-                port = BABYLON.MeshBuilder.CreateCylinder('overviewPort:' + p.name,
-                    { diameter: radius * 1.16, height: 5, tessellation: 24, faceUV }, this.scene);
-                port.parent = root; port.position.set(dx / len * radius * .88, 10, dz / len * radius * .88);
-                port.rotation.y = detailPort.rotation.y; port.material = this._portMat(info.island);
-                port.isPickable = true; port.metadata = { kind: 'province', name: p.name };
-            }
-            this._distantOverviewCities[p.name] = { root, face, rim, port, buildings, radius, visible: true,
-                zoomFactor: Math.max(1, radius / (this._cityRadii[p.name] || 20)) };
+            this._buildDistantCity(p, {kind:'province',name:p.name}, this._portTokens[p.name]);
             const row = this._ownerRows.get(p.name);
             this._syncDistantOverviewCity(p.name, row ? EUPresentation.owner(row) : p.owner);
         }
@@ -2067,10 +2043,30 @@ const EUWorld3D = {
         this._overviewScaleApplied = null;
         this._overviewCityCacheFor = null;
     },
+    _buildDistantCity(p, meta, detailPort) {
+        const nearest = Math.min(...this._map.provinces.filter(q => q.board && q.board !== 'europe' && q !== p).map(q => Math.hypot(p.x - q.x, p.z - q.z)));
+        // Reserve room for the projecting harbour as well as the city disc.
+        const radius = Math.min((this._cityRadii[p.name] || 20) * DISTANT_CITY_OVERVIEW_SCALE, nearest * .30);
+        const {root, face, rim, buildings} = this._distantTownModel(p, radius, meta);
+        let port = null;
+        const info = this._portInfo(p.name);
+        if (detailPort && info) {
+            const dx = detailPort.position.x - p.x, dz = detailPort.position.z - p.z;
+            const len = Math.hypot(dx, dz) || 1;
+            const faceUV = [new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, 1, 1)];
+            port = BABYLON.MeshBuilder.CreateCylinder('overviewPort:' + p.name,
+                { diameter: radius * 1.16, height: 5, tessellation: 24, faceUV }, this.scene);
+            port.parent = root; port.position.set(dx / len * radius * .88, 10, dz / len * radius * .88);
+            port.rotation.y = detailPort.rotation.y; port.material = this._portMat(info.island);
+            port.isPickable = true; port.metadata = meta;
+        }
+        return this._distantOverviewCities[p.name] = { root, face, rim, port, buildings, radius, visible: true,
+            zoomFactor: Math.max(1, radius / (this._cityRadii[p.name] || 20)) };
+    },
     _syncDistantOverviewCity(name, owner) {
         const rec = this._distantOverviewCities && this._distantOverviewCities[name];
         if (!rec) return;
-        const p = this._map.provinceByName[name], realm = this._displayOwnerOf(name, owner);
+        const p = rec.territory || this._map.provinceByName[name], realm = this._displayOwnerOf(name, owner);
         const closed = this._offLimits.has(p.area);
         const key = closed ? 'closed' : realm || 'neutral';
         rec.face.material = this._mat('cityOwner:' + key, closed ? '#69756a' : this.colorForRealm(realm), true);
@@ -2141,7 +2137,7 @@ const EUWorld3D = {
      * harbour keeps its coast-facing position; every other marker uses a
      * distinct slot on the same disc, never the floating name plaque. */
     _cityDiscLayout(label) {
-        const p = this._map && this._map.provinceByName[label.province];
+        const p = this._map?.provinceByName[label.province] || this._distantOverviewCities?.[label.province]?.territory;
         if (!p) return null;
         const ov = this._distantOverviewCities && this._distantOverviewCities[p.name];
         const radius = ov && ov.visible ? ov.radius : (this._cityRadii[p.name] || 16);
@@ -2184,14 +2180,14 @@ const EUWorld3D = {
         const faceUV = [new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, .02, .02), new BABYLON.Vector4(0, 0, 1, 1)];
         for (const [key, item] of desired) {
             let coin = this._resourceTokens.get(key);
-            if (!coin) {
+            if (!coin || coin.isDisposed()) {
                 coin = BABYLON.MeshBuilder.CreateCylinder('cityResource:' + key, { diameter: 1, height: 2.6, tessellation: 24, faceUV }, this.scene);
                 coin.isPickable = true; coin.metadata = { kind: 'province', name: item.label.province };
                 coin.receiveShadows = true;
                 this._resourceTokens.set(key, coin);
             }
             coin.material = this._resourceTokenMaterial(item.slot.kind, item.glyph);
-            const coinProv = this._map && this._map.provinceByName[item.label.province];
+            const coinProv = this._map?.provinceByName[item.label.province] || this._distantOverviewCities?.[item.label.province]?.territory;
             const distantCoin = !!(coinProv && coinProv.board && coinProv.board !== 'europe');
             const coinY = distantCoin ? 46.6 : 38.3;
             const cityRoot = distantCoin && this._distantOverviewCities && this._distantOverviewCities[item.label.province];
@@ -2401,6 +2397,9 @@ const EUWorld3D = {
             if (p.board && p.board !== 'europe') continue;
             const areaText = typeof EUPresentation.area === 'function' ? EUPresentation.area(area) : area;
             EUBoardLabels.add(areaText, p.x, p.z, { area, areaLabel: true, distant: false });
+        }
+        for (const t of this._atlas.territories || []) {
+            EUBoardLabels.add(EUPresentation.area(t.name), t.x, t.z, {province:t.name, area:t.name, settlement:true, gold:!!t.gold});
         }
         for (const p of this._map.provinces) {
             const label = EUBoardLabels.add(EUPresentation.city(p.name), p.x, p.z,
@@ -3381,7 +3380,7 @@ const EUWorld3D = {
                 this._syncAreaLabel(label, infByArea.get(String(label.area).toUpperCase()));
             } else if (label.province) {
                 const row = this._ownerRows.get(label.province);
-                const owner = row ? EUPresentation.owner(row) : this._map.provinceByName[label.province].owner;
+                const owner = row ? EUPresentation.owner(row) : this._map.provinceByName[label.province]?.owner;
                 const tw = townState.get(label.province);
                 const alliance = owner && !prRealms.has(owner) ? (myAllies.has(owner) ? myId : (nprAllies.get(owner) || null)) : null;
                 const marriage = owner && !prRealms.has(owner) ? nprMarriages.get(owner) : null;
@@ -3826,7 +3825,7 @@ const EUWorld3D = {
                 : (inSelArea ? cam.radius < 4600 : cam.radius < 2300);
             // Labels excluded by zoom/layer cannot participate in collisions.
             // Do not project them; keep all later state/class updates intact.
-            const eligible = this._labelsOn && !(label.realmLabel && ['religion', 'hre'].includes(this._layer))
+            const eligible = this._labelsOn && !(label.territoryLabel && this._distantOverviewCities[label.area]) && !(label.realmLabel && ['religion', 'hre'].includes(this._layer))
                 && !(this._schematic && label.province && !pinned) && (lod || important) && !(this._lobby && !label.province);
             const p = eligible ? this.project(label.x, label.z, label.y) : { visible: false, x: 0, y: 0 };
             let show = eligible && p.visible && p.x > 35 && p.x < width - 35 && p.y > 75 && p.y < height - 75;

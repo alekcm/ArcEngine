@@ -288,6 +288,23 @@ test('scripted S4-01 orange symbol queues two expansions for each printed DNPR',
     const tasks = P.s.contentEvent.tasks.map(t => t.step);
     assert.equal(tasks.length, 4);
     assert.equal(tasks.map(t => t.ids.join(',')).sort().join(','), 'austria,austria,castile,castile');
+    for (const task of P.s.contentEvent.tasks.splice(0)) P.get('scriptSecondary')(P.s, task);
+    assert.ok(!P.s.contentEvent.question);
+    const done = P.s.contentEvent.secondary.done;
+    assert.equal(done.length, 4);
+    assert.ok(done.some(r => r.province && P.s.dnprLand[r.province] === r.realm));
+});
+
+test('an old save waiting for a DNPR destination advances to the next real decision', () => {
+    const P = contentTable(['persia'], 'S4-01');
+    const task = {who:'persia',scope:'root',step:{op:'secondaryDNPR',symbol:'dnpr',colour:'orange',ids:['austria']}};
+    const p = P.s.contentEvent = {version:P.get('EURulesData').EVENT.SCRIPT_VERSION,id:'fixture',actor:0,source:'procedure',
+        tasks:[{...task, step:{op:'choice',choices:[{id:'yes',label:'Yes',steps:[]},{id:'no',label:'No',steps:[]}]}}],
+        question:{task,kind:'choice'},qseq:1,memory:{root:{}},steps:[],secondary:{done:[],refused:[]}};
+    P.R.resumeExpansion(P.s);
+    assert.equal(p.secondary.done.length,1);
+    assert.equal(p.question.task.step.op,'choice');
+    P.R.resumeExpansion(P.s); assert.equal(p.secondary.done.length,1);
 });
 
 test('PSB-2 marks node-adjacent Areas and scores exclusive and insufficient presence', () => {

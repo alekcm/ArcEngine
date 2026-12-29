@@ -231,6 +231,7 @@ function handle(clientId, socket, intent) {
                 || new Set(snapshot.seats.map(s => s.seat)).size !== snapshot.seats.length) return refuse('некорректные места в сохранении');
             slots = snapshot.seats.filter(s => !snapshot.bots?.[s.seat] && !snapshot.mats?.[s.seat]?.bot);
             if (!slots.length) return refuse('в сохранении нет мест для игроков');
+            Rules.resumeExpansion(snapshot);
             for (const slot of slots) View.build(snapshot, slot.seat);
         } catch { return refuse('состояние сохранения повреждено или несовместимо'); }
         const players = link?.room.players.filter(p => p.connected) || [];

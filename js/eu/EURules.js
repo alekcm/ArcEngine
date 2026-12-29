@@ -21435,7 +21435,7 @@ function scriptComplexEffect(state, task) {
 
 // Secondary symbols use the same resumable decisions as the text above them.
 // Autoresolution is reserved for Bots/unpicked cards, never substituted for a
-// human's printed choice of Town, Ship, Cardinal, DNPR or infectious cluster.
+// human's printed choice of Town, Ship, Cardinal or infectious cluster.
 function scriptSecondary(state, task) {
     const p = state.contentEvent, s = task.step, mat = matOf(state, task.who);
     if (!s.op.startsWith('secondary')) return false;
@@ -21551,8 +21551,12 @@ function scriptSecondary(state, task) {
     }
     if (s.op === 'secondaryDNPR') {
         const rows = (s.ids || []).flatMap(id => dnprCandidates(state, id).map(r => ({ ...r, dnpr: id, id: id + ':' + r.name })));
-        if (!s.chosen) return choice(rows.map(r => ({ id: r.id, label: realmTitle(r.dnpr) + ' · ' + r.name, steps: [{ ...s, chosen: r.id }] })));
-        const row = rows.find(r => r.id === s.chosen); if (!row) throw new Error('цель расширения DNPR больше не доступна');
+        // Choose from the same legal targets as the former player prompt. Keep
+        // explicit choices from pending saves and all consequences below.
+        const row = s.chosen ? rows.find(r => r.id === s.chosen)
+            : rankedExpansionTargets(state,s.ids[0],rows)[0];
+        if (!row && s.chosen) throw new Error('цель расширения DNPR больше не доступна');
+        if (!row) return result({realm:s.ids?.[0], said:'Нет подходящей провинции для расширения.'});
         setDnprLand(state, row.name, row.dnpr);
         for (const t of scriptTownRows(state).filter(t => t.name === row.name)) t.token.unrest = true;
         for (const m of Object.values(state.mats).filter(m => m.alliances.includes(row.owner))) q(fx('each', { who: m.id, steps: [fx('choice', { choices: [
@@ -24046,8 +24050,25 @@ function dnprDistantRoll(state, id, territories) {
 function dnprExpand(state, colour, id = dnprByColour(state)[colour]) {
     if (!id) return null;
     const bot = state.mats[state.contentEvent?.actor];
-    const scRules = scenarioOf(state)?.rules || {};
-    let candidates = dnprCandidates(state, id).filter(t => t.npr && !(bot?.bot && bot.towns.some(p => p.area === t.area)));
+    const candidates = dnprCandidates(state, id).filter(t => t.npr && !(bot?.bot && bot.towns.some(p => p.area === t.area)));
+    const pick = rankedExpansionTargets(state,id,candidates)[0];
+    if (!pick) return null;
+    setDnprLand(state, pick.name, id);
+    return { realm: id, colour, area: pick.area, province: pick.name, under: null };
+}
+// A save may have stopped at the old list of destinations. Replay just that
+// unanswered task with the new selector. Other saved decisions stay pending.
+EURules.resumeExpansion = function(state) {
+    const p = state.contentEvent, q = p?.question;
+    if (q?.task?.step?.op !== 'secondaryDNPR' || q.kind !== 'choice' || p.version !== EURulesData.EVENT.SCRIPT_VERSION) return;
+    p.question = null;
+    p.tasks.unshift(q.task);
+    const res = scriptRun(state);
+    if (!res.ok) throw new Error(res.reason);
+    if (res.log) EURules.log(state,res.log,p.actor);
+};
+function rankedExpansionTargets(state,id,candidates) {
+    const bot = state.mats[state.contentEvent?.actor], scRules = scenarioOf(state)?.rules || {};
     const invT = scRules.invalidTargets;
     if (invT) candidates = candidates.filter(t => !(invT.hre && realmHreMember(state, t.owner)) && !(invT.muslim && missionRealmFaith(state, t.owner) === 'muslim'));
     if (scRules.europeanDnprExpansion && EUNpr.provinces(state, id).some(p => !EUGeography.area(p.area, state)?.distant)) {
@@ -24077,9 +24098,7 @@ function dnprExpand(state, colour, id = dnprByColour(state)[colour]) {
     } else {
         candidates.sort((a, b) => a.priority - b.priority || a.tax - b.tax || a.name.localeCompare(b.name));
     }
-    const pick = candidates[0]; if (!pick) return null;
-    setDnprLand(state, pick.name, id);
-    return { realm: id, colour, area: pick.area, province: pick.name, under: null };
+    return candidates;
 }
 
 /** S4-08: expand the OttomanBot as a DNPR into an unoccupied NPR Province. */

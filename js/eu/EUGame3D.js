@@ -1986,12 +1986,16 @@ const EUGame3D = {
             (v.diplo?.wars || []).some(w => !w.ended && ((w.attacker === myId && w.defender === owner) || (w.defender === myId && w.attacker === owner)))
             || (v.npr?.enemies || []).some(e => e.id === owner)));
 
-        const unrestHere = (v.suppression?.rows || []).filter(r => r.area === area && (!province || r.name === province.name));
+        const unrestHere = (v.suppression?.rows || []).filter(r => province ? r.name === province.name : String(r.area).toUpperCase() === String(area).toUpperCase());
         if (unrestHere.length) {
             const target = unrestHere.find(r=>!r.blocked) || unrestHere[0];
             const reason = target.blocked || v.suppression.blocked;
             actions.push({act:'suppressUnrest', area, province:target.name, label:T('action.suppressUnrest'), icon:'flame', cost:'1 MIL',
                 primary:!reason, disabled:!!reason, title:reason || 'Выбрать провинции · основное действие'});
+        }
+        if (!v.suppression && province && owner === myId && EUPresentation.cityStatus?.(v, province.name, owner, ownerRow)?.unrest) {
+            actions.push({act:'suppressUnrest', area, province:province.name, label:T('action.suppressUnrest'),
+                icon:'flame', disabled:true, title:T('hud.oldRulesServer')});
         }
         if (ownArmy) {
             // The march is always ordered FROM the Area where the army stands; the

@@ -78,7 +78,7 @@ const EUHud = {
             <button id="eu-fullscreen" class="icon-button" data-fullscreen data-i18n-title="hud.fullscreen" data-i18n-aria="hud.fullscreen" title="${esc(L('hud.fullscreen'))}" aria-label="${esc(L('hud.fullscreen'))}" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
             <nav id="eu-turn" aria-label="${esc(L('hud.phaseAria'))}" data-i18n-aria="hud.phaseAria"><div class="phase-track" data-phase-track>
                 ${[['draw','I','phase.draw','phase.drawTip','act.draw'],['action','II','phase.action','phase.actionTip','event'],['peace','III','phase.peace','phase.peaceTip','act.peace'],['income','IV','phase.income','phase.incomeTip','act.collect'],['cleanup','V','phase.cleanup','phase.cleanupTip','act.phase']].map(([key, num, label, tip, term]) => `<span data-phase="${key}" data-term="${term}" data-i18n-title="${tip}" title="${esc(L(tip))}"><i>${num}</i><b data-i18n="${label}">${esc(L(label))}</b></span>`).join('')}
-            </div></nav>
+            </div><div data-server-update role="status" hidden></div></nav>
             <div id="eu-guide-banner" role="status" aria-live="polite" hidden></div>
             <aside id="eu-left">
                 <div class="left-block">
@@ -736,8 +736,14 @@ const EUHud = {
         this._refreshLayerLegend();
         const P = EUPresentation, turn = view.turn || {}, seats = view.seats || [];
         this._keepCost = view.draw && view.draw.cost != null ? view.draw.cost : 0;
-        this._els.turnYear.textContent = String(view.displayYear || view.scenarioLobby?.startYear || view.opts?.startYear || 1444);
-        this._els.turnYear.title = ru ? 'Ориентировочный год начала раунда' : 'Approximate year at the start of the round';
+        const oldServer = view.phase === 'play' && view.displayYear == null;
+        const update = this.root.querySelector('[data-server-update]');
+        if (update) {
+            update.hidden = !oldServer && !(view.phase === 'play' && myMat && !view.suppression);
+            if (!update.hidden) update.textContent = t('hud.oldRulesServer');
+        }
+        this._els.turnYear.textContent = oldServer ? '⚠ —' : String(view.displayYear || view.scenarioLobby?.startYear || view.opts?.startYear || 1444);
+        this._els.turnYear.title = oldServer ? t('hud.oldRulesServer') : ru ? 'Ориентировочный год начала раунда' : 'Approximate year at the start of the round';
         this._els.turnRound.textContent = L('turn.round', { n: turn.round || 1 });
         this._els.turnAge.textContent = L('turn.age', { n: ['I', 'II', 'III', 'IV'][(turn.age || 1) - 1] || turn.age });
         const current = seats.find(s => Number(s.seat) === Number(turn.seat));

@@ -965,18 +965,18 @@ test('settled territories render the live distant town and owner shield, includi
     const env=scene(); prepareMap();
     try {
         world._lobby=false;
-        const sync=()=>world._syncColonyTowns(), shield=()=>env.scene.getMeshByName('colonyShield:URAL');
-        sync(); assert.equal(shield(),null);
+        const sync=()=>world._syncColonyTowns(), town=()=>world._distantOverviewCities.URAL;
+        sync(); assert.equal(town(),undefined);
         world._ownerRows.set('URAL',{name:'URAL',owner:'muscovy',size:'small'}); sync();
-        const first=shield(); assert.equal(first.material.name,'claim:muscovy:shield');
-        const roof=env.scene.getMeshByName('overviewCityRoof:URAL'); assert.equal(roof.parent,first.parent);
-        assert.deepEqual(roof.metadata,{kind:'area',name:'URAL'}); sync(); assert.equal(shield(),first);
+        const first=town(); assert.equal(first.face.material.name,'cityOwner:muscovy');
+        const roof=env.scene.getMeshByName('overviewCityRoof:URAL'); assert.equal(roof.parent,first.root);
+        assert.deepEqual(roof.metadata,{kind:'area',name:'URAL'}); sync(); assert.equal(town(),first);
         world._ownerRows.set('URAL',{name:'URAL',owner:'france',size:'large'}); sync();
-        assert.equal(first.isDisposed(),true); assert.equal(shield().material.name,'claim:france:shield');
+        assert.ok(first.root.isDisposed()); assert.equal(town().face.material.name,'cityOwner:france');
         assert.ok(env.scene.getMeshByName('overviewCityAnnex:URAL'));
-        world._offLimits.add('URAL'); sync(); assert.equal(shield(),null);
-        world._offLimits.clear(); sync(); assert.ok(shield());
-        world._ownerRows.clear(); sync(); assert.equal(shield(),null); assert.equal(env.scene.getMeshByName('overviewCityRoof:URAL'),null);
+        world._offLimits.add('URAL'); sync(); assert.equal(town(),undefined);
+        world._offLimits.clear(); sync(); assert.ok(town());
+        world._ownerRows.clear(); sync(); assert.equal(town(),undefined); assert.equal(env.scene.getMeshByName('overviewCityRoof:URAL'),null);
     } finally { env.engine.dispose(); }
 });
 
