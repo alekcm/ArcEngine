@@ -3418,8 +3418,8 @@ const EUHud = {
         this._confirmForecast(`<span class="eyebrow">Перед обращением · религия</span><h2 id="eu-dialog-title">Обратить область: ${P.esc(P.area(area))}</h2>
             <p>${row?.faith ? P.esc(P.religion(row.faith).label)+' → ' : ''}${P.esc(P.religion(view.religion.religion).label)}</p>
             <p><b>Стоимость: ${P.costHtml({adm:cost.power, ducats:cost.ducats, influence:row?.influence})}</b></p>
-            <section data-conversion-unrest>${target ? `<h3>Новый жетон беспокойства: ${P.esc(P.city(target))}</h3>
-            <p>При обращении жетон получает первый ваш город в области без беспокойства, оккупации и контроля повстанцев.</p>` : '<p>Новых жетонов беспокойства: 0.</p>'}
+            <section data-conversion-unrest>${target ? `<h3>Жетон беспокойства: ${P.esc(P.city(target))}</h3>
+            <p>При обращении жетон получает первый ваш город в области без беспокойства, оккупации и контроля повстанцев.</p>` : '<p>Жетон беспокойства не добавляется.</p>'}
             <p data-conversion-dice>Кубики повстанцев: ${dice.length}.</p></section>`, 'Обратить область', confirm);
     },
     openConfirmWar(realmId, realmName, isNpr = false) {
