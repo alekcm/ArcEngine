@@ -384,6 +384,16 @@ const EURules = {
             && !['pickMissions', 'confirmMissions', 'pickSetupPower', 'say', 'undo'].includes(name)) {
             return { ok: false, reason: 'сначала распределите дополнительную стартовую власть', changed: false };
         }
+        if (MAIN_ACTIONS.has(name) && !state.contentEvent && isActive(state, seat)) {
+            const required = requiredAction(state, seat);
+            if (required && required !== name
+                && !(name === 'playCard' && mercenaryReactionAllowed(state, seat, cmd.instance))
+                && !(name === 'useDisplay' && battleAt(state))) {
+                return { ok: false, changed: false, reason: required === 'pass'
+                    ? 'Последние ходы использованы: теперь нужно спасовать.'
+                    : 'В этот ход основным действием должно быть событие.' };
+            }
+        }
         // The host is a player too: a command open to 'player' is open to the host.
         const roles = def.roles || ['player'];
         const role = EURules.roleOf(state, seat);
@@ -1911,6 +1921,7 @@ EURules.add('nextPhase', {
             mat.eventsTaken = 0;
             mat.hasTakenTurn = false;
             mat.extraTurns = 0;
+            delete mat.finalEventOnly;
             mat.missionsAside = [];
         }
         // The First Player token is decided by the order of passing (§4.2, §4.5 B6).
@@ -1954,6 +1965,7 @@ EURules.actionInfo = function actionInfo(state) {
         nextFirst: nextFirstPlayer(state),
         // The last wave of Turns: the ladder is spent, so a Turn is the last one.
         final: !!state.turn.final,
+        requiredAction: requiredAction(state, state.turn.seat),
         paidPlaces: paidPlaces(state),
         // §20.2: the table that plays without bots says so here, with its own two
         // numbers — Events per Action Phase and the Ducats of the first Pass.
@@ -2404,7 +2416,6 @@ EURules.add('raiseAuthority', {
         mat.monarch.adm -= cost;
         const moved = moveAuthority(state, EURulesData.HRE.RAISE_STEP);
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const next = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'authority', data: { seat: ctx.seat, cost,
             before: moved.before, after: moved.after, next: next.data.seat === undefined ? null : next.data.seat } } };
@@ -4479,7 +4490,6 @@ EURules.add('recruit', {
         milestoneEvent(state,mat,'Build a Trade Fleet',milestoneCount(state,mat,'lightShips',planned.filter(u=>u.type==='lightShip').reduce((n,u)=>n+u.count,0))>=4);
         for (const line of planned) addUnits(mat, line.where, line.type, line.count, line.mercenary, line.allied);
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return {
             ok: true,
@@ -5110,6 +5120,24 @@ function extraTurnsFor(state, seat) {
     const mat = state.mats[seat];
     return mat ? Math.max(0, mat.extraTurns || 0) : 0;
 }
+
+// The remaining turns must leave room for every mandatory Event. Minor
+// actions and responses to an Event are not new main actions.
+function requiredAction(state, seat) {
+    if (!isActive(state, seat) || !state.mats[seat]) return null;
+    const mat = state.mats[seat], owed = Math.max(0, eventsNeeded(state) - mat.eventsTaken);
+    if (state.turn.final && mat.finalEventOnly && owed) return 'takeEvent';
+    if (twoPlayerPassing(state) && state.turn.order?.length === 1 && !mat.hasPassed) {
+        const left = extraTurnsFor(state, seat);
+        if (left <= owed) return owed ? 'takeEvent' : 'pass';
+    }
+    return null;
+}
+
+const MAIN_ACTIONS = new Set(['pass', 'takeEvent', 'changeFocus', 'increaseStability', 'trade', 'explore', 'colonize',
+    'influence', 'research', 'convertArea', 'stateReligion', 'fabricateClaims', 'forgeAlliance', 'diplomacy',
+    'royalMarriage', 'alliance', 'warOnNpr', 'declareWar', 'raiseAuthority', 'coreToken', 'subjugate',
+    'move', 'naval', 'siege', 'recruit', 'playCard', 'useDisplay']);
 
 /**
  * How many places the printed ladder pays for this many players. Once they are
@@ -6572,7 +6600,6 @@ EURules.add('coreToken', {
         const placed = placeCoreToken(state, mat, area);
         if (!placed.ok) return placed;
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'core', data: { seat: ctx.seat, area, cost: placed.cost,
             active: placed.active, next: turned.data.seat === undefined ? null : turned.data.seat } } };
@@ -9319,7 +9346,6 @@ EURules.add('forgeAlliance', {
             return { ok: true, log: { kind: 'alliance', data: { seat: ctx.seat, realm: cmd.realm, price: 0, free: 'OR13', influence: area, next: ctx.seat } } };
         }
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'alliance', data: { seat: ctx.seat, realm: cmd.realm, price: plan.price, influence: area, next: moved.data.seat } } };
     },
@@ -11182,8 +11208,7 @@ function finishBattle(state, battle, atk, def, opts = {}) {
     // OR18: "Increase Imperial Authority by 1 if the defenders win the Battle."
     if (battle.solidarity && defLeft && !atkLeft && nprEmperorId(state)) battle.solidarityAuthority = moveAuthority(state, 1)?.after ?? null;
     const actor = state.mats[battle.attacker];
-    if (actor?.bot) { actor.botChart = null; actor.botRoll = null; actor.hasTakenTurn = true;
-        if (state.turn.final && actor.eventsTaken >= eventsNeeded(state)) actor.hasPassed = true; }
+    if (actor?.bot) { actor.botChart = null; actor.botRoll = null; actor.hasTakenTurn = true; }
     battle.retreatedBy = opts.retreated ? -1 : null;
     battle.left = { [battle.attacker]: atkLeft, [battle.defender]: defLeft };
     let power = 0;
@@ -14241,6 +14266,7 @@ function beginActionPhase(state) {
         mat.hasPassed = false;
         mat.hasTakenTurn = false;
         mat.extraTurns = 0;
+        delete mat.finalEventOnly;
     }
     state.turn.final = false;
     state.turn.seat = state.turn.first;
@@ -14270,6 +14296,10 @@ function advanceTurn(state, fromSeat) {
     checkTurnMilestones(state, fromSeat);
     delete state.turn.milestoneCounts;
     const done = state.mats[fromSeat];
+    if (state.turn.final && done && !done.hasPassed) {
+        if (done.eventsTaken >= eventsNeeded(state)) done.hasPassed = true;
+        else done.finalEventOnly = true;
+    }
     if (done && done.extraTurns > 0) done.extraTurns -= 1;
     delete state.turn.diplo; delete state.turn.naval; delete state.turn.charts; delete state.turn.recruitMC;
     delete state.turn.influenceActions; delete state.turn.influencePlaced; delete state.turn.recruitNC; delete state.turn.nprCapacity;
@@ -14436,7 +14466,6 @@ EURules.add('botScore', {
         mat.botSpent = (mat.botSpent || 0) + 1;
         addPrestige(mat, 1);
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'bot', data: { action: 'Score', prestige: 1,
             next: moved.data.seat === undefined ? null : moved.data.seat } } };
@@ -14523,7 +14552,6 @@ EURules.add('botCard', {
                 // reason in the journal — never a silent pass.
                 mat.botChart = null;
                 mat.hasTakenTurn = true;
-                if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
                 const moved = advanceTurn(state, ctx.seat);
                 return { ok: true, log: { kind: 'bot', data: { card: card.id, paid,
                     action: next.action, page: next.page, why: first.why, chart: page,
@@ -14535,7 +14563,6 @@ EURules.add('botCard', {
         // paid and spent, the Turn ends, and the journal says which page is missing.
         const chart = EUBot.CHART_LATER[EUBot.actionKey(next.action)] || null;
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'bot', data: { card: card.id, paid,
             action: next.action, page: next.page, why: next.why, chart,
@@ -14592,7 +14619,6 @@ EURules.add('botRaid', {
         }
         addPrestige(mat, dd.raid.prestige || 2);
         mat.botChart = null; mat.botRoll = null; mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'bot', data: { action: 'RAID', die, node: nodeName, affected: affected.map(s => state.mats[s]?.id), marked,
             prestige: dd.raid.prestige || 2, next: moved.data.seat === undefined ? null : moved.data.seat } } };
@@ -14626,7 +14652,6 @@ EURules.add('botCleanseHeresy', {
             if (small) { small.size = 'large'; result = { developed: small.name }; } else result = { nothing: true };
         }
         mat.botChart = null; mat.botRoll = null; mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'bot', data: { action: 'CLEANSE HERESY', ...result, next: moved.data.seat === undefined ? null : moved.data.seat } } };
     },
@@ -14694,7 +14719,6 @@ EURules.add('botExplore', {
             addPrestige(mat, researchPrestige(state, face.id, ctx.seat).mine);
             mat.botChart = null;
             mat.hasTakenTurn = true;
-            if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
             const moved = advanceTurn(state, ctx.seat);
             return { ok: true, log: { kind: 'bot', data: { action: 'ExploreQuest',
                 idea: face.id, prestige: EURulesData.IDEAS.PRESTIGE,
@@ -14730,7 +14754,6 @@ EURules.add('botExplore', {
                 return { ok: true, log: { kind: 'bot', data: { action: 'ExploreSail', to, battle: false, next: ctx.seat } } };
             }
             mat.hasTakenTurn = true;
-            if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
             const moved = advanceTurn(state, ctx.seat);
             return { ok: true, log: { kind: 'bot', data: { action: 'ExploreSail', to, battle: false, next: moved.data.seat ?? null } } };
         }
@@ -14760,7 +14783,6 @@ EURules.add('botExplore', {
             mat.exploreRoll = null;
             mat.botChart = null;
             mat.hasTakenTurn = true;
-            if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
             const moved = advanceTurn(state, ctx.seat);
             return { ok: true, log: { kind: 'bot', data: { action: 'ExploreHazard', removed,
                 next: moved.data.seat === undefined ? null : moved.data.seat } } };
@@ -14777,7 +14799,6 @@ EURules.add('botExplore', {
             const cardsBack = openDistantTrade(state, target.area);
             mat.explored = [...new Set([...(mat.explored || []), target.area])];
             mat.botChart = null; mat.hasTakenTurn = true;
-            if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
             const moved = advanceTurn(state, ctx.seat);
             return { ok: true, log: { kind: 'bot', data: { action: 'ExploreClaim', area: target.id,
                 territory: target.territory, prestige: target.territory ? B.EXPLORE_TERRITORY_PRESTIGE : 0,
@@ -14789,7 +14810,6 @@ EURules.add('botExplore', {
             mat.colonists = (mat.colonists || 0) + B.EXPLORE_NO_CONNECT_COLONISTS;
             mat.botChart = null;
             mat.hasTakenTurn = true;
-            if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
             const moved = advanceTurn(state, ctx.seat);
             return { ok: true, log: { kind: 'bot', data: { action: 'ExploreGain',
                 power: B.EXPLORE_NO_CONNECT_POWER, colonists: B.EXPLORE_NO_CONNECT_COLONISTS,
@@ -14806,7 +14826,6 @@ EURules.add('botExplore', {
             mat.colonists = 0;
             mat.botChart = null;
             mat.hasTakenTurn = true;
-            if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
             const moved = advanceTurn(state, ctx.seat);
             return { ok: true, log: { kind: 'bot', data: { action: 'ExploreClose',
                 prestige, colonists, claims: claims.length,
@@ -14846,7 +14865,6 @@ EURules.add('botClearUnrest', {
         if (!cleared.length) return { ok: false, reason: 'снимать беспокойство не с чего' };
         mat.botChart = null;
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'bot', data: { action: 'ClearUnrest', cleared,
             next: moved.data.seat === undefined ? null : moved.data.seat } } };
@@ -14896,7 +14914,6 @@ EURules.add('botCore', {
         }
         mat.botChart = null;
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'bot', data: { action: 'Core', area, removed,
             cores: mat.cores.length, next: moved.data.seat === undefined ? null : moved.data.seat } } };
@@ -14979,7 +14996,6 @@ EURules.add('botFocus', {
         }
         mat.botChart = null;
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'bot', data: { action: 'Focus', focus,
             amount, cubes: book[focus].cubes,
@@ -15027,7 +15043,6 @@ function scoreBotFocus(state, ctx, mat, focus, milestone, extra = {}) {
     book[focus].cubes = 0;
     mat.botChart = null;
     mat.hasTakenTurn = true;
-    if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
     const moved = advanceTurn(state, ctx.seat);
     out.next = moved.data.seat === undefined ? null : moved.data.seat;
     return { ok: true, log: { kind: 'bot', data: out } };
@@ -15139,7 +15154,6 @@ EURules.add('botSiege', {
             if (got) taken.push({ name: row.name, owner: row.owner, size: row.size, tax: EUSiege.taxValue(row) });
         }
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         // "At War, or has [Towns] with [Unrest] … in this Area? Yes → END TURN;
         // No → Remove Army from map." The mat's Army list is the map here, so an
         // Area with nothing left to besiege takes the miniature off.
@@ -15249,7 +15263,6 @@ EURules.add('botDefend', {
             why = invaders.length ? 'армия стоит там, где враг: бой за столом' : why;
         }
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         mat.botChart = null;
         const army = landArmy(mat), spot = invaders.filter(x => x.force > 0).sort((a, b) => Number(b.kind === 'realm') - Number(a.kind === 'realm') || b.force - a.force)[0];
         let battle = null;
@@ -15405,7 +15418,6 @@ EURules.add('botEndChart', {
         if (prestige) addPrestige(mat, prestige);
         mat.botChartCard = null;
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'bot', data: { action: prestige ? 'Score' : 'EndChart', chart,
             ...(prestige ? { prestige, card: idle.id } : {}), why: walked.why || '', answered: step && step.step ? step.step : (step && step.answer ? step.answer : null),
@@ -15639,7 +15651,6 @@ EURules.add('botNaval', {
         }
         mat.botChart = null;
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         log.next = moved.data.seat === undefined ? null : moved.data.seat;
         return { ok: true, log: { kind: 'bot', data: log } };
@@ -15774,14 +15785,6 @@ EURules.add('botPass', {
             mat.hasTakenTurn = true;
             const moved = advanceTurn(state, ctx.seat);
             return { ok: true, log: { kind: 'bot', data: { action: 'Pass', reward: 0, unpaidLastTurn: true,
-                next: moved.data.seat === undefined ? null : moved.data.seat } } };
-        }
-        // §20.2: the seat left alone owes its two Turns before it may Pass. A Bot
-        // with nothing left to pay for spends such a Turn idle instead of stopping.
-        if (extraTurnsFor(state, ctx.seat) > 0) {
-            mat.hasTakenTurn = true;
-            const moved = advanceTurn(state, ctx.seat);
-            return { ok: true, log: { kind: 'bot', data: { action: 'IdleTurn', reward: 0,
                 next: moved.data.seat === undefined ? null : moved.data.seat } } };
         }
         const res = EURules.apply(state, { t: 'pass' }, { seat: ctx.seat, now: ctx.now });
@@ -16420,7 +16423,6 @@ EURules.add('botSpendInfluence', {
         mat.botChart = null;
         mat.botRoll = null;
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'bot', data: { action: 'SpendInfluence', area, count: put,
             cost, reason: cmd.reason || '', next: moved.data.seat === undefined ? null : moved.data.seat } } };
@@ -16456,15 +16458,8 @@ EURules.add('pass', {
         if (mat.eventsTaken < eventsNeeded(state)) {
             const need = eventsNeeded(state);
             return { ok: false, reason: need > 1
-                ? `сначала возьмите события: за ход их ${need}, без них пасовать нельзя`
+                ? `сначала возьмите события: за раунд их ${need}, без них пасовать нельзя`
                 : 'сначала возьмите событие: без него пасовать нельзя' };
-        }
-        // §20.2: the second player to Pass takes no Ducats, and in this variant it
-        // may only Pass once its two Turns are spent.
-        if (twoPlayerPassing(state) && (state.turn.order || []).length === 1
-            && extraTurnsFor(state, ctx.seat) > 0) {
-            return { ok: false, reason: 'после первого паса у вас ещё ' + extraTurnsFor(state, ctx.seat)
-                + ' ход(а) до паса (§20.2)' };
         }
         if (state.turn.final) {
             return { ok: false, reason: 'платные места кончились: последний ход закрывается действием' };
@@ -16477,7 +16472,8 @@ EURules.add('pass', {
         if (twoPlayerPassing(state) && state.turn.order.length === 1) {
             for (const other of state.seats.filter(x => x.realm).map(x => x.seat)) {
                 if (other === ctx.seat || !state.mats[other]) continue;
-                state.mats[other].extraTurns = EURulesData.TWO_PLAYERS.SECOND_TURNS;
+                const owed = Math.max(0, eventsNeeded(state) - state.mats[other].eventsTaken);
+                state.mats[other].extraTurns = Math.max(EURulesData.TWO_PLAYERS.SECOND_TURNS, owed + 1);
             }
         }
         mat.hasPassed = true;
@@ -17978,7 +17974,6 @@ function finishTakenEvent(state, card, slot, seat, cmd, played) {
         if (card) state.resolvedEvents = [...new Set([...(state.resolvedEvents || []), card.id])];
         botAfterEvent(state, mat, played.steps || []);
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, seat);
         return {
             ok: true,
@@ -19357,7 +19352,6 @@ function scriptFinish(state) {
         const d = p.realmAction, mat = state.mats[p.actor]; let next = null;
         if (!d.minor) {
             mat.hasTakenTurn = true;
-            if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
             next = advanceTurn(state, p.actor).data.seat ?? null;
         }
         return { ok: true, log: { kind: d.action === 'stateReligion' ? 'religion' : 'cutTies', data: { ...d, seat: p.actor, steps: p.steps, next } } };
@@ -19369,7 +19363,6 @@ function scriptFinish(state) {
         let next = null;
         if (accepted) {
             mat.hasTakenTurn = true;
-            if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
             next = advanceTurn(state, p.actor).data.seat ?? null;
         }
         EURules.log(state, { kind: p.source === 'actionCard' ? 'playCard' : accepted ? 'diplomacy' : p.withdrawn ? 'diplomacyWithdrawn' : 'diplomacyDeclined',
@@ -24438,7 +24431,6 @@ EURules.add('useDisplay', {
             }
             if (opts.keepTurn !== true) {
                 mat.hasTakenTurn = true;
-                if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
                 advanceTurn(state, ctx.seat);
             }
             return { ok: true, log: { kind: 'displayAction', data: { seat: ctx.seat, card: display.id, action: cmd.reward,
@@ -25062,7 +25054,6 @@ function playCardEffect(state, cmd, ctx, card, face) {
         if (deck && state.decks[deck]) state.decks[deck].discard.push(card.id);
         if (turnEnds) {
             mat.hasTakenTurn = true;
-            if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
             advanceTurn(state, ctx.seat);
         }
     };
@@ -25270,7 +25261,6 @@ function endCovertTurn(state, seat) {
     const mat = state.mats[seat];
     if (!mat) return null;
     mat.hasTakenTurn = true;
-    if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
     return advanceTurn(state, seat);
 }
 
@@ -25873,35 +25863,11 @@ EURules.add('playCard', {
             { advanceTurn: true, actionCard: { card: face.id, title: face.title, price, realm: cmd.realm } });
         if (face.group === 'MIL-04') return { ok: true, log: { kind: 'playCard', data: { seat: ctx.seat, card: card.id, title: face.title, price, area: cmd.targets.area[0], minor: true } } };
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return {
             ok: true,
             log: { kind: 'playCard', data: { seat: ctx.seat, card: card.id, title: face.title,
                 price: { power: price.power, ducats: price.ducats },
-                next: moved.data.seat === undefined ? null : moved.data.seat } },
-        };
-    },
-});
-
-/** A Turn spent on any Action: the clock moves on. Cards and war call this. */
-EURules.add('endTurn', {
-    hint: 'закончить ход действием',
-    fields: {},
-    apply(state, cmd, ctx) {
-        const gate = myMat(state, ctx.seat);
-        if (!gate.mat) return { ok: false, reason: gate.error };
-        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
-        gate.mat.hasTakenTurn = true;
-        // In the final wave a Turn is the last only once the Event is taken: a
-        // Realm without one gets another Turn for the Event alone (rules §4.2).
-        if (state.turn.final && gate.mat.eventsTaken >= eventsNeeded(state)) {
-            gate.mat.hasPassed = true;
-        }
-        const moved = advanceTurn(state, ctx.seat);
-        return {
-            ok: true,
-            log: { kind: 'turn', data: { seat: ctx.seat, passed: !!state.turn.final,
                 next: moved.data.seat === undefined ? null : moved.data.seat } },
         };
     },
@@ -26464,7 +26430,6 @@ function tradeEnd(state, seat, mat, granted = false) {
     t.cards = [];
     if (granted) return seat;
     mat.hasTakenTurn = true;
-    if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
     const moved = advanceTurn(state, seat);
     return moved.data.seat === undefined ? null : moved.data.seat;
 }
@@ -26953,7 +26918,6 @@ EURules.add('siege', {
                 to: out, disbanded: out ? 0 : left.length });
         }
         mat.hasTakenTurn = true;
-        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'siege', data: {
             seat: ctx.seat, where, power, strength, provinces: taken,

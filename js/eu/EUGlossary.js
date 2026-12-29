@@ -565,17 +565,7 @@ const EUGlossary = {
                 ['Чем раньше вы спасуете, тем больше дукатов получите (до 5 дукатов первым при 3–6 державах; 3 дуката вдвоём).', 'Passing earlier pays more ducats (up to 5 for first with 3–6 realms; 3 in two-player games).'],
                 ['После паса вы уже не сможете выполнять действия до следующего раунда.', 'Once passed, you take no more actions until next round.'],
             ],
-            related: ['event', 'ducats', 'act.end', 'act.phase'],
-        },
-        'act.end': {
-            icon: 'arrow', tone: 'gold', cat: ['Фаза II · Действия', 'Phase II · Actions'],
-            title: ['Завершить ход', 'End Turn'],
-            summary: ['Передаёт очередь следующему игроку, оставляя вас в текущем раунде.', 'Passes the turn to the next player while keeping you active in the round.'],
-            rules: [
-                ['В свой ход вы обычно делаете 1 основное действие (или берёте событие), а затем завершаете ход.', 'On your turn take 1 main action (or an event), then end your turn.'],
-                ['Малые действия (займы, восстановление резерва, назначение персонажей, разрыв связей) ход не тратят.', 'Minor actions (loans, refresh manpower, appoint characters, cut ties) do not spend your turn.'],
-            ],
-            related: ['act.pass', 'act.catalog', 'event'],
+            related: ['event', 'ducats', 'act.phase'],
         },
         'act.collect': {
             icon: 'coin', tone: 'ducat', cat: ['Фаза IV · Доход', 'Phase IV · Income'],
@@ -604,7 +594,7 @@ const EUGlossary = {
             rules: [
                 ['Помогает быстро проверить, какие действия доступны в ваш ход и что ещё не выполнено.', 'Helps you quickly see which orders are available and what remains this round.'],
             ],
-            related: ['act.end', 'act.pass', 'event'],
+            related: ['act.pass', 'event'],
         },
         'act.bot': {
             icon: 'play', tone: 'muted', cat: ['Боты', 'Bots'],
@@ -1141,7 +1131,7 @@ const EUGlossary = {
                 ['Выбор события занимает ваш ход и открывает один из вариантов ответа (A, B, …).', 'Taking an event uses your turn and resolves one of its options (A, B, …).'],
                 ['Нажмите на подсвеченное название страны или области в тексте события, чтобы сразу увидеть её на карте.', 'Click any highlighted realm or area name inside an event to locate it on the map.'],
             ],
-            related: ['act.pass', 'act.end'],
+            related: ['act.pass'],
         },
         idea: {
             icon: 'book', tone: 'adm', cat: ['Держава', 'Realm'],
@@ -1619,7 +1609,7 @@ const EUGlossary = {
             naval: 'act.naval', sailFrom: 'act.naval', sailTo: 'act.naval',
             build: 'act.recruit', recruit: 'act.recruit', quickInf: 'act.recruit',
             siege: 'act.siege', fight: 'act.fight', retreat: 'act.retreat',
-            trade: 'act.trade', pass: 'act.pass', end: 'act.end', phase: 'act.phase',
+            trade: 'act.trade', pass: 'act.pass', phase: 'act.phase',
             catalog: 'act.catalog', bot: 'act.bot', autobot: 'act.autobot',
             influence: 'act.influence', fabricate: 'act.fabricate', core: 'act.core',
             convert: 'act.convert', explore: 'act.explore', colonize: 'act.colonize',

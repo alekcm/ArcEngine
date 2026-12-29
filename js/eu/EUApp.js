@@ -381,7 +381,7 @@ const EUApp = {
                 <span class="eu-turn-first">${EUApp.ico('ducats', 14)} Первый игрок: ${esc(this.seatName(v, a.first))}</span>
             </div>
             ${order ? `<div class="eu-turn-order"><span class="eu-hint">Спасовали:</span>${order}</div>` : ''}
-            ${a.final ? '<span class="eu-turn-final">Платные места кончились — у каждого оставшегося последний ход</span>' : ''}
+            ${a.final ? '<span class="eu-turn-final">Платные места кончились — после последнего действия пас засчитывается автоматически</span>' : ''}
             <div class="eu-turn-actions"></div>`;
         const actions = this.pick(box, '.eu-turn-actions');
         if (v.turn.phase !== 'action') {
@@ -392,33 +392,17 @@ const EUApp = {
             actions.innerHTML = `<span class="eu-hint">Ждём хода ${esc(who)}.</span>`;
             return box;
         }
-        const needEvent = (a.events[v.you.seat] || 0) < EURulesData.TURN.EVENT_PER_ROUND;
-        const ev = this.matButton('Взять событие', () => this.cmd('takeEvent', { event: 'unknown' }));
+        const needEvent = (a.events[v.you.seat] || 0) < (v.events?.perRound || 1);
+        const ev = this.matButton('Взять событие', () => this.show('events'));
         ev.disabled = !needEvent;
         actions.appendChild(ev);
-        // In the last wave the ladder is spent: a pass pays nothing, and a Turn
-        // Passes the Realm by itself. Say so instead of printing "+0".
-        // In the last wave a Turn is the Pass: offering a Pass button there would
-        // send a command the engine refuses, so the primary button is the Turn.
-        if (a.final) {
-            if (needEvent) {
-                // The Event is the whole last Turn: taking it ends the Round.
-                actions.innerHTML = '<span class="eu-hint">Последний ход — событие: без него ход не считается пасом.</span>';
-                return box;
-            }
-            const end = this.matButton('Последний ход', () => this.cmd('endTurn'));
-            end.className = 'eu-btn primary';
-            end.title = 'Лестница паса исчерпана: этот ход — последний';
-            actions.appendChild(end);
-            return box;
-        }
+        if (a.final) return box;
         const pass = this.matButton(isZero(a.nextReward) ? 'Пас' : 'Пас · +' + fmt(a.nextReward),
             () => this.cmd('pass'));
         pass.className = 'eu-btn primary';
         pass.disabled = needEvent;
         pass.title = needEvent ? 'Сначала возьмите событие раунда' : 'Взять дукаты за порядок паса';
         actions.appendChild(pass);
-        if (!needEvent) actions.appendChild(this.matButton('Закончить ход', () => this.cmd('endTurn')));
         return box;
     },
 
@@ -1500,8 +1484,8 @@ const EUApp = {
             actions.appendChild(this.matButton('Заём (+5)', () => this.cmd('takeLoan')));
             actions.appendChild(this.matButton('Вернуть заём (−6)', () => this.cmd('repayLoan')));
         } else if (v.phase === 'play' && v.turn.phase === 'action' && v.action && v.action.seat === v.you.seat) {
-            const needEvent = (v.action.events[v.you.seat] || 0) < EURulesData.TURN.EVENT_PER_ROUND;
-            const ev = this.matButton('Взять событие', () => this.cmd('takeEvent', { event: 'unknown' }));
+            const needEvent = (v.action.events[v.you.seat] || 0) < (v.events?.perRound || 1);
+            const ev = this.matButton('Взять событие', () => this.show('events'));
             ev.disabled = !needEvent;
             actions.appendChild(ev);
             // §05 "Trade": the Action starts here, in the seat's own Turn.
@@ -1510,11 +1494,13 @@ const EUApp = {
                 trade.disabled = !v.actions.includes('trade');
                 actions.appendChild(trade);
             }
-            const pass = this.matButton(v.action.final || !v.action.nextReward
-                ? 'Пас' : 'Пас · +' + fmt(v.action.nextReward), () => this.cmd('pass'));
-            pass.className = 'eu-btn primary';
-            pass.disabled = needEvent;
-            actions.appendChild(pass);
+            if (!v.action.final) {
+                const pass = this.matButton(!v.action.nextReward
+                    ? 'Пас' : 'Пас · +' + fmt(v.action.nextReward), () => this.cmd('pass'));
+                pass.className = 'eu-btn primary';
+                pass.disabled = needEvent;
+                actions.appendChild(pass);
+            }
         } else {
             actions.innerHTML = '<span class="eu-hint">Расходы и доход — в фазе «Доход и содержание».</span>';
         }

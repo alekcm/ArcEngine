@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { settleContent } from './eu-content-support.mjs';
 import { page as fakePage } from './eu-page.mjs';
 
 function page() {
@@ -83,30 +84,15 @@ test('§20.2: оставшемуся — два хода до паса, и он 
     state.turn.seat = 0;
     state.turn.first = 0;
     state.mats[0].eventsTaken = 2;
-    P.R.apply(state, { t: 'pass' }, { seat: 0 });
-    // The Turn is now the second seat's, with one extra Turn on its mat.
-    assert.equal(state.turn.seat, 1);
-    // Passing puts one of its two Turns on the mat: the credit counts the Turns
-    // it still owes, so the first is the one it is about to take.
-    assert.equal(state.mats[1].extraTurns, 2);
-    const info = P.R.actionInfo(state);
-    assert.equal(info.twoPlayers.extraTurns[1], 2, 'второму игроку до паса ещё два хода');
-    // Passing now is refused while that Turn is unspent.
     state.mats[1].eventsTaken = 2;
-    const rush = P.R.apply(state, { t: 'pass' }, { seat: 1 });
-    assert.equal(rush.ok, false);
-    assert.match(rush.reason, /ход/);
-    // One Turn spent, one still owed: the second Pass is still refused.
-    state.turn.seat = 1;
-    state.mats[1].hasTakenTurn = false;
-    P.R.apply(state, { t: 'endTurn' }, { seat: 1 });
-    state.turn.seat = 1;
-    state.mats[1].eventsTaken = 2;
-    assert.equal(P.R.apply(state, { t: 'pass' }, { seat: 1 }).ok, false, 'ещё один ход должен быть отыгран');
-    // Both Turns spent, the Pass goes through and pays nothing (the second place).
-    state.turn.seat = 1;
-    state.mats[1].extraTurns = 0;
-    state.mats[1].ducats = 0;
+    assert.equal(P.R.apply(state, { t: 'pass' }, { seat: 0 }).ok, true);
+    assert.equal(P.R.actionInfo(state).twoPlayers.extraTurns[1], 2);
+    assert.equal(P.R.apply(state, { t: 'changeFocus', to: 'mil' }, { seat: 1 }).ok, true);
+    assert.equal(state.mats[1].extraTurns, 1);
+    const area = P.R.influenceOptions(state, 1).areas[0].area;
+    assert.equal(P.R.apply(state, { t: 'influence', area, count: 1 }, { seat: 1 }).ok, true);
+    assert.equal(P.R.actionInfo(state).requiredAction, 'pass');
+    assert.equal(P.R.apply(state, { t: 'increaseStability' }, { seat: 1 }).ok, false);
     // The first place's reward is the variant's own 3; the second pays nothing.
     const second = P.R.apply(state, { t: 'pass' }, { seat: 1 });
     assert.equal(second.ok, true, second.reason);
@@ -209,4 +195,24 @@ test('§21: событие выбывшей державы уходит со с�
     assert.equal(dropped.includes(french.id), true);
     assert.equal(state.eventDisplay.some(s => s.id === french.id), false);
     assert.equal(state.eventDisplay.length, 1, 'место заняла следующая карта');
+});
+
+test('§20.2: без взятых событий остаются одно другое действие и два события', () => {
+    const P = page(), state = party(P);
+    state.turn.phase = 'action'; state.turn.seat = 0;
+    state.mats[0].eventsTaken = 2;
+    assert.equal(P.R.apply(state, {t:'pass'}, {seat:0}).ok, true);
+    assert.equal(state.mats[1].extraTurns, 3);
+    assert.equal(P.R.apply(state, {t:'changeFocus', to:'mil'}, {seat:1}).ok, true);
+    assert.equal(P.R.actionInfo(state).requiredAction, 'takeEvent');
+    assert.equal(P.R.apply(state, {t:'increaseStability'}, {seat:1}).ok, false);
+    for (let i = 0; i < 2; i++) {
+        const slot = state.eventDisplay.find(s => s.faceUp), card = P.env.get('EU_DATA').events.cards.find(c => c.id === slot.id);
+        const result = P.R.apply(state, { t: 'takeEvent', event: slot.id, option: card?.options.length ? 'A' : undefined, other: 0 }, { seat: 1 });
+        assert.ok(result.ok, result.reason);
+        settleContent(P.env, state);
+    }
+    assert.equal(P.R.actionInfo(state).requiredAction, 'pass');
+    assert.equal(P.R.apply(state, {t:'pass'}, {seat:1}).ok, true);
+    assert.equal(state.turn.phase, 'peace');
 });

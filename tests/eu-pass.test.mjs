@@ -46,6 +46,12 @@ function finishDraw(P, state) {
     assert.equal(state.turn.phase, 'action');
 }
 
+function influence(P, state, seat) {
+    const area = P.Rules.influenceOptions(state, seat).areas[0].area;
+    const result = P.Rules.apply(state, { t: 'influence', area, count: 1 }, { seat });
+    assert.ok(result.ok, result.reason);
+}
+
 /** Take the leftmost open Event, choosing A when the card offers a choice. */
 function takeOne(state, P, seat) {
     const slot = (state.eventDisplay || []).find(s => s.faceUp);
@@ -125,8 +131,7 @@ test('пас: дукаты идут по напечатанной таблице
         assert.match(refused.reason, /последний ход/);
         while (state.turn.phase === 'action') {
             const seat = state.turn.seat;
-            const r = P.Rules.apply(state, { t: 'endTurn' }, { seat });
-            assert.equal(r.ok, true, 'последний ход места ' + seat);
+            influence(P, state, seat);
         }
         assert.equal(state.turn.phase, 'peace');
     }
@@ -169,8 +174,7 @@ test('пас: спасовавшие места пропускаются, фаз
 
     // The ladder for 3 players pays two places, so this is the last wave: seat 2
     // gets a Turn (not a paid pass), and the phase closes after it.
-    const last = P.Rules.apply(state, { t: 'endTurn' }, { seat: 2 });
-    assert.equal(last.ok, true);
+    influence(P, state, 2);
     assert.equal(state.mats[2].ducats, P.Data.SETUP.DUCATS, 'за последний ход дукаты не платят');
     assert.equal(state.turn.phase, 'peace', 'все прошли — фаза действий закрыта');
     assert.equal(state.pending.kind, 'phase');
@@ -185,7 +189,7 @@ test('пас: после круга ходов спасовавшее место
     P.Rules.apply(state, { t: 'pass' }, { seat: 0 });
     // 1 and 2 end their turns with an action; the clock must never return to 0.
     for (const seat of [1, 2, 3]) {
-        assert.equal(P.Rules.apply(state, { t: 'endTurn' }, { seat }).ok, true);
+        influence(P, state, seat);
     }
     // Only one pass so far, so the wheel keeps turning among those still in:
     // the clock came back to seat 1 and never to the passed seat 0.
@@ -198,7 +202,7 @@ test('пас: после круга ходов спасовавшее место
     P.Rules.apply(state, { t: 'pass' }, { seat: 2 });
     assert.equal(state.turn.seat, 3);
     assert.equal(P.View.build(state, 0).action.final, true);
-    P.Rules.apply(state, { t: 'endTurn' }, { seat: 3 });
+    influence(P, state, 3);
     assert.equal(state.turn.phase, 'peace');
     assert.equal(state.mats[3].hasPassed, true, 'последний ход считается пасом');
 });
@@ -208,13 +212,13 @@ test('пас: жетон первого игрока переходит по п�
     // A Realm other than the holder passes first: it takes the token next Round.
     const state = actionPhase(P, 3);
     takeEvents(state, P, 3);
-    P.Rules.apply(state, { t: 'endTurn' }, { seat: 0 });
+    influence(P, state, 0);
     P.Rules.apply(state, { t: 'pass' }, { seat: 1 });
     assert.equal(state.turn.seat, 2);
     P.Rules.apply(state, { t: 'pass' }, { seat: 2 });        // ladder spent
     assert.equal(state.turn.seat, 0);
     // The holder's last Turn goes to the first passer: seat 1 becomes First Player.
-    P.Rules.apply(state, { t: 'endTurn' }, { seat: 0 });
+    influence(P, state, 0);
     assert.equal(state.turn.phase, 'peace');
     assert.equal(state.mats[0].hasPassed, true);
     assert.equal(P.View.build(state, 0).action.nextFirst, 1);
@@ -266,7 +270,7 @@ test('пас: вид отдаёт фазу действий одним поле�
     assert.equal(v.action.passed.length, 0);
     assert.equal(v.actions.includes('pass'), true);
     assert.equal(v.actions.includes('takeEvent'), true);
-    assert.equal(v.actions.includes('endTurn'), true);
+    assert.equal(v.actions.includes('endTurn'), false);
     // Nothing in the view recomputes the order: the lobby phase has no turn panel.
     assert.equal(P.View.build(P.State.create({ seed: 1 }), 0).action, null);
 });
@@ -287,9 +291,7 @@ test('пас: когда платные места кончились, оста�
     // The remaining Realm still has its Turn; nothing is paid for it.
     assert.equal(state.turn.seat, 2);
     assert.equal(state.mats[2].hasPassed, false);
-    const last = P.Rules.apply(state, { t: 'endTurn' }, { seat: 2 });
-    assert.equal(last.ok, true);
-    assert.equal(last.result.log.data.passed, true, 'последний ход считается пасом');
+    influence(P, state, 2);
     assert.equal(state.mats[2].hasPassed, true);
     assert.equal(state.mats[2].ducats, P.Data.SETUP.DUCATS, 'за последний ход дукаты не платят');
     assert.equal(state.turn.phase, 'peace', 'все прошли — фаза закрыта');
@@ -305,7 +307,7 @@ test('пас: за последним ходом нельзя вернуться
     P.Rules.apply(state, { t: 'pass' }, { seat: 2 });
     assert.equal(P.View.build(state, 0).action.final, true);
     assert.equal(state.turn.seat, 3, 'четвёртый получает последний ход');
-    P.Rules.apply(state, { t: 'endTurn' }, { seat: 3 });
+    influence(P, state, 3);
     assert.equal(state.turn.phase, 'peace');
 });
 
@@ -318,7 +320,7 @@ test('пас: в последней волне без события дают е
     assert.equal(state.turn.seat, 2);
     assert.equal(P.Rules.apply(state, { t: 'pass' }, { seat: 0 }).ok, false, 'не свой ход');
     // Seat 2 spends its Turn without an Event and the wheel comes round to 0.
-    assert.equal(P.Rules.apply(state, { t: 'endTurn' }, { seat: 2 }).ok, true);
+    influence(P, state, 2);
     assert.equal(state.turn.seat, 0);
     // Seats 0 and 1 have their Events: they Pass in order, spending the ladder.
     P.Rules.apply(state, { t: 'pass' }, { seat: 0 });
@@ -327,14 +329,32 @@ test('пас: в последней волне без события дают е
     assert.equal(state.turn.seat, 2);
 
     // Seat 2 has no Event yet: a Turn there is not a Pass, and the clock stays on it.
-    P.Rules.apply(state, { t: 'endTurn' }, { seat: 2 });
+    influence(P, state, 2);
     assert.equal(state.mats[2].hasPassed, false, 'ход без события не считается пасом');
     assert.equal(state.turn.phase, 'action');
     assert.equal(state.turn.seat, 2, 'без события место получает ещё ход');
+
+    const before = JSON.stringify(state);
+    const extra = P.Rules.apply(state, { t: 'changeFocus', to: 'mil' }, { seat: 2 });
+    assert.equal(extra.ok, false);
+    assert.match(extra.reason, /событие/);
+    assert.equal(JSON.stringify(state), before);
 
     // Taking the Event is what ends its Round: the phase closes right after.
     const last = takeOne(state, P, 2);
     assert.equal(last.ok, true);
     assert.equal(state.mats[2].hasPassed, true);
     assert.equal(state.turn.phase, 'peace');
+});
+
+test('малое действие не тратит ход, а пустой ход не принимается', () => {
+    const P = page(), state = actionPhase(P, 3);
+    assert.equal(P.Rules.apply(state, { t: 'takeLoan' }, { seat: 0 }).ok, true);
+    assert.equal(state.turn.seat, 0);
+    const before = JSON.stringify(state);
+    assert.equal(P.Rules.apply(state, { t: 'endTurn' }, { seat: 0 }).ok, false);
+    assert.equal(JSON.stringify(state), before);
+    assert.equal(P.Rules.apply(state, { t: 'changeFocus', to: 'mil' }, { seat: 0 }).ok, true);
+    assert.equal(state.turn.seat, 1);
+    assert.equal(state.mats[0].hasPassed, false);
 });

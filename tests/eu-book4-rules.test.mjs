@@ -135,10 +135,10 @@ test('S4-02 borrows passing without enabling the other two-player variant rules'
     const P = contentTable(['norway', 'scotland'], 'S4-02');
     assert.equal(P.R.twoPlayerVariant(P.s), false);
     P.s.turn.seat = 0; P.s.turn.first = 0; P.s.mats[0].eventsTaken = 2; P.s.mats[0].ducats = 0;
+    P.s.mats[1].eventsTaken = 2;
     const r = P.run({ t: 'pass' }); assert.equal(r.ok, true, r.reason);
     assert.equal(P.s.mats[0].ducats, 3); assert.equal(P.s.mats[1].extraTurns, 2);
-    P.s.mats[1].eventsTaken = 2;
-    assert.equal(P.run({ t: 'pass' }, 1).ok, false);
+    assert.equal(P.run({ t: 'pass' }, 1).ok, true);
     assert.equal(P.R.actionInfo(P.s).nextFirst, 0);
 });
 

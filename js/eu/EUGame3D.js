@@ -960,7 +960,7 @@ const EUGame3D = {
             canDraw: turnPhase === 'draw' && !drawTaken,
             canCollect: turnPhase === 'income' && !(view.income && view.income.collected),
             incomeCollected: !!(view.income && view.income.collected),
-            canPass: !!canAct && eventsTaken >= eventsNeeded,
+            canPass: !!canAct && !view.action?.final && eventsTaken >= eventsNeeded,
             canFight: !!attackBattle && !!attackBattle.canFight,
             canRetreat: !!ownBattle && !!ownBattle.retreatOptions?.length,
             canSiege: !!canAct && !!ownArmyInSelectedArea,
@@ -1224,9 +1224,9 @@ const EUGame3D = {
                 const evDone = eventsTaken >= eventsNeeded;
                 // The Event of the Round is owed some time this Round, not before
                 // the first Action: both steps are open at once.
-                steps.push({ text: T('guide.stepAct'), active: true, act: 'catalog' });
+                if (!v.action?.requiredAction) steps.push({ text: T('guide.stepAct'), active: true, act: 'catalog' });
                 steps.push({ text: T(evDone ? 'guide.stepEventDone' : 'guide.stepEvent'), done: evDone, active: !evDone, openTab: 'events' });
-                steps.push({ text: T('guide.stepEnd'), done: false });
+                if (evDone && !v.action?.final) steps.push({ text: T('action.pass'), active: true, act: 'pass' });
             } else if (v.bots?.canStep) {
                 steps.push({ text: T('guide.stepBot', { name: EUPresentation.realm(currentSeat?.realm) }), active: true, act: 'bot' });
                 steps.push({ text: T(eventsTaken >= eventsNeeded ? 'guide.stepEventDone' : 'guide.stepEvent'), done: eventsTaken >= eventsNeeded, openTab: 'events' });
@@ -2227,7 +2227,6 @@ const EUGame3D = {
             return;
         }
         if (!active) return this.hud.toast('Сейчас действие недоступно: ход не ваш');
-        if (action === 'end') this.client.send({ t: 'endTurn' });
         if (action === 'build') {
             if (typeof this.hud.openRecruit === 'function') {
                 const area = this.selectedArea || (this.selected && this.map.provinceByName[this.selected]?.area) || '';

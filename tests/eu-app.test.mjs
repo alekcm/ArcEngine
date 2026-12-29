@@ -222,7 +222,7 @@ test('панель: в последней волне нет кнопки пас�
     P.App.view = P.View.build(state, 2);
     P.App.openPanel();
     assert.equal(P.made.filter(e => String(e.textContent).startsWith('Пас')).length, 0, 'паса больше нет');
-    assert.equal(texts(P.made, 'Последний ход').length, 1, 'вместо него — последний ход');
+    assert.equal(texts(P.made, 'Последний ход').length, 0, 'нет кнопки пустого хода');
     const strip = P.made.filter(e => e.className === 'eu-turn').pop();
     assert.ok(strip, 'полоса хода есть');
     assert.match(strip.innerHTML, /Платные места кончились/);
@@ -422,7 +422,8 @@ test('панель: вкладка «Идеи» рисует витрину, м�
     assert.match(html, /data-research="/);
     assert.match(html, /услови|требован|Mission|mission/);
     assert.equal(P.View.build(state, 0).missions.hand.every(m => typeof m.met === 'boolean'), true);
-    assert.match(html, /data-milestone="M1"/);
+    assert.match(html, /Автоматический зачёт/);
+    assert.doesNotMatch(html, /data-milestone="M1"/);
 });
 
 test('панель: вкладка «Идеи» показывает уборку раундов из вида', () => {

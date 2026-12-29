@@ -231,7 +231,7 @@ test('вехи: закрывший веху получает её печатну
     mark.title = 'Focus Power'; state.mats[0].monarch.mil = 8; state.milestones = [mark];
     const beforePower = state.mats[0].monarch[mark.reward.power] || 0;
     const beforeDucats = state.mats[0].ducats;
-    const res = P.Rules.apply(state, { t: 'endTurn' }, { seat: 0 });
+    const res = P.Rules.apply(state, { t: 'influence', area: P.Rules.influenceOptions(state, 0).areas[0].area, count: 1 }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
     assert.equal(state.mats[0].prestige, P.Data.MISSIONS.MILESTONE_PRESTIGE[0], 'первый получает пять');
     if (mark.reward.kind === 'power') {

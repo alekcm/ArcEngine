@@ -226,8 +226,9 @@ test('вехи автоматически проверяются для заве
         state = party(P);
     const mark = { id: 'MS1-r02c05', title: 'Reliable Government', scored: [], reward: { kind: 'ducats', amount: 5 } };
     state.milestones = [mark];
+    for (const m of Object.values(state.mats)) m.monarch = { adm: 3, dip: 3, mil: 3 };
     const end = seat => {
-        const r = P.Rules.apply(state, { t: 'endTurn' }, { seat });
+        const r = P.Rules.apply(state, { t: 'influence', area: P.Rules.influenceOptions(state, seat).areas[0].area, count: 1 }, { seat });
         assert.ok(r.ok, r.reason);
     };
     state.mats[0].stability = 1;
@@ -274,7 +275,7 @@ test('конец хода: проверяются только вехи стол
     ];
     mat.stability = 2;
     mat.monarch = { adm: 6, dip: 3, mil: 3 };
-    const end = () => P.Rules.apply(state, { t: 'endTurn' }, { seat: 0 });
+    const end = () => P.Rules.apply(state, { t: 'influence', area: P.Rules.influenceOptions(state, 0).areas[0].area, count: 1 }, { seat: 0 });
     assert.ok(end().ok);
     assert.equal(mat.monarch.adm, 8);
     assert.deepEqual([...state.milestones[1].scored], []);
@@ -301,7 +302,7 @@ test('вехи с фазовым условием не выдаются в фа�
     const P = page(),
         s = party(P);
     s.milestones = [{ id: 's', title: 'Suppress Revolts', scored: [] }];
-    assert.ok(P.Rules.apply(s, { t: 'endTurn' }, { seat: 0 }).ok);
+    assert.ok(P.Rules.apply(s, { t: 'changeFocus', to: 'adm' }, { seat: 0 }).ok);
     assert.deepEqual([...s.milestones[0].scored], []);
     s.turn.phase = 'peace';
     s.turn.step = 'I';
@@ -322,7 +323,7 @@ test('все лица базового набора и DD безопасно п�
         reward: null,
         scored: []
     }));
-    const r = P.Rules.apply(s, { t: 'endTurn' }, { seat: 0 });
+    const r = P.Rules.apply(s, { t: 'changeFocus', to: 'adm' }, { seat: 0 });
     assert.ok(r.ok, r.reason);
     assert.ok(s.milestones.find(m => m.title === 'Focus Power').scored.includes(0));
     assert.ok(!s.milestones.find(m => m.title === 'Epic Victory').scored.length);

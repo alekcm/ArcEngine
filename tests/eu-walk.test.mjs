@@ -399,7 +399,7 @@ test('обход: четыре раунда всеми командами, ка�
             }
             if (state.turn.final) {
                 const before = state.turn.seat;
-                act(seat, { t: 'endTurn' });
+                act(seat, { t: 'changeFocus', to: 'mil' });
                 if (state.turn.phase === 'action' && state.turn.seat === before) break;
             } else {
                 act(seat, { t: 'pass' });

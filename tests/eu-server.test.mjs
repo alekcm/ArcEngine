@@ -223,7 +223,7 @@ test('одна дорога: неизвестная команда и плохо
     const v0 = await a.next('view');
     const seq = v0.view.seq;
 
-    const bogus = await a.act({ t: 'nonsense' });
+    const bogus = await a.act({ t: 'endTurn' });
     assert.equal(bogus.ok, false);
     assert.match(bogus.reason, /неизвестная команда/);
 

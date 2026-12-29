@@ -200,7 +200,7 @@ EUBot.plan = function plan(state, seat) {
 
     // 1. "[Bot Power] left = 0, or cannot take more Turns this Round?" — both
     //    answers lead to the Event (2): a bot without Power still takes its Event.
-    const noTurns = mat.hasPassed || left <= 0;
+    const noTurns = mat.hasPassed || left <= 0 || (state.turn.final && mat.finalEventOnly);
     if (!noTurns) {
         // 3. "Is under attack by Enemies or Rebels?" — by the booklet's footnote.
         const invaders = underAttack(state, mat);
@@ -324,9 +324,6 @@ EUBot.pickedEvent = pickedEvent;
 //  decides which of its legal commands to send now, and only ever sends what
 //  `EURules.validate` already accepts.
 // ---------------------------------------------------------------------------
-
-/** The commonest legal command of the end of a Turn: the bot ends it there. */
-const END = { t: 'endTurn', done: true };
 
 /**
  * Is this Realm on either side of any War right now?

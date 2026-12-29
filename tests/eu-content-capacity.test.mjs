@@ -65,7 +65,7 @@ test('two granted Recruit Actions share a serializable per-Turn MC ledger; refus
     success(P.run(cmd)); success(P.R.apply(saved.state, cmd, { seat: 0 }));
     assert.equal(JSON.stringify(P.s), JSON.stringify(saved.state)); assert.equal(P.s.contentEvent, null);
     assert.deepEqual(plain(P.s.turn.recruitMC), { Paris: 'SEINE', Berry: 'LOIRE' });
-    success(P.run({ t: 'endTurn' })); assert.equal(P.s.turn.recruitMC, undefined);
+    success(P.run({ t: 'changeFocus', to: 'mil' })); assert.equal(P.s.turn.recruitMC, undefined);
 });
 
 test('Distant NPR defense doubles Province Tax, not +1 Manpower, Strength or recruitment MC; Ill Health removes doubling', () => {

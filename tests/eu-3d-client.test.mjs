@@ -124,14 +124,15 @@ test('3D renderer consumes server views and sends recruit/move/end-turn intents 
     // Army strength prints as «land units / land + reserve».
     assert.equal(c.calls.stats.at(-1).army, '2/2');
     EUGame3D.action('end');
+    assert.equal(c.sent.length, 0, 'старый клиент не может передать пустой ход');
     EUGame3D.selected = 'London';
     EUGame3D.action('build');
     EUGame3D.selectedArmy = { area: 'South England', province: 'London' };
     EUGame3D.moveMode = true;
     EUGame3D.select({ kind: 'province', name: 'Paris' });
-    assert.deepEqual(c.sent.map(x => x.t), ['endTurn', 'recruit', 'move']);
-    assert.deepEqual(c.sent[1].lines, [{ type: 'infantry', where: 'South England', count: 1 }]);
-    assert.deepEqual({ from: c.sent[2].from, to: c.sent[2].to }, { from: 'South England', to: 'Ile de France' });
+    assert.deepEqual(c.sent.map(x => x.t), ['recruit', 'move']);
+    assert.deepEqual(c.sent[0].lines, [{ type: 'infantry', where: 'South England', count: 1 }]);
+    assert.deepEqual({ from: c.sent[1].from, to: c.sent[1].to }, { from: 'South England', to: 'Ile de France' });
 });
 
 test('march mode never silently picks the first of several armies', () => {
