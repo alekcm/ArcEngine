@@ -2239,3 +2239,10 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .peace-board button { padding: 6px 10px; border: 1px solid #819487; background: #1b3238; }
 .peace-board button.primary { background: #d6bd85; color: #18292c; }
 .realm-capital-line { margin: 4px 0 9px; color: #e5d19b; }
+
+.mission-tree-card.is-unavailable { opacity: .65; }
+.mission-tree-card.is-unavailable:hover, .mission-tree-card.is-unavailable:focus-within { opacity: 1; }
+.mission-tree-card.is-chosen, .mission-tree-card.is-done { border-inline-start: 4px solid #9ccaa4; }
+.mission-tree-card.is-chosen .mission-tree-tag, .mission-tree-card.is-done .mission-tree-tag { color: #b4e1bb; font-weight: 700; }
+#eu-decision .unrest-step { background: #14282e; max-height: min(65dvh, 600px); }
+.unrest-step .unrest-why { padding: 7px 10px; background: #213639; border-inline-start: 2px solid #c2aa75; color: #e3ddca; }

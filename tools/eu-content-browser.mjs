@@ -94,6 +94,24 @@ function dipFixture() {
     return P;
 }
 try {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'war-unrest') {
+        const P=contentTable(['muscovy','france'],'S2-01'), m=P.s.mats[0];
+        P.s.turn.age=2; P.s.turn.round=2; P.s.turn.phase='peace'; P.s.turn.step='H';
+        m.towns=['Moskva','Rzhev','Vladimir','Kasimov'].map(name=>({name,area:P.get('EUGeography').province(name,P.s).area,size:'small',unrest:false}));
+        P.s.wars=[{id:'unrest-war',attacker:m.id,defender:'france'}];
+        const [chosen,done]=P.R.missionPool(P.s,m.id); m.missions=[{id:chosen.id,scored:false}]; m.missionsDone=[done.id];
+        success(P.get('beginPhaseProcedure')(P.s,'H'));
+        const page=await open(); await load(page,P); await pause(page);
+        const panel=page.locator('#eu-decision [data-unrest-step]');
+        assert.match(await panel.innerText(),/Франция.*два разных своих города/);
+        assert.equal(await page.locator('[data-turn-year]').innerText(),'1542');
+        await panel.screenshot({path:path.join(output,'war-unrest.png')});
+        await page.evaluate(()=>EUHud.openMissionsWindow());
+        const tree=page.locator('#eu-card-dialog [data-replacement-tree]'); await tree.locator('summary').click();
+        assert.equal(await tree.locator('.is-chosen').count(),1); assert.equal(await tree.locator('.is-done').count(),1);
+        assert.ok(await tree.locator('.is-unavailable').count()>0);
+        await page.close(); note('WAR-UNREST',{warNamed:true,calendar:true,missionStates:true});
+    }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'peace-board') {
         const P=contentTable(['france','england']), [a,b]=Object.values(P.s.mats);
         for (const [m,count] of [[a,8],[b,2]]) { m.armies=[]; m.units=[]; P.get('addUnits')(m,m===a?'SEINE':'EAST ANGLIA','infantry',count,false); }
@@ -630,7 +648,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['peace-board','battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['war-unrest','peace-board','battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

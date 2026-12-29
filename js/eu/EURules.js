@@ -19305,7 +19305,10 @@ function scriptView(state, seat) {
     }
     if (p.source === 'phase3' && p.phaseStep === 'H' && q?.task.step.op === 'phaseUnrest') {
         const {cause, left, remove} = q.task.step;
-        Object.assign(out, {unrestStep: {who:q.task.who, cause, left, remove:!!remove,
+        const enemies = cause === 'war' ? [...new Set((state.wars || []).filter(w => !w.ended)
+            .map(w => [w.attacker,w.defender].map(id => peaceRealmPrincipal(state,id)))
+            .filter(pair => pair.includes(q.task.who)).flat().filter(id => id !== q.task.who))] : [];
+        Object.assign(out, {unrestStep: {who:q.task.who, cause, left, remove:!!remove, enemies,
             done:p.steps.filter(row => row.op === 'phaseUnrest')}});
     }
     if (p.source === 'diplomacy' && p.actor === seat && !p.offer.accepted) {

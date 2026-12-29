@@ -16,6 +16,20 @@ const EUView = {
     HIDDEN: [
         'procedureQueue', 'alliedReturnQueue', 'ideaEffectQueue', 'hreElectionQueue', 'scenarioTriggers','v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq', 'warSeq', 'tradeSeq', 'eventPicked', 'eventTouched', 'pendingWar'],
 
+    /** Approximate calendar for the HUD, not the year that selects geography.
+     * The printed clock counts rounds. Interpolate their starts within each age,
+     * anchoring a late-start scenario at its own first round and printed year. */
+    calendarYear(turn, sc, boardYear) {
+        const starts = [0, 1444, 1517, 1618, 1721, 1822];
+        const start = sc?.startYear || boardYear, firstAge = sc?.startAge || (start >= 1618 ? 3 : 1);
+        if (!turn?.age || turn.age < firstAge) return start;
+        if (turn.age > 4) return 1821;
+        const first = turn.age === firstAge, from = first ? start : starts[turn.age];
+        const firstRound = first ? sc?.rules?.firstRound || 1 : 1;
+        const rounds = sc?.rules?.roundsPerAge || EURulesData.ROUND.ROUNDS_PER_AGE;
+        return from + Math.floor((starts[turn.age+1]-from) * Math.max(0,(turn.round || 1)-firstRound) / Math.max(1,rounds-firstRound+1));
+    },
+
     /** Public, currently applicable NPR +1 Manpower markers by Province. */
     nprManpowerTokens(state) {
         if (state.phase !== 'play') return {};
@@ -180,6 +194,7 @@ const EUView = {
             round: state.round.slice(-3),
             // The Action Phase panel asks EUView, never EURules, for the turn clock.
             turn: state.turn,
+            displayYear: this.calendarYear(state.turn, EURules.tableScenario(state), EUGeography.year(state)),
             action: EURules.actionInfo(state),
             // Income is a per-seat choice in phase 4. The HUD may show the button
             // as spent only from the authoritative Round ledger, never locally.
@@ -887,7 +902,7 @@ const EUView = {
                     && !((EURules.scenarioOf(state) || {}).missions || {}).noReplace,
                 candidates: state.turn.phase === 'draw' && state.mats[seat]
                     ? EURules.missionCandidates(state, state.mats[seat]).map(EURules.missionDisplayFace) : [],
-                tree: state.turn.phase === 'draw' && state.mats[seat] ? EURules.missionPool(state, state.mats[seat].id).map(EURules.missionDisplayFace) : [],
+                tree: state.phase === 'play' && state.mats[seat] ? EURules.missionPool(state, state.mats[seat].id).map(EURules.missionDisplayFace) : [],
                 canScore: state.phase === 'play' && state.turn.phase !== 'draw' && !state.contentEvent,
                 tiered: !!EURules.scenarioOf(state)?.rules?.tierMissions,
                 size: EURules.scenarioOf(state)?.rules?.tierMissions ? (EURules.scenarioOf(state).tierMissions || []).length : EURulesData.CARDS.MISSIONS,

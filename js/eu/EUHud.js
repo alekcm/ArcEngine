@@ -736,7 +736,8 @@ const EUHud = {
         this._refreshLayerLegend();
         const P = EUPresentation, turn = view.turn || {}, seats = view.seats || [];
         this._keepCost = view.draw && view.draw.cost != null ? view.draw.cost : 0;
-        this._els.turnYear.textContent = String(view.scenarioLobby && view.scenarioLobby.startYear || view.opts && view.opts.startYear || 1444);
+        this._els.turnYear.textContent = String(view.displayYear || view.scenarioLobby?.startYear || view.opts?.startYear || 1444);
+        this._els.turnYear.title = ru ? 'Ориентировочный год начала раунда' : 'Approximate year at the start of the round';
         this._els.turnRound.textContent = L('turn.round', { n: turn.round || 1 });
         this._els.turnAge.textContent = L('turn.age', { n: ['I', 'II', 'III', 'IV'][(turn.age || 1) - 1] || turn.age });
         const current = seats.find(s => Number(s.seat) === Number(turn.seat));
@@ -2279,16 +2280,21 @@ const EUHud = {
         const tiers = [...new Set(list.map(tierOf))].sort((a, b) => a - b);
         const chosen = new Set(choice?.chosen || []);
         const optionIds = new Set((choice && choice.options || []).map(m => m.id));
+        const done = new Set(choice?.done || []);
+        const full = choice?.picks != null && chosen.size >= choice.picks;
         const card = m => {
+            const available = !full && optionIds.has(m.id);
+            const status = done.has(m.id) ? 'done' : chosen.has(m.id) ? 'chosen' : available ? 'option' : 'unavailable';
+            const tag = {done:'✓ '+L('missions.treeDone'), chosen:'✓ '+L('missions.treeChosen'), option:L(inGame && choice?.picks == null ? 'missions.treeAvailable' : 'missions.treeOption'), unavailable:L('missions.treeUnavailable')}[status];
             const loc = P.mission(m);
             const before = m.chain && m.chain.before && m.chain.before.length ? m.chain.before.join(' / ') : '';
             const after = m.chain && m.chain.after && m.chain.after.length ? m.chain.after.join(', ') : '';
-            return `<article class="mission-tree-card ${chosen.has(m.id) ? 'is-chosen' : ''} ${optionIds.has(m.id) ? 'is-option' : ''}" data-mission-node="${P.esc(String(m.mark || m.id).toUpperCase())}">
+            return `<article class="mission-tree-card is-${status}" data-mission-node="${P.esc(String(m.mark || m.id).toUpperCase())}">
                 <header>${m.mark ? `<i class="mission-mark">${P.esc(m.mark)}</i>` : ''}<b>${P.esc(loc.title)}</b><em>${P.esc(m.prestige)} ${P.icon('laurel')}</em></header>
                 <p>${P.rich(loc.req)}</p>
                 ${loc.rew ? `<p class="mission-tree-reward">${P.rich(loc.rew)}</p>` : ''}
                 ${before || after ? `<small>${before ? `${P.esc(L('missions.treeAfter'))} ${P.esc(before)}` : ''}${before && after ? ' · ' : ''}${after ? `${P.esc(L('missions.treeUnlocks'))} ${P.esc(after)}` : ''}</small>` : ''}
-                ${chosen.has(m.id) ? `<small class="mission-tree-tag">${P.esc(L('missions.treeChosen'))}</small>` : optionIds.has(m.id) ? `<small class="mission-tree-tag">${P.esc(L(inGame ? 'missions.treeAvailable' : 'missions.treeOption'))}</small>` : ''}
+                <small class="mission-tree-tag">${P.esc(tag)}</small>
             </article>`;
         };
         // Tiers run left to right; the arrows between cards are the printed
@@ -2536,7 +2542,6 @@ const EUHud = {
         this._els.swatch.innerHTML = EUPresentation.shield(meta.id);
         this._els.realm.textContent = EUPresentation.realm(meta.id) || meta.name;
     },
-    setYear(year) { this._els.turnYear.textContent = String(year); },
     setStats(stats) {
         for (const el of this.root.querySelectorAll('[data-s]')) {
             const value = stats[el.dataset.s]; const next = String(value == null ? '—' : value);
@@ -2726,10 +2731,15 @@ const EUHud = {
     _missionsWindowHtml(view) {
         const P = EUPresentation;
         const body = typeof EUContentUI !== 'undefined' ? EUContentUI.missions(view) : '';
+        const choice = view.missionChoice || {
+            chosen: (view.missions?.hand || []).map(m => m.id),
+            options: view.missions?.canReplace ? view.missions.candidates : [],
+            done: view.mats?.[view.you?.seat]?.missionsDone,
+        };
         return `<div class="help-content" data-missions-window="1">
             <span class="eyebrow">${P.esc(t('hud.tabs.missions'))}</span>
             <h2 id="eu-dialog-title" class="visually-hidden">${P.esc(t('hud.tabs.missions'))}</h2>
-            ${view.missions?.canReplace && view.missions.tree?.length ? `<details data-replacement-tree><summary class="mission-tree-open">${P.icon('book')} ${P.esc(t('missions.treeOpen'))}</summary>${this._missionTreeHtml(view.missions.tree, view.seats?.find(s => s.you), {chosen:view.missions.hand.map(m => m.id), options:view.missions.candidates}, true)}</details>` : ''}
+            ${view.missions?.tree?.length ? `<details data-replacement-tree><summary class="mission-tree-open">${P.icon('book')} ${P.esc(t('missions.treeOpen'))}</summary>${this._missionTreeHtml(view.missions.tree, view.seats?.find(s => s.you), choice, true)}</details>` : ''}
             ${body}
         </div>`;
     },

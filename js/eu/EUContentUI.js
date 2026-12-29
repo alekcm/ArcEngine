@@ -403,12 +403,19 @@ const EUContentUI = {
     },
     unrestDecision(pending, seat) {
         const u = pending.unrestStep, esc = v => this.escape(v), flame = this._P()?.icon?.('flame') || '';
+        const enemies = (u.enemies || []).map(id => this._realm(id)).join(', ');
+        const why = {war:`К шагу H война ещё не закончилась${enemies ? ' (противник: '+enemies+')' : ''}. Держава должна добавить беспокойство в два разных своих города.`,
+            lowStability:'При стабильности −2 или ниже один город державы должен получить беспокойство.',
+            highStability:'При стабильности +2 или выше можно снять беспокойство в одной провинции или отказаться.',
+            botIdeas:'Административные идеи позволяют боту снимать беспокойство.'}[u.cause];
         return `<section class="content-event unrest-step needs-decision" aria-live="polite" data-unrest-step>
             <small class="unrest-track">Мир и повстанцы <b>H · Беспорядки</b> → I · Кубики повстанцев</small>
             <h3>${flame} ${u.remove ? 'Снятие беспокойства' : 'Добавление беспокойства'}</h3>
             <p class="unrest-instruction"><b class="unrest-delta ${u.remove ? 'relief' : 'gain'}">${u.remove ? '−' : '+'}1</b><span>${esc(this._realm(u.who))} · ${esc(this.unrestCause(u.cause))}<small>Осталось провинций: ${esc(u.left)}</small></span></p>
-            ${u.done?.length ? `<details><summary>Уже разрешено: ${u.done.length}</summary>${this.unrestChanges(u.done)}</details>` : ''}
-            ${pending.decision ? this.form(pending.decision, 'answerEvent', pending.id) : `<p>Выбор делает ${esc(seat?.name || this._realm(u.who))}.</p>`}</section>`;
+            ${why ? `<p class="unrest-why">${esc(why)}</p>` : ''}
+            <p>${u.remove ? 'Если снять жетон, на следующем шаге за эту провинцию не бросают кубик повстанцев.' : 'На следующем шаге за каждый город с беспокойством бросают кубик повстанцев. Жетон ещё не означает восстание.'}</p>
+            ${pending.decision ? this.form({...pending.decision, text:u.remove ? 'Выберите, где снять беспокойство' : 'Выберите один город из списка'}, 'answerEvent', pending.id) : `<p>Выбор делает ${esc(seat?.name || this._realm(u.who))}.</p>`}
+            ${u.done?.length ? `<details><summary>Итоги предыдущих решений: ${u.done.length}</summary>${this.unrestChanges(u.done)}</details>` : ''}</section>`;
     },
     boardPlanner(pending, me) {
         const d = pending.decision, esc = v => this.escape(v), realm = id => esc(this._realm(id));

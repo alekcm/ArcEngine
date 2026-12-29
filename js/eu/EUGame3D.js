@@ -904,7 +904,6 @@ const EUGame3D = {
             dip: mat.monarch?.dip == null ? '—' : mat.monarch.dip,
             mil: mat.monarch?.mil == null ? '—' : mat.monarch.mil,
         });
-        this.hud.setYear((view.scenarioLobby && view.scenarioLobby.startYear) || (view.opts && view.opts.startYear) || this.map.year);
         const turnPhase = view.turn && view.turn.phase || '';
         const active = this._isActive();
         const canAct = active || this._canPrepare();

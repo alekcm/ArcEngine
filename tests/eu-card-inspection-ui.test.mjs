@@ -462,3 +462,13 @@ test('attrition casualty decision explains its secondary source instead of unrel
     assert.match(html,/Последующий эффект: Истощение войск/); assert.match(html,/один сухопутный отряд за каждые четыре/);
     assert.doesNotMatch(C.form({text:'Выберите потери',variants:[]},'answerEvent','test'), /secondary-explanation/);
 });
+
+test('display year advances each round and age without changing the board side, including late starts', () => {
+    for (const [scenario, firstAge, firstRound, startYear, perAge] of [['S2-01',1,1,1444,4],['S1-03',1,3,1492,4],['S1-05',3,1,1618,6]]) {
+        const g = contentTable(['france'],scenario), read = () => g.View.build(g.s,0);
+        Object.assign(g.s.turn,{age:firstAge,round:firstRound});
+        const side = read().opts.startYear; let last = read().displayYear; assert.equal(last,startYear);
+        for (let round=firstRound+1;round<=perAge;round++) {g.s.turn.round=round; const year=read().displayYear; assert.ok(year>last); last=year;}
+        Object.assign(g.s.turn,{age:firstAge+1,round:1}); assert.ok(read().displayYear>last); assert.equal(read().opts.startYear,side);
+    }
+});

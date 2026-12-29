@@ -297,3 +297,15 @@ test('final turn headline follows the table and keeps pending decision controls'
     view.action.twoPlayers.extraTurns[2] = 1; hud.setGuide(null,[]);
     assert.equal(guide.hidden,false); assert.match(guide.innerHTML,/СПАСОВАЛО ИГРОКОВ: 1/);
 });
+
+test('mission tree distinguishes picks, remaining choices and the starting hand limit', () => {
+    const {hud,view} = lobby(), choice=view.missionChoice;
+    const list=[...choice.options,{id:'locked'}];
+    const render = () => hud._missionTreeHtml(list,view.seats[0],choice);
+    choice.chosen=['a'];
+    assert.match(render(),/is-chosen" data-mission-node="A"/);
+    assert.match(render(),/is-option" data-mission-node="B"/);
+    assert.match(render(),/is-unavailable" data-mission-node="LOCKED"/);
+    choice.chosen.push('b');
+    assert.match(render(),/is-unavailable" data-mission-node="C"/);
+});
