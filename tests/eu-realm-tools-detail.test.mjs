@@ -16,7 +16,7 @@ test('a Vassal Realm dossier is not mislabeled as an NPR and explains its legal 
     assert.match(hud._els.info.innerHTML,/Вассальная держава/);
     assert.doesNotMatch(hud._els.info.innerHTML,/Малая держава \(NPR\)/);
     assert.match(hud._els.info.innerHTML,/объявлять войну и заключать мир нужно с её сюзереном/);
-    assert.match(hud._els.info.innerHTML,/Dijon|Дижон/);
+    assert.match(hud._els.info.innerHTML,/Столица: [^<]*<button[^>]*data-map-id="Dijon"/);
 });
 
 test('reserve and stability explain disabled controls and numerical effects',()=>{

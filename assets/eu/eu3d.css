@@ -2227,3 +2227,15 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .battle-dice-choice footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid #82948455; }
 .battle-dice-choice button { padding: 7px 12px; background: #d6bd85; color: #18292c; border: 1px solid #dfca99; }
 .battle-dice-choice button:disabled { opacity: .5; }
+
+#eu-decision .peace-board { max-height: min(70dvh, 620px); background: #14282e; }
+.peace-board h3, .peace-board h4 { margin: 6px 0; }
+.peace-board ul { padding: 0; list-style: none; }
+.peace-board li { margin: 5px 0; padding: 8px 10px; background: #203538; border-inline-start: 2px solid #ad9868; }
+.peace-board li small, .peace-board li strong { display: block; margin: 3px 0; }
+.peace-board li small { color: #c0c9bb; }
+.peace-board li strong { color: #f0dbad; }
+.peace-board li div, .peace-board footer { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.peace-board button { padding: 6px 10px; border: 1px solid #819487; background: #1b3238; }
+.peace-board button.primary { background: #d6bd85; color: #18292c; }
+.realm-capital-line { margin: 4px 0 9px; color: #e5d19b; }

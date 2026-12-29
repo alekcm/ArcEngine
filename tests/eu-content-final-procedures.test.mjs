@@ -311,8 +311,14 @@ test('Negotiated returns use the exact agreed price, accept once after reload, a
 });
 
 test('Keep Board private planner cancels atomically and stores no hidden plan in another seat view', () => {
-    const { P } = boardFixture(); const before = JSON.stringify(P.s.mats);
+    const { P, own, other } = boardFixture(); const before = JSON.stringify(P.s.mats);
     success(P.run({ t: 'peace', realm: 'england', term: 'board', configure: true })); assert.equal(P.s.contentEvent.source, 'boardPlanner');
     assert.equal(P.View.build(P.s, 1).eventResolution.decision, undefined);
+    const read = () => P.View.build(P.s,0).eventResolution.decision;
+    assert.equal(read().kind,'boardPlanner');
+    assert.deepEqual(plain(read().provinces.find(r=>r.name===other.name)),{name:other.name,owner:'england',occupier:'france',tax:1});
+    assert.equal(read().provinces.find(r=>r.name===own.name).occupier,'england');
+    success(answer(P,JSON.stringify(['exchange',other.name]))); assert.ok(!read().variants.some(v=>v.id==='done'));
+    assert.deepEqual(plain(read().plan.exchange.give),[other.name]);
     success(answer(P, 'cancel')); assert.equal(JSON.stringify(P.s.mats), before); assert.equal(P.s.wars.length, 1);
 });

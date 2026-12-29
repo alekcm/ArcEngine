@@ -19338,6 +19338,13 @@ function scriptView(state, seat) {
             ...(q.repeated && q.choices.some(c => c.limit != null) ? { limits: Object.fromEntries(q.choices.filter(c => c.limit != null).map(c => [c.id, c.limit])) } : {}), ...((goal || scriptTargetGoal(q.task.step, q.count, short, q)) ? { goal: goal || scriptTargetGoal(q.task.step, q.count, short, q) } : {}) }] }]
             : q.kind === 'legacy' ? [{ id: 'resolve', label, choices: q.targets }]
                 : scriptSpecialView(state, q);
+    if (q.task.step.op === 'boardPlanner' && q.kind === 'choice' && !q.task.step.pick) {
+        const step = q.task.step, war = warBetween(state, q.task.who, step.enemy), sides = boardPeaceSides(state, war, q.task.who, step.enemy, step.request.negotiated);
+        const provinces = EUSiege.provinces(state).filter(r => r.occupiedBy && !r.capital && acrossAlliedPeace(sides,EUSiege.lawfulRealm(state,r),r.occupiedBy.realm))
+            .map(r => ({ name:r.name, owner:EUSiege.lawfulRealm(state,r), occupier:r.occupiedBy.realm, tax:EUSiege.taxValue(r) }));
+        return { ...out, decision: { token:q.token, text, variants, kind:'boardPlanner', provinces,
+            plan:JSON.parse(JSON.stringify(step.plan)), negotiated:!!step.request.negotiated, enemy:step.enemy } };
+    }
     if (dicePick) {
         const pick = q.task.step.pick;
         const sourceId = pick.startsWith('display:') ? pick.split(':')[1] : state.hands[seat]?.find(c => c.instance === pick)?.id;
@@ -27933,8 +27940,13 @@ function negotiatedPeaceCheck(state,war,victor,loser,term) {
     if([victor,loser].some(id=>!matOf(state,id)||matOf(state,id).bot))return {ok:false,reason:'переговоры возможны только между двумя людьми'};
     const reason=peaceTermReason(state,war,victor,loser,term);return reason?{ok:false,reason}:{ok:true};
 }
+// The territory preview and the settlement must cover the same belligerents.
+function boardPeaceSides(state, war, actor, enemy, negotiated) {
+    return !negotiated && (warVictory(state, war).kind === 'total' || hreProtectedSubject(state, actor, enemy))
+        ? [[actor],[enemy]] : alliedPeaceSides(state, war);
+}
 function validateBoardPlan(state,war,victor,plan={},negotiated=false) {
-    const bad=reason=>({ok:false,reason}),groups=alliedPeaceSides(state,war),enemy=war.attacker===victor?war.defender:war.attacker;
+    const bad=reason=>({ok:false,reason}),enemy=war.attacker===victor?war.defender:war.attacker,groups=boardPeaceSides(state,war,victor,enemy,negotiated);
     if(!plan||Array.isArray(plan)||Object.keys(plan).some(k=>!['exchange','returns','liberate'].includes(k)))return bad('неверный план Keep Board');
     const rows=EUSiege.provinces(state).filter(p=>p.occupiedBy&&acrossAlliedPeace(groups,EUSiege.lawfulRealm(state,p),p.occupiedBy.realm));
     const normalized={exchange:null,returns:[],liberate:[]},seen=new Set();
@@ -27961,13 +27973,13 @@ function validateBoardPlan(state,war,victor,plan={},negotiated=false) {
 }
 function beginBoardPlanner(state,seat,enemy,request) {
     const task={who:state.mats[seat].id,scope:'root',step:{op:'boardPlanner',enemy,request,plan:{exchange:{give:[],receive:[]},returns:[],liberate:[],...(request.plan||{})}}};
-    state.contentEvent={version:EURulesData.EVENT.SCRIPT_VERSION,source:'boardPlanner',id:'BOARD-PLAN:'+(state.seq+1),title:'Keep Board · план мира',actor:seat,
+    state.contentEvent={version:EURulesData.EVENT.SCRIPT_VERSION,source:'boardPlanner',id:'BOARD-PLAN:'+(state.seq+1),title:'Мир · судьба занятых провинций',actor:seat,
         tasks:[task],qseq:0,question:null,memory:{root:{}},rejected:{},affected:[],steps:[]};return scriptRun(state);
 }
 function scriptBoardPlanner(state,task) {
     const s=task.step;if(s.op!=='boardPlanner')return false;
     const mat=matOf(state,task.who),war=warBetween(state,mat.id,s.enemy);if(!war)throw new Error('война завершилась');
-    const plan=s.plan,groups=alliedPeaceSides(state,war),used=new Set([...plan.exchange.give,...plan.exchange.receive,...plan.returns.map(r=>r.province),...plan.liberate.map(r=>r.province)]);
+    const plan=s.plan,groups=boardPeaceSides(state,war,mat.id,s.enemy,s.request.negotiated),used=new Set([...plan.exchange.give,...plan.exchange.receive,...plan.returns.map(r=>r.province),...plan.liberate.map(r=>r.province)]);
     const rows=EUSiege.provinces(state).filter(r=>r.occupiedBy&&!r.capital&&acrossAlliedPeace(groups,EUSiege.lawfulRealm(state,r),r.occupiedBy.realm));
     const actor=s.request.victor&&s.request.victor!=='none'?s.request.victor:mat.id,enemy=actor===mat.id?s.enemy:mat.id;
     const difference=plan.exchange.give.reduce((n,id)=>n+EUSiege.taxValue(rows.find(r=>r.name===id)),0)-plan.exchange.receive.reduce((n,id)=>n+EUSiege.taxValue(rows.find(r=>r.name===id)),0);
@@ -27980,8 +27992,8 @@ function scriptBoardPlanner(state,task) {
     if(s.pick){const [action,name]=JSON.parse(s.pick),row=rows.find(r=>r.name===name);if(!row||used.has(name))throw new Error('провинция больше не доступна');
         if(action==='exchange')plan.exchange[row.occupiedBy.realm===actor?'give':'receive'].push(name);
         else if(action==='return'){
-            if(s.request.negotiated&&s.price==null){scriptQuestion(state,{...task,step:{...s,label:'Возврат '+name+' · согласованная цена'}},'action',[
-                {id:'price',label:'Записать цену в общее предложение',form:{command:'peaceReturnPrice',fields:[{name:'price',label:'Ducats',kind:'number',min:0,value:EUSiege.taxValue(row)*3}]}}
+            if(s.request.negotiated&&s.price==null){scriptQuestion(state,{...task,step:{...s,label:'За сколько дукатов прежний владелец получит обратно провинцию '+name+'?' }},'action',[
+                {id:'price',label:'Записать цену в общее предложение',form:{command:'peaceReturnPrice',fields:[{name:'price',label:'Выкуп в дукатах',kind:'number',min:0,value:EUSiege.taxValue(row)*3}]}}
             ]);return true;}
             plan.returns.push({province:name,price:s.request.negotiated?s.price:EUSiege.taxValue(row)*3});
         }
@@ -27996,9 +28008,9 @@ function scriptBoardPlanner(state,task) {
     for(const row of rows.filter(r=>!used.has(r.name))){const mine=row.occupiedBy.realm===actor;
         if(mine||s.request.negotiated){options.push({id:JSON.stringify(['return',row.name]),label:'Вернуть '+row.name+' · '+EUSiege.taxValue(row)*3+' Ducats'});
             if(!missionIsCore(state,row.name,EUSiege.lawfulRealm(state,row)))options.push({id:JSON.stringify(['liberate',row.name]),label:'Освободить '+row.name+(s.request.negotiated?' без Prestige':' · '+EUSiege.taxValue(row)+' Prestige')});}
-        if(row.occupiedBy.realm===actor||row.occupiedBy.realm===enemy)options.push({id:JSON.stringify(['exchange',row.name]),label:'В обмен: '+row.name+' · '+EUSiege.taxValue(row)+' Tax'});
+        if((row.occupiedBy.realm===actor||row.occupiedBy.realm===enemy)&&rows.some(r=>r.occupiedBy.realm===(mine?enemy:actor)))options.push({id:JSON.stringify(['exchange',row.name]),label:'В обмен: '+row.name+' · '+EUSiege.taxValue(row)+' Tax'});
     }
-    ruleChoice(state,task,options,'План без немедленных изменений · дисбаланс обмена '+difference+' Tax');return true;
+    ruleChoice(state,task,options,'Подготовка условий мира: кому достанутся занятые провинции?');return true;
 }
 function warVictoryBeforeEmperor(state,emperor,mat,enemy,cmd){return cmd.victor!=='none'&&[mat.id,enemy].some(id=>(emperor.imperialAggressors||[]).includes(id));}
 

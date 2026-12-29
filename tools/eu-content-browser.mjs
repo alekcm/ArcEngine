@@ -94,6 +94,25 @@ function dipFixture() {
     return P;
 }
 try {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'peace-board') {
+        const P=contentTable(['france','england']), [a,b]=Object.values(P.s.mats);
+        for (const [m,count] of [[a,8],[b,2]]) { m.armies=[]; m.units=[]; P.get('addUnits')(m,m===a?'SEINE':'EAST ANGLIA','infantry',count,false); }
+        P.s.wars=[{id:'board-war',attacker:a.id,defender:b.id}]; P.s.turn.phase='peace'; P.s.turn.step='D';
+        const town=b.towns.find(t=>t.size==='small' && !t.capital);
+        town.occupiedBy={realm:a.id,seat:0,size:town.size}; (a.occupied ||= []).push({name:town.name,owner:b.id,area:town.area,size:town.size});
+        success(P.run({t:'peace',realm:b.id,term:'board',configure:true}));
+        const page=await open(); await load(page,P); await pause(page);
+        const plan=page.locator('#eu-decision [data-board-planner]');
+        assert.match(await plan.innerText(),/Станет вашей провинцией/);
+        await plan.screenshot({path:path.join(output,'peace-board.png')});
+        await intent(page,()=>plan.locator('[data-board-pick=done]').click());
+        assert.ok(await page.evaluate(name=>EUGame3D.view.mats[0].towns.some(t=>t.name===name),town.name));
+        await page.evaluate(()=>EUGame3D._showRealm('portugal',true));
+        assert.match(await page.locator('#eu-info .realm-capital-line').innerText(),/Столичная область по карте: Португалия/);
+        await page.evaluate(()=>EUGame3D._showRealm('denmark',true));
+        assert.equal(await page.locator('#eu-info .realm-capital-line [data-map-id]').getAttribute('data-map-id'),'København');
+        await page.close(); note('PEACE-BOARD',{ownerChecked:true,capitalChecked:true});
+    }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'battle-dice') {
         const P=contentTable(['muscovy','france']);
         for (const m of Object.values(P.s.mats)) { m.armies=[]; m.units=[]; P.get('addUnits')(m,'VOLGA','infantry',5,false); }
@@ -611,7 +630,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['peace-board','battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

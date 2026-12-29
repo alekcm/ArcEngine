@@ -410,6 +410,30 @@ const EUContentUI = {
             ${u.done?.length ? `<details><summary>Уже разрешено: ${u.done.length}</summary>${this.unrestChanges(u.done)}</details>` : ''}
             ${pending.decision ? this.form(pending.decision, 'answerEvent', pending.id) : `<p>Выбор делает ${esc(seat?.name || this._realm(u.who))}.</p>`}</section>`;
     },
+    boardPlanner(pending, me) {
+        const d = pending.decision, esc = v => this.escape(v), realm = id => esc(this._realm(id));
+        const ids = new Set(d.variants.map(v => v.id)), plan = d.plan;
+        const button = (id, label, cls='') => `<button type="button" class="${cls}" data-board-pick="${esc(id)}">${label}</button>`;
+        const tax = names => names.reduce((n, name) => n + (d.provinces.find(p => p.name === name)?.tax || 0), 0);
+        const rows = d.provinces.map(p => {
+            const ret = plan.returns.find(r => r.province === p.name), released = plan.liberate.some(r => r.province === p.name);
+            const exchanged = [...plan.exchange.give,...plan.exchange.receive].includes(p.name);
+            const outcome = released ? 'Будет освобождена и не перейдёт захватившей её державе.'
+                : exchanged || ret ? `Вернётся державе «${realm(p.owner)}»${ret ? ` за выкуп: ${ret.price} дук.` : ' по обмену, без выкупа'}.`
+                : p.occupier === me ? 'Станет вашей провинцией.' : `Станет владением державы «${realm(p.occupier)}».`;
+            const choices = [['return', d.negotiated ? 'Вернуть за согласованную цену' : `Вернуть за выкуп · ${p.tax * 3} дук.`],
+                ['exchange',`Включить в обмен · налог ${p.tax}`],['liberate','Освободить']].map(([op,label]) => {
+                const id = JSON.stringify([op,p.name]); return ids.has(id) ? button(id,label) : '';
+            }).join('');
+            return `<li><b>${esc(this._city(p.name))}</b><small>Владелец: ${realm(p.owner)} · Занимает: ${realm(p.occupier)}</small><strong>${outcome}</strong>${choices ? `<div>${choices}</div>` : ''}</li>`;
+        }).join('');
+        return `<section class="content-event peace-board needs-decision" data-board-planner="${esc(pending.id)}" data-decision="${esc(d.token)}"><small class="eyebrow">Мир с державой «${realm(d.enemy)}»</small><h3>Кому достанутся провинции?</h3>
+            <p>Если ничего не менять, занятые нестоличные провинции станут владениями тех, кто их занял. Это действует для обеих сторон. Столицы обычно возвращаются за выкуп.</p>
+            <h4>По текущему плану</h4><ul>${rows || '<li>Нет занятых нестоличных провинций.</li>'}</ul>
+            <p class="board-guide">Возврат: прежний владелец платит за провинцию занявшей её державе. ${!d.negotiated ? 'При навязанном мире общий выкуп ограничен двойным налоговым доходом плательщика. ' : ''}Обмен возможен, когда обе стороны заняли провинции друг друга: каждая возвращает земли с одинаковой суммой налога, без выкупа.</p>
+            ${plan.exchange.give.length || plan.exchange.receive.length ? `<p>Налог выбранных для обмена провинций: ${tax(plan.exchange.give)} ↔ ${tax(plan.exchange.receive)}.${ids.has('done') ? '' : ' Для завершения суммы должны совпасть.'}</p>` : ''}
+            <footer>${ids.has('done') ? button('done', d.negotiated ? 'Отправить противнику на согласование' : 'Заключить мир на этих условиях','primary') : ''}${button('cancel','Выйти без заключения мира')}</footer></section>`;
+    },
     battleDiceDecision(pending, battle) {
         const d = pending.decision, choice = d.variants[0].choices[0], esc = v => this.escape(v);
         const source = d.sourceTitle ? `Карта «${esc(this._title(d.sourceTitle))}»` : 'Боевое действие';
@@ -426,6 +450,7 @@ const EUContentUI = {
         if (!pending) return '';
         const esc = value => this.escape(value), P = this._P();
         const seat = (view.seats || []).find(s => s.seat === pending.seat);
+        if (pending.decision?.kind === 'boardPlanner') return this.boardPlanner(pending, view.mats?.[view.you?.seat]?.id);
         if (pending.rebelStep && !pending.decision && pending.rebelStep.who !== view.mats?.[view.you?.seat]?.id)
             return `<p>Выбор делает ${this._place('realm', pending.rebelStep.who)}.</p>`;
         if (pending.rebelStep) return `<section class="content-event rebel-step" aria-live="polite"><small class="rebel-kicker">${pending.rebelStep.conversion ? 'После обращения области' : 'Мир и повстанцы · Шаг I'}</small><h3>Бросок кубиков повстанцев</h3><div class="rebel-roll-list">${this.rebelRolls(pending.rebelStep.steps, pending.decision ? pending.rebelStep : {})}</div>
@@ -667,6 +692,12 @@ const EUContentUI = {
             </details>`).join('')}</section>`;
     },
     bind(root, send) {
+        for (const panel of root.querySelectorAll('[data-board-planner]')) {
+            panel.addEventListener('click', event => {
+                const pick = event.target.closest('[data-board-pick]');
+                if (pick) send({t:'answerEvent', event:panel.dataset.boardPlanner, decision:Number(panel.dataset.decision), reward:pick.dataset.boardPick, targets:{}});
+            });
+        }
         for (const form of root.querySelectorAll('[data-battle-dice]')) {
             const picks = () => Array.from(form.querySelectorAll('input:checked'), input => input.value);
             const count = form.querySelectorAll('fieldset').length;

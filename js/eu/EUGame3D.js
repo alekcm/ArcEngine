@@ -2309,7 +2309,7 @@ const EUGame3D = {
             const mp = this.map && this.map.provinceByName && this.map.provinceByName[r.name];
             const vassal = vassalTokens.get(r.name);
             return { name: r.name, area: r.area || vassal?.area || (mp && mp.area) || '',
-                capital: !!(r.capital || vassal?.capital || (mp && mp.capital)),
+                capital: !!(r.capital || vassal?.capital || (isPr && mp && mp.capital)),
                 tax: (mp && mp.tax) || (r.size === 'large' ? 2 : 1), occupiedBy: r.occupiedBy || vassal?.occupiedBy?.realm || null };
         }).sort((a, b) => (b.capital ? 1 : 0) - (a.capital ? 1 : 0) || a.name.localeCompare(b.name));
         const badges = [];
@@ -2375,7 +2375,7 @@ const EUGame3D = {
             const manpower = typeof mpRaw === 'number' ? mpRaw : 0;
             this.hud.showRealm({
                 id, isPr: false, isVassal: !!overlord && warTargetIsPr, isMine: false, cities, badges, actions,
-                overlord, allies, religion, totalTax, unrestCount, manpower,
+                overlord, allies, religion, totalTax, unrestCount, manpower, capitalArea: this.map?.realms?.[id]?.capitalArea,
             }, open, full);
         }
     },
