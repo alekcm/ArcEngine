@@ -135,7 +135,7 @@ try {
         const dialog = page.locator('#eu-card-dialog'), button = dialog.locator('[data-event-outcome=B]');
         assert.equal(await button.isDisabled(),true);
         assert.equal(await dialog.locator('[data-event-outcome=A]').isEnabled(),true);
-        const blocked = dialog.locator('.event-blocked'), tip = blocked.getByRole('tooltip', {includeHidden:true});
+        const blocked = dialog.locator('.event-blocked'), tip = dialog.locator('.eu-disabled-tip');
         assert.equal(await tip.isVisible(),false);
         await blocked.hover(); await tip.waitFor();
         assert.match(await tip.innerText(),/Дипломатическая власть: требуется 2, у вас 1/);
@@ -262,10 +262,15 @@ try {
         }
     }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'horde-forecast') {
-        const P=contentTable(['muscovy']), page=await open(); await load(page,P); await pause(page);
+        const P=contentTable(['muscovy']), page=await open(); P.s.mats[0].monarch.dip = 0; await load(page,P); await pause(page);
         page.setDefaultTimeout(8000);
+        const trade = page.locator('#eu-actions [data-act=trade]'), hint = page.locator('.eu-disabled-tip');
+        assert.equal(await trade.isDisabled(), true); await trade.hover(); await hint.waitFor();
+        assert.match(await hint.innerText(), /Дипломатическая власть: требуется 1, у вас 0/);
         await page.locator('[data-search]').fill('Саратов');
         await page.locator('[data-search-results] [data-province-go=Saratov]').click();
+        assert.match(await page.locator('.city-defence').innerText(), /пехоту × 10/);
+        await page.locator('#eu-info').screenshot({path:path.join(output,'saratov-defence.png')});
         await page.locator('[data-confirm-war="great-horde"]:visible').first().click();
         const war=page.locator('[data-war-forecast]'); await war.waitFor();
         assert.match(await war.innerText(),/Саратов: пехота × 10/);

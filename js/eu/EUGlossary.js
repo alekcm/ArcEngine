@@ -905,6 +905,15 @@ const EUGlossary = {
             ],
             related: ['imperialAuthority', 'elector', 'notHre'],
         },
+        emperor: {
+            icon: 'eagle', tone: 'gold', cat: ['СРИ', 'HRE'], title: ['Император СРИ', 'Holy Roman Emperor'],
+            summary: ['Выборный глава Священной Римской империи. Его держава защищает имперские земли и получает доход и резерв сверх собственных владений.', 'The elected head of the Holy Roman Empire. The Emperor defends imperial lands and gains extra income and manpower.'],
+            rules: [
+                ['Чтобы стать императором, исповедуйте официальную веру СРИ, если она установлена. Вступать в СРИ не обязательно.', 'Follow the official imperial faith, if any; membership in the Empire is not required.'],
+                ['Наберите больше всех голосов областей курфюрстов. Столица в такой области даёт её голос; иначе обычно решает большинство влияния. Ничью разрешает действующий император.', 'Win the most elector areas. A capital there secures its vote; otherwise the greatest influence usually wins. The incumbent breaks ties.'],
+                ['Обычно выборы проходят при смене правителя, если имперский авторитет не выше 4. Авторитет прибавляется к налогу и резерву императора; высокие значения также приносят власть монарха и престиж.', 'Normally a ruler change triggers an election at authority 4 or less. Authority adds to tax and manpower; higher levels also pay monarch power and prestige.'],
+            ], related: ['elector', 'imperialAuthority', 'hre'],
+        },
         imperialAuthority: {
             icon: 'eagle', tone: 'gold', cat: ['СРИ', 'HRE'],
             title: ['Имперский авторитет', 'Imperial Authority'],
@@ -1017,6 +1026,7 @@ const EUGlossary = {
             summary: ['Влияние в Папской курии для католических держав.', 'Influence in the Papal Curia for Catholic realms.'],
             rules: [
                 ['Контролёр Курии получает +1 [Diplomatic Power] в фазе дохода, скидку −1 [Administrative Power] на повышение стабильности и −1 [Ducats] к содержанию каждого советника.', 'The Papal Controller gains +1 [Diplomatic Power] in Income, −1 [Administrative Power] to raise stability, and −1 [Ducats] upkeep per advisor.'],
+                ['Сравните количество кардиналов каждой державы. У кого их больше, тот контролирует Курию. При равенстве выигрывает тот, чей кардинал стоит левее на треке.', 'The realm with the most cardinals controls the Curia. Ties go to the tied realm with the leftmost cardinal.'],
                 ['Также контролёр Курии может объявлять отлучение от церкви и крестовые походы (в эпохах I–II).', 'The Papal Controller can also declare excommunications and crusades (in Ages I–II).'],
             ],
             related: ['stateReligion', 'dip', 'stability', 'advisor', 'prestige'],
@@ -1399,7 +1409,7 @@ const EUGlossary = {
             ['правитель', 'ruler'], ['правителя', 'ruler'], ['правителю', 'ruler'], ['правителем', 'ruler'], ['правителе', 'ruler'], ['правители', 'ruler'], ['правителей', 'ruler'],
             ['междуцарствие', 'ruler'], ['междуцарствия', 'ruler'], ['междуцарствии', 'ruler'],
             ['смертность', 'mortality'], ['смертности', 'mortality'], ['нездоровье', 'illHealth'], ['нездоровья', 'illHealth'],
-            ['император', 'hre'], ['императора', 'hre'], ['императору', 'hre'], ['императором', 'hre'], ['императоре', 'hre'],
+            ['император', 'emperor'], ['императора', 'emperor'], ['императору', 'emperor'], ['императором', 'emperor'], ['императоре', 'emperor'],
             ['союзник', 'alliance'], ['союзника', 'alliance'], ['союзнику', 'alliance'], ['союзником', 'alliance'], ['союзники', 'alliance'], ['союзников', 'alliance'], ['союзникам', 'alliance'], ['союзниками', 'alliance'],
             ['наёмный', 'mercenary'], ['наёмного', 'mercenary'], ['наёмному', 'mercenary'], ['наёмным', 'mercenary'], ['наёмная', 'mercenary'], ['наёмной', 'mercenary'], ['наёмную', 'mercenary'], ['наёмные', 'mercenary'], ['наёмных', 'mercenary'], ['наёмными', 'mercenary'],
             ['наёмники', 'mercenary'], ['наёмников', 'mercenary'], ['наёмникам', 'mercenary'], ['наёмниками', 'mercenary'],
@@ -1484,7 +1494,7 @@ const EUGlossary = {
             ['port', 'port'], ['ports', 'port'],
             ['general', 'leader'], ['generals', 'leader'], ['admiral', 'leader'], ['admirals', 'leader'],
             ['ruler', 'ruler'], ['rulers', 'ruler'], ['interregnum', 'ruler'],
-            ['emperor', 'hre'], ['ally', 'alliance'], ['allies', 'alliance'],
+            ['emperor', 'emperor'], ['ally', 'alliance'], ['allies', 'alliance'],
             ['mortality', 'mortality'], ['ill health', 'illHealth'],
             ['display card', 'displayCard'], ['colony', 'act.colonize'], ['colonies', 'act.colonize'],
             ['annex', 'act.peace'], ['excommunicate', 'cardinal'], ['excommunication', 'cardinal'],

@@ -2061,15 +2061,15 @@ function giveBackNpr(state, mat, name) {
  * (§13.4 "If an NPR is the Active Ally of a PR, they defend with only half").
  * @returns {{area:string, mc:number, units:number, ally:boolean, capitalArea:boolean}}
  */
-function nprDefence(state,id,area) {
+function nprDefence(state,id,area,provinces = null) {
     const ally=Object.values(state.mats||{}).some(m=>(m.activeAllies||[]).some(a=>(a.realm||a)===id));
-    const sources=nprBlockedAtTurnStart(state,id,area,false)?[]:nprCapacitySources(state,id,area,false),mc=sources.reduce((n,p)=>n+p.capacity,0);
+    const sources=nprBlockedAtTurnStart(state,id,area,false)?[]:nprCapacitySources(state,id,area,false,provinces),mc=sources.reduce((n,p)=>n+p.capacity,0);
     return {area,mc,units:ally?Math.ceil(mc/2):mc,ally,capitalArea:electionCapitalArea(state,id)===EUGeography.areaName(area,state)};
 }
-function nprCapacitySources(state,id,where,sea) {
+function nprCapacitySources(state,id,where,sea,provinces = null) {
     const used=state.turn.nprCapacity?.[sea?'nc':'mc']||{},plan=state.turn.nprCapacity?.plan||{};
     const key=JSON.stringify([id,where,sea]);
-    const list=sea?EUNpr.ncSources(state,id,where):EUNpr.mcSources(state,id,where,null,{offMapBattle:true}).map(p=>({...p,capacity:p.capacity+EUNpr.defenseTax(state,p)-p.tax}));
+    const list=sea?EUNpr.ncSources(state,id,where):EUNpr.mcSources(state,id,where,null,{offMapBattle:true,provinces}).map(p=>({...p,capacity:p.capacity+EUNpr.defenseTax(state,p)-p.tax}));
     return list.filter(p=>!used[p.name] && (!plan[p.name+':'+sea] || plan[p.name+':'+sea]===key));
 }
 function reserveNprCapacity(state,rows) {
@@ -2993,13 +2993,13 @@ EURules.curiaController = function curiaController(state) {
     const curia = curiaOf(state);
     const seats = new Map();
     curia.track.forEach((owner, at) => {
-        if (!owner) return;
+        if (!owner || !curiaEligibleOwner(state, owner)) return;
         if (!seats.has(owner)) seats.set(owner, { count: 0, leftmost: at });
         seats.get(owner).count += 1;
     });
     const roma = curia.roma;
     const rows = [...seats.entries()].map(([realm, info]) => ({ realm, ...info }));
-    if (roma) {
+    if (roma && curiaEligibleOwner(state, roma)) {
         // The Roma Cardinal is the leftmost slot of the track, so it decides ties.
         const row = rows.find(r => r.realm === roma);
         if (row) { row.leftmost = -1; row.count += 1; }
@@ -23277,8 +23277,15 @@ function applyCardinalDies(state) {
     syncCardinalCounts(state);
     return { removed: { realm, index }, said: '' };
 }
+// Some scenarios use the track as a Sejm rather than a Papal Curia.
+function curiaEligibleOwner(state, id) {
+    const mat = matOf(state, id);
+    return !mat || EURulesData.CURIA.CATHOLIC.includes(String(mat.religion || '').toLowerCase()) || !!scenarioOf(state)?.rules?.sejm;
+}
 function syncCardinalCounts(state) {
     const curia = curiaOf(state);
+    curia.track = curia.track.map(id => id && !curiaEligibleOwner(state, id) ? null : id);
+    if (curia.roma && !curiaEligibleOwner(state, curia.roma)) curia.roma = null;
     for (const mat of Object.values(state.mats || {})) if (mat) mat.cardinals = curia.track.filter(id => id === mat.id).length + Number(curia.roma === mat.id);
 }
 

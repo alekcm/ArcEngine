@@ -348,19 +348,21 @@ const EUView = {
                 // One read context for the whole NPR list: areaNames rebuilt
                 // every Realm's Province rows per row of this filter.
                 const othersRead = EUNpr.liveContext(state);
-                // Before a declaration, show this NPR's local contribution near
-                // the player's land armies (not a promise about allied armies).
+                // The city inspector needs the local levy even at peace and far from a
+                // marching army. Only nearby areas belong in the declaration dialog.
                 const frontier = new Set((mat.armies || []).filter(a=>a.onMap!==false && a.units.some(u=>u.count>0 && EURulesData.ARMY.LAND.includes(u.type)))
                     .flatMap(a=>[a.where,...(state.adjacency[a.where]||[])]));
-                const frontierDefence = {};
+                const frontierDefence = {}, localDefence = {};
                 const others = EUNpr.realms(state)
                     .filter(r => !seats.has(r.id))
                     .filter(r => {
                         const areas = EUNpr.areaNames(state,r.id,othersRead);
                         const near = areas.filter(a=>frontier.has(a));
-                        if (near.length && !enemies.includes(r.id)) {
-                            const projected = {...state,wars:[...state.wars,{attacker:mat.id,defender:r.id}]};
-                            frontierDefence[r.id] = near.map(area=>({area,units:nprDefence(projected,r.id,area).units}));
+                        if (!preview && areas.length && mat.id && state.phase === 'play') {
+                            const projected = enemies.includes(r.id) ? state : {...state,wars:[...state.wars,{attacker:mat.id,defender:r.id}]};
+                            const holdings = EUNpr.allProvinces(projected, r.id);
+                            localDefence[r.id] = [...new Set(holdings.map(p => p.area))].map(area => ({area, units:nprDefence(projected,r.id,area,holdings).units}));
+                            if (near.length && !enemies.includes(r.id)) frontierDefence[r.id] = localDefence[r.id].filter(f => frontier.has(f.area));
                         }
                         return areas.length;
                     })
@@ -385,7 +387,7 @@ const EUView = {
                 }
                 const printed = [...printedByBase.values()];
                 return {
-                    enemies: rows, frontierDefence,
+                    enemies: rows, frontierDefence, localDefence,
                     printed,
                     others: others.slice(0, 40),
                     othersTotal: others.length,
@@ -593,11 +595,12 @@ const EUView = {
                 const track = (state.curia && state.curia.track ? state.curia.track : []).slice();
                 const control = EURules.curiaController(state);
                 const roman = (state.curia && state.curia.roma) || null;
+                const sejm = !!EURules.scenarioOf(state)?.rules?.sejm;
                 const opening = EURules.openingCuria(state);
                 return {
                     slots: EURules.curiaSlots(state),
-                    track: track.map((owner, at) => ({ slot: at + 1, realm: owner || null })),
-                    roma: roman,
+                    track: track.map((owner, at) => ({ slot: at + 1, realm: curiaEligibleOwner(state, owner) ? owner || null : null })),
+                    roma: curiaEligibleOwner(state, roman) ? roman : null, sejm,
                     controller: control.realm,
                     uncontested: control.uncontested,
                     most: control.most,
@@ -626,7 +629,7 @@ const EUView = {
                     emperor: emperor ? { realm: emperor.id, seat: mats.indexOf(emperor),
                         authority: Number(emperor.imperialAuthority) || 0 } : null,
                     mine: { emperor: !!mine.emperor, authority: Number(mine.imperialAuthority) || 0,
-                        cardinals: Number(mine.cardinals) || 0 },
+                        cardinals: curiaEligibleOwner(state, mine.id) ? Number(mine.cardinals) || 0 : 0 },
                     limits: { min: EURulesData.HRE.MIN, max: EURulesData.HRE.MAX,
                         capBase: EURulesData.HRE.CAP_BASE, electors: EURulesData.HRE.ELECTOR_AREAS.slice() },
                     // §18.1/§18.3: "1 + the current number of Elector Areas", and an
@@ -636,7 +639,7 @@ const EUView = {
                     said: (Object.keys(state.hreLeft || {}).length)
                         ? 'вне HRE: ' + Object.keys(state.hreLeft).join(', ')
                         : null,
-                    cardinals: mats.map(m => ({ realm: m.id, count: Number(m.cardinals) || 0,
+                    cardinals: mats.map(m => ({ realm: m.id, count: curiaEligibleOwner(state, m.id) ? Number(m.cardinals) || 0 : 0,
                         religion: m.religion || null })),
                     // §18.7: the Empire's own official Religion; §18.1: what the
                     // current Authority level pays the Emperor this Round.
@@ -1043,6 +1046,14 @@ const EUView = {
                 });
             }
         }
+        const mat = state.mats[seat], cost = EURulesData.TRADE.ACTION_POWER;
+        const blocked = state.phase !== 'play' || state.turn.phase !== 'action' ? 'Торговлю начинают в фазе действий.'
+            : state.turn.seat !== seat ? 'Сейчас ход другой державы.' : mat?.hasPassed ? 'Вы уже спасовали.'
+            : mat?.bot ? 'Это место занимает бот.' : state.contentEvent ? 'Сначала завершите событие.'
+            : (state.battles || []).some(b => b.open) ? 'Сначала завершите бой.' : state.trade?.seat != null ? 'Уже идёт торговля.'
+            : EURules.scenarioOf(state)?.rules?.disabled?.includes('trade') ? 'Торговля отключена в этом сценарии.'
+            : !mine.length ? 'У вашей державы нет купцов.' : mine.every(m => m.usedRound === mark) ? 'Все купцы уже торговали в этом раунде.'
+            : (mat?.monarch.dip || 0) < cost ? `Дипломатическая власть: требуется ${cost}, у вас ${mat?.monarch.dip || 0}.` : '';
         return {
             pending: faces,
             merchants: mine.map(m => ({ id: m.id, node: m.node || '', usedRound: m.usedRound || '' })),
@@ -1050,11 +1061,7 @@ const EUView = {
             pirates: { ...((state.trade && state.trade.pirates) || {}) },
             expanded: ((state.trade && state.trade.expanded) || []).slice(),
             canDecline: !!pending.length && !state.contentEvent,
-            canStart: state.phase === 'play' && state.turn.phase === 'action' && state.turn.seat === seat
-                && !state.mats[seat]?.hasPassed && !state.mats[seat]?.bot && !state.contentEvent && !(state.battles || []).some(b => b.open)
-                && state.trade?.seat == null && (state.mats[seat]?.monarch.dip || 0) >= EURulesData.TRADE.ACTION_POWER
-                && mine.some(m => m.usedRound !== state.turn.age + '.' + state.turn.round)
-                && !((EURules.scenarioOf(state)?.rules || {}).disabled || []).includes('trade'),
+            canStart: !blocked, blocked,
             // Authority previews ALL revealed faces and their nested nodes.
             // The UI neither invents a ranking nor requires a guaranteed payout.
             sheets: faces.map(face => ({

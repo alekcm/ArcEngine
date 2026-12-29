@@ -973,7 +973,7 @@ const EUGame3D = {
             canSiege: !!canAct && !!ownArmyInSelectedArea,
             canMove: !!canAct && ownArmies.length > 0,
             canNaval: !!canAct && ownNavies.length > 0 && (view.naval || []).length > 0,
-            canTrade: !!canAct && (!!view.trade?.canStart || this._canPrepare()),
+            canTrade: !!canAct && !!view.trade?.canStart,
             canExplore: !!canAct && (!!view.explore?.number || ((mat.monarch?.dip || 0) >= (view.economy?.exploreDip ?? 0) && (mat.monarch?.mil || 0) >= (view.economy?.exploreMil ?? 0))),
             canColonize: !!canAct && (mat.monarch?.adm || 0) >= Math.max(0, (view.economy?.colonizeCost ?? 4) - Math.min(view.economy?.colonizeCost ?? 4, mat.colonists || 0)),
             canBuild: canBuildHere,
@@ -1694,8 +1694,8 @@ const EUGame3D = {
         }
         if (areaOnly) this._showArea(province.area);
         else this._showProvince(name);
-        this.hud.setActionEnabled('siege', !!hasArmy);
-        this.hud.setActionEnabled('build', !!active && !!ownerRow && ownerRow.owner === this.player);
+        this.hud.setActionEnabled('siege', !!hasArmy, hasArmy ? this._T('action.siege') : this._T('action.needSiege'));
+        this.hud.setActionEnabled('build', !!active && !!ownerRow && ownerRow.owner === this.player, !active ? this._T('action.notYourTurn') : ownerRow?.owner !== this.player ? 'Выберите собственную провинцию.' : this._T('action.build'));
         this._refreshGuide();
     },
 
@@ -2106,13 +2106,23 @@ const EUGame3D = {
             || (this.view?.npr?.enemies || []).some(e => e.id === warRealm));
         if (atWar) tags.push(this._T('info.atWar', null, 'Вы в состоянии войны с этой державой'));
         for (const army of armies) tags.push((army.mine ? 'Ваше войско' : EUPresentation.realm(army.realm)) + ' · сила ' + army.strength);
-        if (!armies.length) tags.push('Войск в области нет');
+        const area = province.area, forecast = atWar && (this.view?.movement || []).find(m => m.to === area && m.opposition?.forces && (!this.selectedArmy || m.from === this.selectedArmy.area));
+        const local = this.view?.npr?.localDefence?.[warRealm]?.find(f => f.area === area);
+        const hostile = new Set((this.view?.diplo?.wars || []).filter(w => !w.ended && (w.attacker === this.player || w.defender === this.player))
+            .map(w => w.attacker === this.player ? w.defender : w.attacker));
+        const troops = armies.filter(a => a.realm === warRealm || a.realm === st.occupiedBy || hostile.has(a.realm));
+        const rebels = this.view?.rebels?.unitsByArea?.[String(area).toUpperCase()] || 0;
+        const defence = forecast ? forecast.opposition.forces.map(f => `${EUPresentation.realm(f.realm)}: ${f.npr ? 'пехота' : 'отряды'} × ${f.units}`)
+            : [...(local ? [`${EUPresentation.realm(warRealm)}: может выставить пехоту × ${local.units}, даже без фигурки армии.`] : []),
+                ...troops.map(a => `${EUPresentation.realm(a.realm)}: отряды × ${Object.values(a.units || {}).reduce((n,v) => n+Number(v),0)}`)];
+        if (rebels) defence.push(`Повстанцы в области: ${rebels}.`);
+        const defenceHtml = this.view?.phase === 'play' ? `<section class="city-defence"><b>${warRealm === this.player && !st.occupiedBy ? 'Оборона вашей области' : 'Оборона при нападении'}</b><p>${EUPresentation.esc(defence.join(' · ') || 'На месте нет известной армии защитника. Это не исключает перехват или осаду города.')}</p>${forecast ? `<small>Для марша из области ${EUPresentation.esc(EUPresentation.area(forecast.from))}</small>` : local ? '<small>Оценка местной обороны без подкреплений союзников.</small>' : ''}</section>` : '';
         const relText = EUI18n.lang === 'en'
             ? '<p><b>Suzerain:</b> a realm that governs this vassal realm; the vassal remains a distinct realm.</p><p><b>Royal marriage:</b> a dynastic diplomatic tie. It is not an alliance and does not make either realm the other’s subject.</p>'
             : '<p><b>Сюзерен:</b> держава, которой подчинён вассал; вассал остаётся отдельной державой.</p><p><b>Брак:</b> династическая дипломатическая связь. Это не союз и не подчинение одной державы другой.</p>';
         this.hud.showInfo(province.name, rows, tags, {
             owner, area: province.area, open,
-            extraHtml: st.overlord || marriedTo.length ? `<section class="province-relations">${relText}</section>` : '',
+            extraHtml: defenceHtml + (st.overlord || marriedTo.length ? `<section class="province-relations">${relText}</section>` : ''),
             actions: this._areaActions(province.area, province, row),
             badges: this._areaBadges(province.area),
         });
@@ -2148,7 +2158,7 @@ const EUGame3D = {
         }
         if (action === 'trade') {
             if (this.view.trade?.pending?.length) { this.hud.focusTradeTable?.(); return; }
-            if (this.view.trade?.canStart || this._canPrepare()) { this._order({ t: 'trade' }); return; }
+            if (this.view.trade?.canStart) { this._order({ t: 'trade' }); return; }
             return this.hud.toast(this._T('action.noTrade', null, 'Торговля сейчас недоступна'));
         }
         if (action === 'fight') {
@@ -2288,8 +2298,8 @@ const EUGame3D = {
         const badges = [];
         if (isMine) badges.push({ icon: 'crown', label: T('roster.you', null, 'Вы'), tone: 'gold' });
         else if (mat && mat.bot) badges.push({ icon: 'bot', label: `${T('roster.bot', null, 'Бот')}${mat.botLevel ? ' · ' + mat.botLevel : ''}`, tone: 'teal' });
-        if (mat && mat.emperor) badges.push({ icon: 'eagle', label: ru ? 'Император СРИ' : 'HRE Emperor', tone: 'gold' });
-        if (mat && mat.papalController) badges.push({ icon: 'cross', label: ru ? 'Контроль курии' : 'Papal Controller', tone: 'gold' });
+        if (mat && mat.emperor) badges.push({ icon: 'eagle', label: ru ? 'Император СРИ' : 'HRE Emperor', term: 'emperor', tone: 'gold' });
+        if (v.curia?.controller === id) badges.push({ icon: 'cross', label: v.curia.sejm ? (ru ? 'Контроль сейма' : 'Sejm Controller') : (ru ? 'Контроль курии' : 'Papal Controller'), term: v.curia.sejm ? '' : 'cardinal', tone: 'gold' });
         if (mat && mat.hasPassed) badges.push({ label: T('roster.pass', null, 'Пас') });
         const overlord = !isPr && P.overlordOf ? P.overlordOf(v, id) : null;
         const warTarget = overlord || id;

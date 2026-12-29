@@ -16,6 +16,40 @@ const EUContentUI = {
         }
         return fallback;
     },
+    // Delegate at the root: controls in dialogs, forms and the drawer are replaced
+    // on every server update. Pointer events also work on native disabled buttons.
+    installDisabledHints(root, reasonFor) {
+        let anchor, timer, tip, observer, savedTitle;
+        const hide = () => {
+            clearTimeout(timer); observer?.disconnect(); tip?.remove();
+            if (savedTitle && anchor && !anchor.hasAttribute('title')) anchor.title = savedTitle;
+            anchor = tip = savedTitle = null;
+        };
+        const buttonAt = el => el?.closest?.('button:disabled') || el?.closest?.('.event-blocked')?.querySelector('button:disabled');
+        const enter = event => {
+            const button = buttonAt(event.target);
+            if (button === anchor) return;
+            hide(); if (!button) return;
+            anchor = button;
+            timer = setTimeout(() => {
+                if (!button.isConnected || !button.matches(':disabled') || !button.getClientRects().length) return hide();
+                tip = document.createElement('div'); tip.className = 'eu-disabled-tip'; tip.setAttribute('role', 'tooltip');
+                tip.textContent = reasonFor?.(button) || button.dataset.disabledReason || button.title || button.form?.querySelector(':invalid')?.validationMessage || 'Для этого действия сейчас нет доступного выбора.';
+                savedTitle = button.title; if (savedTitle) button.removeAttribute('title');
+                (button.closest('dialog[open]') || root).appendChild(tip);
+                const box = button.getBoundingClientRect(), size = tip.getBoundingClientRect();
+                tip.style.left = Math.max(6, Math.min(box.left, innerWidth - size.width - 6)) + 'px';
+                tip.style.top = (box.top >= size.height + 10 ? box.top - size.height - 6 : Math.min(innerHeight - size.height - 6, box.bottom + 6)) + 'px';
+                observer = new MutationObserver(() => { if (!button.isConnected || !button.matches(':disabled') || !button.getClientRects().length) hide(); });
+                observer.observe(root, {childList:true, subtree:true, attributes:true, attributeFilter:['disabled','hidden','open']});
+            }, 300);
+        };
+        root.addEventListener('pointerover', enter, true); root.addEventListener('focusin', enter);
+        const leave = event => { if (buttonAt(event.relatedTarget) !== anchor) hide(); };
+        root.addEventListener('pointerout', leave, true); root.addEventListener('focusout', leave);
+        root.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); }, true);
+        root.addEventListener('scroll', hide, true); root.addEventListener('pointerdown', hide, true);
+    },
     resumeLobby(view, connected) {
         const { slots, age, round } = view.resume, mine = view.seats.find(s => s.you);
         const chosen = slots.some(s => s.occupant === mine?.seat);
@@ -28,7 +62,7 @@ const EUContentUI = {
             <div class="resume-seats">${slots.map(s => {
                 const owner = view.seats.find(v => v.seat === s.occupant);
                 const action = owner?.you ? 'Освободить' : owner ? 'Занято' : 'Занять';
-                return `<button type="button" data-resume-seat="${e(s.seat)}" aria-pressed="${!!owner?.you}" ${!connected || (owner && !owner.you) ? 'disabled' : ''}>
+                return `<button type="button" data-resume-seat="${e(s.seat)}" data-disabled-reason="${!connected ? 'Нет соединения с сервером.' : owner ? 'Место уже занято: ' + e(owner.name) : ''}" aria-pressed="${!!owner?.you}" ${!connected || (owner && !owner.you) ? 'disabled' : ''}>
                     ${shield(s.realm)}<span class="resume-seat-copy"><b>${e(this._realm(s.realm) || 'Место ' + (s.seat + 1))}</b><small>В сохранении: ${e(s.name)}</small></span><span class="resume-seat-action">${action}</span></button>`;
             }).join('')}</div>
             <section class="resume-roster" aria-label="Участники лобби"><h3>Участники лобби <small>На связи: ${online} из ${slots.length}</small></h3>
@@ -40,7 +74,7 @@ const EUContentUI = {
                 }).join('')}</ul>
             </section>
             <p>Готовы: ${view.seats.filter(s => s.connected && s.ready).length} из ${slots.length}. ${slots.length === 1 ? 'Выберите место и подтвердите готовность, чтобы продолжить игру.' : 'Игра продолжится, когда все игроки подтвердят готовность.'}</p>
-            <button type="button" class="lobby-ready" data-resume-ready ${connected && chosen ? '' : 'disabled'}>${mine?.ready ? 'Снять готовность' : 'Готов'}</button>`;
+            <button type="button" class="lobby-ready" data-resume-ready data-disabled-reason="${connected ? 'Сначала выберите свою державу.' : 'Нет соединения с сервером.'}" ${connected && chosen ? '' : 'disabled'}>${mine?.ready ? 'Снять готовность' : 'Готов'}</button>`;
     },
     _title(v) { const P = this._P(); return P && P.title ? P.title(v) : String(v || ''); },
     _realm(id, fallback) {
@@ -588,7 +622,7 @@ const EUContentUI = {
                         ${rivals(sheet) ? `<ul class="trade-rivals">${rivals(sheet)}</ul>` : ''}
                         ${linkedMine}
                         ${sheet.refused ? `<p class="trade-refused">${this._rules(sheet.refused)}</p>` : ''}
-                        <button type="button" class="${sheet.canChoose && gain !== '?' && gain > 0 ? 'primary' : ''}" data-trade-pay="${esc(node.id)}" ${sheet.canChoose ? '' : 'disabled'}>Выбрать${gain != null && gain !== '?' ? ' · ' + this._chip('ducats', '+' + gain) : ''}</button>
+                        <button type="button" class="${sheet.canChoose && gain !== '?' && gain > 0 ? 'primary' : ''}" data-trade-pay="${esc(node.id)}" data-disabled-reason="${esc(sheet.refused || 'Узел недоступен на этой карте.')}" ${sheet.canChoose ? '' : 'disabled'}>Выбрать${gain != null && gain !== '?' ? ' · ' + this._chip('ducats', '+' + gain) : ''}</button>
                     </section>`;
                 }).join('')}
             </article>`).join('')}</div>
@@ -665,8 +699,9 @@ const EUContentUI = {
                     amount.max = direction.selectedOptions[0].dataset.max;
                 }
                 const p = current();
-                submit.disabled = !p || (p.querySelector('[data-deal-mode]').value === 'provinces'
-                    ? !p.querySelector('[data-deal-province]:checked') : Number(p.querySelector('[data-deal-amount]').max) < 1);
+                const why = !p ? 'Выберите державу для сделки.' : p.querySelector('[data-deal-mode]').value === 'provinces'
+                    ? (!p.querySelector('[data-deal-province]:checked') ? 'Отметьте провинцию для передачи.' : '') : Number(p.querySelector('[data-deal-amount]').max) < 1 ? 'У отправителя нет свободных дукатов.' : '';
+                submit.disabled = !!why; submit.title = why;
             };
             form.addEventListener('change', refresh);
             for (const button of form.querySelectorAll('[data-deal-up], [data-deal-down]')) button.addEventListener('click', () => {

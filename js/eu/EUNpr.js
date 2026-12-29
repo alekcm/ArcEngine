@@ -697,13 +697,13 @@ const EUNpr = {
                 if ((a.units || []).some(u => u.count > 0 && EURulesData.ARMY.SEA.includes(u.type))) blockedSeas.add(upper(a.where));
             }
         }
-        for (const r of this.realms(state)) if (this.isNpr(state, r.id) && atWar(r.id)) {
+        for (const r of this.realms(state)) if (atWar(r.id) && this.isNpr(state, r.id)) {
             for (const p of this.allProvinces(state, r.id)) if (!occupiedNames.has(upper(p.name))) {
                 if(this.portActive(state,p.name))for (const z of EUGeography.port(p.name, state)?.seas || []) blockedSeas.add(upper(z));
             }
         }
         const targetSeas = new Set(Object.values(EUGeography.snapshot(state).ports).filter(p => upper(p.area) === key).flatMap(p => p.seas).map(upper));
-        const sources = this.allProvinces(state, id).filter(p => !occupiedNames.has(upper(p.name)) && !(occupied && occupied(p.name)))
+        const sources = (options.provinces || this.allProvinces(state, id)).filter(p => !occupiedNames.has(upper(p.name)) && !(occupied && occupied(p.name)))
             .filter(p => {
                 if (upper(p.area) === key) return true;
                 if (blockedAreas.has(upper(p.area))) return false;

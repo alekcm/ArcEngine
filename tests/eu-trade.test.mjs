@@ -315,3 +315,15 @@ test('торговля: снимок EUView.trade.allMerchants включает 
     assert.equal(Object.keys(after.trade.pirates).length, 0);
     assert.equal(after.trade.expanded.length, 0);
 });
+
+test('Отключённая торговля различает отсутствие купцов, усталость и цену', () => {
+    const P = page(), state = party(P), mat = state.mats[0];
+    const sheet = () => P.View.tradeSheet(state, 0);
+    state.trade.merchants[0] = [];
+    assert.match(sheet().blocked, /нет купцов/);
+    const merchant = {id:'m',node:'Bordeaux',usedRound:`${state.turn.age}.${state.turn.round}`};
+    state.trade.merchants[0].push(merchant); assert.match(sheet().blocked, /уже торговали/);
+    delete merchant.usedRound; mat.monarch.dip = 0;
+    assert.equal(sheet().canStart, false); assert.match(sheet().blocked, /требуется 1, у вас 0/);
+    mat.monarch.dip = 1; assert.equal(sheet().blocked, ''); assert.equal(sheet().canStart, true);
+});

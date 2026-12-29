@@ -1794,7 +1794,11 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .event-blocked { position: relative; flex: none; cursor: not-allowed; }
 .event-blocked > button { pointer-events: none; }
 .event-blocked > [role="tooltip"] { display: none; position: absolute; z-index: 2; right: 0; bottom: calc(100% + 4px); width: max-content; max-width: min(240px, 70vw); padding: 7px 10px; border: 1px solid #c4ad79; border-radius: 3px; background: #152629; color: #f0dfbb; font: 12px/1.4 sans-serif; }
-.event-blocked:hover > [role="tooltip"], .event-blocked:focus > [role="tooltip"] { display: block; }
+/* Disabled buttons keep their native behavior. This layer is inside the active dialog when needed. */
+.eu-disabled-tip { position: fixed; z-index: 10000; pointer-events: none; max-width: min(280px, 85vw); padding: 8px 11px; background: #16272a; color: #f3e3bf; border: 1px solid #bfa570; border-radius: 4px; box-shadow: 0 4px 16px #0009; font: 12px/1.4 sans-serif; }
+.city-defence { margin: 10px 0; padding: 10px; border-left: 3px solid #c8a36a; background: #29393a; color: #efd8ad; }
+.city-defence p, .curia-personal { margin: 5px 0; font-size: 12px; }
+.city-defence small { color: #c6c9bd; }
 .event-outcome:disabled { opacity: .45; cursor: not-allowed; }
 .card-uses, .event-secondary, .content-display { padding: 14px; margin-top: 16px; border: 1px solid #8f9e834d; background: #102328; }
 .card-uses { display: grid; gap: 5px; color: #cfd7c3; line-height: 1.5; }

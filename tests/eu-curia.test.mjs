@@ -225,3 +225,14 @@ test('Крестовый поход: область с мусульмански�
     assert.equal(fail.prestige, -2, 'контролёр без участников теряет 2 престижа');
     assert.equal(state.curia.crusade, null, 'жетон снимается на шаге E');
 });
+
+test('Православная держава не контролирует курию даже при старых жетонах в сохранении', () => {
+    const P = page(), s = party(P); s.mats[0].religion = 'orthodox';
+    s.curia.track = ['castile','castile','england',null]; s.curia.roma = 'castile';
+    const view = P.View.build(s,0);
+    assert.equal(view.curia.controller,'england'); assert.equal(view.curia.most,1);
+    assert.equal(view.curia.mine,false); assert.equal(view.curia.roma,null);
+    assert.equal(view.curia.track.some(r=>r.realm==='castile'),false);
+    assert.equal(view.empire.mine.cardinals,0);
+    assert.match(P.R.canPlaceCardinal(s,'castile').reason,/католических/);
+});

@@ -81,6 +81,7 @@ const EUApp = {
     build() {
         this.root = document.createElement('div');
         this.root.id = 'eu-overlay';
+        if (typeof EUContentUI !== 'undefined') EUContentUI.installDisabledHints?.(this.root, b => b.dataset.disabledReason || b.title || b.form?.querySelector(':disabled option')?.textContent);
         this.root.className = 'eu-overlay';
         this.root.setAttribute('aria-hidden', 'true');
         this.root.innerHTML = `
@@ -271,7 +272,7 @@ const EUApp = {
             ready.className = 'eu-btn';
             const mine = v.seats.find(s => s.you);
             ready.textContent = mine && mine.ready ? 'Я не готов' : 'Готов';
-            ready.disabled = !mine || !mine.realm;
+            ready.disabled = !mine || !mine.realm; ready.title = ready.disabled ? 'Сначала выберите державу.' : '';
             ready.addEventListener('click', () => this.cmd('setReady', { ready: !(mine && mine.ready) }));
             bar.appendChild(ready);
             if (v.you.role === 'host') {
@@ -316,7 +317,7 @@ const EUApp = {
         save.className = 'eu-btn';
         save.textContent = 'Сохранить';
         save.type = 'button';
-        save.disabled = !EUNet.code || v?.you.role !== 'host';
+        save.disabled = !EUNet.code || v?.you.role !== 'host'; save.title = save.disabled ? 'Сохранить партию может организатор комнаты.' : '';
         save.addEventListener('click', () => EUNet.save());
         box.appendChild(save);
         const load = document.createElement('button');
@@ -324,6 +325,7 @@ const EUApp = {
         load.className = 'eu-btn eu-load';
         load.textContent = 'Загрузить';
         load.disabled = !!v && (v.you.role !== 'host' || !(v.phase === 'lobby' || v.phase === 'over'));
+        load.title = load.disabled ? 'Загрузить сохранение может организатор до начала или после завершения партии.' : '';
         box.appendChild(load);
         // A file picker, not a text box: the browser reads the file and hands the
         // server its text, and the server's own reader says what is wrong with it.
@@ -364,7 +366,7 @@ const EUApp = {
             next.type = 'button';
             next.className = 'eu-btn primary';
             next.textContent = v.turn.phase === 'peace' ? v.peace.stepLabel : 'Следующая фаза';
-            next.disabled = v.turn.phase === 'peace' && !v.peace.canStep;
+            next.disabled = v.turn.phase === 'peace' && !v.peace.canStep; next.title = next.disabled ? 'Завершите решения текущего шага мира.' : '';
             next.addEventListener('click', () => this.cmd(v.turn.phase === 'peace' ? v.peace.phaseCommand : 'nextPhase'));
             box.appendChild(next);
         }
@@ -402,7 +404,7 @@ const EUApp = {
         }
         const needEvent = (a.events[v.you.seat] || 0) < (v.events?.perRound || 1);
         const ev = this.matButton('Взять событие', () => this.show('events'));
-        ev.disabled = !needEvent;
+        ev.disabled = !needEvent; ev.title = needEvent ? '' : 'Все события этого раунда уже выбраны.';
         actions.appendChild(ev);
         if (a.final) return box;
         const pass = this.matButton(isZero(a.nextReward) ? 'Пас' : 'Пас · +' + fmt(a.nextReward),
@@ -504,7 +506,8 @@ const EUApp = {
         const refresh = () => {
             const { lines, sum } = read();
             total.textContent = fmt(sum);
-            buy.disabled = !lines.length || sum > mat.ducats || mat.monarch.mil < army.recruitMP;
+            buy.title = !lines.length ? 'Выберите отряды для набора.' : sum > mat.ducats ? `Требуется ${sum} дукатов, у вас ${mat.ducats}.` : mat.monarch.mil < army.recruitMP ? `Требуется ${army.recruitMP} военной власти, у вас ${mat.monarch.mil}.` : '';
+            buy.disabled = !!buy.title;
         };
         for (const row of rows.children || []) {
             for (const el of ['.eu-rr-count', '.eu-rr-where']) {
@@ -788,7 +791,7 @@ const EUApp = {
                         <span>${victoryLabel[w.victory.kind] || w.victory.kind}${w.victory.winner ? ' · ' + nameOf(w.victory.winner) : ''}</span></header>
                     <p class="eu-hint">Войска: ${w.atkUnits} против ${w.defUnits}${w.casus ? ' · есть повод' : ' · без повода'}</p>
                     ${[w.attacker, w.defender].includes(me) ? `<div class="eu-war-acts">
-                        <button type="button" class="eu-btn" data-peace="${esc(w.attacker === me ? w.defender : w.attacker)}" ${v.peace?.wars.find(p => p.enemy === (w.attacker === me ? w.defender : w.attacker))?.terms.find(t => t.id === 'white')?.ok ? '' : 'disabled'}>Белый мир</button>
+                        <button type="button" class="eu-btn" data-disabled-reason="${esc(v.peace?.wars.find(p => p.enemy === (w.attacker === me ? w.defender : w.attacker))?.terms.find(t => t.id === 'white')?.why || 'Белый мир предлагают на шаге заключения мира.')}" data-peace="${esc(w.attacker === me ? w.defender : w.attacker)}" ${v.peace?.wars.find(p => p.enemy === (w.attacker === me ? w.defender : w.attacker))?.terms.find(t => t.id === 'white')?.ok ? '' : 'disabled'}>Белый мир</button>
                         ${w.victory.winner === me ? `<button type="button" class="eu-btn primary" data-terms="${esc(w.attacker === me ? w.defender : w.attacker)}">Условия мира</button>` : ''}
                         ${w.victory.winner === me ? `<div class="eu-terms" data-terms-list="${esc(w.attacker === me ? w.defender : w.attacker)}"></div>` : ''}
                         ${v.peace?.wars.find(p => p.enemy === (w.attacker === me ? w.defender : w.attacker))?.canSurrender ? `<button type="button" class="eu-btn" data-surrender="${esc(w.attacker === me ? w.defender : w.attacker)}">Сдаться · −${d.surrenderPrestige}</button>` : ''}
@@ -836,12 +839,12 @@ const EUApp = {
             `<select class="eu-dr-realm" aria-label="Держава для брака">${relationOptions('marriage')}</select>
              <select class="eu-dr-deck" aria-label="Тип карты за брак"><option value="ADM">ADM</option><option value="DIP" selected>DIP</option><option value="MIL">MIL</option></select>
              <label class="eu-dr-check"><input type="checkbox" class="eu-dr-alliance"> также союз · +1 DIP</label>
-             <button type="button" class="eu-mini" data-do="royalMarriage" ${allowed.marriage.length ? '' : 'disabled'}>Предложить</button>`);
+             <button type="button" class="eu-mini" data-do="royalMarriage" data-disabled-reason="Нет доступной державы для брака." ${allowed.marriage.length ? '' : 'disabled'}>Предложить</button>`);
         const ally = row('alliance', 'Союз с PR · 1 DIP',
-            `<select class="eu-dr-realm" aria-label="Держава для союза">${relationOptions('alliance')}</select><button type="button" class="eu-mini" data-do="alliance" ${allowed.alliance.length ? '' : 'disabled'}>Предложить</button>`);
+            `<select class="eu-dr-realm" aria-label="Держава для союза">${relationOptions('alliance')}</select><button type="button" class="eu-mini" data-do="alliance" data-disabled-reason="Нет доступной державы для союза." ${allowed.alliance.length ? '' : 'disabled'}>Предложить</button>`);
         const forge = row('forgeAlliance', 'Союз с NPR · 1–3 DIP',
             `<select class="eu-dr-realm" aria-label="NPR для союза">${allowed.forge.map(r => `<option value="${esc(r.id)}">${esc(r.name)} · ${r.price} DIP</option>`).join('')}</select>
-             <button type="button" class="eu-mini" data-do="forgeAlliance" ${allowed.forge.length ? '' : 'disabled'}>Заключить</button>`);
+             <button type="button" class="eu-mini" data-do="forgeAlliance" data-disabled-reason="Нет доступной державы для укрепления союза." ${allowed.forge.length ? '' : 'disabled'}>Заключить</button>`);
         const war = row('declareWar', 'Война',
             `<select class="eu-dr-realm">${realmOptions}</select>
              <label class="eu-dr-check"><input type="checkbox" class="eu-dr-casus"> есть повод</label>
@@ -1083,7 +1086,7 @@ const EUApp = {
                 <h3>Фаза «Мир и повстанцы»</h3>
                 <p class="eu-hint">Шаг: ${r.step ? esc(r.step) : 'фаза ещё не открыта'} ·
                     G ${r.done.G ? 'сделан' : 'ждёт'} · H ${r.done.H ? 'сделан' : 'ждёт'} · I ${r.done.I ? 'сделан' : 'ждёт'}</p>
-                <button type="button" class="eu-btn" data-peace-step
+                <button type="button" class="eu-btn" data-peace-step data-disabled-reason="Фаза мира и повстанцев ещё не открыта."
                     ${r.step ? '' : 'disabled'}>Следующий шаг</button>
                 <button type="button" class="eu-btn" data-rebel-siege>Повстанцы осаждают</button>
             </section>
@@ -1337,7 +1340,7 @@ const EUApp = {
             wrap.appendChild(hint);
             for (const deck of EURulesData.CARDS.DECKS) {
                 const button = this.matButton(deck, () => this.cmd('drawCards', { deck }));
-                button.disabled = !flow.available[deck]; wrap.appendChild(button);
+                button.disabled = !flow.available[deck]; button.title = button.disabled ? 'В этой колоде нет доступной карты.' : ''; wrap.appendChild(button);
             }
             if (flow.stage === 'bonus') wrap.appendChild(this.matButton('Без дополнительной карты', () => this.cmd('drawCards', { skipBonus: true })));
         }
@@ -1386,9 +1389,10 @@ const EUApp = {
             const keep = this.matButton('Оставить · −' + fmt(v.draw.cost), () => this.cmd('keepCard', { instance: card.instance, keep: true }));
             keep.className = 'eu-btn primary';
             keep.disabled = v.mats[v.you.seat].ducats < v.draw.cost || !!(v.draw?.flow && (!(v.draw.flow.canKeep ?? (v.draw.flow.stage === 'settle')) || v.draw.flow.initial && v.draw.flow.kept >= v.draw.flow.maxKeep));
+            if (keep.disabled) keep.title = v.mats[v.you.seat].ducats < v.draw.cost ? `Требуется ${v.draw.cost} дукатов, у вас ${v.mats[v.you.seat].ducats}.` : v.draw.flow?.initial && v.draw.flow.kept >= v.draw.flow.maxKeep ? 'Стартовый лимит карт исчерпан.' : 'Дождитесь шага выбора карт.';
             actions.appendChild(keep);
             const discard = this.matButton('Сбросить', () => this.cmd('keepCard', { instance: card.instance, keep: false }));
-            discard.disabled = !!(v.draw?.flow && !(v.draw.flow.canKeep ?? (v.draw.flow.stage === 'settle'))); actions.appendChild(discard);
+            discard.disabled = !!(v.draw?.flow && !(v.draw.flow.canKeep ?? (v.draw.flow.stage === 'settle'))); discard.title = discard.disabled ? 'Дождитесь шага выбора карт.' : ''; actions.appendChild(discard);
         } else if (phase === 'action' && v.turn.seat === v.you.seat && card.paid) {
             if (card.play) {
                 const form = document.createElement('div');
@@ -1464,13 +1468,14 @@ const EUApp = {
                         ? 'император: ' + esc(v.empire.emperor.realm) + ' · власть +' + v.empire.emperor.authority
                             + ' (предел +' + v.empire.cap + ')'
                         : 'императора за столом нет'}
-                        ${v.empire.mine.cardinals ? ' · кардиналов ' + v.empire.mine.cardinals : ''}</p>
+                        </p>
                     <p class="eu-mat-small">религия империи: ${esc(hreReligionLine(v.empire))}</p>
-                    ${v.empire.mine.emperor ? `<button type="button" class="eu-mini eu-mat-authority"
+                    ${v.empire.mine.emperor ? `<button type="button" class="eu-mini eu-mat-authority" data-disabled-reason="Авторитет можно повысить в свой ход в фазе действий."
                         ${v.turn.phase === 'action' && v.turn.seat === v.you.seat ? '' : 'disabled'}>Поднять власть · −${v.empire.raiseCost} АВ</button>` : ''}
                     ${v.empire.emperor ? '<button type="button" class="eu-mini eu-mat-elect">Имперские выборы</button>' : ''}
-                    <h3>Курия</h3>
+                    <h3>${v.curia.sejm ? 'Сейм' : 'Курия'}</h3>
                     <p class="eu-mat-small eu-mat-curia">${curiaLine(v.curia)}</p>
+                    ${!v.curia.sejm && v.curia.catholics ? `<p class="eu-mat-small">${v.curia.catholics.includes(mat.id) ? `Ваши кардиналы: ${v.empire.mine.cardinals}.` : 'Ваша держава не участвует: кардиналы доступны только католическим державам.'}</p>` : ''}
                     ${v.curia.opening && !v.curia.track.some(x => x.realm)
                         ? '<button type="button" class="eu-mini eu-mat-seat-curia">Разложить курию сценария</button>' : ''}
                     <h3>Города и вассалы</h3>
@@ -1494,19 +1499,19 @@ const EUApp = {
         } else if (v.phase === 'play' && v.turn.phase === 'action' && v.action && v.action.seat === v.you.seat) {
             const needEvent = (v.action.events[v.you.seat] || 0) < (v.events?.perRound || 1);
             const ev = this.matButton('Взять событие', () => this.show('events'));
-            ev.disabled = !needEvent;
+            ev.disabled = !needEvent; ev.title = needEvent ? '' : 'Все события этого раунда уже выбраны.';
             actions.appendChild(ev);
             // §05 "Trade": the Action starts here, in the seat's own Turn.
             if ((v.trade.merchants || []).some(m => !m.usedRound) || (v.trade.merchants || []).length) {
                 const trade = this.matButton('Торговля · −' + v.trade.numbers.power, () => this.cmd('trade'));
-                trade.disabled = !v.actions.includes('trade');
+                trade.disabled = !v.trade.canStart; trade.title = v.trade.blocked || '';
                 actions.appendChild(trade);
             }
             if (!v.action.final) {
                 const pass = this.matButton(!v.action.nextReward
                     ? 'Пас' : 'Пас · +' + fmt(v.action.nextReward), () => this.cmd('pass'));
                 pass.className = 'eu-btn primary';
-                pass.disabled = needEvent;
+                pass.disabled = needEvent; pass.title = needEvent ? 'Сначала возьмите событие раунда.' : '';
                 actions.appendChild(pass);
             }
         } else {
@@ -1577,7 +1582,7 @@ const EUApp = {
                 ? 'играем: ' + esc(current.id) + ' — ' + esc(current.title)
                 : 'Сценарий не выбран. Без него нет ни держав, ни стартовых миссий, ни колоды событий.'}</p>
             <div class="eu-scenario-options">${p.options.map(o => `<button type="button"
-                class="eu-scenario-option${o.id === p.current ? ' on' : ''}" data-scenario="${esc(o.id)}"${p.canChoose ? '' : ' disabled'}>
+                class="eu-scenario-option${o.id === p.current ? ' on' : ''}" data-disabled-reason="Сценарий выбирает организатор в лобби." data-scenario="${esc(o.id)}"${p.canChoose ? '' : ' disabled'}>
                 <b>${esc(o.id)}</b><span>${esc(o.title)}</span><small>${o.players} держав</small></button>`).join('')}</div>`;
         for (const btn of this.all(box, '[data-scenario]')) {
             btn.addEventListener('click', () => { if (p.canChoose) this.cmd('setScenario', { id: btn.dataset.scenario }); });
@@ -1629,7 +1634,7 @@ const EUApp = {
                 <b>${esc(L.variant.title || 'Вариант')}</b>
                 <p class="eu-hint">${esc(L.variant.replaces || '')} заменяется на ${esc(L.variant.with || '')}${
                     L.variant.card ? ' (карта ' + esc(L.variant.card) + ')' : ''}; ${L.variant.swaps.length} замен событий.</p>
-                <button type="button" class="eu-btn${L.variant.on ? ' on' : ''}" data-variant="${L.variant.on ? 'off' : 'on'}"
+                <button type="button" class="eu-btn${L.variant.on ? ' on' : ''}" data-disabled-reason="Вариант меняет организатор в лобби." data-variant="${L.variant.on ? 'off' : 'on'}"
                     ${host ? '' : ' disabled'}>${L.variant.on ? 'Играем вариант' : 'Играть вариант'}</button>
             </section>` : ''}
             ${(L.variants || []).length ? `<section class="eu-lobby-variants">
@@ -2154,7 +2159,7 @@ const EUApp = {
             step.type = 'button';
             step.className = 'eu-btn primary';
             step.textContent = 'Следующий ход';
-            step.disabled = !b.canStep;
+            step.disabled = !b.canStep; step.title = step.disabled ? 'Сейчас нет хода бота, который вы можете выполнить.' : '';
             step.title = b.canStep ? 'весь ход по напечатанной схеме, одним нажатием'
                 : 'ход бота — в фазе действий, когда ход у бота';
             step.addEventListener('click', () => this.cmd('botTurnAll'));
@@ -2351,7 +2356,7 @@ function curiaLine(c) {
     }
     const slots = c.track.map(x => x.realm ? esc(x.realm) : '—').join(' · ');
     const control = c.controller
-        ? 'контролёр: ' + esc(c.controller) + (c.uncontested ? ' (без спора)' : '')
+        ? 'контролёр: ' + esc(c.controller) + (c.sejm ? ' · мест: ' : ' · кардиналов: ') + c.most + (c.uncontested ? ' (без спора)' : '')
         : 'контролёра нет';
     return esc(slots) + (c.roma ? ' · Roma: ' + esc(c.roma) : '') + ' · ' + control;
 }
