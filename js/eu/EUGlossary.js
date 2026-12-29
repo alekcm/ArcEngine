@@ -273,7 +273,6 @@ const EUGlossary = {
                 ['За одно действие первый жетон стоит 1 ДИП, каждый следующий — 1 ДИП или 3 дуката.', 'In one action the first cube costs 1 DIP; each extra costs 1 DIP or 3 ducats.'],
                 ['Ограничения: не более 2 жетонов в одну область за ход и не более 5 жетонов всего в области.', 'Limits: max 2 cubes per area per turn, and max 5 cubes total per area.'],
                 ['Размещается в соседних областях, прибрежных к вашим морям или по условиям карт.', 'Placed in adjacent areas, reachable coastlines, or via card effects.'],
-                ['У каждой державы общий запас из 30 жетонов: на влияние, очки власти монарха, витрину, смену фокуса и маркеры оккупации/мятежа. Остаток указан во вкладках «Дипломатия» и «Держава».', 'Each realm shares a 30-cube supply across influence, monarch power, display cards, focus change, and occupation/rebel markers. Remaining cubes appear in the Diplomacy and Realm tabs.'],
             ],
             related: ['act.forgeAlliance', 'claim', 'act.cutTies', 'dip'],
         },
