@@ -345,7 +345,17 @@ OPS['setup.finish'] = (state) => {
     const personal = shuffle(state, fits('personal'));
     const corporate = shuffle(state, fits('corporate'));
     for (const p of state.players) {
-        p.objectives = [{ id: personal.pop(), kind: 'personal' }, { id: corporate.pop(), kind: 'corporate' }];
+        // The Android's printed trait «Синтетик»: throw the personal objective away and take a second
+        // Corporate one, so an Android ALWAYS holds two Corporate missions — under either ruleset.
+        // (Everything else is dealt exactly as before, so a table without an Android is unchanged.)
+        if (p.charId === 'android' && corporate.length > 1) {
+            const first = { id: corporate.pop(), kind: 'corporate' };
+            const second = { id: corporate.pop(), kind: 'corporate' };
+            p.objectives = [first, second];
+            log(state, pname(p) + ': «Синтетик» — персональная цель сброшена, взята вторая корпоративная миссия.', 'info');
+        } else {
+            p.objectives = [{ id: personal.pop(), kind: 'personal' }, { id: corporate.pop(), kind: 'corporate' }];
+        }
         p.deck = shuffle(state, p.deck);
         for (let i = 0; i < 5; i++) p.hand.push(p.deck.shift());
     }

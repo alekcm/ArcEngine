@@ -403,9 +403,6 @@ function renderLobby() {
         el.classList.toggle('locked', !app.host);
         el.disabled = !app.host;
     }
-    if ($('rulesHint')) $('rulesHint').textContent = rules === 'original'
-        ? 'Оригинальные правила: пять чужих, боевой кубик d6, слабости вместо адаптаций. Дополнения играются точно по их книгам.'
-        : 'Правила Redux: Чужие Redux, боевой кубик d10, подвиги и данные поля. Дополнения не используются.';
     // Redux-only mechanics (Adaptations, the alternative weakness/evolution switch, the ten-face
     // noise die) are not part of the original game and are taken off the lobby under these rules.
     for (const el of document.querySelectorAll('.redux-only')) el.classList.toggle('hidden', rules !== 'redux');
@@ -1562,12 +1559,15 @@ function finalVerdictHtml(pr) {
 }
 
 /** One turned contamination card from the public scan: the shared card renderer (name and
- * rules text exactly as in hand) under a translucent red ✗ / green ✓ verdict wash. */
+ * rules text exactly as in hand) under a translucent red / green verdict wash. The mark answers the
+ * one question the scan asks — «заражена ли карта?» — so an infected card carries the tick and a clean
+ * one the cross; the colours still spell out which is which: red for an infected card, green for a
+ * clean one. */
 function finalScanTile(c, i, enemySet) {
     return '<article class="final-scan-card' + (c.infected ? ' bad' : ' ok') + '">' +
         '<span class="final-card-num">' + (i + 1) + '</span>' +
         cardHtml(c.id || ('contam#scan' + i), null, false, enemySet) +
-        '<span class="final-scan-mark" aria-hidden="true">' + (c.infected ? '✗' : '✓') + '</span></article>';
+        '<span class="final-scan-mark" aria-hidden="true">' + (c.infected ? '✓' : '✗') + '</span></article>';
 }
 
 /** Everyone still in the finale, in seat order, with the player being checked lit up. */
@@ -2055,7 +2055,7 @@ function renderPromptBox() {
             if (fillEl) fillEl.remove();
             const mark = document.createElement('span');
             mark.className = 'final-scan-mark'; mark.setAttribute('aria-hidden', 'true');
-            mark.textContent = verdict.infected ? '✗' : '✓';
+            mark.textContent = verdict.infected ? '✓' : '✗';   // tick = infected, cross = clean
             fh.appendChild(mark);
             if (!app.scanTurned || app.scanTurned.pid !== prNow.id) app.scanTurned = { pid: prNow.id, idx: {} };
             app.scanTurned.idx[idx] = true;

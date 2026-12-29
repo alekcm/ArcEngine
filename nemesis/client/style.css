@@ -1139,14 +1139,11 @@ body:has(#prompt.finalmode:not(.hidden))::after { content: ''; position: fixed; 
 .rules-opt { text-align: left; padding: 10px 12px; border-radius: 8px; cursor: pointer; background: #101823;
     border: 2px solid var(--line); color: var(--txt); display: flex; flex-direction: column; gap: 3px; }
 .rules-opt b { font-size: 13px; letter-spacing: 0.4px; }
-.rules-opt small { color: var(--dim); font-size: 11px; line-height: 1.35; }
 .rules-opt:hover { border-color: #4a6488; background: #16202e; }
 .rules-opt[aria-checked="true"] { border-color: var(--acc); background: #241d10; box-shadow: 0 0 0 1px var(--acc) inset; }
 .rules-opt[aria-checked="true"] b { color: var(--acc); }
-.rules-opt[aria-checked="true"] small { color: #c8b48a; }
 .rules-opt:disabled { cursor: default; opacity: 0.75; }
 .rules-opt.locked[aria-checked="true"] { opacity: 1; }
-#rulesHint { margin: 8px 0 0; line-height: 1.45; }
 
 /* Original (2018) wound panel: the two Light Wound squares on the left, then the three Serious Wound
    plates. Everything the Character does NOT have is green (the printed Dashboard reads "fine" there),

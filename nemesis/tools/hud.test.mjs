@@ -211,3 +211,29 @@ test('HUD-08: the finale reveal leads onward, dead phrases are gone, and the lob
     assert.ok(app.includes("testParasite: $('tfParasiteInput')"), 'including the larva toggle');
     assert.match(css, /\.test-final-box \{/, 'the dials box is styled in the lobby');
 });
+
+test('HUD-09: the final scan marks an infected card with a tick and a clean one with a cross', () => {
+    // The scan asks one question — «заражена ли карта?» — so the mark answers it: a tick means yes, a
+    // cross means no. The colours keep saying the same thing they always did: an infected card is red
+    // («bad»), a clean one is green («ok»). The two are pinned by running the real tile renderer.
+    const start = app.indexOf('/** One turned contamination card from the public scan');
+    const head = app.indexOf('function finalScanTile', start);
+    assert.ok(start >= 0 && head > start, 'app.js lost finalScanTile');
+    const end = app.indexOf('\n}', head) + 2;
+    const src = app.slice(head, end) + '\nreturn finalScanTile;';
+    const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    const cardHtml = id => '<article class="card" data-card="' + id + '"></article>';
+    const finalScanTile = new Function('esc', 'cardHtml', src)(esc, cardHtml);
+
+    const bad = finalScanTile({ id: 'contam#1', infected: true }, 0, 'redux');
+    const ok = finalScanTile({ id: 'contam#2', infected: false }, 1, 'redux');
+    assert.match(bad, /<span class="final-scan-mark" aria-hidden="true">✓<\/span>/, 'infected: a tick');
+    assert.match(ok, /<span class="final-scan-mark" aria-hidden="true">✗<\/span>/, 'clean: a cross');
+    assert.match(bad, /class="final-scan-card bad"/, 'infected stays red');
+    assert.match(ok, /class="final-scan-card ok"/, 'clean stays green');
+    assert.doesNotMatch(ok, /final-scan-card bad/);
+    // The half-second hold paints the same verdict on the card it just turned over.
+    assert.match(app, /mark\.textContent = verdict\.infected \? '✓' : '✗'/, 'the held card uses the same marks');
+    assert.match(css, /\.final-scan-card\.bad \.final-scan-mark \{\s*background: rgba\(163, 51, 51/, 'red wash for infected');
+    assert.match(css, /\.final-scan-card\.ok \.final-scan-mark \{\s*background: rgba\(63, 119, 82/, 'green wash for clean');
+});

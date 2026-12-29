@@ -109,3 +109,30 @@ test('OB-06: «Хламовщик» counts 7 Items in a Capsule, «Подгот�
     s.secret.engines[1].working = false;
     assert.equal(check(s, 'origPreparation', 'personal', null), false);
 });
+
+test('OB-07: the Android always holds TWO corporate missions, under either ruleset', () => {
+    // The printed trait «Синтетик»: «после выбора Андроида сбросьте персональную цель и возьмите
+    // вторую корпоративную». The deal is not a choice and not a rules variant, so it happens in both
+    // games and every other seat is dealt exactly as before (one personal, one corporate).
+    for (const rules of ['original', 'redux']) {
+        for (const n of [2, 4]) {
+            const chars = ['android', 'soldier', 'mechanic', 'pilot'].slice(0, n);
+            const s = createGame({ rules, enemySet: 'redux', draft: false, seed: 'android-' + rules + n,
+                players: chars.map((c, i) => ({ name: 'P' + i, charId: c })) });
+            const droid = s.players[0];
+            assert.equal(droid.charId, 'android');
+            assert.equal(droid.objectives.length, 2, rules + '/' + n + ': two cards');
+            assert.deepEqual(droid.objectives.map(o => o.kind), ['corporate', 'corporate'],
+                rules + '/' + n + ': both are corporate');
+            assert.notEqual(droid.objectives[0].id, droid.objectives[1].id, 'two different missions');
+            for (const o of droid.objectives) {
+                assert.ok(objectivesFor(rules, 'corporate').includes(o.id), o.id + ' is a corporate card of ' + rules);
+                assert.ok(OBJECTIVES.corporate[o.id], o.id + ' is a real card, not an empty slot');
+            }
+            for (const p of s.players.slice(1)) {
+                assert.deepEqual(p.objectives.map(o => o.kind), ['personal', 'corporate'],
+                    rules + '/' + n + ': the rest are dealt as printed');
+            }
+        }
+    }
+});
