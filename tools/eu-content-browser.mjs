@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { contentTable, beginEvent, answer, success, plain } from '../tests/eu-content-support.mjs';
+import { contentTable, beginEvent, answer, finishChoices, success, plain } from '../tests/eu-content-support.mjs';
 const require = createRequire(import.meta.url);
 const { chromium: pw } = require('playwright');
 const chromium = process.env.CHROMIUM_PATH ? null : require('@sparticuz/chromium').default;
@@ -284,6 +284,22 @@ try {
         await page.locator('#eu-trade-table [data-trade-card]').first().waitFor();
         assert.equal(await page.locator('#eu-events .content-trade').count(), 0);
         await page.close(); note('BLOCKED-OUTCOME',{onlyOnHover:true,noTradeInEvents:true,dockStartsTrade:true});
+    }
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'comet-notice') {
+        const P = contentTable(['muscovy','france'],'S2-01'); P.s.turn.age = 2;
+        beginEvent(P,'21A-1','A'); finishChoices(P,q=>q.choices.find(c=>c.id==='yes')?.id);
+        const page = await open(); await load(page,P); await pause(page);
+        await page.evaluate(()=>{
+            const view=EUGame3D.view, hud=EUGame3D.hud;
+            hud.pushBotFeed(hud.formatLogEntry(view.log.findLast(r=>r.kind==='event'),view.seats,view));
+        });
+        const receipt=page.locator('#eu-bot-feed .bot-feed-item').filter({has:page.locator('[data-activity-event="21A-1"]')}).last();
+        await receipt.hover(); assert.ok(!((await receipt.innerText()).includes(' / ')));
+        const notes=receipt.locator('details.event-notes').last(); assert.ok(!await notes.getAttribute('open'));
+        await receipt.screenshot({path:path.join(output,'comet-notice.png')});
+        await notes.locator('summary').click(); assert.ok(await notes.evaluate(el=>el.open));
+        assert.ok(await receipt.locator('.activity-close').isVisible());
+        await page.close(); note('COMET-NOTICE',{grouped:true,expandable:true});
     }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'played-events') {
         const P = contentTable(['england','france']); P.s.mats[1].bot = true;
@@ -726,7 +742,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['religion-borders','peace-help','suppress-unrest','logistics-march','war-unrest','peace-board','battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['comet-notice','religion-borders','peace-help','suppress-unrest','logistics-march','war-unrest','peace-board','battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

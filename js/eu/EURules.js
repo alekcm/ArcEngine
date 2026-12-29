@@ -19224,7 +19224,7 @@ function scriptRun(state) {
 // Keep confirmed card choices (including automatic bot answers), never previews
 // or targets from a player's hand. The last responder is not the card taker.
 function recordEventChoice(p, seat, step, choice) {
-    if (p.source !== 'event' || p.tail || step.op !== 'choice') return;
+    if (p.source !== 'event' || p.tail || step.op !== 'choice' || step.reportViaResult) return;
     (p.eventAnswers ||= []).push(step.main ? {seat, option:choice.id} :
         {seat, label:choice.label || scriptChoiceLabel(choice.steps)});
 }
@@ -22448,17 +22448,22 @@ function scriptPoliticalEffect(state, task) {
         const ids = EURulesData.IDEAS.DECKS.flatMap(d => unpickedIdeas(state, d));
         const choices = ids.map(id => ({ id: 'idea:' + id, label: ideaFace(id).title })).concat(milestones.map(id => ({ id: 'milestone:' + id, label: 'Веха · ' + (state.milestones.find(m => m.id === id).title || id) })));
         if (!s.chosen) {
-            if (s.count && choices.length) q(may(choose(choices.map(r => ({ id: r.id, label: r.label, steps: [{ ...s, chosen: r.id }] })))));
+            // The nested picker contains every available title. It is not an
+            // outcome: report only the actual replacement below, never its menu.
+            if (s.count && choices.length) q({...choose([
+                {id:'yes', label:'Заменить карту', steps:[{...choose(choices.map(r => ({...r, steps:[{...s, chosen:r.id}]}))), reportViaResult:true}]},
+                {id:'no', label:'Закончить замены', steps:[]}
+            ]), reportViaResult:true});
             return true;
         }
         if (!choices.some(r => r.id === s.chosen)) throw new Error('карта больше не доступна для замены');
         const [kind, id] = s.chosen.split(':');
         if (kind === 'idea') {
             const face = ideaFace(id), pool = ideaFaces(state).filter(f => f.deck === face.deck && (!f.age || f.age <= state.turn.age) && !book.display[f.deck].includes(f.id) && !(book.researched[f.id] || []).length);
-            if (pool.length) { const replacement = pool[EUState.pick(state, pool.length)].id; book.display[face.deck].splice(book.display[face.deck].indexOf(id), 1, replacement); mem.cometLast = 'idea:' + replacement; }
+            if (pool.length) { const replacement = pool[EUState.pick(state, pool.length)].id; book.display[face.deck].splice(book.display[face.deck].indexOf(id), 1, replacement); mem.cometLast = 'idea:' + replacement; p.steps.push({op:'cometSwap',kind,from:face.title,to:ideaFace(replacement).title}); }
         } else {
             const old = state.milestones.find(m => m.id === id), pool = milestoneFaces().filter(f => f.age === old.age && f.category === old.category && !state.milestones.some(m => m.id === f.id));
-            if (pool.length) { const face = pool[EUState.pick(state, pool.length)]; state.milestones[state.milestones.indexOf(old)] = { ...face, reward: { kind: face.rewardKind, amount: face.rewardAmount, power: face.rewardPower || null }, scored: [] }; mem.cometLast = 'milestone:' + face.id; }
+            if (pool.length) { const face = pool[EUState.pick(state, pool.length)]; state.milestones[state.milestones.indexOf(old)] = { ...face, reward: { kind: face.rewardKind, amount: face.rewardAmount, power: face.rewardPower || null }, scored: [] }; mem.cometLast = 'milestone:' + face.id; p.steps.push({op:'cometSwap',kind,from:old.title,to:face.title}); }
         }
         if (s.scientific && hasContentIdea(mat || {}, 'Scientific Revolution') && !s.rerolled && mem.cometLast) q(may({ ...s, chosen: mem.cometLast, count: 0, scientific: false, rerolled: true }));
         if (s.count > 1) q({ ...s, chosen: null, count: s.count - 1, scientific: false }); return true;

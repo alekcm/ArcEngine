@@ -2018,7 +2018,7 @@ const EUGame3D = {
         }
         if (hasForeign && active) actions.push({ act: 'fabricate', area, icon: 'scroll', label: T('info.fabricate', null, 'Заявить претензию'), cost: `${econ.fabricateDip ?? 2} DIP` });
         if (dissent && ownsAny && v.religion?.canConvert && active) actions.push({ act: 'convert', area, icon: 'cross', label: T('info.convert', null, 'Обратить область'), cost: `${v.religion.steps?.convert?.power ?? ''} ADM · ${v.religion.steps?.convert?.ducats ?? ''} дук.` });
-        {
+        if (!printedArea?.territory || provRows.length) {
             const mat = v.mats?.[String(this.playerSeat)];
             const hasCore = (mat?.cores || []).some(c => String(c).toUpperCase() === String(area).toUpperCase());
             const coreCost = Math.max(1, (mat?.cores || []).length);

@@ -1272,3 +1272,12 @@ test('siege defaults minimize participants within the MIL budget and respect fra
     assert.deepEqual(draft({cavalry:3},1,1), {cavalry:0});
     assert.deepEqual(draft({infantry:3},null,3), {infantry:0});
 });
+
+test('core shortcut appears on a numbered distant territory only when populated', () => {
+    const c = makeController(); c.game.applyView(sampleActionView());
+    c.map.areaByName ||= {}; c.map.areaByName.URAL = {territory:1,distant:true};
+    const button = () => c.game._areaActions('URAL',null,null).find(a=>a.act==='core');
+    assert.equal(button(),undefined);
+    c.game.view.sieges.provinces.push({name:'URAL',area:'URAL',size:'small',owner:c.game.player});
+    assert.ok(button());
+});

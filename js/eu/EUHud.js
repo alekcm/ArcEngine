@@ -972,6 +972,10 @@ const EUHud = {
                 moveCapital: 'Столица', blockade: 'Блокада', townToDnpr: 'Провинция', nprToDnpr: 'Провинция в DNPR', botDevelop: 'Развит город', selection: 'Выбрана цель' };
             const out = [];
             for (const step of steps || []) {
+                if (step?.op === 'cometSwap') {
+                    out.push(`${ru ? (step.kind === 'idea' ? 'Идея' : 'Веха') : (step.kind === 'idea' ? 'Idea' : 'Milestone')}: ${P.esc(P.title(step.from))} → ${P.esc(P.title(step.to))}`);
+                    continue;
+                }
                 if (!step || !verbs[step.op]) continue;
                 const ids = Array.isArray(step.targets) ? step.targets : [step.province || step.area || step.town].filter(Boolean);
                 const links = ids.map(location).filter(Boolean);
@@ -980,13 +984,20 @@ const EUHud = {
                 const who = rid && (step.op === 'dnpr' || step.op === 'townToDnpr' || step.op === 'nprToDnpr') ? linkRealm(rid) + ' → ' : '';
                 out.push(`${P.esc(verbs[step.op])}: ${who}${links.join(', ')}`);
             }
-            const explained = new Set();
+            const explained = new Map();
             for (const sec of secondary || []) {
                 if (!sec?.symbol) continue;
                 if (!explained.has(sec.symbol)) {
                     const why = P.secondaryExplanation(sec.symbol);
-                    if (why) out.push(why);
-                    explained.add(sec.symbol);
+                    explained.set(sec.symbol,why);
+                }
+                if (sec.symbol === 'mortality') {
+                    for (const [list, text] of [[sec.wounded, ru ? 'Нездоровье' : 'Ill health'], [sec.died, ru ? 'Смерть' : 'Death']]) {
+                        for (const ch of list || []) out.push(`${text}: ${P.esc(P.characterName(ch.who))} · ${linkRealm(ch.realm)}`);
+                    }
+                }
+                if (sec.symbol === 'religious') {
+                    for (const row of sec.rows || []) if (row.area && row.faith) out.push(`${linkArea(row.area)} → ${P.esc(P.religion(row.faith).label)}`);
                 }
                 if (sec.symbol === 'attrition') {
                     const losses = sec.losses || [{ realm: sec.realm, lost: sec.removed }];
@@ -1000,7 +1011,9 @@ const EUHud = {
                 }
                 if (sec.said) out.push(`Расширение державы: ${P.esc(sec.said)}`);
             }
-            return out.join('<br>');
+            const notes = [...explained.values()].filter(Boolean);
+            return (out.length ? `<strong class="event-result-title">${ru ? 'Что изменилось' : 'Results'}</strong>` : '') + out.map(line=>`<div class="event-result-row">${line}</div>`).join('')
+                + (notes.length ? `<details class="event-notes"><summary>${ru ? 'Последующие эффекты' : 'Secondary effects'} (${notes.length})</summary>${notes.join('')}</details>` : '');
         };
         if (kind === 'suppressUnrest') {
             detail = (d.provinces || []).map(n=>P.city(n)).join(', ') + ` · −${d.mil} MIL`;
@@ -1032,18 +1045,30 @@ const EUHud = {
             const localized = chosen && P.eventOption(card.id, chosen);
             const rules = localized?.text || (!d.decisions?.length && !chosen && card ? P.eventText(card) : '');
             const targets = eventTargets(d.steps, d.secondary);
-            const answers = (d.decisions || []).map(answer => {
-                const who = (seats || []).find(s => Number(s.seat) === Number(answer.seat));
-                const option = card?.options?.find(o => (o.key || o.choice) === answer.option || (o.key || o.choice) === String(answer.option).split('-')[0]);
+            const bySeat = new Map();
+            for (const answer of d.decisions || []) {
+                // Pre-update Comet saves logged the entire menu as the label
+                // of the outer “yes”. It is not a list of discarded cards.
+                if (card?.title === 'Comet Sighted' && answer.label?.includes(' / ')) continue;
+                const option = card?.options?.find(o => (o.key || o.choice) === String(answer.option).split('-')[0]);
                 const loc = option && P.eventOption(card.id, option);
-                const name = who?.realm ? linkRealm(who.realm) : P.esc(who?.name || 'Игрок');
-                const answerText = answer.label ? P.rich(answer.label) : [P.esc(answer.option || ''), loc?.title && P.rich(loc.title), loc?.text && P.rich(loc.text)].filter(Boolean).join(' · ');
-                return `${name}: ${answerText}`;
-            }).join('<br>');
+                let label = answer.label;
+                if (label && card?.title === 'Comet Sighted') label = label.startsWith('Веха · ')
+                    ? `${ru ? 'Веха' : 'Milestone'}: ${P.title(label.slice(7))}` : P.title(label);
+                const text = label ? P.rich(label) : [P.esc(answer.option || ''), loc?.title && P.rich(loc.title)].filter(Boolean).join(' · ');
+                if (!bySeat.has(answer.seat)) bySeat.set(answer.seat,[]);
+                const effect = card?.title === 'Comet Sighted' && answer.option === 'A'
+                    ? (ru ? 'Все игроки: −1 стабильность. Взявшая карту держава: +2 административной власти.' : 'All players: −1 stability. The active realm: +2 administrative power.') : '';
+                bySeat.get(answer.seat).push(text + (effect ? `<div>${effect}</div>` : loc?.text ? `<details class="event-notes"><summary>${ru ? 'Текст варианта' : 'Option text'}</summary>${P.rich(loc.text)}</details>` : ''));
+            }
+            const answers = [...bySeat].map(([seat, lines]) => {
+                const who = (seats || []).find(s => Number(s.seat) === Number(seat));
+                return `<div class="event-decision"><b>${who?.realm ? linkRealm(who.realm) : P.esc(who?.name || 'Игрок')}</b><ul>${lines.map(l=>`<li>${l}</li>`).join('')}</ul></div>`;
+            }).join('');
             const eventLink = card ? `<button type="button" class="activity-card-link" data-activity-event="${P.esc(card.id)}">«${P.esc(title)}»</button>` : P.esc('«' + title + '»');
             detailHtml = eventLink + P.esc(suffix) + (localized?.title ? ' · <b>' + P.rich(localized.title) + '</b>' : '')
-                + (rules ? '<span class="activity-event-rules"><br><b>Текст события:</b> ' + P.rich(rules) + '</span>' : '')
-                + (answers ? '<span class="activity-event-answers"><br><b>Решения игроков:</b><br>' + answers + '</span>' : '')
+                + (rules ? `<details class="event-notes"><summary>${ru ? 'Текст события' : 'Event text'}</summary>${P.rich(rules)}</details>` : '')
+                + (answers ? `<section class="activity-event-answers"><strong>${ru ? 'Решения игроков' : 'Player decisions'}</strong>${answers}</section>` : '')
                 + (targets ? '<div class="activity-targets">' + targets + '</div>' : '');
         } else if (kind === 'eventPending') {
             const card = d.event && P.eventCard ? P.eventCard(d.event) : null;
@@ -1457,14 +1482,15 @@ const EUHud = {
         el.innerHTML = toolbar + (this._activityCollapsed ? '' : list.slice().reverse().map(({ id, entry: f }) => {
             const actor = f.isBot ? `Бот ${f.realmName || f.actorName || ''}`
                 : [f.actorName, f.realmName && f.realmName !== f.actorName ? f.realmName : ''].filter(Boolean).join(' · ') || 'Игра';
-            let detail = (f.kind === 'peaceStep' && f.term === 'unrest' ? P.esc(f.detail) : f.detailHtml || P.esc(f.detail || '')).replace(/<div class="activity-event-text">[\s\S]*?<\/div>/g, '').replace(/<div class="activity-targets">/g, ' · ').replace(/<\/div>/g, '').replace(/<br\s*\/?\s*>/gi, ' · ');
+            let detail = (f.kind === 'peaceStep' && f.term === 'unrest' ? P.esc(f.detail) : f.detailHtml || P.esc(f.detail || ''));
             const nav = f.nav?.kind === 'idea' ? `data-activity-idea="${P.esc(f.nav.id)}"`
                 : f.nav ? `data-map-kind="${P.esc(f.nav.kind)}" data-map-id="${P.esc(f.nav.id)}" data-map-label="${P.esc(f.nav.label || f.nav.id)}"` : 'data-open-log-tab="1"';
+            const detailTag = ['event','takeEvent'].includes(f.kind) ? 'div' : 'span';
             const coreWord = f.term === 'core' && /щитовой/.test(detail);
             if (coreWord) detail = detail.replace(/щитовой/, `<span class="activity-word" data-term="core" tabindex="0">щитовой</span>`);
             const headline = P.esc(f.kind === 'phase' ? f.headline : f.headline.charAt(0).toLocaleLowerCase() + f.headline.slice(1));
             return `<article data-activity-item="${P.esc(id)}" class="bot-feed-item${(this._botFeedItems.find(it => it.id === id)?.fading ? ' is-fading' : '')}${f.kind === 'eventPending' || f.kind === 'rulerChange' && /МЕЖДУЦАРСТВИЕ/.test(f.headline) || f.kind === 'characterDeath' ? ' is-urgent' : ''}">
-                ${f.realmId ? P.shield(f.realmId, 'mini-shield') : ''}<div class="activity-copy">${f.kind === 'phase' ? '' : `<button type="button" class="activity-head" ${nav}><b>${P.esc(actor)}</b></button> `}${coreWord ? headline : `<span class="activity-word" data-term="${P.esc(f.term || 'activity')}" tabindex="0">${headline}</span>`}${detail ? `<span class="activity-detail"> ${detail}</span>` : ''}</div>
+                ${f.realmId ? P.shield(f.realmId, 'mini-shield') : ''}<div class="activity-copy">${f.kind === 'phase' ? '' : `<button type="button" class="activity-head" ${nav}><b>${P.esc(actor)}</b></button> `}${coreWord ? headline : `<span class="activity-word" data-term="${P.esc(f.term || 'activity')}" tabindex="0">${headline}</span>`}${detail ? `<${detailTag} class="activity-detail"> ${detail}</${detailTag}>` : ''}</div>
                 <button type="button" class="activity-close" data-activity-dismiss="${P.esc(id)}" aria-label="Закрыть уведомление">×</button></article>`;
         }).join(''));
         for (const [id, node] of retained) el.querySelector?.(`[data-activity-item="${id}"]`)?.replaceWith(node);

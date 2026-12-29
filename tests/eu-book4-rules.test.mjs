@@ -1103,3 +1103,20 @@ test('220-1 A changes Bohemia faith and gives the active player ADM', () => {
     assert.equal(P.s.mats[0].monarch.adm, 3);
     assert.equal(P.s.mats[1].towns.filter(t => t.unrest).length, Math.min(2, P.s.mats[1].towns.length));
 });
+
+test('Age II Reformation places Protestant faith, including in mixed-faith HRE areas', () => {
+    const P = contentTable(['england','france']); P.s.turn.age = 2;
+    const fallback = P.get('spreadChoices')(P.s,P.get('spreadStart')(P.s,false));
+    assert.ok(fallback.length && fallback.every(r=>r.faith==='diverse'));
+    P.R.setFaith(P.s,'BOHEMIA','diverse'); beginEvent(P,'23A-1'); finishChoices(P);
+    const display = P.View.build(P.s,0).religion.faiths;
+    for (const area of ['BOHEMIA','SAXONY','SWITZERLAND']) assert.equal(display[area],'protestant');
+});
+
+test('a numbered distant territory needs a province before it can be integrated', () => {
+    const P = contentTable(['muscovy']); const m = P.s.mats[0]; m.monarch.adm = 5;
+    const command = {t:'coreToken',area:'URAL'};
+    assert.equal(P.run(command).ok,false); assert.equal(m.monarch.adm,5);
+    m.colonies = [{area:'URAL',type:'small'}]; success(P.run(command));
+    assert.ok(m.cores.includes('URAL')); assert.equal(m.monarch.adm,4);
+});

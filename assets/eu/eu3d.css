@@ -2254,3 +2254,16 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .suppression-form label { display:flex; align-items:center; gap:.65rem; padding:.55rem .25rem; border-bottom:1px solid var(--line); }
 .suppression-form label small { display:block; color:var(--muted); }
 .suppression-form button { margin-top:.8rem; min-height:38px; padding:6px 12px; border:1px solid var(--line); }
+
+/* Event receipts: card, confirmed decisions and board changes read separately. */
+.activity-event-answers, .event-notes { margin-block: .5em; }
+.activity-event-answers > strong { color: #cfba88; }
+.event-decision { display: grid; grid-template-columns: minmax(5em, 25%) 1fr; gap: .7em; margin-top: .35em; align-items: baseline; }
+.event-decision ul { list-style: none; margin: 0; padding: 0; }
+.event-decision li + li, .event-result-row + .event-result-row { margin-top: .28em; }
+.event-notes summary { cursor: pointer; color: #e5cf8f; }
+.event-result-title { display: block; margin-bottom: .2em; color: #cfba88; }
+#eu-log .event-decision li { display: list-item; padding: 0; border: 0; }
+#eu-bot-feed .activity-event-text { display: none; } /* full card text stays in the journal */
+.bot-feed-item:has(.activity-event-answers) { align-items: flex-start; padding: 10px 12px; font-size: 12px; }
+.bot-feed-item:has(.activity-event-answers) .activity-card-link { font-size: 14px; font-weight: 650; }

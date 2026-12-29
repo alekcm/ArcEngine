@@ -415,3 +415,22 @@ test('botEvent journals the Polish succession picked by France once, including a
     s.log.push(plain(logs[0])); delete s.roundEventHistory;
     assert.deepEqual(read(),expected);
 });
+
+test('Comet reports actual replacements, not nested menus, in the notice and the journal', async () => {
+    const {beginEvent, finishChoices} = await import('./eu-content-support.mjs');
+    const P = contentTable(['muscovy','france']); P.s.turn.age = 2;
+    beginEvent(P,'21A-1','A'); finishChoices(P,q => q.choices.find(c=>c.id==='yes')?.id);
+    const row = P.s.log.findLast(r=>r.kind==='event');
+    assert.equal(row.data.steps.filter(s=>s.op==='cometSwap').length,3);
+    assert.ok(row.data.decisions.every(d=>!d.label?.includes(' / ')));
+    // No invented replacement for an older save, and no old menu as a decision.
+    row.data.decisions.push({seat:0,label:'Idea one / Idea two / Unselected third idea'});
+    const {hud,view} = hudFixture(); const entry = hud.formatLogEntry(row,view.seats,view);
+    hud.pushBotFeed(entry);
+    for (const html of [entry.detailHtml,hud._els.botFeed.innerHTML]) {
+        assert.doesNotMatch(html,/Unselected third idea/);
+        assert.match(html,/Все игроки: −1 стабильность/);
+        assert.equal((html.match(/class="event-result-row">Идея:/g)||[]).length,3);
+        assert.match(html,/<\/section>/);
+    }
+});
