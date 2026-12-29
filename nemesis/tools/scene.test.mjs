@@ -385,7 +385,10 @@ test('SCN-15: the Search colours of a room are drawn over everything', () => {
     scene.syncItemDots(node, 'laboratory');           // three green icons
     const dots = node.itemDots.root.getChildMeshes();
     assert.ok(dots.length >= 6, 'три диска и три кольца (' + dots.length + ')');
-    for (const m of dots) assert.equal(m.renderingGroupId, 1, m.name + ' рисуется поверх мира');
+    for (const m of dots) {
+        // The count lives one group higher: it must survive the chips it belongs to as well.
+        assert.equal(m.renderingGroupId, m.name.startsWith('owcnt_') ? 2 : 1, m.name + ' рисуется поверх мира');
+    }
     // the world itself stays in group 0, so the overlay really is on top of it
     assert.equal(node.sel.renderingGroupId, 0, 'мир остаётся в нулевой группе');
     scene.syncItemDots(node, null);
@@ -473,7 +476,13 @@ test('SCN-ALT-02: Alt writes how many items are left in the room, in both rulebo
             const label = countLabel();
             assert.ok(label, rules + ': the count is missing');
             assert.match(String(label.metadata.text), /^2/, rules + ': the label reads the count');
-            assert.equal(label.renderingGroupId, 1, rules + ': drawn over the walls, not behind them');
+            assert.equal(label.renderingGroupId, 2, rules + ': drawn over the worlds AND over its own chip');
+            const mat = label.material;
+            assert.equal(mat.disableDepthWrite, true, rules + ': the digit writes no depth');
+            assert.equal(mat.depthFunction, B.Engine.ALWAYS, rules + ': and the depth test cannot hide it');
+            const setup = scene.scene.getAutoClearDepthStencilSetup(2);
+            assert.equal(setup.autoClear, true, rules + ': group 2 clears before it draws');
+            assert.equal(setup.depth, true, rules + ': exactly the depth buffer');
             assert.ok(label.position.y > 0.1, rules + ': lifted over the dots');
             const one = digitHeight(label, '2');
             assert.ok(one.height / nameGlyph >= 3 && one.height / nameGlyph <= 4.5,

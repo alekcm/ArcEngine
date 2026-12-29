@@ -113,6 +113,10 @@ export class Scene3D {
         // cleared before it draws, so a colour chip is never hidden behind a prop, a wall or a
         // figure: the chip belongs to the room, not to whatever happens to stand in it.
         this.scene.setRenderingAutoClearDepthStencil(1, true);
+        // Rendering group 2 is the Search count alone. The number is the one thing on the overlay that
+        // must never be hidden — not by a prop, not by a wall, not by its own colour chip — so it is
+        // drawn after group 1, with its depth buffer cleared and the depth test switched off on its
+        // material (see makeCounterLabel).
         this.shipKey = null; this.selectable = new Set(); this.hover = null; this.t = 0; this.lastShotSeen = null;
         this.alt = false;
         this.gallery = false;   // room-gallery mode: labels show the room name instead of its id
@@ -4787,7 +4791,13 @@ export class Scene3D {
         const mat = new (B().StandardMaterial)(name + '_m', S);
         mat.diffuseTexture = dt; mat.emissiveColor = new (B().Color3)(1, 1, 1); mat.disableLighting = true;
         mat.backFaceCulling = false; mat.useAlphaFromDiffuseTexture = true;
+        // Always on top: no depth test at all, no depth write, and a rendering group of its own that
+        // is drawn after the colour chips. A count that disappears behind a rail is worse than no
+        // count, because the player reads the empty spot as "nothing left".
+        mat.disableDepthWrite = true;
+        mat.depthFunction = B().Engine.ALWAYS;
         plane.material = mat; plane.isPickable = false;
+        plane.renderingGroupId = 2;
         plane.metadata = { dt, text: null };
         this.setCounterLabel(plane, text);
         return plane;
@@ -5374,8 +5384,9 @@ export class Scene3D {
             ring.material = this.M('#0b1016');
             // Inside the colour, not above it: one big white digit with a black contour, so the count
             // reads against its own bright room colour — three times the size of a room-name glyph.
-            const cnt = this.makeCounterLabel('owcnt_' + node.data.id, count != null ? String(count) : '—', root, 0, 0.12, 0);
-            cnt.renderingGroupId = 1;      // the same top layer as the disc: a wall must not hide the count
+            // The count is drawn in the topmost rendering group with no depth test (see makeCounterLabel),
+            // so nothing on the table can hide it.
+            this.makeCounterLabel('owcnt_' + node.data.id, count != null ? String(count) : '—', root, 0, 0.12, 0);
             root.setEnabled(!!this.alt);
             node.itemDots = { root, count, numeric: count };
             return;
@@ -5383,10 +5394,7 @@ export class Scene3D {
         // How many items are still lying in the room: the number the exploration token set, one off for
         // every Search since. The dots say what you may find, the number says whether anything is left
         // at all — and it is the number, not the colours, that decides if a Search is worth an action.
-        if (count != null) {
-            const cnt = this.makeCounterLabel('owcnt_' + node.data.id, String(count), root, 0, 0.85, 0);
-            cnt.renderingGroupId = 1;      // drawn over the world, like the coloured dots underneath
-        }
+        if (count != null) this.makeCounterLabel('owcnt_' + node.data.id, String(count), root, 0, 0.85, 0);
         items.forEach((c, i) => {
             const x = (i - (items.length - 1) / 2) * 1.15;
             const disc = B().MeshBuilder.CreateCylinder('dot', { diameter: 0.86, height: 0.12, tessellation: 18 }, this.scene);
