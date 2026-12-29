@@ -347,9 +347,22 @@ const EUView = {
                 // One read context for the whole NPR list: areaNames rebuilt
                 // every Realm's Province rows per row of this filter.
                 const othersRead = EUNpr.liveContext(state);
+                // Before a declaration, show this NPR's local contribution near
+                // the player's land armies (not a promise about allied armies).
+                const frontier = new Set((mat.armies || []).filter(a=>a.onMap!==false && a.units.some(u=>u.count>0 && EURulesData.ARMY.LAND.includes(u.type)))
+                    .flatMap(a=>[a.where,...(state.adjacency[a.where]||[])]));
+                const frontierDefence = {};
                 const others = EUNpr.realms(state)
                     .filter(r => !seats.has(r.id))
-                    .filter(r => EUNpr.areaNames(state, r.id, othersRead).length)
+                    .filter(r => {
+                        const areas = EUNpr.areaNames(state,r.id,othersRead);
+                        const near = areas.filter(a=>frontier.has(a));
+                        if (near.length && !enemies.includes(r.id)) {
+                            const projected = {...state,wars:[...state.wars,{attacker:mat.id,defender:r.id}]};
+                            frontierDefence[r.id] = near.map(area=>({area,units:nprDefence(projected,r.id,area).units}));
+                        }
+                        return areas.length;
+                    })
                     .map(r => ({ id: r.id, name: r.name.replace('*', ''), tax: Number(r.tax1444) || 0 }))
                     .sort((a, b) => a.name.localeCompare(b.name));
                 // Настоящие малые державы — у них есть печатная setup-карта
@@ -371,7 +384,7 @@ const EUView = {
                 }
                 const printed = [...printedByBase.values()];
                 return {
-                    enemies: rows,
+                    enemies: rows, frontierDefence,
                     printed,
                     others: others.slice(0, 40),
                     othersTotal: others.length,

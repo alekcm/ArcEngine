@@ -1145,6 +1145,13 @@ button.guide-step:hover:not(:disabled) { border-color: #c8b07480; background: #2
 .catalog-dialog { max-width: 740px; }
 .recruit-dialog, .catalog-dialog { padding: 26px 28px; }
 .war-confirm-dialog { max-width: 460px; padding: 26px 28px; }
+.march-balance { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:14px 0; }
+.march-balance > div { display:grid; gap:3px; padding:10px 12px; background:#213b3f; border-left:2px solid #82bbb5; }
+.march-balance > div + div { background:#382c28; border-color:#d59d75; }
+.march-balance b { font:600 24px var(--serif); }
+.march-defender { display:flex; align-items:center; gap:6px; }
+.march-defender .mini-shield { width:18px; height:22px; }
+[data-war-forecast] { padding:10px 12px; border-left:2px solid #d59d75; background:#293236; }
 .war-confirm-target { font: 600 26px var(--serif); color: #f6b09a; margin: 10px 0; }
 .recruit-summary-strip { display: flex; flex-wrap: wrap; gap: 12px 24px; padding: 10px 14px; margin: 12px 0 16px; background: #0e1f24; border: 1px solid #8f9e8340; font-size: 11px; }
 .recruit-summary-strip > div { display: flex; flex-direction: column; gap: 2px; }

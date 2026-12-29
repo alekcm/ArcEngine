@@ -11288,7 +11288,7 @@ EURules.add('move', {
  * attacker is the Active Player; the defender is whoever was already there,
  * and when several Realms hold the Area, the one with the most Units defends.
  */
-function startBattle(state, where, attackerSeat, from) {
+function startBattle(state, where, attackerSeat, from, preview = false) {
     if (!unitsIn(state, attackerSeat, where)) return null;
     const rivals = Object.keys(state.mats).map(Number)
         .filter(s => s !== attackerSeat && unitsIn(state, s, where) > 0 && warBetween(state, state.mats[attackerSeat]?.id, state.mats[s]?.id))
@@ -11310,7 +11310,7 @@ function startBattle(state, where, attackerSeat, from) {
     };
     state.battleSeq = (state.battleSeq || 0) + 1;
     state.battles = (state.battles || []).concat([battle]);
-    initializeBattleSides(state,battle);
+    initializeBattleSides(state,battle,preview);
     state.pending = { kind: 'battle', seat: attackerSeat, where };
     return battle;
 }
@@ -27394,7 +27394,7 @@ function factionArmy(state,b,f) {
     const rows=(armyAt(state.mats[f.seat],b.where)?.units||[]).filter(u=>types.includes(u.type));
     return rows.concat(b.imperial?.[f.seat]?[{type:'infantry',count:b.imperial[f.seat],allied:true,imperial:true}]:[]);
 }
-function initializeBattleSides(state,b) {
+function initializeBattleSides(state,b,preview = false) {
     if(b.sides)return;
     b.sea=!!b.sea||!!EUGeography.sea(b.where);b.imperial||={};b.origins||={};if(b.from)b.origins[b.attacker]=b.from;
     const seats=Object.keys(state.mats).map(Number).filter(seat=>unitsIn(state,seat,b.where,b.sea)>0);
@@ -27431,7 +27431,7 @@ function initializeBattleSides(state,b) {
     const pr=b.sides[1].factions.filter(f=>f.seat>=0),max=Math.max(0,...pr.map(f=>factionUnits(state,b,f))),ties=pr.filter(f=>factionUnits(state,b,f)===max);
     b.defender=ties[0]?.seat??-1;b.sides[1].commander=b.defender;
     if(ties.length>1)b.mainDefenderTie=ties.map(f=>f.seat);
-    if(b.defender<0&&!b.nprLeader&&sideUnits(state,b,-1)>=3)b.nprLeader=nprLeader(state);
+    if(!preview&&b.defender<0&&!b.nprLeader&&sideUnits(state,b,-1)>=3)b.nprLeader=nprLeader(state);
     b.nprUnits=b.sides[1].factions.filter(f=>f.seat<0).reduce((n,f)=>n+f.count,0);b.nprHits=0;
     b.strength=Object.fromEntries(b.sides.map(side=>[side.commander,sideUnits(state,b,side.commander)]));
 }
@@ -28286,13 +28286,32 @@ EURules.moveOptions=(state,seat,blocked=null)=>{
     const blockedSeas=new Set(EUGeography.book().seas.zones.filter(z=>Object.values(state.mats).some(m=>(m===mat||hasToken(mat,'alliances',m.id))&&shipCount(m,z.name,null)>0)&&hostileZone(state,seat,z.name)).map(z=>z.name));
     const context={rows,status,ports,blockedSeas};
     const bridgePossible=Object.values(state.mats).some(m=>(m===mat||hasToken(mat,'alliances',m.id))&&(m.armies||[]).some(a=>EUGeography.sea(a.where)&&a.units.some(u=>EURulesData.ARMY.SEA.includes(u.type))));
+    const enemyAreas = new Set(EUNpr.enemiesOf(state,mat.id).flatMap(id=>EUNpr.allProvinces(state,id).map(p=>p.area)));
     const coasts=bridgePossible?[...new Set(ports.map(p=>p.area))]:[];
     for(const army of mat.armies||[]){
         if(army.onMap===false||!EUGeography.area(army.where,state)||!army.units.some(u=>EURulesData.ARMY.LAND.includes(u.type)))continue;
         const from=army.where,near=state.adjacency[from]||[];
         /** @type {Map<string,any>} */ const paths=new Map([...near,...coasts].filter(to=>to!==from).map(to=>[to,{t:'move',from,to}]));
         for(const via of near)if(status.friendly.has(via)&&!EUGeography.area(via,state)?.distant)for(const to of state.adjacency[via]||[])if(to!==from&&!paths.has(to))paths.set(to,{t:'move',from,via,to});
-        for(const request of paths.values()){const plan=landMovePlan(state,seat,request,null,null,context);if(plan.ok)out.push({...request,mil:plan.cost,access:!!plan.access,permission:plan.permission});else if(blocked&&!request.via)blocked.push({from,to:request.to,reason:plan.reason});}
+        for (const request of paths.values()) {
+            const plan=landMovePlan(state,seat,request,null,null,context);
+            if (!plan.ok) {
+                if (blocked && !request.via) blocked.push({from,to:request.to,reason:plan.reason});
+                continue;
+            }
+            // MC depends on where hostile armies stand *after* the march. Use the
+            // same arrival and battle setup on a copy, without drawing a Leader.
+            let opposition;
+            if(enemyAreas.has(request.to)) {
+                const draft=EUState.clone(state); relocateLandArmy(draft,draft.mats[seat],from,request.to);
+                /** @type {any} */ const b=startBattle(draft,request.to,seat,from,true);
+                const side=b?.sides?.[1];
+                if(side?.factions.some(f=>f.kind==='npr')) opposition={marching:plan.load,
+                    total:b.strength[b.defender], possibleLeader:b.defender<0 && b.strength[b.defender]>=3,
+                    forces:side.factions.map(f=>({realm:f.realm,units:factionUnits(draft,b,f),npr:f.kind==='npr'}))};
+            }
+            out.push({...request,mil:plan.cost,access:!!plan.access,permission:plan.permission,...(opposition?{opposition}:{})});
+        }
     }
     return out;
 };

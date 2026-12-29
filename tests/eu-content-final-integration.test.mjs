@@ -218,3 +218,16 @@ test('Multifaction HUD includes secondary PRs without giving them the Main Defen
     assert.equal(view.forces[1].units,6);assert.equal(view.forces[1].factions.length,2);assert.deepEqual(plain(view.retreatOptions),[]);
     const markup=P.get('EUContentUI').battles(P.View.build(P.s,2));assert.match(markup,/castile/);assert.match(markup,/england/);
 });
+
+test('march preview counts the NPR defence on arrival without committing the battle or drawing its leader', () => {
+    const P=contentTable(['muscovy']);
+    const route=()=>P.R.moveOptions(P.s,0).find(r=>r.to==='SARATOV');
+    assert.ok(!route()?.opposition);
+    P.s.wars=[{id:'horde',attacker:'muscovy',defender:'great-horde',npr:true}];
+    const before=JSON.stringify(P.s), r=route();
+    assert.equal(JSON.stringify(P.s),before);
+    assert.deepEqual(plain(r.opposition),{marching:3,total:10,possibleLeader:true,forces:[{realm:'great-horde',units:10,npr:true}]});
+    success(P.run({t:'move',from:r.from,to:r.to}));
+    const battle=P.s.battles.at(-1);
+    assert.equal(battle.strength[battle.defender],r.opposition.total);
+});

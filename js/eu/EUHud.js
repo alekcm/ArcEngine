@@ -3363,6 +3363,22 @@ const EUHud = {
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
 
+    openMarchForecast(route, confirm) {
+        const P = EUPresentation, d = route.opposition;
+        this._lastFocus = document.activeElement; this._dialogCard = null;
+        this._els.dialogBody.innerHTML = `<section class="help-content war-confirm-dialog" data-march-forecast>
+            <span class="eyebrow">Перед маршем · сухопутный бой</span>
+            <h2 id="eu-dialog-title">Оборона: ${P.esc(P.area(route.to))}</h2>
+            <div class="march-balance"><div><small>Ваш марш</small><b>${P.esc(d.marching)} отр.</b><span>${P.esc(P.area(route.from))}</span></div>
+            <div><small>Оборона</small><b>${P.esc(d.total)} отр.</b><span>${P.esc(P.area(route.to))}</span></div></div>
+            ${d.forces.map(f=>`<div class="march-defender">${P.shield(f.realm,'mini-shield')} ${P.esc(P.realm(f.realm))} · ${f.npr?'Пехота':'Войска'} × ${P.esc(f.units)}</div>`).join('')}
+            <p>Неигровая держава выставляет пехоту при входе в область, даже если на карте нет фигурки армии.${d.possibleLeader?' В начале боя защита может получить полководца из военной колоды.':''}</p>
+            <div class="detail-actions"><button type="button" class="primary" data-confirm-march>Начать марш ${P.mpChip('mil',route.mil)}</button><button type="button" data-dialog-close>Не идти</button></div>
+        </section>`;
+        this._els.dialogBody.querySelector('[data-confirm-march]').onclick = () => { this.closeDialog(); confirm(); };
+        if (!this._els.dialog.open) this._els.dialog.showModal();
+    },
+
     openConfirmWar(realmId, realmName, isNpr = false) {
         const P = EUPresentation, L = (k, v) => t(k, v);
         const mp = this._view?.diplo?.warPower ?? 1;
@@ -3383,6 +3399,7 @@ const EUHud = {
             <h2 id="eu-dialog-title">${P.esc(L('war.confirmTitle'))}</h2>
             <div class="war-confirm-target">${P.shield(realmId)}<div><p>${P.costHtml(L('war.confirmBody', { name: realmName, mp, stab }))}</p>${casusNote}${sizeNote}</div></div>
             ${defHtml}
+            ${isNpr ? `<div data-war-forecast><b>Оборона без фигурок на карте</b><p>При вторжении держава выставит пехоту. Её численность зависит от области.</p>${(this._view?.npr?.frontierDefence?.[realmId] || []).map(f=>`<div>${P.esc(P.area(f.area))}: пехота × ${P.esc(f.units)}</div>`).join('')}<small>Оценка у ваших армий, без союзников; при нескольких боях силы могут распределиться.</small></div>` : ''}
             <div class="detail-actions">
                 <button type="button" class="danger-btn primary-danger" data-realm-cmd="${isNpr ? 'warOnNpr' : 'declareWar'}" data-realm="${P.esc(realmId)}" data-close-dialog="1">${P.icon('swords')} ${P.esc(L('war.confirmBtn'))} ${P.mpChip('mil', mp)}</button>
                 <button type="button" data-dialog-close>${P.esc(L('guide.cancel'))}</button>
@@ -4189,7 +4206,7 @@ const EUHud = {
         let cta = '';
         if (this._targetMode === 'march' && areaName) {
             const route = (this._view?.movement || []).find(r => r.to === areaName && (!this._targetFrom || r.from === this._targetFrom));
-            if (this._targetAreas.has(areaName)) cta = `<span class="hover-cta">${P.costHtml(L('hover.marchHere', { cost: route?.mil ?? this._view?.army?.recruitMP ?? 1 }))}</span>`;
+            if (this._targetAreas.has(areaName)) cta = `${route?.opposition ? `<b>Оборона: ${P.esc(route.opposition.total)} отр. · Ваши: ${P.esc(route.opposition.marching)}</b>` : ''}<span class="hover-cta">${P.costHtml(L('hover.marchHere', { cost: route?.mil ?? this._view?.army?.recruitMP ?? 1 }))}</span>`;
             else { const why = this._marchBlockedReason(areaName); cta = `<span class="hover-dim">${P.esc(why || L('hover.outOfReach'))}</span>`; }
         } else if (!off) {
             cta = `<span class="hover-cta">${P.esc(L('hover.clickInspect'))}</span>`;

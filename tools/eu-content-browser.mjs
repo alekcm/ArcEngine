@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies are required in the game. EU_BROWSER_CASE=round-walk, round-retreat, rebel-dice, peace-stability, printing-press, election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations, diplomatic-trades or relation-losses
+// dependencies are required in the game. EU_BROWSER_CASE=horde-forecast, round-walk, round-retreat, rebel-dice, peace-stability, printing-press, election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations, diplomatic-trades or relation-losses
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,6 +49,33 @@ function dipFixture() {
     return P;
 }
 try {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'horde-forecast') {
+        const P=contentTable(['muscovy']), page=await open(); await load(page,P); await pause(page);
+        page.setDefaultTimeout(8000);
+        await page.locator('[data-search]').fill('Саратов');
+        await page.locator('[data-search-results] [data-province-go=Saratov]').click();
+        await page.locator('[data-confirm-war="great-horde"]:visible').first().click();
+        const war=page.locator('[data-war-forecast]'); await war.waitFor();
+        assert.match(await war.innerText(),/Саратов: пехота × 10/);
+        await page.locator('#eu-card-dialog').screenshot({path:path.join(output,'horde-before-war.png')});
+        await intent(page,()=>page.locator('[data-realm-cmd=warOnNpr][data-realm="great-horde"]').click());
+        await page.locator('#eu-actions [data-act=catalog]').click(); await page.locator('[data-catalog-act=act][data-target=move]').click();
+        const point=await page.evaluate(()=>{
+            const w=EUWorld3D,ring=w._moveMarks.find(m=>m.metadata?.kind==='area' && m.metadata.name==='SARATOV');
+            w.jumpTo(ring.position.x,ring.position.z,800,.18);
+            const xy=w.project(ring.position.x+37,ring.position.z,ring.position.y), r=w.engine.getRenderingCanvas().getBoundingClientRect();
+            return {x:r.left+xy.x,y:r.top+xy.y};
+        });
+        const clickMap=()=>page.mouse.click(point.x,point.y);
+        const panel=page.locator('[data-march-forecast]'); await clickMap(); await panel.waitFor();
+        assert.match(await panel.innerText(),/Пехота × 10/);
+        await panel.screenshot({path:path.join(output,'horde-before-march.png')});
+        await panel.locator('[data-dialog-close]').click();
+        assert.equal(await page.evaluate(()=>confirmations.filter(a=>a.cmd==='move').length),0);
+        await clickMap(); await intent(page,()=>panel.locator('[data-confirm-march]').click());
+        const battle=page.locator('[data-battle-summary]').first(); await battle.waitFor(); assert.match(await battle.innerText(),/Оборона: 10/);
+        note('HORDE-FORECAST',{cancelled:true, forecast:10, defenders:10}); await page.close();
+    }
     if (!process.env.EU_BROWSER_CASE || ['round-walk','round-retreat'].includes(process.env.EU_BROWSER_CASE)) {
         // One save at Draw. From here to next Draw every order is a pointer click.
         const retreat = process.env.EU_BROWSER_CASE === 'round-retreat';
@@ -64,7 +91,7 @@ try {
         const page = await open(); await load(page,P); await pause(page); page.setDefaultTimeout(5500);
         const click = async (sel, ack = true) => {const el = page.locator(sel).first(); if (ack) await intent(page,()=>el.click()); else await el.click();};
         const view = () => page.evaluate(()=>({turn:EUGame3D.view.turn, event:EUGame3D.view.eventResolution?.id, battle:EUGame3D.view.battles.find(b=>b.open)?.round}));
-        const shot = (el,name) => el.screenshot({path:path.join(output,name+'.png')});
+        const shot = (el,name) => el.screenshot({path:path.join(output,name+'.png'),timeout:20000});
         await shot(page.locator('#eu-actions'),'round-draw');
         for (const deck of ['ADM','DIP','MIL']) await click(`[data-draw-deck=${deck}]`);
         await click('#eu-hand [data-card-keep=true]');
@@ -79,7 +106,10 @@ try {
             const xy=w.project(ring.position.x+37,ring.position.z,ring.position.y), rect=w.engine.getRenderingCanvas().getBoundingClientRect();
             return {x:rect.left+xy.x,y:rect.top+xy.y};
         });
-        await intent(page,()=>page.mouse.click(point.x,point.y));
+        await page.mouse.click(point.x,point.y);
+        const forecast=page.locator('[data-march-forecast]'); await forecast.waitFor();
+        assert.match(await forecast.innerText(),/Норвегия · Пехота × 4/);
+        await intent(page,()=>forecast.locator('[data-confirm-march]').click());
         const summary=page.locator('[data-battle-summary]').first(); await summary.waitFor();
         if (!retreat) assert.match(await summary.innerText(), /Банер: \+3/); assert.match(await summary.innerText(), /Норвегия/); await shot(summary,'round-battle-start');
         const decision='#eu-decision';
@@ -261,7 +291,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

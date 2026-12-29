@@ -1636,11 +1636,8 @@ const EUGame3D = {
             const route=(this.view?.movement||[]).find(r=>r.from===sourceArea&&r.to===province.area);
             if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) return this.hud.toast('Область вне игры по выбранному сценарию');
             if (route && province.area !== sourceArea) {
-                this._order({ t: 'move', from: sourceArea, to: province.area,...(route.via?{via:route.via}:{}) });
-                if (!this._canPrepare()) this.hud.toast('Марш отправлен · войско следует к цели');
-                this._exitModes();
-                this.selectedArmy = null;
-                if (this.world.selectToken) this.world.selectToken(null);
+                this._requestMarch(route);
+                return;
             } else {
                 this.hud.toast('Цель вне досягаемости · выберите подсвеченную область');
                 return;
@@ -1750,6 +1747,23 @@ const EUGame3D = {
         this._handleInfoAction({ act, area });
     },
 
+    _requestMarch(route) {
+        const march = () => {
+            if (route.opposition) {
+                const current = this.view?.movement?.find(r=>r.from===route.from && r.to===route.to && r.via===route.via);
+                if (!current || current.mil!==route.mil || JSON.stringify(current.opposition)!==JSON.stringify(route.opposition)) {
+                    this.hud.toast('Обстановка изменилась. Выберите цель марша ещё раз.'); return;
+                }
+            }
+            this._order({t:'move', from:route.from, to:route.to, ...(route.via ? {via:route.via} : {})});
+            this._exitModes(); this.selectedArmy = null;
+            this.world.selectToken?.(null);
+            if (!this._canPrepare()) this.hud.toast('Марш отправлен · ' + EUPresentation.area(route.to));
+        };
+        if (route.opposition) this.hud.openMarchForecast(route, march);
+        else march();
+    },
+
     _handleInfoAction(payload) {
         const { act, area, province, to, slot } = payload || {};
         if (act === 'recruit') {
@@ -1779,11 +1793,7 @@ const EUGame3D = {
         if (act === 'marchTo' && area) {
             const route = (this.view?.movement || []).find(r => r.to === area && (!this.selectedArmy || r.from === this.selectedArmy.area))
                 || (this.view?.movement || []).find(r => r.to === area);
-            if (route) {
-                this._order({ t: 'move', from: route.from, to: route.to, ...(route.via ? { via: route.via } : {}) });
-                this._exitModes();
-                if (!this._canPrepare()) this.hud.toast('Марш отправлен · ' + route.to);
-            }
+            if (route) this._requestMarch(route);
             return;
         }
         if (act === 'siege' && area) {
