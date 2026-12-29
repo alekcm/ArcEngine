@@ -66,12 +66,23 @@ try {
         for (const seed of [37,9]) {
             const L=contentTable(['lithuania']),mat=L.s.mats[0]; L.s.seed=seed; mat.religion='protestant';mat.ducats=15;
             mat.towns=[{name:'Vilnius',area:'LITHUANIA',size:'large'}];
+            if (seed===37) {
+                mat.towns.unshift({name:'Kaunas',area:'LITHUANIA',size:'small',unrest:true});
+                mat.towns.push({name:'Zemaitija',area:'LITHUANIA',size:'small',rebel:true});
+            }
             const page=await open();await load(page,L); await pause(page);
             await page.locator('[data-search]').fill('Vilnius');await page.locator('[data-search-results] [data-province-go=Vilnius]').click();
             const order=page.locator('[data-info-act=convert][data-area=LITHUANIA]'), preview=page.locator('[data-order-forecast]');
             await order.click(); await preview.waitFor(); assert.equal(await preview.locator('.eu-tok-adm:visible').innerText(),'1');
             assert.equal(await preview.locator('.eu-tok-ducat:visible').innerText(),'3');
-            if(seed===37) await preview.screenshot({path:path.join(output,'conversion-before.png')});
+            const forecast=preview.locator('[data-conversion-unrest]');
+            assert.match(await forecast.locator('h3').innerText(),/Беспокойство получит: Вильнюс/);
+            if(seed===37) {
+                assert.match(await forecast.innerText(),/Каунас — беспокойство уже есть/);
+                assert.match(await forecast.innerText(),/под контролем повстанцев/);
+                assert.match(await forecast.locator('[data-conversion-dice]').innerText(),/Кубики повстанцев: 2.*Каунас, Вильнюс/);
+                await preview.screenshot({path:path.join(output,'conversion-before.png')});
+            }
             await preview.locator('[data-dialog-close]').click(); assert.equal(await page.evaluate(()=>confirmations.filter(a=>a.cmd==='convertArea').length),0);
             await order.click(); await intent(page,()=>preview.locator('[data-confirm-order]').click());
             if (seed===9) {
@@ -80,6 +91,7 @@ try {
             }
             const report=page.locator('#eu-rebel-report');await report.waitFor(); assert.match(await report.innerText(),/Вильнюс/);
             assert.match(await report.innerText(),seed===37?/−2/:/−1/);
+            assert.equal(await report.locator('[data-rebel-face]').count(),seed===37?2:1);
             if(seed===37) await report.screenshot({path:path.join(output,'conversion-result.png')});
             await report.locator('[data-rebel-report-close]').click();
             if (!(await page.locator('#eu-tab-log').isVisible())) await page.locator('#eu-drawer-toggle').click();

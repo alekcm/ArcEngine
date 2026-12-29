@@ -654,9 +654,17 @@ const EUView = {
             religion: (() => {
                 const mat = state.mats[seat] || null;
                 const read = mat ? EURules.dissent(state, mat.id) : { religion: null, areas: [], unprinted: 0 };
+                const existing = read.areas.length ? rebelUnrestRows(state, mat) : [];
                 return {
                     religion: read.religion || (mat && mat.religion) || null,
-                    areas: read.areas.map(a=>({...a, influence:scenarioConversion(state,mat,a.area)?.influence || 0})),
+                    areas: read.areas.map(a => {
+                        const places = unrestPlacementRows(mat, a.area);
+                        const target = places.find(p => !p.blocked)?.name || null;
+                        const dice = new Set(existing.filter(r => r.area === a.area).map(r => r.name));
+                        if (target) dice.add(target);
+                        return {...a, influence:scenarioConversion(state,mat,a.area)?.influence || 0,
+                            unrest:{target, places, dice:[...dice]}};
+                    }),
                     unprinted: read.unprinted,
                     faiths: EURules.faiths(state),
                     steps: { dissent: EURulesData.RELIGION.DISSENT_UNREST,

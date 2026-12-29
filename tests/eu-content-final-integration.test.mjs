@@ -241,3 +241,18 @@ test('naval preview does not draw the NPR leader or spend its capacity and both 
     const sides=P.View.build(P.s,0).battles.at(-1).forces;
     assert.deepEqual(plain(sides.map(s=>s.units)),[2,route.opposition.total]);
 });
+
+test('conversion preview distinguishes the single new marker from existing unrest and matches the roll', () => {
+    for (const blocked of [null, 'unrest', 'occupiedBy', 'rebel']) {
+        const P=contentTable(['lithuania']), m=P.s.mats[0], area='LITHUANIA';
+        m.religion='protestant'; m.towns=[{name:'Kaunas',area,unrest:true}];
+        m.vassals=[{name:'Vilnius',area,...(blocked ? {[blocked]:blocked==='occupiedBy'?{realm:'poland'}:true} : {})}];
+        const forecast=P.View.build(P.s,0).religion.areas.find(a=>a.area===area).unrest;
+        assert.equal(forecast.target,blocked ? null : 'Vilnius');
+        assert.deepEqual(plain(forecast.dice),['Kaunas',...(!blocked || blocked==='unrest'?['Vilnius']:[])]);
+        success(P.run({t:'convertArea',area}));
+        const result=P.s.log.find(r=>r.kind==='religion').data;
+        assert.deepEqual(plain(result.unrest),forecast.target ? [forecast.target] : []);
+        assert.deepEqual(plain(result.rebel.rolls.map(r=>r.province).sort()),plain(forecast.dice).sort());
+    }
+});
