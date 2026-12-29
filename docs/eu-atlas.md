@@ -7,6 +7,12 @@ The reference is the `nemesis` branch at
 recognisable card faces and contextual controls rather than a screen of forms.
 Its science-fiction palette and game logic are not copied into Europa Universalis.
 
+**Resource costs are always a number and the board resource icon.** Use
+`EUPresentation.costHtml({adm, dip, mil, ducats, influence, colonists, …})`
+for prices and `mpChip(kind, amount)` for a single amount. This applies to
+orders, forecasts, payment choices, results and the journal. Keep the resource
+name in the accessible label or tooltip, not in the visible price.
+
 The EU client uses:
 
 - A north-up relief atlas with cities, mountain borders, coastlines and five

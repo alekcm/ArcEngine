@@ -69,7 +69,8 @@ try {
             const page=await open();await load(page,L); await pause(page);
             await page.locator('[data-search]').fill('Vilnius');await page.locator('[data-search-results] [data-province-go=Vilnius]').click();
             const order=page.locator('[data-info-act=convert][data-area=LITHUANIA]'), preview=page.locator('[data-order-forecast]');
-            await order.click(); await preview.waitFor(); assert.match(await preview.innerText(),/1 адм. власти и 3 дук/);
+            await order.click(); await preview.waitFor(); assert.equal(await preview.locator('.eu-tok-adm:visible').innerText(),'1');
+            assert.equal(await preview.locator('.eu-tok-ducat:visible').innerText(),'3');
             if(seed===37) await preview.screenshot({path:path.join(output,'conversion-before.png')});
             await preview.locator('[data-dialog-close]').click(); assert.equal(await page.evaluate(()=>confirmations.filter(a=>a.cmd==='convertArea').length),0);
             await order.click(); await intent(page,()=>preview.locator('[data-confirm-order]').click());
@@ -78,7 +79,7 @@ try {
                 await intent(page,()=>active.locator('[data-content-pick=mil]').click());
             }
             const report=page.locator('#eu-rebel-report');await report.waitFor(); assert.match(await report.innerText(),/Вильнюс/);
-            assert.match(await report.innerText(),seed===37?/−2 дуката/:/−1/);
+            assert.match(await report.innerText(),seed===37?/−2/:/−1/);
             if(seed===37) await report.screenshot({path:path.join(output,'conversion-result.png')});
             await report.locator('[data-rebel-report-close]').click();
             if (!(await page.locator('#eu-tab-log').isVisible())) await page.locator('#eu-drawer-toggle').click();
@@ -255,7 +256,8 @@ try {
         }
         const report = page.locator('#eu-rebel-report'); await report.waitFor({timeout:8000});
         const seen = await report.innerText();
-        for (const text of ['−2 дуката','Без последствий','Потерян отряд','Беспокойство снято']) assert.ok(seen.includes(text), seen);
+        assert.ok(await report.locator('.eu-tok-ducat').filter({hasText:'−2'}).first().isVisible());
+        for (const text of ['−2','Без последствий','Потерян отряд','Беспокойство снято']) assert.ok(seen.includes(text), seen);
         await report.screenshot({path:path.join(output,'rebel-roll-results.png')});
         await report.locator('[data-rebel-report-close]').click(); assert.equal(await report.isVisible(), false);
         if (!(await page.locator('#eu-tab-log').isVisible())) await page.locator('#eu-drawer-toggle').click();
@@ -273,7 +275,7 @@ try {
         await intent(auto, () => auto.locator('[data-act=pass]').click());
         const autoReport = auto.locator('#eu-rebel-report'); await autoReport.waitFor({timeout:8000});
         assert.match(await autoReport.innerText(), /Париж/);
-        assert.match(await autoReport.innerText(), /−2 дуката/);
+        assert.equal(await autoReport.locator('.eu-tok-ducat').innerText(),'−2');
         assert.equal(await auto.evaluate(() => EUGame3D.view.turn.phase), 'income');
         await auto.close(); note('REBEL-DICE-AUTOMATIC', { visibleAfterPass:true });
     }

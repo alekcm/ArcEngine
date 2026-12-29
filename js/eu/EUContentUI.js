@@ -310,8 +310,9 @@ const EUContentUI = {
         if (!groups.length) return '<p class="rebel-empty">Кубики не бросали: нет провинций с учитываемым беспокойством.</p>';
         const groupHtml = g => `<section class="rebel-roll-group"><h4>${esc(g.area ? this._area(g.area) : 'Общий бросок бота')} <small>${esc(this._realm(g.who))} · Кубики: ${g.rolls.length}</small></h4>${g.rolls.map(r => {
             const [icon, name] = faces[r.result] || ['', r.result], current = active?.who === g.who && active.province === r.province;
-            const why = effect(resolved.get(JSON.stringify([g.who, r.province])));
-            return `<div class="rebel-die-row${current ? ' current' : ''}" data-rebel-face="${esc(r.result)}"><span class="rebel-die" aria-hidden="true">${icon ? P?.icon?.(icon) || '' : '—'}</span><div><strong>${esc(name)}</strong><small>${esc(this._city(r.province))}</small></div><span class="rebel-die-effect">${esc(why || (current ? 'Ваш выбор ниже' : active ? 'Ожидает решения' : ''))}</span></div>`;
+            const outcome = resolved.get(JSON.stringify([g.who, r.province]));
+            const why = effect(outcome);
+            return `<div class="rebel-die-row${current ? ' current' : ''}" data-rebel-face="${esc(r.result)}"><span class="rebel-die" aria-hidden="true">${icon ? P?.icon?.(icon) || '' : '—'}</span><div><strong>${esc(name)}</strong><small>${esc(this._city(r.province))}</small></div><span class="rebel-die-effect">${outcome?.paid && outcome.paid !== 'bankrupt' && outcome.paid !== 'botPower' ? this._chip('ducats', '−' + outcome.amount) + (outcome.paid === 'loan' ? ' · заём' : '') : esc(why || (current ? 'Ваш выбор ниже' : active ? 'Ожидает решения' : ''))}</span></div>`;
         }).join('')}</section>`;
         // Keep the die being resolved and the player's buttons together. The
         // other areas are still inspectable without scrolling past them first.

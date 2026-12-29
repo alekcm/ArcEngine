@@ -1139,9 +1139,9 @@ const EUHud = {
                     : d.empty ? (ru ? 'Нет подходящей территории. Исследование завершено без открытия.' : 'No matching territory. Nothing discovered.')
                     : (ru ? 'Выберите территорию на карте.' : 'Choose a territory on the map.');
                 detailHtml = `<span class="exploration-result"><b class="exploration-face${d.hazard ? ' hazardous' : ''}" data-exploration-face="${P.esc(d.number)}">${P.esc(d.number)}${d.hazard ? '<sup>☠</sup>' : ''}</b><span><strong>${hazard}</strong>${outcome}</span></span>`;
-                if (d.dip != null) detailHtml += `<small class="exploration-cost">${ru ? 'Дипломатия за экспедицию' : 'Expedition DIP cost'}: ${P.esc(d.dip)}</small>`;
+                if (d.dip != null) detailHtml += `<small class="exploration-cost">${ru ? 'За исследование' : 'Exploration'}: ${P.mpChip('dip', d.dip)}</small>`;
             }
-            if (d.colonists != null) detailHtml += ` · колонистов: ${P.esc(d.colonists)}`;
+            if (d.colonists != null) detailHtml += ` · ${P.costHtml({colonists:d.colonists, adm:d.adm})}`;
         } else if (kind === 'fire') {
             headline = 'Освободил персонажа от должности'; detail = P.characterName(d.name || '');
         } else if (kind === 'stability') {
@@ -1206,7 +1206,7 @@ const EUHud = {
         } else if (kind === 'draw') {
             headline = 'Взял карты действий'; detail = `${d.count || 0} карт${Array.isArray(d.cards) ? ': ' + d.cards.join(', ') : ''}`;
         } else if (kind === 'keep') {
-            headline = 'Оставил карту'; detail = d.paid != null ? `Заплатил ${d.paid} дукатов` : '';
+            headline = 'Оставил карту'; detailHtml = d.paid != null ? `Уплачено: ${P.mpChip('ducats', d.paid)}` : '';
         } else if (kind === 'fight') {
             headline = 'Бой'; detail = d.where || '';
             detailHtml = d.where ? location(d.where) || P.esc(P.entity(d.where)) : '';
@@ -3415,7 +3415,7 @@ const EUHud = {
         const P = EUPresentation, cost = view.religion.steps.convert, row = view.religion.areas.find(a=>a.area===area);
         this._confirmForecast(`<span class="eyebrow">Перед обращением · религия</span><h2 id="eu-dialog-title">Обратить область: ${P.esc(P.area(area))}</h2>
             <p>${row?.faith ? P.esc(P.religion(row.faith).label)+' → ' : ''}${P.esc(P.religion(view.religion.religion).label)}</p>
-            <p><b>Стоимость: ${P.esc(cost.power)} адм. власти и ${P.esc(cost.ducats)} дук.${row?.influence ? ` · Влияние: ${P.esc(row.influence)}` : ''}</b></p>
+            <p><b>Стоимость: ${P.costHtml({adm:cost.power, ducats:cost.ducats, influence:row?.influence})}</b></p>
             <p>Если есть подходящий город, в нём появится беспокойство. Затем за каждую вашу провинцию с беспокойством в этой области бросается кубик повстанцев.</p>`, 'Обратить область', confirm);
     },
     openConfirmWar(realmId, realmName, isNpr = false) {
@@ -3452,7 +3452,7 @@ const EUHud = {
         if (!mat || !area) return;
         const P = EUPresentation, cost = Math.max(0, Number(view?.economy?.colonizeCost ?? 4));
         const max = Math.min(cost, Math.max(0, Number(mat.colonists) || 0));
-        const options = Array.from({ length: max + 1 }, (_, n) => `<button type="button" data-colonize-area="${P.esc(area)}" data-colonize-count="${n}">${n} ${n === 1 ? 'колонист' : n > 1 && n < 5 ? 'колониста' : 'колонистов'} + ${cost - n} ${P.mpChip('adm', '')}</button>`).join('');
+        const options = Array.from({ length: max + 1 }, (_, n) => `<button type="button" data-colonize-area="${P.esc(area)}" data-colonize-count="${n}">${P.costHtml({colonists:n, adm:cost-n})}</button>`).join('');
         this._lastFocus = typeof document !== 'undefined' ? document.activeElement : null;
         this._dialogCard = null; this._dialogKind = null;
         this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Основное действие</span><h2 id="eu-dialog-title">Колонизовать: ${P.esc(P.area(area))}</h2><p>Броска кубика здесь нет: выберите оплату. Каждый колонист заменяет одно очко административной власти. Претензия на территории будет заменена вашим малым городом.</p><div class="colonize-options">${options}</div></div>`;
@@ -4470,7 +4470,7 @@ const EUHud = {
     },
     _conversionReport(c) {
         const P=EUPresentation;
-        return `<p><b>${P.esc(P.area(c.area))}</b> · Уплачено: ${P.esc(c.power)} адм., ${P.esc(c.ducats)} дук.${c.influence ? ` · Влияние: ${P.esc(c.influence)}` : ''}</p><p>Беспокойство добавлено: ${(c.unrest || []).map(n=>P.esc(P.city(n))).join(', ') || 'нет'}.</p>`;
+        return `<p><b>${P.esc(P.area(c.area))}</b> · Уплачено: ${P.costHtml({adm:c.power, ducats:c.ducats, influence:c.influence}) || P.mpChip('ducats', 0)}</p><p>Беспокойство добавлено: ${(c.unrest || []).map(n=>P.esc(P.city(n))).join(', ') || 'нет'}.</p>`;
     },
     showRebelReport(row) {
         const el = this.root?.querySelector('#eu-rebel-report');

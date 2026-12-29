@@ -606,6 +606,11 @@ test('EUPresentation Russian localization covers events, missions, maps, tokens,
     // costHtml emits inline SVG chips matching top-bar glyphs for both strings and objects.
     const cardCost = P.costHtml({ adm: 1, ducats: 2 });
     assert.match(cardCost, /eu-tok-adm/); assert.match(cardCost, /eu-tok-ducat/);
+    for (const resource of ['influence','colonists']) {
+        const chip = P.costHtml({[resource]:2});
+        assert.match(chip,/<b>2<\/b><svg/);
+        assert.match(chip,/aria-label="2 [^"]+"/);
+    }
     const strCost = P.costHtml('1 УПР · 2 DIP · 1 MIL · 3 дук.');
     assert.match(strCost, /eu-tok-adm/); assert.match(strCost, /eu-tok-dip/);
     assert.match(strCost, /eu-tok-mil/); assert.match(strCost, /eu-tok-ducat/);

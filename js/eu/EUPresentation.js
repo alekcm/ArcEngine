@@ -1346,6 +1346,8 @@ const EUPresentation = {
             ducats: ['coin', 'ducat', 'Дукаты', 'Ducats', 'ducats'],
             prestige: ['laurel', 'prestige', 'Престиж', 'Prestige', 'prestige'],
             stability: ['balance', 'stab', 'Стабильность', 'Stability', 'stability'],
+            influence: ['influenceToken', 'dip', 'Влияние', 'Influence', 'influence'],
+            colonists: ['colonist', 'adm', 'Колонисты', 'Colonists', 'colonists'],
             manpower: ['reserve', 'mil', 'Рекрутский резерв', 'Manpower', 'manpower'],
             mp: ['star', 'gold', 'Власть монарха', 'Monarch Power', 'monarchPower'],
             botpower: ['star', 'gold', 'Сила бота', 'Bot Power', 'botPower'],
@@ -1382,7 +1384,7 @@ const EUPresentation = {
         if (spec == null || spec === '') return '';
         if (typeof spec === 'object') {
             const parts = [];
-            for (const k of ['adm', 'dip', 'mil', 'mp', 'ducats', 'prestige', 'stability', 'manpower']) {
+            for (const k of ['adm', 'dip', 'mil', 'mp', 'ducats', 'prestige', 'stability', 'manpower', 'influence', 'colonists']) {
                 if (spec[k]) parts.push(this.mpChip(k, spec[k]));
             }
             return parts.length ? `<span class="eu-cost">${parts.join('')}</span>` : '';
