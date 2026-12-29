@@ -444,10 +444,27 @@ test('SCN-ALT-01: the Computer mark is never bigger than the letters beside it',
 
 test('SCN-ALT-02: Alt writes how many items are left in the room, in both rulebooks', () => {
     // The dots say which colours a Search may bring; they never said whether anything was left. The
-    // number — set by the exploration token, one off per Search — is what decides if it is worth it.
+    // number — set by the exploration token, one off per Search — is what decides if it is worth it,
+    // so it is drawn big enough to read from the whole-ship zoom: about three times the glyph of a
+    // room name (the shared label prints a count at 64 px inside a 512-wide texture; the counter has
+    // a 256 px texture of its own and prints at 250 px, which is 3+ times the height on screen).
     const node = scene.roomNodes['011'];
     const keepView = scene.view;
     const countLabel = () => node.itemDots && node.itemDots.root.getChildMeshes().find(m => m.name.startsWith('owcnt_'));
+    /** Height of the drawn digit in world units: font px over texture width, times the plane width. */
+    const digitHeight = (label, text = '2') => {
+        const rec = recorderCtx();
+        const keepCtx = label.metadata.dt._ctx;
+        label.metadata.dt._ctx = rec; label.metadata.text = null;
+        try {
+            scene.setCounterLabel(label, text);
+            const plane = label.getBoundingInfo().boundingBox.extendSize.x * 2;
+            return { px: pxOf(rec.texts[0].font), height: pxOf(rec.texts[0].font) / 256 * plane, plane };
+        } finally {
+            label.metadata.dt._ctx = keepCtx; label.metadata.text = null;
+        }
+    };
+    const nameGlyph = 64 / 512 * 1.7;         // what the count used to be: a room-name glyph
     try {
         const spore = (rules) => {
             scene.view = { ...keepView, rules, roomState: { ...keepView.roomState, [node.data.id]: { ...keepView.roomState[node.data.id], itemsLeft: 2 } } };
@@ -455,9 +472,16 @@ test('SCN-ALT-02: Alt writes how many items are left in the room, in both rulebo
             scene.syncItemDots(node, 'laboratory');
             const label = countLabel();
             assert.ok(label, rules + ': the count is missing');
-            assert.match(String(label.metadata.text), /^2\|/, rules + ': the label reads the count');
+            assert.match(String(label.metadata.text), /^2/, rules + ': the label reads the count');
             assert.equal(label.renderingGroupId, 1, rules + ': drawn over the walls, not behind them');
             assert.ok(label.position.y > 0.1, rules + ': lifted over the dots');
+            const one = digitHeight(label, '2');
+            assert.ok(one.height / nameGlyph >= 3 && one.height / nameGlyph <= 4.5,
+                rules + ': the digit is ' + (one.height / nameGlyph).toFixed(2) + 'x a name glyph (' + one.px + ' px on a ' + one.plane + '-unit plane)');
+            // A two-digit count shrinks to stay inside its disc instead of running out of it.
+            const two = digitHeight(label, '12');
+            assert.ok(two.px <= one.px && two.px >= 110, rules + ': two digits stay big (' + two.px + ' px)');
+            assert.ok(two.height <= one.height * 2, rules + ': and fit the disc');
         };
         spore('original');
         spore('redux');
@@ -489,6 +513,38 @@ test('CHY-UI-10: a spore bloom is spread over the room and stands off the floor'
         const after = node.chyRoot.getChildMeshes().filter(m => m.name === 'sporePuff')
             .map(m => [m.position.x.toFixed(3), m.position.z.toFixed(3)].join());
         assert.deepEqual(after, before, 'a redraw puts the bloom back exactly where it was');
+    } finally { scene.syncChyMarker(node, {}); }
+});
+
+test('CHY-UI-11: the spores are grains dusted over the whole floor, not one spore the size of the room', () => {
+    // «Споры по всей комнате» means the bloom covers the area — it never meant a single puff stretched
+    // over the deck. The room is about five units across, so a grain the size of a hand (0.3) is a
+    // spore; a sphere a metre wide read as one spore lying across the room.
+    const node = scene.roomNodes['002'];
+    const dia = m => { m.computeWorldMatrix(true); return m.getBoundingInfo().boundingBox.extendSizeWorld.x * 2; };
+    try {
+        scene.syncChyMarker(node, { chySpore: true });
+        const meshes = node.chyRoot.getChildMeshes();
+        const puffs = meshes.filter(m => m.name === 'sporePuff');
+        const sizes = puffs.map(dia);
+        assert.ok(puffs.length >= 14, 'a dusting of grains, not a handful (' + puffs.length + ')');
+        assert.ok(Math.max(...sizes) < 0.3, 'no single spore is bigger than a hand (' + Math.max(...sizes).toFixed(2) + ')');
+        assert.ok(Math.min(...sizes) > 0.05, 'and none is invisible (' + Math.min(...sizes).toFixed(2) + ')');
+        // Spread over the area: every quarter of the floor holds spores, and the drift reaches the walls.
+        const quad = m => (m.position.x >= 0 ? 0 : 2) + (m.position.z >= 0 ? 0 : 1);
+        assert.equal(new Set(puffs.map(quad)).size, 4, 'spores in all four quarters of the room');
+        const sector = m => Math.min(7, Math.floor(((Math.atan2(m.position.z, m.position.x) + Math.PI) / (Math.PI * 2)) * 8));
+        assert.ok(new Set(puffs.map(sector)).size >= 6, 'spread round the room, not piled in one corner');
+        assert.ok(Math.max(...puffs.map(m => Math.hypot(m.position.x, m.position.z))) > 2.4, 'the drift reaches the walls');
+        // The furniture line: a spore may not sit behind a desk.
+        assert.ok(puffs.every(m => m.position.y > 0.4));
+        // The glow and the patch under a grain stay in proportion to it.
+        const halos = meshes.filter(m => m.name === 'sporeHalo');
+        const pads = meshes.filter(m => m.name === 'sporePad');
+        assert.equal(halos.length, puffs.length);
+        assert.equal(pads.length, puffs.length);
+        assert.ok(Math.max(...halos.map(dia)) < 0.75, 'a faint glow, not a bubble (' + Math.max(...halos.map(dia)).toFixed(2) + ')');
+        assert.ok(Math.max(...pads.map(dia)) < 0.6, 'small patches, not wide green discs (' + Math.max(...pads.map(dia)).toFixed(2) + ')');
     } finally { scene.syncChyMarker(node, {}); }
 });
 

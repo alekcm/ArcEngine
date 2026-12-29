@@ -4773,6 +4773,46 @@ export class Scene3D {
         this.setLabel(plane, big, small);
         return plane;
     }
+    /** A square label whose single digit fills it: the Search counter that sits inside the room's
+     *  colour disc on the Alt overlay. The shared label keeps its 64 px glyph for room names, which is
+     *  far too small to read as a count from the whole-ship zoom — this one is drawn about three times
+     *  larger, at the cost of a texture of its own. */
+    makeCounterLabel(name, text, parent, x, y, z, size = 0.86) {
+        const S = this.scene;
+        const dt = new (B().DynamicTexture)(name + '_dt', { width: 256, height: 256 }, S, true);
+        dt.hasAlpha = true;
+        const plane = B().MeshBuilder.CreatePlane(name, { width: size, height: size }, S);
+        plane.parent = parent; plane.position.set(x, y, z);
+        plane.billboardMode = B().Mesh.BILLBOARDMODE_ALL;
+        const mat = new (B().StandardMaterial)(name + '_m', S);
+        mat.diffuseTexture = dt; mat.emissiveColor = new (B().Color3)(1, 1, 1); mat.disableLighting = true;
+        mat.backFaceCulling = false; mat.useAlphaFromDiffuseTexture = true;
+        plane.material = mat; plane.isPickable = false;
+        plane.metadata = { dt, text: null };
+        this.setCounterLabel(plane, text);
+        return plane;
+    }
+    /** Draw the count itself: one big white digit with a black contour, so it stays readable on the
+     *  bright colour of its disc and against a dark deck. A two-digit count shrinks to stay inside. */
+    setCounterLabel(plane, text) {
+        const key = String(text);
+        if (plane.metadata.text === key) return;
+        plane.metadata.text = key;
+        const dt = plane.metadata.dt; const ctx = dt.getContext();
+        ctx.clearRect(0, 0, 256, 256);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const font = px => 'bold ' + px + 'px Segoe UI, Arial';
+        let size = 250;
+        ctx.font = font(size);
+        while (size > 110 && ctx.measureText(key).width > 232) { size -= 10; ctx.font = font(size); }
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(10, size * 0.11); ctx.strokeStyle = '#000';
+        ctx.strokeText(key, 128, 132);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(key, 128, 132);
+        dt.update();
+    }
+
     /** Drawn speaker: a cone with three expanding sound arcs. */
     paintSpeaker(ctx, cx, cy, r, color) {
         ctx.save(); ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineWidth = r * 0.16; ctx.lineCap = 'round';
@@ -5041,16 +5081,42 @@ export class Scene3D {
                 if (i === 0) for (let k = 0; k < rs.chyGerm.level; k++) ball('growthLevel', 0.24, x - 0.34 + k * 0.34, 0.62 * big, z + 0.2, capMat);
             }
         } else if (rs.chySpore) {
-            // A spore bloom: a drift of puffs over the whole floor, each with a halo so it is not lost
-            // against a dark room, and faint patches underneath so it is found from above as well.
-            const n = 7;
-            for (let i = 0; i < n; i++) {
-                const [x, z] = spot(i, n, 1.3, 3.1);
-                const y = 0.5 + rnd() * 0.55;
-                ball('sporeHalo', 1.15, x, y, z, this.M('#8fd45a', 0.08));
-                ball('sporePuff', 0.52, x, y, z, this.M('#9fe06a', 0.5), 0.9);
-                const pad = B().MeshBuilder.CreateCylinder('sporePad', { diameter: 1.25, height: 0.05, tessellation: 14 }, S);
-                pad.parent = root; pad.position.set(x, 0.04, z); pad.material = this.M('#6ba84a', 0.1); pad.isPickable = false;
+            // A spore bloom is the whole deck dusted with spores: many SMALL puffs spread over the
+            // entire floor, each with a faint halo and a dark patch under it. A handful of big spheres
+            // with wide pads was read as one spore the size of the room — the point is the coverage,
+            // not the size of a single grain.
+            // A halo, a grain and a patch, in that order of size. The halo is TRANSLUCENT — the second
+            // argument of M() is the emissive strength, not the alpha, so the old «faint» halo was in
+            // fact an opaque sphere wider than the grain inside it: that is what read as one enormous
+            // spore lying across the room.
+            const haloMat = this.M('#8fd45a', 0.12, { alpha: 0.16 });
+            const grainMat = this.M('#9fe06a', 0.55);
+            const padMat = this.M('#6ba84a', 0.05, { alpha: 0.35 });
+            const puff = (x, y, z, d) => {
+                ball('sporeHalo', d * 2.6, x, y, z, haloMat);
+                ball('sporePuff', d, x, y, z, grainMat, 0.9);
+                const pad = B().MeshBuilder.CreateCylinder('sporePad', { diameter: d * 1.9, height: 0.04, tessellation: 12 }, S);
+                pad.parent = root; pad.position.set(x, 0.035, z); pad.material = padMat; pad.isPickable = false;
+            };
+            // One spore per cell of a jittered lattice that spans the whole deck: a ring of spots left
+            // the middle and the corners bare, and «по всей комнате» means the floor is covered, not
+            // that the grains stand in a circle round the room.
+            const grid = 4, step = 2.9, floorReach = 5.6;   // the walls start at 6.3: nothing grows in them
+            const inFloor = (x, z) => {
+                const r = Math.hypot(x, z);
+                return r > floorReach ? [x * floorReach / r, z * floorReach / r] : [x, z];
+            };
+            for (let ix = 0; ix < grid; ix++) for (let iz = 0; iz < grid; iz++) {
+                const [x, z] = inFloor((ix - (grid - 1) / 2) * step + (rnd() - 0.5) * 1.0,
+                    (iz - (grid - 1) / 2) * step + (rnd() - 0.5) * 1.0);
+                const y = 0.55 + rnd() * 0.5;   // above the furniture line, so no desk hides a spore
+                puff(x, y, z, 0.16 + rnd() * 0.09);
+                // Many of them have already split: one smaller grain drifting beside the cell, so the
+                // bloom is a drift of separate spores rather than a row of identical beads.
+                if (rnd() > 0.45) {
+                    const [bx, bz] = inFloor(x + (rnd() - 0.5) * 0.8, z + (rnd() - 0.5) * 0.8);
+                    puff(bx, Math.max(0.45, y + (rnd() - 0.4) * 0.5), bz, 0.1 + rnd() * 0.05);
+                }
             }
         } else {
             // Mycelium is the end of the room: a carpet of flat patches, brighter nodes on top of them,
@@ -5306,10 +5372,9 @@ export class Scene3D {
             const ring = B().MeshBuilder.CreateTorus('ring', { diameter: 1.17, thickness: 0.08, tessellation: 20 }, this.scene);
             ring.parent = root; ring.isPickable = false; ring.renderingGroupId = 1;
             ring.material = this.M('#0b1016');
-            // Inside the colour, not above it: white digit, thick black contour, so the count reads
-            // against its own bright room colour.
-            const cnt = this.makeLabel('owcnt_' + node.data.id, count != null ? String(count) : '—', '', root, 0, 0.12, 0, 1.7);
-            this.setLabel(cnt, count != null ? String(count) : '—', '', '#ffffff', 18);
+            // Inside the colour, not above it: one big white digit with a black contour, so the count
+            // reads against its own bright room colour — three times the size of a room-name glyph.
+            const cnt = this.makeCounterLabel('owcnt_' + node.data.id, count != null ? String(count) : '—', root, 0, 0.12, 0);
             cnt.renderingGroupId = 1;      // the same top layer as the disc: a wall must not hide the count
             root.setEnabled(!!this.alt);
             node.itemDots = { root, count, numeric: count };
@@ -5319,8 +5384,7 @@ export class Scene3D {
         // every Search since. The dots say what you may find, the number says whether anything is left
         // at all — and it is the number, not the colours, that decides if a Search is worth an action.
         if (count != null) {
-            const cnt = this.makeLabel('owcnt_' + node.data.id, String(count), '', root, 0, 0.8, 0, 1.4);
-            this.setLabel(cnt, String(count), '', '#ffffff', 16);
+            const cnt = this.makeCounterLabel('owcnt_' + node.data.id, String(count), root, 0, 0.85, 0);
             cnt.renderingGroupId = 1;      // drawn over the world, like the coloured dots underneath
         }
         items.forEach((c, i) => {
