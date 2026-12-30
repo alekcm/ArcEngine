@@ -47,6 +47,15 @@ test('Original: 3 Serious Wounds (dressed ones count) + any wound kills', () => 
     assert.equal(p.status, 'dead', 'fourth Serious Wound (via three Light) kills even with one dressed');
 });
 
+test('Original: 3 Serious Wounds kill on the next Light Wound, not only on the next Serious one', () => {
+    const s = originalGame(), p = s.players[0];
+    gainWound(s, p, 3); run(s);
+    assert.equal(woundTotal(p), 3); assert.equal(p.status, 'active');
+    p.light = 0;
+    loseHealth(s, p, 1, 'пожар'); run(s);
+    assert.equal(p.status, 'dead', 'p. 21: any wound, Light or Serious, kills at 3 Serious Wounds');
+});
+
 test('Original: a dressed Serious Wound is cured by a second heal and leaves the character', () => {
     const s = originalGame(), p = s.players[0];
     p.wounds.push('leg');

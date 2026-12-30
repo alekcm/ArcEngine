@@ -385,6 +385,14 @@ export function syncOrigHealth(p) {
 export function gainLightWound(state, p, n = 1, reason) {
     for (let i = 0; i < n; i++) {
         if (p.status !== 'active') return;
+        // Original p. 21: «Если у Персонажа есть 3 Тяжёлых Травмы и он получает ещё одну Травму
+        // (Лёгкую или Тяжёлую), он немедленно умирает» — so even a single Light Wound at the limit
+        // kills; the counter is not touched.
+        const woundLimit = seriousWoundLimit(p);
+        if (woundTotal(p) >= woundLimit) {
+            killPlayer(state, p, woundLimit === 4 ? 'пятая травма' : 'четвёртая травма');
+            return;
+        }
         p.light = (p.light || 0) + 1;
         if (p.light >= 3) {
             p.light = 0;
