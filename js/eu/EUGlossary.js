@@ -288,7 +288,7 @@ const EUGlossary = {
             summary: ['Используйте влияние в областях для союзов, вассализации и претензий.', 'Use influence in areas to form alliances, gain vassals, and place claims.'],
             rules: [
                 ['За одно действие первый жетон стоит 1 ДИП, каждый следующий — 1 ДИП или 3 дуката.', 'In one action the first cube costs 1 DIP; each extra costs 1 DIP or 3 ducats.'],
-                ['Обычным действием можно добавить не более 2 жетонов в одну область за ход. В области помещается до 5 жетонов всех держав вместе. В конце раунда влияние не сбрасывают до двух.', 'The normal action places at most 2 cubes per area per turn. Each area holds up to 5 cubes across all realms. Influence is not reduced to two at the end of a round.'],
+                ['Обычным действием можно добавить не более 2 жетонов в одну область за ход. В области помещается до 5 жетонов всех держав вместе.', 'The normal action places at most 2 cubes per area per turn. Each area holds up to 5 cubes across all realms.'],
                 ['Размещается в соседних областях, прибрежных к вашим морям или по условиям карт.', 'Placed in adjacent areas, reachable coastlines, or via card effects.'],
             ],
             related: ['act.forgeAlliance', 'claim', 'act.cutTies', 'dip'],
