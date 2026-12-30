@@ -47,6 +47,33 @@ test('SPLIT-02 the first Intruder makes the base game choose at once', () => {
     assert.equal(p.objective.id, keep);
 });
 
+test('SPLIT-02b an expansion pack under the original rules chooses Objectives at the first contact too', () => {
+    // The first-contact rule is printed in the base rulebook (p. 12), so a table that plays a pack
+    // against the original rules keeps it. Gating it on the base alien set left those tables holding
+    // two Objectives until the finale, which is the Redux 23.4 pick, not the 2018 rule.
+    const s = createGame({ rules: 'original', enemySet: 'chytrids', seed: 'rule-split-chytrids',
+        players: [{ name: 'A', charId: 'captain' }, { name: 'B', charId: 'scout' }] });
+    s.queue = []; s.prompt = null; s.resume = null;
+    const p = s.players[0];
+    assert.equal(s.firstContact, undefined);
+    spawnIntruder(s, 'stinkhorn', p.room);
+    run(s);
+    assert.equal(s.firstContact, true, 'the first pack miniature is a first contact');
+    assert.equal(s.prompt && s.prompt.kind, 'choice', 'the Objective is chosen right away');
+    assert.equal(s.prompt.options.length, 2);
+});
+
+test('SPLIT-02c a Voidseeder Lair is not an Intruder miniature, so it is not a first contact', () => {
+    const s = createGame({ rules: 'original', enemySet: 'voidseeders', seed: 'rule-split-lair',
+        players: [{ name: 'A', charId: 'captain' }, { name: 'B', charId: 'scout' }] });
+    s.queue = []; s.prompt = null; s.resume = null;
+    spawnIntruder(s, 'lair', s.players[0].room);
+    run(s);
+    assert.equal(s.firstContact, undefined);
+    assert.equal(s.prompt, null);
+    assert.equal(s.players[0].objectives.length, 2);
+});
+
 test('SPLIT-03 the base game has no Computer Action deck at all', () => {
     const orig = game('original');
     const redux = game('redux');

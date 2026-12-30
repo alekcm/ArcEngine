@@ -46,6 +46,33 @@ test('automatic target selection uses the fewest cards, then turn order for ties
   assert.equal(pickTarget(s, first.room), null);
 });
 
+test('the original rule counts Action cards only: Contamination never makes a Character the target', () => {
+  const s = game('redux', 2, 'combat-target-contam', 'original');
+  const [first, second] = s.players;
+  // Same hand size, different content: the 2018 rulebook (p. 20) says «наименьшее количество карт
+  // Действия на руке», and a Contamination card is not an Action card. Redux §12.2 counts it.
+  first.hand = ['soldier.move#0', 'soldier.move#1'];
+  second.hand = ['contam#target-a', 'contam#target-b'];
+  assert.equal(pickTarget(s, first.room), second, 'zero Action cards lose regardless of turn order');
+
+  const it = spawnIntruder(s, 'adult', second.room);
+  const card = ATTACK_CARDS.find((entry) => entry.adult);
+  s.attackDeck = [card.id];
+  OPS.attack(s, { intruder: it.uid, context: 'phase', noReaction: true });
+  const shown = s.fx.find((event) => event.type === 'attack' && event.card === card.id);
+  assert.equal(shown && shown.player, second.id, 'the attacked Character is the one without Action cards');
+});
+
+test('Redux still counts every card in hand, Contamination included', () => {
+  const s = game('redux', 2, 'combat-target-contam-redux', 'redux');
+  const [first, second] = s.players;
+  first.hand = ['soldier.move#0', 'soldier.move#1'];
+  second.hand = ['contam#target-a', 'contam#target-b'];
+  // Both hands hold two cards, so Redux 12.2 falls through to turn order instead of the empty hand.
+  const tieWinner = s.firstPlayer === first.id ? first : second;
+  assert.equal(pickTarget(s, first.room), tieWinner);
+});
+
 test('missing, inactive and deactivated targets do not consume an Attack card', () => {
   const s = game('redux', 1);
   const p = s.players[0];

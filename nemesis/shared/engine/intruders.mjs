@@ -2,7 +2,7 @@ import { burnChytrids, returnStinkhornToQueen, moveLargeChytrid } from './chytri
 // intruders.mjs — Intruder Phase (burning, attacks), intruder movement rules, bag development.
 
 import { OPS, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, tileOf, removeIntruder, spawnIntruder,
-    INTRUDER_RANK, intruderLabel, orderIndex, drawBagToken, hasAdapt, hasWeak, canDestroyDoor, recordTurretEntry } from './core.mjs';
+    INTRUDER_RANK, intruderLabel, orderIndex, drawBagToken, hasAdapt, hasWeak, canDestroyDoor, recordTurretEntry, targetingHandCount } from './core.mjs';
 import { distances, roomOfKind } from '../ship.mjs';
 import { INTRUDER_NAMES } from '../data/cards.mjs';
 import { countAvailable, fieldExpAsk } from './movement.mjs';
@@ -137,11 +137,12 @@ export function moveOneToward(state, it, targets) {
     for (const p of targets) {
         const d = dist[p.room];
         if (d === undefined) continue;
-        // Rule 8.5: «If multiple Characters are equally close, choose the one with the fewest cards
-        // in hand»; ties go to the earlier Character in turn order. Contamination is a card in hand
-        // (rule: it «counts as a card in hand»), so the count is the whole hand.
-        if (!best || d < best.d || (d === best.d && (p.hand.length < best.p.hand.length
-            || (p.hand.length === best.p.hand.length && orderIndex(state, p) < orderIndex(state, best.p))))) best = { p, d };
+        // Equally close Characters: Redux §8.5 picks «the one with the fewest cards in hand»
+        // (Contamination included), original p. 20 counts only Action cards. `targetingHandCount`
+        // reads the rule the table plays with; ties go to the earlier Character in turn order.
+        const n = targetingHandCount(state, p);
+        if (!best || d < best.d || (d === best.d && (n < best.n
+            || (n === best.n && orderIndex(state, p) < orderIndex(state, best.p))))) best = { p, d, n };
     }
     if (!best || best.d === 0) return;
     const fromTarget = distances(state.ship, best.p.room);
@@ -190,7 +191,7 @@ export function hyperAttackStep(state, it) {
     if (!aggressive || !state.intruders[it.uid] || it.type === 'larva') return null;
     const targets = playersInRoom(state, it.room);
     if (!targets.length) return null;
-    targets.sort((a, b) => a.hand.length - b.hand.length || orderIndex(state, a) - orderIndex(state, b));
+    targets.sort((a, b) => targetingHandCount(state, a) - targetingHandCount(state, b) || orderIndex(state, a) - orderIndex(state, b));
     log(state, '🧬 Гиперагрессия: ' + INTRUDER_NAMES[it.type] + ' немедленно атакует в ' + roomName(state, it.room) + '!', 'combat');
     return { op: 'attack', intruder: it.uid, player: targets[0].id, context: 'hyper' };
 }

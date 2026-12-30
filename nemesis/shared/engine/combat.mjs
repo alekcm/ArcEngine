@@ -3,7 +3,7 @@ import { isAdultEquivalent, robotEnergy, spendRobotEnergy, ORIGINAL_FACE_TEXT, R
 
 import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, healthState, loseHealth, loseAttackHealth, gainWound,
     gainContamination, killPlayer, discardCard, COMBAT_DIE, BLUE_DIE, roll, fmtRoll, needDice, fx, removeIntruder, intruderLabel, INTRUDER_RANK, combatDieFor, isOriginal, woundTotal,
-    drawCards, placeFire, placeNoise, cardDef, orderIndex, hasAdapt, hasWeak, placeMalfunction, removeCardFromGame, infectLarva, heavyCount, handLimit,
+    drawCards, placeFire, placeNoise, cardDef, orderIndex, hasAdapt, targetingHandCount, hasWeak, placeMalfunction, removeCardFromGame, infectLarva, heavyCount, handLimit,
     handSlots, dropHeavy, dieId, breakWeapon, isContam, giveSlime, drawBagToken, spawnIntruder, recordTurretEntry } from './core.mjs';
 import { repelIntruder, moveOneToward, hyperAttackStep } from './intruders.mjs';
 import { countAvailable } from './movement.mjs';
@@ -67,11 +67,13 @@ export function attackEffectText(card, type) {
 const OBJECT_NAMES = { corpse: 'Человеческий труп', charCorpse: 'Труп персонажа', carcass: 'Туша чужого', egg: 'Яйцо чужого' };
 export function objectName(o) { return OBJECT_NAMES[o && o.type] || 'объект'; }
 
-/** Target choice: fewest cards in hand, ties by turn order. */
+/** Target choice: the fewest Action cards (original p. 20) or the fewest cards in hand (Redux §3.2),
+ *  ties by turn order from the First Player. Contamination never pays for anything, so under the
+ *  original rules it is not an Action card and does not count. */
 export function pickTarget(state, roomId) {
     const ps = playersInRoom(state, roomId);
     if (!ps.length) return null;
-    ps.sort((a, b) => a.hand.length - b.hand.length || orderIndex(state, a) - orderIndex(state, b));
+    ps.sort((a, b) => targetingHandCount(state, a) - targetingHandCount(state, b) || orderIndex(state, a) - orderIndex(state, b));
     return ps[0];
 }
 

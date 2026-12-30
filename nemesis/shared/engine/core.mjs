@@ -316,6 +316,15 @@ export function cardDef(state, cardId) {
 export function isContam(cardId) { return cardId.startsWith('contam#'); }
 export function isInfected(state, cardId) { return !!state.secret.contamInfected[cardId]; }
 
+/** How many cards of a Character's hand count when an Intruder picks whom to attack.
+ *  Original p. 20: «Чужие всегда атакуют Персонажа игрока с наименьшим количеством карт Действия
+ *  на руке» — a Contamination card is not an Action card, so it never counts. Redux §3.2/§12.2
+ *  counts every card in the hand, Contamination included. */
+export function targetingHandCount(state, p) {
+    if (!isOriginal(state)) return p.hand.length;
+    return p.hand.filter(c => !isContam(c)).length;
+}
+
 export function itemDef(uid, p) {
     const it = p.items.find(i => i.uid === uid) || (p.armor && p.armor.uid === uid ? p.armor : null);
     return it ? ITEMS[it.item] : null;
@@ -983,8 +992,11 @@ export function spawnIntruder(state, type, roomId) {
     fx(state, { type: 'spawn', intruder: type, room: roomId });
     log(state, '👾 ' + INTRUDER_NAMES[type] + ' появляется: ' + roomName(state, roomId) + '.', 'event');
     // Original p. 12 «Первый контакт»: the first Intruder miniature of any type on the board makes
-    // every player keep 1 of their 2 Objectives at once (Eggs are not Intruders).
-    if (origBase && !state.firstContact) {
+    // every player keep 1 of their 2 Objectives at once (Eggs are not Intruders). This is a base-game
+    // rule, so it also fires when the table plays an expansion pack against the original rules —
+    // gating it on the base alien set left those tables holding two Objectives until the very end.
+    // A Voidseeder Lair is a marker on the board, not an Intruder miniature, so it does not count.
+    if (isOriginal(state) && !state.firstContact && type !== 'lair') {
         state.firstContact = true;
         const undecided = state.players.filter(p => p.objectives && p.objectives.length === 2 && p.status !== 'dead');
         if (undecided.length) {

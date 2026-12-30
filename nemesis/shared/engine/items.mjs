@@ -15,7 +15,7 @@ import { isReduxCarnomorphs } from '../dlc.mjs';
 import { repelIntruder, checkNest } from './intruders.mjs';
 import { startSelfDestruct, stopSelfDestruct } from './events.mjs';
 import { drawItem, giveItem, healChoice, removeOneContam } from './rooms.mjs';
-import { dealHits, phosphateWound, applyHitsNoRoll } from './combat.mjs';
+import { dealHits, phosphateWound, applyHitsNoRoll, pickTarget } from './combat.mjs';
 
 // -------------------------------------------------------------------------------------------------
 // «Создание предметов» (original rules, p. 13 and 23) — a Basic Action costing 1 Action card.
@@ -845,9 +845,10 @@ OPS['item.origDecoyMove'] = (state, step) => {
     for (const uid of step.uids) { const it = state.intruders[uid]; if (!it) continue; it.room = step.dest; log(state, intruderLabel(state, it) + ' перемещён в ' + roomName(state, step.dest) + '.', 'minor'); }
     next(state, step.then);
 };
-/** The active Character sharing the Intruder's Room, if any (the target of a Decoy attack). */
+/** The Character a Decoy attack lands on: the same target choice as any other Intruder attack
+ *  (original p. 20 / Redux §3.2 via `pickTarget`), not simply the first one seated in the Room. */
 function pickTargetForDecoy(state, roomId) {
-    return state.players.find(o => o.status === 'active' && !o.pod && o.room === roomId) || null;
+    return pickTarget(state, roomId);
 }
 OPS['item.origReconDrone'] = (state, step) => {
     const p = player(state, step.player);

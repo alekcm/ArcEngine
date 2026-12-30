@@ -3069,7 +3069,10 @@ function openSheet(quiet, targetPlayerId) {
     const wounds = (me.wounds || []).map(w => '<div class="sheet-wound"><b>' + esc(woundName(w)) + '</b><small>' + esc(woundText(w)) + '</small></div>').join('')
         + (me.dressed || []).map(w => '<div class="sheet-wound dressed"><b>' + esc(woundName(w)) + ' (обработана)</b><small>Эффект снят; карта считается до излечения.</small></div>').join('');
     const objs = isMine
-        ? ((me.objectives || []).map(o => '<div class="sheet-goal" style="background-image:url(' + objectiveArt(o.kind) + ')"><b>🎯 ' + esc(OBJECTIVES[o.kind][o.id].name) + ' · ' + (o.kind === 'corporate' ? 'корпоративная' : 'личная') + '</b><span>' + esc(objectiveTextOf(OBJECTIVES[o.kind][o.id], v.players, v.enemySet)) + '</span></div>').join('') || '<div class="empty">Цель ещё не выбрана — выберите бесплатным действием.</div>')
+        ? ((me.objectives || []).map(o => '<div class="sheet-goal" style="background-image:url(' + objectiveArt(o.kind) + ')"><b>🎯 ' + esc(OBJECTIVES[o.kind][o.id].name) + ' · ' + (o.kind === 'corporate' ? 'корпоративная' : 'личная') + '</b><span>' + esc(objectiveTextOf(OBJECTIVES[o.kind][o.id], v.players, v.enemySet)) + '</span></div>').join('')
+            || '<div class="empty">' + (v.rules === 'original'
+                ? 'Цель ещё не выбрана — её выбирают при первом контакте с Чужим (вторая карта уходит из игры).'
+                : 'Цель ещё не выбрана — выберите бесплатным действием.') + '</div>')
         : '<div class="empty">🔒 Карты целей скрыты.</div>';
     // Cards in hand on the sheet are playable here too: the turn menu's own answer lights them up,
     // while its refusal («Нельзя в бою», «Нужна карта заражения в руке», …) is shown on the card and
