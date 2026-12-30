@@ -1985,7 +1985,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 [data-resume-ready]:enabled { background: #d9bd83; color: #202b27; border-color: #f2dba7; font-weight: 700; }
 [data-resume-ready]:enabled:hover { background: #edcf91; color: #17221e; }
 .lobby-save { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0; }
-.lobby-save button { font-weight: 700; }
+.lobby-save button { padding: 7px 12px; border: 1px solid #8ea07880; font-weight: 600; }
 .lobby-save small { flex-basis: 100%; opacity: .8; }
 
 /* Forecasts sit inline with the amount, with the breakdown on the number itself. */
