@@ -20,16 +20,21 @@ function game(rules = 'redux') {
 const roomWithTile = (s, tile) => Object.keys(s.ship.rooms).find(r => s.secret.tiles[r] === tile);
 const reveal = (s, id) => { s.roomState[id].tile = s.secret.tiles[id]; s.roomState[id].explored = true; };
 
-test('19.3: a Malfunction may be placed in the Nest (it has a Room Action) and blocks it', () => {
-    const s = game(), nest = roomWithTile(s, 'nest');
-    reveal(s, nest);
-    assert.equal(roomCanMalfunction(s, nest), true, 'the Nest has a Room Action, so it can malfunction');
-    placeMalfunction(s, nest, 'тест');
-    assert.equal(s.roomState[nest].malfunction, true);
-    const p = s.players[0]; p.room = nest;
-    const gate = roomActionAvailable(s, p);
-    assert.equal(gate.ok, false, 'a Malfunction marker blocks the Nest Room Action');
-    assert.match(gate.reason, /Поломка/);
+test('19.3: the Nest cannot be broken, in either edition, even though it has a Room Action', () => {
+    // The Hive is named by the book (original p. 17: «не может быть выложен в Улей») and the Redux
+    // Nest sheet says the same, so 19.3's «Rooms that cannot malfunction» covers it. Having a Room
+    // Action is not the criterion.
+    for (const rules of ['original', 'redux']) {
+        const s = game(rules), nest = roomWithTile(s, 'nest');
+        reveal(s, nest);
+        assert.equal(roomCanMalfunction(s, nest), false, rules + ': the Nest cannot malfunction');
+        const before = s.malfLeft;
+        placeMalfunction(s, nest, 'тест');
+        assert.equal(s.roomState[nest].malfunction, false);
+        assert.equal(s.malfLeft, before, 'no marker is spent on the Nest');
+        const p = s.players[0]; p.room = nest;
+        assert.equal(roomActionAvailable(s, p).ok, true, 'an unbroken Nest keeps its Room Action');
+    }
 });
 
 test('19.3: the Contaminated Room cannot malfunction, and both «Неисправность» cards skip it', () => {
@@ -99,7 +104,9 @@ test('Room tiles without a Room Action are exactly the ones that cannot malfunct
         const id = roomWithTile(s, tile) || Object.keys(s.ship.rooms)[0];
         s.secret.tiles[id] = tile;
         s.roomState[id].tile = tile;
-        const expected = !!def.action && !/^Нет действия/.test(def.action);
+        // The Hive is the one tile the books name explicitly, so it never malfunctions whatever its
+        // Action says; every other tile follows 19.3 («Rooms that cannot malfunction» = no Action).
+        const expected = tile !== 'nest' && !!def.action && !/^Нет действия/.test(def.action);
         assert.equal(roomCanMalfunction(s, id), expected, tile);
     }
 });

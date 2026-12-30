@@ -897,10 +897,12 @@ export function roomCanMalfunction(state, roomId) {
     // An unexplored Room still has its physical tile face down; the marker is placed on the Room,
     // so the hidden tile decides whether a Malfunction is legal there.
     const t = secretTile(state, roomId);
-    // Original p. 17 names the two Rooms by hand: «Маркер Неисправности не может быть выложен в Улей
-    // или в Комнату, покрытую Слизью». That is a rule about the printed tile, so it does not depend
-    // on whether the tile happens to have an Action (the Hive has one and still cannot malfunction).
-    if (isOriginal(state) && (t === 'nest' || t === 'contaminated')) return false;
+    // The Hive never breaks, in either edition: original p. 17 names the two Rooms by hand («Маркер
+    // Неисправности не может быть выложен в Улей или в Комнату, покрытую Слизью») and the Redux Nest
+    // sheet carries the same note, which is what Redux 19.3 means by a Room that «cannot malfunction».
+    // This is a rule about the printed tile, so it does not depend on the tile having an Action — the
+    // Hive has one and still cannot be broken. The slime-covered Room is an original-only tile.
+    if (t === 'nest' || (isOriginal(state) && t === 'contaminated')) return false;
     const tile = t && ROOM_TILES[t];
     if (!tile || !tile.action) return false;
     return !/^Нет действия/.test(tile.action);

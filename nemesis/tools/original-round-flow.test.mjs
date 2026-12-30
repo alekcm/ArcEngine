@@ -81,15 +81,22 @@ test('GRP-02 with an open Door the same group walks through', () => {
     assert.equal(s.intruders[a.uid].room, exit.to);
 });
 
-test('MAL-01 the Hive never takes a Malfunction marker under the original rules', () => {
-    const s = game(2, 'mal');
+test('MAL-01 the Hive never takes a Malfunction marker, in either edition', () => {
+    for (const rules of ['original', 'redux']) {
+        const s = game(2, 'mal-' + rules);
+        s.rules = rules;
+        const id = Object.keys(s.ship.rooms).find(r => s.ship.rooms[r].kind === 'slot2');
+        s.secret.tiles[id] = 'nest';
+        placeMalfunction(s, id, 'проверка');
+        assert.equal(s.roomState[id].malfunction, false,
+            rules + ': the Hive cannot be broken (original p. 17, Redux Nest sheet + 19.3)');
+    }
+    // A slime-covered Room is an original-only tile: there too the marker is refused.
+    const s = game(2, 'mal-slime');
     const id = Object.keys(s.ship.rooms).find(r => s.ship.rooms[r].kind === 'slot2');
-    s.secret.tiles[id] = 'nest';
+    s.secret.tiles[id] = 'contaminated';
     placeMalfunction(s, id, 'проверка');
-    assert.equal(s.roomState[id].malfunction, false, 'p. 17: «не может быть выложен в Улей»');
-    s.rules = 'redux';
-    placeMalfunction(s, id, 'проверка');
-    assert.equal(s.roomState[id].malfunction, true, 'Redux only forbids Rooms without an Action');
+    assert.equal(s.roomState[id].malfunction, false);
 });
 
 test('ARM-01 the Armory reloads energy weapons only under the original rules', () => {
