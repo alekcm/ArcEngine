@@ -2110,7 +2110,7 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 #eu-card-dialog:has([data-missions-window]) { width: min(1080px, calc(100vw - 24px)); }
 .help-content[data-missions-window] { max-width: none; }
 [data-missions-window] > h2 { padding-inline-end: 32px; }
-.objectives-columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+.objectives-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .objectives-missions select { max-width: 100%; }
 @media (max-width: 680px) {
     .objectives-columns { grid-template-columns: minmax(0, 1fr); }

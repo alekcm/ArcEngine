@@ -106,6 +106,7 @@ try {
         assert.equal(await left.locator('.content-mission').count(),2);
         assert.equal(await right.locator('article').count(),P.s.milestones.length);
         const l=await left.boundingBox(), r=await right.boundingBox(); assert.ok(r.x>=l.x+l.width-1);
+        assert.ok(Math.abs(l.width-r.width)<=1, 'missions and milestones have equal widths');
         await page.locator('#eu-card-dialog').screenshot({path:path.join(output,'missions-milestones.png')});
         await page.setViewportSize({width:420,height:800});
         assert.ok((await right.boundingBox()).y>(await left.boundingBox()).y);
