@@ -11,7 +11,7 @@ import { NOISE_DIE, COMBAT_DIE, BLUE_DIE, intruderLabel, log, next, roll, remove
     gainWound, gainContamination, hasWeak, pname, woundTotal, spawnIntruder, canDestroyDoor, orderIndex,
     ORIGINAL_COMBAT_DIE, ORIGINAL_FACE_TEXT, ORIGINAL_BAG_MEANING, isOriginal, combatDieFor,
     noiseDieFor, ORIGINAL_INTRUDERS, HIBERNATION_TIME, SELF_DESTRUCT_LENGTH, destroyShip, recordTurretEntry,
-    killPlayer } from './core.mjs';
+    killPlayer, targetingHandCount } from './core.mjs';
 import { INTRUDER_NAMES, ITEMS, EVENT_CARDS } from '../data/cards.mjs';
 import { availableAmmo, spendAmmo } from './combat.mjs';
 import { burnChytrids } from './chytrids.mjs';
@@ -371,7 +371,8 @@ export function originalBagDevelopment(state, token, add) {
                 else q = spawnIntruder(state, 'queen', hive);
                 notes.push('Королева появляется в Гнезде — Контакт!');
                 if (q) {
-                    const target = [...inside].sort((a, b) => a.hand.length - b.hand.length || orderIndex(state, a) - orderIndex(state, b))[0];
+                    // p. 20: the Contact attack lands on the Character with the fewest Action cards.
+                    const target = [...inside].sort((a, b) => targetingHandCount(state, a) - targetingHandCount(state, b) || orderIndex(state, a) - orderIndex(state, b))[0];
                     const threshold = hasWeak(state, 'dangerSense') ? 3 : 4;
                     if (target && originalSneakAttack(state, threshold, target)) {
                         return { steps: [{ op: 'attack', intruder: q.uid, player: target.id, context: 'surprise' }], notes };

@@ -897,6 +897,10 @@ export function roomCanMalfunction(state, roomId) {
     // An unexplored Room still has its physical tile face down; the marker is placed on the Room,
     // so the hidden tile decides whether a Malfunction is legal there.
     const t = secretTile(state, roomId);
+    // Original p. 17 names the two Rooms by hand: «Маркер Неисправности не может быть выложен в Улей
+    // или в Комнату, покрытую Слизью». That is a rule about the printed tile, so it does not depend
+    // on whether the tile happens to have an Action (the Hive has one and still cannot malfunction).
+    if (isOriginal(state) && (t === 'nest' || t === 'contaminated')) return false;
     const tile = t && ROOM_TILES[t];
     if (!tile || !tile.action) return false;
     return !/^Нет действия/.test(tile.action);

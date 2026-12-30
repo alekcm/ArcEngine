@@ -82,6 +82,9 @@ export function ignoresIntruderDoor(state, it) {
 /** Move every intruder not in combat through the corridor with the given number. */
 export function moveIntrudersByCorridor(state, num, types = null) {
     const attacks = [];
+    // Printed (p. 17): Intruders leaving one Room move simultaneously, so a closed Door stops the
+    // whole group — it is destroyed (if any of them can) and every one of them stays in that Room.
+    const groups = new Map();          // room id → { exit, list }
     for (const it of Object.values(state.intruders)) {
         if (state.enemySet === 'voidseeders' && it.type === 'lair') continue;
         if (types && !types.includes(it.type)) continue;
@@ -105,16 +108,25 @@ export function moveIntrudersByCorridor(state, num, types = null) {
             }
             continue;
         }
-        const c = state.ship.corridors[exit.corridor];
-        if (c.door === 'closed' && !ignoresIntruderDoor(state, it)) {
-            if (canDestroyDoor(state, it)) { c.door = 'destroyed'; log(state, INTRUDER_NAMES[it.type] + ' ломает дверь ' + c.id + '.', 'event'); }
-            else log(state, INTRUDER_NAMES[it.type] + ' упирается в закрытую дверь ' + c.id + ' и не может её разрушить (повадки движения).', 'event');
-            continue;
+        const g = groups.get(it.room) || { exit, list: [] };
+        g.list.push(it);
+        groups.set(it.room, g);
+    }
+    for (const g of groups.values()) {
+        const c = state.ship.corridors[g.exit.corridor];
+        const walking = c.door === 'closed' ? g.list.filter(it => ignoresIntruderDoor(state, it)) : g.list;
+        const stopped = g.list.filter(it => !walking.includes(it));
+        if (c.door === 'closed' && stopped.length) {
+            const breaker = stopped.find(it => canDestroyDoor(state, it));
+            if (breaker) { c.door = 'destroyed'; log(state, INTRUDER_NAMES[breaker.type] + ' ломает дверь ' + c.id + '.' + (stopped.length > 1 ? ' Вся группа остаётся в ' + roomName(state, breaker.room) + '.' : ''), 'event'); }
+            else log(state, INTRUDER_NAMES[stopped[0].type] + ' упирается в закрытую дверь ' + c.id + ' и не может её разрушить (повадки движения).', 'event');
         }
-        it.room = exit.to;
-        recordTurretEntry(state, 'intruder', it.uid, exit.to);
-        log(state, INTRUDER_NAMES[it.type] + ' переходит по коридору ' + num + ' в ' + roomName(state, exit.to) + '.', 'event');
-        const h = hyperAttackStep(state, it); if (h) attacks.push(h);
+        for (const it of walking) {
+            it.room = g.exit.to;
+            recordTurretEntry(state, 'intruder', it.uid, g.exit.to);
+            log(state, INTRUDER_NAMES[it.type] + ' переходит по коридору ' + num + ' в ' + roomName(state, g.exit.to) + '.', 'event');
+            const h = hyperAttackStep(state, it); if (h) attacks.push(h);
+        }
     }
     return attacks;
 }

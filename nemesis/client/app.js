@@ -411,6 +411,13 @@ function renderLobby() {
     // Redux-only mechanics (Adaptations, the alternative weakness/evolution switch, the ten-face
     // noise die) are not part of the original game and are taken off the lobby under these rules.
     for (const el of document.querySelectorAll('.redux-only')) el.classList.toggle('hidden', rules !== 'redux');
+    // The draft itself is printed in both books with a different number of cards: the 2018 rulebook
+    // deals 2 to choose from (p. 8, step 17), Redux deals 3. The label has to say which rule is on.
+    if ($('draftSelect') && $('draftSelect').options[0]) {
+        $('draftSelect').options[0].textContent = rules === 'original'
+            ? 'По правилам: 2 карты → выбрать 1'
+            : 'По правилам: 3 карты → выбрать 1';
+    }
     const pick = $('enemySetSelect');
     if (pick) {
         const wanted = lobbyEnemySetId(L.settings.enemySet || 'redux', rules);

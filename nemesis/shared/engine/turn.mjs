@@ -22,11 +22,31 @@ OPS['phase.player'] = (state) => {
     for (const p of state.players) { p.passed = p.status !== 'active'; p.movedThisRound = false; p.firstShotUsed = false; p.rifleDrawUsed = false; p.adrenalineTurn = false; p.noAttacks = false; }
     state.turnCursor = -1;
     log(state, '— Раунд ' + state.round + ': фаза игроков —', 'phase');
+    // Original p. 10, step 2 (Redux passes it in the Cleanup phase): after the cards are drawn the
+    // First Player token moves clockwise; the first round skips this step.
+    if (state.round > 1) passFirstPlayerToken(state);
     // Original rules, p. 10: the round opens with every character drawing up to five cards.
     if (isOriginal(state) && state.round > 1) originalDrawPhase(state);
     intruderPlayerPhaseStart(state);
     next(state, { op: 'turn.start' });
 };
+
+/** p. 10 step 2: the First Player token goes to the player on the left, i.e. the next seat in
+ *  clockwise order. Dead, hibernating and escaped seats are skipped; with nobody left it stays put. */
+export function passFirstPlayerToken(state) {
+    const seat = state.seating || state.players.map(p => p.id);
+    const n = seat.length;
+    const from = Math.max(0, seat.indexOf(state.firstPlayer));
+    for (let k = 1; k <= n; k++) {
+        const p = state.players[seat[(from + k) % n]];
+        if (p && p.status === 'active' && p.id !== state.firstPlayer) {
+            state.firstPlayer = p.id;
+            log(state, 'Жетон Первого Игрока переходит к ' + pname(p) + '.', 'info');
+            return p;
+        }
+    }
+    return null;
+}
 
 OPS['turn.start'] = (state) => {
     state.turnSeq = (state.turnSeq || 0) + 1;

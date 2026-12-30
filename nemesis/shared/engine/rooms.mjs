@@ -16,6 +16,7 @@ import { eventTextFor } from '../data/event-text.mjs';
 import { shuffle } from '../rng.mjs';
 import { startSelfDestruct, stopSelfDestruct } from './events.mjs';
 import { repelIntruder, checkNest } from './intruders.mjs';
+import { originalRetreatIntruder } from './original.mjs';
 import { revealComputerCard } from './setup.mjs';
 import { drawSupport, keepOneOf } from './items.mjs';
 import { DECK_NAMES } from '../data/cards.mjs';
@@ -84,7 +85,13 @@ export function roomActionAvailable(state, p, opts = {}) {
                     && state.ship.rooms[r].exits.every(e => state.ship.corridors[e.corridor].door !== 'destroyed'));
             return ok ? { ok: true } : { ok: false, reason: origBase ? 'Нет комнаты с целыми дверями' : 'Нет комнаты с тех. входом, чужим и целыми дверями' };
         }
-        case 'armory': return p.items.some(i => ITEMS[i.item].weapon && i.ammo < ITEMS[i.item].weapon.max && canLoadWith(i.item, 'armory')) ? { ok: true } : { ok: false, reason: 'Нечего заряжать' };
+        case 'armory': {
+            // Original p. 24: the Armory reloads an ENERGY Weapon only («Этим действием нельзя
+            // перезарядить Классическое Оружие»). Redux lets it reload any weapon.
+            const gun = i => ITEMS[i.item].weapon && (!isOriginal(state) || ITEMS[i.item].weapon.energy)
+                && i.ammo < ITEMS[i.item].weapon.max && canLoadWith(i.item, 'armory');
+            return p.items.some(gun) ? { ok: true } : { ok: false, reason: 'Нечего заряжать' };
+        }
         case 'cafeteria': return { ok: true };
         case 'commandCenter': return { ok: true };
         case 'containment': return Object.keys(state.ship.rooms).some(r => state.ship.rooms[r].tech && !intrudersIn(state, r).length) ? { ok: true } : { ok: false, reason: 'Нет подходящей комнаты' };
@@ -234,7 +241,8 @@ OPS['room.action'] = (state, step) => {
             return;
         }
         case 'armory': {
-            const w = p.items.filter(i => ITEMS[i.item].weapon && i.ammo < ITEMS[i.item].weapon.max && canLoadWith(i.item, 'armory'));
+            const w = p.items.filter(i => ITEMS[i.item].weapon && (!isOriginal(state) || ITEMS[i.item].weapon.energy)
+                && i.ammo < ITEMS[i.item].weapon.max && canLoadWith(i.item, 'armory'));
             ask(state, { kind: 'choice', player: p.id, title: 'Оружейная: что зарядить (+2)?', options: w.map(i => ({ id: i.uid, item: i.item, label: ITEMS[i.item].name + ' (' + i.ammo + '/' + ITEMS[i.item].weapon.max + ')' })) },
                 { op: 'room.reload', player: p.id, n: 2, then: back });
             return;
@@ -410,7 +418,14 @@ export function removeOneContam(state, p) {
 OPS['room.fireControl'] = (state, step) => {
     const r = step.answer;
     removeFire(state, r);
-    for (const it of intrudersIn(state, r)) { repelIntruder(state, it); phosphateWound(state, it); }
+    // Original p. 24: every Intruder here retreats «в случайном направлении, определяемом вытягиванием
+    // 1 карты События на каждого Чужого» — one Event card per Intruder gives the corridor number.
+    // Redux instead simply repels them to a neighbouring Room.
+    for (const it of intrudersIn(state, r)) {
+        if (isOriginal(state) && state.intruders[it.uid]) originalRetreatIntruder(state, it);
+        else repelIntruder(state, it);
+        phosphateWound(state, it);
+    }
     next(state, step.then);
 };
 /** Original Cafeteria / Shower scan: clean Contamination cards in hand are removed from the game,
