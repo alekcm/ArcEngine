@@ -7,7 +7,6 @@ import { enemySetsFor, enemySetName, lobbyEnemySetId, RULES_MODES } from '/share
 
 import { Scene3D, Preview3D, setPreviewCameraPose } from './scene3d.js';
 import { TUNE } from './tuning.js';
-import { galleryPods } from './gallery.js';
 import { characterColors } from './characters.js';
 import { characterPartSlots, characterParts } from '../shared/appearance.mjs';
 import { PAINT_PATTERNS, PAINT_SCALES, TRIM_PRESETS, TRIM_ZONE, detailKey, parseDetailKey } from '../shared/paint.mjs';
@@ -20,7 +19,7 @@ import { ic } from './icons.mjs';
 import { itemDeckBadge, knowledgeTrack, larvaBadge, slimeBadge } from './status-display.mjs';
 import * as Snd from './sound.js';
 import { cardArt, cardHtml, computerArt, describeCard, esc, setCardRules, butcherArt, itemArtHtml, itemLabel, itemTitle, objectiveArt, roomActionText, woundName, woundShort, woundText, weaknessCard, eventArt, attackArt, panicArt, queenArt, itemArt } from './cards.js';
-import { ROOM_TILES, BASIC_TILES, ADDITIONAL_TILES, VISUAL_TILES, ORIGINAL_ROOM_INFO, galleryShip, tileKeyedEdits, tileName, searchDecks } from '/shared/ship.mjs';
+import { ROOM_TILES, ORIGINAL_ROOM_INFO, tileKeyedEdits, tileName, searchDecks } from '/shared/ship.mjs';
 import { ORIGINAL_CHARACTERS } from '/shared/data/original-characters.mjs';
 import { ITEMS, INTRUDER_NAMES, COMPUTER_CARDS, OBJECTIVES, DESTINATION_NAMES, COORDINATE_CARDS, CHARACTERS, ADAPTATIONS, WEAKNESSES, FEATS, CHARACTER_TRAITS, objectiveTextOf,
     EVENT_CARDS, ATTACK_CARDS, QUEEN_CARDS, WOUNDS, DECK_NAMES } from '/shared/data/cards.mjs';
@@ -102,7 +101,7 @@ const app = {
     lobby: null, view: null, logEntries: [], selectedCards: new Set(), hoverRoom: null,
     charId: null, colors: {}, parts: {}, pendingParts: null, labWorkshop: false, name: '', ready: false, menuCollapsed: true,
     canUndo: false, canRollBack: false, bagShown: null, bagTimer: null, deckKind: 'event', altHeld: false,
-    wp: null, itemPick: null, itemPickMin: false, gallery: false,
+    wp: null, itemPick: null, itemPickMin: false,
     rules: 'redux',     // lobby ruleset the host has picked (mirrors L.settings.rules)
     hoverCard: null,    // card under the pointer: { kind: 'card', id } | { kind: 'item', uid }
     showing: null,      // the card currently shown to the table: { card, from, cid }
@@ -119,7 +118,6 @@ const exploreBanners = makeBannerQueue((text, tone) => showCenterTurnBanner(text
 exploreBanners.setGate(() => !!(dice && dice.isVisible()));
 /** Is the noise die still on screen? While it is, nothing may answer it. */
 function dieOnTable() { return !!(dice && dice.isVisible()); }
-let galleryScene = null;   // lobby room gallery: its own small 3D scene, built on first open
 let cursorSent = 0, lastFloor = null;
 
 function onMessage(m) {
@@ -176,7 +174,6 @@ function onMessage(m) {
                     exploreBanners.push('Жетон исследования: ' + explorationTokenLabel(en.token), tone);
                 }
             }
-            if (app.gallery) closeGallery();       // the table started while the gallery was open
             if (app.wp && (!app.view.prompt || app.view.prompt.id !== app.wp.prId)) closeWorldPop();
             renderGame();
             if (m.poses && scene) for (const [pid, pose] of Object.entries(m.poses)) scene.setPose(Number(pid), pose, true);
@@ -316,7 +313,7 @@ function renderLobby() {
         && document.activeElement.matches('#paintZones button[data-color]') ? document.activeElement : null;
     const swatchFocus = activeSwatch && { zone: activeSwatch.dataset.zone, color: activeSwatch.dataset.color };
     const inGame = L.phase === 'playing' && app.view;
-    $('lobby').classList.toggle('hidden', !!inGame || app.gallery);
+    $('lobby').classList.toggle('hidden', !!inGame);
     if (inGame) return;
     drawIcons($('lobby'));
     const mySeat = L.seats.find(s => s.id === app.me);
@@ -443,21 +440,6 @@ function renderLobby() {
                 ? 'Redux-вариант карноморфов: глодатель, падальщик, мясной зверь и мясник. Правила не описаны на картах — берутся из Redux.'
                 : 'Дополнение играет по своему печатному правилнику.';
     }
-    // Finale-test dials: host-only, like every other lobby setting; applied when «Тест финала» runs.
-    if ($('tfContamInput')) {
-        const setNum = (id, v, dflt) => {
-            const el = $(id);
-            if (document.activeElement !== el) el.value = String(v === undefined || v === '' ? dflt : v);
-            el.disabled = !app.host;
-        };
-        setNum('tfContamInput', L.settings.testContam, 3);
-        setNum('tfInfectedInput', L.settings.testInfected, 1);
-        setNum('tfNormalsInput', L.settings.testNormals, 3);
-        setNum('tfMarkersInput', L.settings.testMarkers, 0);
-        setNum('tfMadnessInput', L.settings.testMadness, 0);
-        $('tfParasiteInput').checked = !!L.settings.testParasite;
-        $('tfParasiteInput').disabled = !app.host;
-    }
     if ($('adaptSelect')) $('adaptSelect').value = L.settings.adaptations !== undefined ? String(L.settings.adaptations) : '3';
     if ($('alienModeSelect')) $('alienModeSelect').value = L.settings.alienMode === 'weaknesses' ? 'weaknesses' : 'evolutions';
     if ($('undoAnyoneSelect')) { $('undoAnyoneSelect').value = L.settings.undoAnyone ? 'all' : 'host'; $('undoAnyoneSelect').disabled = !app.host; }
@@ -470,7 +452,6 @@ function renderLobby() {
     const online = L.seats.filter(s => s.online);
     $('startBtn').disabled = !app.host || online.length < 1 || online.some(s => !s.ready);
     $('startBtn').title = app.host ? 'Все подключённые игроки должны нажать «Готов»' : 'Начать может только ведущий';
-    if ($('testFinalBtn')) { $('testFinalBtn').disabled = !app.host || online.length < 1; $('testFinalBtn').title = app.host ? 'Тест финальной проверки с текущими правилами и выбранным набором чужих' : 'Запустить тест может только ведущий'; }
 }
 function updateSwatches(zone, color) {
     let isPreset = false;
@@ -884,122 +865,9 @@ $('labColorReset').onclick = () => {
     renderLabPaint();
 };
 
-// ---------------------------------------------------------------------------------------------
-// Room gallery (test ship). A normal game shuffles only 11 basic + 5 additional tiles onto the
-// board, so most rooms never show up. This button on the character-selection screen opens a
-// separate scene with *every* room tile of the game (25), already revealed, for looking at the
-// models. It is client-side only: nothing is sent to the server and no game state is touched.
-// ---------------------------------------------------------------------------------------------
-const GALLERY_GROUPS = [
-    ['Особые комнаты', ['cockpit', 'hibernatorium', 'engine']],
-    ['Базовые тайлы · слот 1', BASIC_TILES],
-    ['Дополнительные тайлы · слот 2', ADDITIONAL_TILES],
-    ['Печатные комнаты · без слота', VISUAL_TILES],
-];
-
-/** A view-shaped object for Scene3D: all rooms known and explored, no players or intruders. */
-let galleryRules = 'redux';   // the gallery can show the rooms as the original rules print them
-
-function galleryView(ship) {
-    const roomState = {};
-    for (const r of Object.values(ship.rooms)) {
-        roomState[r.id] = { tile: ship.galleryTiles[r.id], explored: true, fire: false, malfunction: false, objects: [], token: null };
-    }
-    return {
-        ship, roomState, players: [], intruders: {}, fx: [], pods: galleryPods(), podsUnlocked: true, rules: galleryRules,
-        nestEggs: 5, time: 15, selfDestruct: 0, destination: 'B', current: null, phase: 'gallery', lastShot: null,
-    };
-}
-
-function gallerySize() {
-    const b = galleryScene.view.ship.bounds;
-    return { w: (b.maxX - b.minX) * 0.1, h: (b.maxY - b.minY) * 0.1 };
-}
-
-function resetGalleryCam() {
-    if (!galleryScene) return;
-    const { w, h } = gallerySize();
-    galleryScene.markRoom(null);
-    galleryScene.flyTo(new (window.BABYLON.Vector3)(0, 0, 0), Math.max(110, Math.max(w, h) * 1.3));
-    for (const el of $('galleryList').querySelectorAll('.gal-room')) el.classList.remove('sel');
-}
-
-function focusGalleryRoom(id) {
-    if (!galleryScene) return;
-    if (!id) { resetGalleryCam(); return; }
-    galleryScene.markRoom(id);
-    galleryScene.focusRoom(id, 30);
-    for (const el of $('galleryList').querySelectorAll('.gal-room')) el.classList.toggle('sel', el.dataset.room === id);
-}
-
-function renderGalleryList() {
-    const ship = galleryScene && galleryScene.view && galleryScene.view.ship; if (!ship) return;
-    const byTile = {};
-    for (const [id, tile] of Object.entries(ship.galleryTiles)) byTile[tile] = id;
-    $('galleryList').innerHTML = '<button class="btn small gal-all" id="galAll">⤢ Весь корабль</button>' +
-        GALLERY_GROUPS.map(([title, tiles]) => '<h4>' + esc(title) + '</h4>' + tiles.map(t => {
-            const id = byTile[t];
-            return '<button class="gal-room" data-room="' + id + '"><b>' + id + '</b>' + esc(ROOM_TILES[t].name) + '</button>';
-        }).join('')).join('') +
-        '<p class="gal-note">В отсеках A и B стоят все четыре капсулы: A1 открыта, A2 заперта, B1 занята, B2 открыта.</p>';
-    for (const el of $('galleryList').querySelectorAll('.gal-room')) el.onclick = () => { closeWorldPop(); focusGalleryRoom(el.dataset.room); Snd.play('click'); };
-    $('galAll').onclick = () => { resetGalleryCam(); Snd.play('click'); };
-}
-
-function galleryHint(text, bad) {
-    const el = $('galleryHint'); if (!el) return;
-    el.textContent = text;
-    el.style.color = bad ? '#f0b3b3' : '';
-}
-
-function openGallery() {
-    if (!app.lobby) return;
-    if (!galleryScene && !window.BABYLON) { galleryHint('Не удалось открыть тестовый корабль: браузер не загрузил 3D-движок (WebGL).', true); return; }
-    $('lobby').classList.add('hidden');
-    $('gallery').classList.remove('hidden');
-    app.gallery = true;
-    try {
-        if (!galleryScene) galleryScene = new Scene3D($('galleryCanvas'), {
-            onHover: id => { $('galleryCanvas').style.cursor = id ? 'pointer' : ''; },
-            onClick: id => focusGalleryRoom(id),
-        });
-        galleryScene.gallery = true;
-        galleryScene.setEdits(BOARD_EDITS);
-        galleryScene.setActive(true);
-        galleryScene.update(galleryView(galleryShip()), ROOM_TILES, INTRUDER_NAMES, []);
-        galleryScene.camera.alpha = -Math.PI / 2;
-        galleryScene.camera.beta = 0.85;
-        resetGalleryCam();
-        renderGalleryList();
-        Snd.play('click');
-    } catch (err) {
-        console.error(err);
-        closeGallery();
-        galleryHint('Не удалось построить тестовый корабль: ' + ((err && err.message) || err), true);
-    }
-}
-
-function closeGallery() {
-    if (!app.gallery) return;
-    app.gallery = false;
-    if (galleryScene) galleryScene.setActive(false);
-    $('gallery').classList.add('hidden');
-    if (app.lobby) renderLobby(); else $('lobby').classList.remove('hidden');
-    Snd.play('click');
-}
-
 $('nameInput').onchange = () => { localStorage.setItem('nemesis.name', $('nameInput').value); net.send({ t: 'lobby', name: $('nameInput').value }); };
 $('readyBtn').onclick = () => net.send({ t: 'lobby', ready: !app.ready });
-$('galleryBtn').onclick = () => openGallery();
-$('galleryClose').onclick = () => closeGallery();
-$('galleryRules').onclick = () => {
-    galleryRules = galleryRules === 'redux' ? 'original' : 'redux';
-    $('galleryRules').textContent = galleryRules === 'redux' ? 'Правила: Redux' : 'Правила: оригинал';
-    if (galleryScene) galleryScene.rebuild(galleryView(galleryShip()), ROOM_TILES, INTRUDER_NAMES, []);
-    Snd.play('click');
-};
 $('startBtn').onclick = () => net.send({ t: 'start' });
-$('testFinalBtn').onclick = () => net.send({ t: 'testFinal' });
 const sendSettings = () => net.send({ t: 'lobby', settings: {
     rules: app.rules,
     mode: $('modeSelect').value,
@@ -1009,12 +877,6 @@ const sendSettings = () => net.send({ t: 'lobby', settings: {
     adaptations: $('adaptSelect') ? $('adaptSelect').value : '3',
     alienMode: $('alienModeSelect') ? $('alienModeSelect').value : 'evolutions',
     undoAnyone: $('undoAnyoneSelect') ? $('undoAnyoneSelect').value === 'all' : false,
-    testContam: $('tfContamInput') ? $('tfContamInput').value : '3',
-    testInfected: $('tfInfectedInput') ? $('tfInfectedInput').value : '1',
-    testNormals: $('tfNormalsInput') ? $('tfNormalsInput').value : '3',
-    testParasite: $('tfParasiteInput') ? $('tfParasiteInput').checked : false,
-    testMarkers: $('tfMarkersInput') ? $('tfMarkersInput').value : '0',
-    testMadness: $('tfMadnessInput') ? $('tfMadnessInput').value : '0',
 } });
 for (const el of document.querySelectorAll('#rulesPick .rules-opt')) {
     el.onclick = () => {
@@ -1031,9 +893,6 @@ $('draftSelect').onchange = sendSettings;
 if ($('adaptSelect')) $('adaptSelect').onchange = sendSettings;
 if ($('alienModeSelect')) $('alienModeSelect').onchange = sendSettings;
 if ($('undoAnyoneSelect')) $('undoAnyoneSelect').onchange = sendSettings;
-for (const id of ['tfContamInput', 'tfInfectedInput', 'tfNormalsInput', 'tfMarkersInput', 'tfMadnessInput', 'tfParasiteInput']) {
-    if ($(id)) $(id).onchange = sendSettings;
-}
 $('restartBtn').onclick = () => { if (app.host) net.send({ t: 'restart' }); else $('endOverlay').classList.add('hidden'); };
 
 // ---------------------------------------------------------------------------------------------
@@ -2668,21 +2527,12 @@ document.addEventListener('keydown', e => {
     }
     const typing = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
     if (e.key === 'Escape') {
-        if (app.gallery) { closeGallery(); return; }
         if (closeWorldPop()) return;
         if (closeOverlay()) return;
         if (typing) { e.target.blur(); return; }
         // Esc = take back my own last step (the server allows it only inside my own turn).
         if (app.view && app.view.prompt && app.canUndo) { net.send({ t: 'undo', steps: 1, self: true }); Snd.play('click'); }
         else if (app.view) notice('Шаг назад недоступен: откатить можно только свой последний выбор в свой ход.', 'error');
-        return;
-    }
-    // In the room gallery the same keys fly the camera around the test ship.
-    if (app.gallery) {
-        const g = { w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0], ц: [0, 1], ы: [0, -1], ф: [-1, 0], в: [1, 0] }[e.key.toLowerCase()];
-        if (g && galleryScene) { e.preventDefault(); galleryScene.panCam(g[0], g[1]); }
-        else if (galleryScene && 'qQйЙ'.includes(e.key)) galleryScene.rotateCam(-Math.PI / 12);
-        else if (galleryScene && 'eEуУ'.includes(e.key)) galleryScene.rotateCam(Math.PI / 12);
         return;
     }
     if (typing || !app.view) return;

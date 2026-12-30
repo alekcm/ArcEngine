@@ -479,9 +479,9 @@ test('LOBBY-COMP-01: Lair item counters and the carcass supply are printed compo
     const joined = await waitFor(client, m => m?.t === 'lobby' && m.seats.length === 1, 'joined');
     assert.equal('lairItems' in joined.settings, false, 'no Lair-counter dial in the lobby');
     assert.equal('carcassSupply' in joined.settings, false, 'no carcass-supply dial in the lobby');
-    assert.equal(joined.settings.testContam, '3', 'finale test deals 3 contamination cards by default');
-    assert.equal(joined.settings.testInfected, '1', 'one of them infected by default');
-    assert.equal(joined.settings.testParasite, false, 'no larva at the finale-test start by default (the scan phase is playable)');
+    // The staged finale-test game and its lobby dials are gone: the lobby carries printed settings only.
+    for (const k of ['testContam', 'testInfected', 'testNormals', 'testParasite', 'testMarkers', 'testMadness'])
+        assert.equal(k in joined.settings, false, 'no finale-test dial ' + k + ' in the lobby');
     const set = async settings => {
         const from = client.messages.length;
         const reply = waitFor(client, m => client.messages.indexOf(m) >= from && m?.t === 'lobby', 'settings reply');
@@ -490,14 +490,8 @@ test('LOBBY-COMP-01: Lair item counters and the carcass supply are printed compo
     };
     assert.equal('lairItems' in (await set({ lairItems: '1/2/3' })).settings, false);
     assert.equal('carcassSupply' in (await set({ carcassSupply: '2' })).settings, false);
-    assert.equal((await set({ testContam: '5' })).settings.testContam, '5');
-    assert.equal((await set({ testInfected: '2' })).settings.testInfected, '2');
-    assert.equal((await set({ testParasite: true })).settings.testParasite, true);
-    for (const bad of ['', 'x', '-1', '100'])
-        assert.equal((await set({ testContam: bad })).settings.testContam, '5', 'testContam ' + JSON.stringify(bad));
-    assert.equal((await set({ testParasite: 'yes' })).settings.testParasite, true, 'testParasite takes booleans only');
-    assert.match(SRC, /const tfContam = clampN\(game\.settings\.testContam/, 'the finale-test dials reach the staged test game');
-    assert.match(SRC, /else if \(tfParasite\) p\.larva = true/, 'the larva toggle reaches the staged test game');
+    assert.equal('testContam' in (await set({ testContam: '5' })).settings, false, 'a finale-test dial is ignored');
+    assert.equal(/testFinal/.test(SRC), false, 'the staged finale-test game left the server');
     // and the server never forwards them: the engine owns the printed component numbers
     assert.equal(/lairTokenItems/.test(SRC), false, 'nothing forwards a Lair-counter dial');
     assert.equal(/carcassSupply/.test(SRC), false, 'nothing forwards a carcass-supply dial');

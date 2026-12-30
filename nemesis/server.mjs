@@ -172,8 +172,7 @@ function upgrade(req, sock) {
 const game = {
     phase: 'lobby',                   // 'lobby' | 'playing'
     seats: [],                        // [{token, name, charId, colors, appearances, ready, socket|null}]
-    settings: { rules: 'redux', enemySet: 'redux', mode: 'original', seed: '', draft: false, adaptations: '0', alienMode: 'weaknesses', undoAnyone: false,
-        testContam: '3', testInfected: '1', testNormals: '3', testParasite: false, testMarkers: '0', testMadness: '0' }, poses: {},
+    settings: { rules: 'redux', enemySet: 'redux', mode: 'original', seed: '', draft: false, adaptations: '0', alienMode: 'weaknesses', undoAnyone: false }, poses: {},
     state: null,
     undo: [],                         // [{json, label}]
     history: [],                      // labels of accepted actions (for the undo list)
@@ -319,11 +318,6 @@ function onMessage(socket, m) {
                 if (typeof m.settings.adaptations === 'string' && ['0', '1', '2', '3', 'all', 'none'].includes(m.settings.adaptations)) game.settings.adaptations = m.settings.adaptations;
                 if (m.settings.alienMode === 'evolutions' || m.settings.alienMode === 'weaknesses') game.settings.alienMode = m.settings.alienMode;
                 if (typeof m.settings.undoAnyone === 'boolean') game.settings.undoAnyone = m.settings.undoAnyone;
-                // Finale-test dials (lobby only): how the staged test game is dealt.
-                for (const k of ['testContam', 'testInfected', 'testNormals', 'testMarkers', 'testMadness']) {
-                    if (typeof m.settings[k] === 'string' && /^\d{1,2}$/.test(m.settings[k])) game.settings[k] = m.settings[k];
-                }
-                if (typeof m.settings.testParasite === 'boolean') game.settings.testParasite = m.settings.testParasite;
             }
             // A different ruleset changes the roster: a seat holding a character that exists only in
             // Redux moves to the first free character that the chosen rules do print.
@@ -355,60 +349,6 @@ function onMessage(socket, m) {
             for (const c of clients) c.logSeen = 0;
             broadcastLobby(); broadcastState(true);
             console.log('Game started:', seats.map(s => s.name + '/' + s.charId).join(', '), 'mode=' + game.settings.mode);
-            break;
-        }
-        case 'testFinal': {
-            if (!isHost(socket) || game.phase !== 'lobby') return;
-            const seats = game.seats.filter(s => s.socket);
-            if (!seats.length) return;
-            game.seats = seats;
-            const st = createGame({ rules: game.settings.rules, enemySet: game.settings.enemySet, seed: (game.settings.seed || 'final-test') + ':final-test',
-                mode: game.settings.mode, draft: false, adaptations: game.settings.adaptations,
-                weaknessMode: game.settings.alienMode === 'weaknesses',
-                players: seats.map(s => ({ name: s.name, charId: s.charId, colors: s.colors, parts: characterParts(s.charId, s.appearances[s.charId]) })),
-                ui: { bagClick: true, eventAck: true, finalDraw: true } });
-            st.queue = []; st.prompt = null; st.resume = null; st.result = null; st.phase = 'ending';
-            st.shipDestroyed = true; // Skip unrelated engine/destination hazards: this button tests only the finale.
-            st.feats = [];
-            // Lobby dials for the staged finale, clamped server-side: contamination cards in the
-            // deck, how many of them are secretly INFECTED, ordinary cards dealt, and whether the
-            // parasite/mutation is already carried at the start (off = the scan phase is playable).
-            const clampN = (v, dflt, lo, hi) => {
-                const n = Number.parseInt(v, 10);
-                return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
-            };
-            const tfContam = clampN(game.settings.testContam, 3, 0, 8);
-            const tfInfected = Math.min(tfContam, clampN(game.settings.testInfected, 1, 0, 8));
-            const tfNormals = clampN(game.settings.testNormals, 3, 0, 12);
-            const tfParasite = !!game.settings.testParasite;
-            const tfMarkers = clampN(game.settings.testMarkers, 0, 0, 3);
-            const tfMadness = clampN(game.settings.testMadness, 0, 0, 5);
-            for (const p of st.players) {
-                p.status = 'active'; p.larva = false; p.chySpore = false;
-                p.objective = p.objectives[0]; p.objectives = [p.objective];
-                const actionCards = [...p.hand, ...p.deck, ...p.discard].filter(c => !String(c).startsWith('contam#'));
-                p.hand = []; p.discard = []; p.deck = actionCards.slice(0, tfNormals);
-                for (let i = 0; i < tfContam; i++) {
-                    const id = 'contam#finaltest-' + p.id + '-' + i;
-                    st.secret.contamInfected[id] = i < tfInfected;
-                    p.deck.push(id);
-                }
-                if (st.enemySet === 'chytrids') { if (tfParasite) p.chySpore = true; }
-                else if (st.enemySet === 'carnomorphs') {
-                    p.mutationMarkers = tfMarkers;
-                    if (tfParasite) {
-                        p.mutationCard = st.mutationDeck.shift() || 'shapeshift';
-                        p.mutationRedux = !!st.carnomorphRedux;
-                    }
-                } else if (st.enemySet === 'voidseeders') p.madness = tfMadness;
-                else if (tfParasite) p.larva = true;
-            }
-            game.state = st; game.phase = 'playing'; game.undo = []; game.history = []; game.poses = {};
-            st.queue.push({ op: 'game.end' });
-            run(st);
-            for (const c of clients) c.logSeen = 0;
-            broadcastLobby(); broadcastState(true);
-            console.log('Final-check test started:', st.rules, st.enemySet, 'players=' + seats.length);
             break;
         }
         case 'act': {

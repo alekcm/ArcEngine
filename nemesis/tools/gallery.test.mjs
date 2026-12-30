@@ -1,6 +1,6 @@
-// Room gallery (test ship) — checks the board the client opens from the lobby to look at every
-// room model. This is not a rules test: a normal game places only 11 basic + 5 additional tiles,
-// the gallery has to show *all* of them at once, including optional Aftermath tiles.
+// All-rooms board (test ship) — checks the layout the board editor's Nemesis tab builds to show
+// every room model at once. This is not a rules test: a normal game places only 11 basic + 5
+// additional tiles, this board has to hold *all* of them, including optional Aftermath tiles.
 // Run: node --test nemesis/tools/gallery.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';

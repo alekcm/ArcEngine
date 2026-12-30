@@ -232,17 +232,18 @@ test('HUD-07: the final check is a stage — dimmed board, shrink-to-fit panel, 
     assert.match(app, /lastInFinale/, 'the reveal stage knows whether another finale player follows');
 });
 
-test('HUD-08: the finale reveal leads onward, dead phrases are gone, and the lobby deals the finale test', () => {
+test('HUD-08: the finale reveal leads onward, dead phrases are gone, and the lobby carries no test entries', () => {
     assert.match(app, /К следующему игроку/, 'the reveal button advances to the next player');
     assert.match(app, /К результатам игры/, 'and to the results after the last player');
     assert.doesNotMatch(app, /исход уже был решён/, 'the auto-reveal explainer sentence is removed');
     assert.doesNotMatch(app, /результат ещё не разрешён/, 'contamination tiles no longer carry the unresolved-status text');
     assert.doesNotMatch(app, /Проверить результат/, 'the old resolve label is gone');
+    // The lobby keeps no test entries: neither the finale-test dials nor the room gallery.
     for (const id of ['tfContamInput', 'tfInfectedInput', 'tfNormalsInput', 'tfMarkersInput', 'tfMadnessInput', 'tfParasiteInput'])
-        assert.match(html, new RegExp('id="' + id + '"'), 'lobby finale-test field ' + id);
-    assert.ok(app.includes("testContam: $('tfContamInput')"), 'the dials travel with the lobby settings');
-    assert.ok(app.includes("testParasite: $('tfParasiteInput')"), 'including the larva toggle');
-    assert.match(css, /\.test-final-box \{/, 'the dials box is styled in the lobby');
+        assert.doesNotMatch(html, new RegExp('id="' + id + '"'), 'lobby finale-test field ' + id + ' is gone');
+    assert.doesNotMatch(html, /testFinalBtn|galleryBtn|galleryHint|ТЕСТОВЫЙ КОРАБЛЬ/, 'no test buttons or gallery overlay in the lobby');
+    assert.doesNotMatch(app, /testContam|openGallery|galleryScene/, 'no finale-test or gallery wiring in app.js');
+    assert.doesNotMatch(css, /\.test-final-box|#gallery/, 'no finale-test or gallery styling');
 });
 
 test('HUD-09: the final scan marks an infected card with a tick and a clean one with a cross', () => {

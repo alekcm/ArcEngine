@@ -163,16 +163,6 @@ h2, h3 { margin: 14px 0 8px; color: var(--acc); font-weight: 600; }
 .p2p-panel .hint { display: block; line-height: 1.4; }
 .lobby-buttons { display: flex; gap: 10px; margin-top: 10px; }
 /* Finale-test dials in the lobby: dealt only into the staged test game, never a real one. */
-.test-final-box { margin-top: 12px; padding: 10px 12px 4px; border: 1px dashed #6e5a33; border-radius: 10px; background: #17120866; }
-.test-final-box .tf-head { font-weight: 700; color: #e5c98b; margin-bottom: 8px; }
-.test-final-box .tf-head span { font-weight: 400; font-size: 11px; color: var(--dim); }
-.test-final-box .tf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 14px; align-items: end; }
-.test-final-box .tf-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dim); }
-.test-final-box .tf-grid label small { font-size: 10px; color: #6d7f92; }
-.test-final-box .tf-grid input[type=number] { width: 84px; }
-.test-final-box .tf-grid .tf-check { flex-direction: row; align-items: flex-start; gap: 8px; grid-column: 1 / -1; color: var(--txt); cursor: pointer; }
-.test-final-box .tf-grid .tf-check input { margin-top: 2px; width: 16px; height: 16px; flex: none; }
-.test-final-box .tf-grid .tf-check small { display: block; }
 .hint { color: var(--dim); font-size: 12px; }
 
 /* ---------------- HUD ---------------- */
@@ -1053,22 +1043,6 @@ body:has(#prompt.finalmode:not(.hidden))::after { content: ''; position: fixed; 
 .podchip.gone { opacity: .45; text-decoration: line-through; }
 
 /* ---- room gallery: the test ship with every room tile (opened from the lobby) ---- */
-#gallery { position: fixed; inset: 0; z-index: 60; background: #05080d; }
-#galleryCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
-.gal-bar { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; gap: 18px; padding: 12px 16px; background: linear-gradient(#05080df2, #05080d00); pointer-events: none; }
-.gal-bar > * { pointer-events: auto; }
-.gal-title b { display: block; letter-spacing: 4px; font-size: 15px; color: #fff; }
-.gal-title span { font-size: 12px; color: var(--dim); }
-.gal-keys { flex: 1; font-size: 12px; color: var(--dim); text-align: right; padding-top: 4px; margin: 0 10px; }
-.gal-list { position: absolute; top: 66px; right: 12px; bottom: 12px; width: 248px; display: flex; flex-direction: column; overflow-y: auto; background: #0a1119ee; border: 1px solid var(--line); border-radius: 10px; padding: 8px; box-shadow: 0 12px 40px #000a; }
-.gal-list h4 { margin: 10px 0 5px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 1px; color: var(--acc); font-weight: 600; }
-.gal-list .gal-all { width: 100%; }
-.gal-room { display: block; width: 100%; text-align: left; background: #121a26; color: var(--txt); border: 1px solid #24344a; border-radius: 6px; padding: 4px 8px; margin-bottom: 3px; font-size: 12px; cursor: pointer; }
-.gal-room:hover { background: #1b2838; }
-.gal-room.sel { border-color: var(--acc); background: #1d2534; box-shadow: inset 0 0 0 1px #ffb34755; }
-.gal-room b { color: var(--acc); font-weight: 700; margin-right: 7px; font-variant-numeric: tabular-nums; }
-.gal-note { margin: 12px 2px 4px; font-size: 11px; line-height: 1.45; color: var(--dim); }
-@media (max-width: 760px) { .gal-keys { display: none; } .gal-list { width: 190px; } }
 
 /* ---- my health, lower-left corner, above the "Действия" button ---- */
 /* My health, drawn like the printed Dashboard: three sections left to right (10 down to 1), the skull
