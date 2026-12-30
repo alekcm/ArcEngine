@@ -102,9 +102,11 @@ try {
         const nav = page.locator('#eu-realm-tools');
         assert.equal(await nav.locator('[data-realm-open="milestones"]').count(),0);
         await nav.getByRole('button',{name:'Миссии и вехи эпохи'}).click();
-        const win = page.locator('[data-missions-window]'), left = win.locator('.objectives-missions'), right = win.locator('[data-realm-card="milestones"]');
-        assert.equal(await left.locator('.content-mission').count(),2);
-        assert.equal(await right.locator('article').count(),P.s.milestones.length);
+        const win = page.locator('[data-missions-window]'), left = win.locator('[data-realm-card="milestones"]'), right = win.locator('.objectives-missions');
+        const missions = right.locator('.content-mission');
+        assert.equal(await missions.count(),2);
+        assert.ok(await missions.evaluateAll(cards => cards.every(card => ['Top','Right','Bottom','Left'].every(side => parseFloat(getComputedStyle(card)['border'+side+'Width']) > 0))));
+        assert.equal(await left.locator('article').count(),P.s.milestones.length);
         const l=await left.boundingBox(), r=await right.boundingBox(); assert.ok(r.x>=l.x+l.width-1);
         assert.ok(Math.abs(l.width-r.width)<=1, 'missions and milestones have equal widths');
         await page.locator('#eu-card-dialog').screenshot({path:path.join(output,'missions-milestones.png')});

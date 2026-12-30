@@ -2841,11 +2841,11 @@ const EUHud = {
         return `<div class="help-content" data-missions-window="1">
             <h2 id="eu-dialog-title">${P.esc(t('missions.andMilestones'))}</h2>
             <div class="objectives-columns">
-                <div class="objectives-missions">
+                ${this._milestonesHtml(view, this._mySeat(view))}
+                <div class="objectives-missions realm-card">
                     ${view.missions?.tree?.length ? `<details data-replacement-tree><summary class="mission-tree-open">${P.icon('book')} ${P.esc(t('missions.treeOpen'))}</summary>${this._missionTreeHtml(view.missions.tree, view.seats?.find(s => s.you), choice, true)}</details>` : ''}
                     ${body}
                 </div>
-                ${this._milestonesHtml(view, this._mySeat(view))}
             </div>
         </div>`;
     },

@@ -1106,7 +1106,7 @@ button.guide-step:hover:not(:disabled) { border-color: #c8b07480; background: #2
 .hand-card-actions button.play-btn { background: #244b35; border-color: #4f8c68; color: #e5f9ec; font-weight: 600; }
 
 /* Realm panel & Diplomacy wars card. */
-.realm-card { padding: 9px 10px; margin-bottom: 8px; background: #0e2127d9; border: 1px solid #8f9e8338; border-radius: 2px; }
+.realm-card, .objectives-missions .content-mission { padding: 9px 10px; margin-bottom: 8px; background: #0e2127d9; border: 1px solid #8f9e8338; border-radius: 2px; }
 .realm-card.wars-card { border-color: #c9685366; background: #241918d9; }
 .realm-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .realm-card-head strong, .realm-card-head h4 { margin: 0; font: 600 17px/1.1 var(--serif); color: #efe2be; }
