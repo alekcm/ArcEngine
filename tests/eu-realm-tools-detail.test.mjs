@@ -15,7 +15,7 @@ test('a Vassal Realm dossier is not mislabeled as an NPR and explains its legal 
         badges:[],actions:[],overlord:'france',allies:[],religion:'catholic',totalTax:2,unrestCount:1,manpower:0},false);
     assert.match(hud._els.info.innerHTML,/Вассальная держава/);
     assert.doesNotMatch(hud._els.info.innerHTML,/Малая держава \(NPR\)/);
-    assert.match(hud._els.info.innerHTML,/объявлять войну и заключать мир нужно с её сюзереном/);
+    assert.match(hud._els.info.innerHTML,/Объявляйте войну её сюзерену.*Заключайте мир с сюзереном/);
     assert.match(hud._els.info.innerHTML,/Столица: [^<]*<button[^>]*data-map-id="Dijon"/);
 });
 
@@ -24,7 +24,7 @@ test('reserve and stability explain disabled controls and numerical effects',()=
     assert.match(html,/Нет уставших отрядов для восстановления/); assert.doesNotMatch(html,/Недостаточно административной власти/);
     assert.match(html,/<b>−3<\/b> — −2 дуката и −1 власть/); assert.match(html,/<b>\+2<\/b> — \+2 дуката[^<]*можно убрать 1 беспокойство/);
     assert.equal((html.match(/<li(?: class="current")?><b>[−+]?\d<\/b> —/g)||[]).length,7);
-    assert.match(html,/Нет непогашенных займов/);
+    assert.match(html,/нет непогашенных займов/i);
 });
 test('court describes appointment costs and uses power icons',()=>{
     const {hud,panel,view}=fixture(); hud._renderRealmPanel(view); const html=panel.innerHTML;
@@ -51,7 +51,7 @@ test('help buttons also route hover to the glossary',()=>{
 test('unaffordable idea keeps its cost on the disabled button without redundant warning',()=>{
     const {hud,panel,view}=fixture(); view.mats[0].monarch.adm=0; hud._renderRealmPanel(view);
     assert.doesNotMatch(panel.innerHTML,/Недостаточно власти этого типа/);
-    assert.match(panel.innerHTML,/data-realm-cmd="research" data-idea="ADM-IDEA-09" disabled>[^<]*<span/);
+    assert.match(panel.innerHTML,/data-realm-cmd="research" data-idea="ADM-IDEA-09"[^>]* disabled>[^<]*<span/);
 });
 
 

@@ -152,7 +152,7 @@ test('march mode never silently picks the first of several armies', () => {
     EUGame3D.action('move');
     assert.equal(EUGame3D.moveMode, true);
     assert.equal(EUGame3D.selectedArmy, null);
-    assert.match(c.calls.toasts.at(-1), /Щёлкните по своему войску/);
+    assert.match(c.calls.toasts.at(-1), /Выберите свою армию/);
     assert.deepEqual(c.sent, []);
     assert.deepEqual(c.calls.moveTargets.at(-1), []);
 });
@@ -292,7 +292,7 @@ test('closed scenario Areas are inspectable but never offered or sent as march d
     EUGame3D.selectedArmy = army; EUGame3D.moveMode = true;
     EUGame3D.select({ kind: 'area', name: 'Ile de France' });
     assert.deepEqual(c.sent, []);
-    assert.match(c.calls.toasts.at(-1), /вне игры/);
+    assert.match(c.calls.toasts.at(-1), /вне сценария/);
 });
 
 
@@ -332,7 +332,7 @@ test('rejection toasts always carry the server\'s reason, resource shortage incl
     c.client.callbacks.onReject({message:'нужно 2 военной власти'});
     assert.equal(c.calls.toasts.at(-1),'нужно 2 военной власти');
     c.client.callbacks.onReject({message:'сейчас не ваш ход'});
-    assert.equal(c.calls.toasts.at(-1),'сейчас не ваш ход');
+    assert.equal(c.calls.toasts.at(-1),'Сейчас ход другой державы.');
 });
 
 // --- Realm targets answer on the 3D map, not through walls of buttons -------
@@ -377,7 +377,7 @@ test('city inspector distinguishes a route forecast, a conditional levy and an u
     game.view = {phase:'play', movement:[], npr:{localDefence:{france:[levy]}}};
     const inspect = (owner, status = {}) => game._cityDefence('TARGET', owner, status, false, []);
     assert.match(inspect('france'), /Пехота: 2/);
-    assert.match(inspect('france'), /округлением вверх/);
+    assert.match(inspect('france'), /Округлите вверх/);
     assert.equal(inspect('england'), '');
     assert.doesNotMatch(inspect('france', {occupiedBy:'castile'}), /Пехота: 2/);
     assert.match(inspect('castile'), /нет расчёта боя/);

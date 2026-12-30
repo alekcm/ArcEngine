@@ -266,7 +266,7 @@ try {
         P.s.mats[0].monarch.dip = 1;
         P.s.eventDisplay = [{id:'157B', faceUp:true, ducats:0}];
         P.s.tradeDeck = {draw:["T05-1","T02-3","T13-2"], discard:[], setAside:[]};
-        const page = await open({width:1024,height:768}); await load(page,P); await pause(page);
+        const page = await open({width:1024,height:768}); await pause(page); await load(page,P);
         if (!await page.locator('#eu-tab-events').isVisible()) await page.locator('#eu-drawer-toggle').click();
         await page.locator('#eu-tab-events').click();
         assert.equal(await page.locator('#eu-events .content-trade').count(),0);
@@ -277,8 +277,14 @@ try {
         const blocked = dialog.locator('.event-blocked'), tip = dialog.locator('.eu-disabled-tip');
         assert.equal(await tip.isVisible(),false);
         await blocked.hover(); await tip.waitFor();
-        assert.match(await tip.innerText(),/Дипломатическая власть: требуется 2, у вас 1/);
+        assert.match(await tip.innerText(),/Дипломатическая власть: требуется 2\. У вас: 1/);
         await dialog.screenshot({path:path.join(output,'blocked-outcome.png')});
+        await dialog.locator('.dialog-close').click();
+        await page.evaluate(()=>EUI18n.set('en'));
+        await page.locator('[data-event-open="157B"]').click();
+        await blocked.hover(); await tip.waitFor();
+        assert.equal(await tip.innerText(),'Diplomatic Power required: 2. You have 1.');
+        assert.equal(await button.isDisabled(),true);
         await dialog.locator('.dialog-close').click();
         await intent(page, () => page.locator('[data-act=trade]:visible').first().click());
         await page.locator('#eu-trade-table [data-trade-card]').first().waitFor();
@@ -462,7 +468,7 @@ try {
         page.setDefaultTimeout(45000);
         const trade = page.locator('#eu-actions [data-act=trade]'), hint = page.locator('.eu-disabled-tip');
         assert.equal(await trade.isDisabled(), true); await trade.hover(); await hint.waitFor();
-        assert.match(await hint.innerText(), /Дипломатическая власть: требуется 1, у вас 0/);
+        assert.match(await hint.innerText(), /Дипломатическая власть: требуется 1\. У вас: 0/);
         await page.locator('[data-search]').fill('Саратов');
         await page.locator('[data-search-results] [data-province-go=Saratov]').click();
         const defence = page.locator('.city-defence');

@@ -329,7 +329,7 @@ test('EUHud codex enforces 500ms hover hold, opens on disabled action ?, reparen
 
     // The effect description itself contains navigable explanations, not plain text.
     H._showCodexTerm('secondaryUnrest', termEl, true);
-    assert.match(tip.innerHTML, /data-term="unrest">беспокойством/);
+    assert.match(tip.innerHTML, /data-term="unrest">беспорядками/);
     assert.match(tip.innerHTML, /data-term="rebelDice">кубик мятежников/);
     assert.doesNotMatch(tip.innerHTML, /игроки бросают/i);
     const nestedDie = new MockEl('span', { classes: ['eu-term'], dataset: { term: 'rebelDice' } });
@@ -551,7 +551,7 @@ test('tooltip audit: accurate rules, ship classes, no tabletop jargon, valid UI 
     const allGlossaryRu = Object.values(G.entries).map(e => [e.summary?.[0], ...(e.rules || []).map(r => r[0]), e.tip?.[0]].join(' ')).join('\n');
     assert.doesNotMatch(allGlossaryRu, /½ дуката за пару|считаются парами|деревянных кубиков|стоящий купец|на планшете/i);
     assert.doesNotMatch(G.entries.battleDice.rules.map(r => r[0]).join(' '), /череп/i);
-    assert.match(G.entries.vassal.rules[0][0], /2 вассала.*\+1 дукат/);
+    assert.match(G.entries.vassal.rules[0][0], /два вассала.*1 дукат/);
     assert.match(G.entries.ships.rules.map(r => r[0]).join(' '), /в порту.*бесплатно/i);
 
     // 3. Dedicated ship-class, army, port, and ruler entries exist and ENGLAND-r01c02 links both ship classes + admiral.
@@ -601,8 +601,8 @@ test('tooltip audit: accurate rules, ship classes, no tabletop jargon, valid UI 
 test('"own" and "occupy" are distinct rulebook terms, each with its own help entry and annotated verbs', () => {
     const G = loadGlossaryEnv().get('EUGlossary');
     assert.ok(G.entries.own && G.entries.occupation);
-    assert.match(G.entries.own.summary[0], /ваш город.*нет.*оккупации/);
-    assert.match(G.entries.occupation.summary[0], /Временный контроль/);
+    assert.match(G.entries.own.summary[0], /ваш город.*жетон оккупации исключают владение/);
+    assert.match(G.entries.occupation.summary[0], /временно контролирует/);
     const terms = html => [...html.matchAll(/data-term="([^"]+)"/g)].map(m => m[1]);
     assert.deepEqual(terms(G.annotateHtml('Победа: владеть или занимать Вену.', { map: false })), ['own', 'occupation']);
     assert.deepEqual(terms(G.annotateHtml('You win if you Own or Occupy Wien.', { lang: 'en', map: false })), ['own', 'occupation']);
@@ -627,8 +627,8 @@ test('colonist help explains spending, colonization and distant alliances rather
     assert.match(text, /Обычно цена — 4/);
     assert.match(text, /заменяет 1 административную власть/);
     assert.match(text, /знак претензии исчезнет, а вместо него появится ваш малый город/);
-    assert.match(text, /считаются влиянием и не тратятся/);
-    assert.match(text, /при призыве такого союзника на войну тратятся вместо влияния/);
+    assert.match(text, /учитывайте колонистов как влияние.*Не тратьте их при заключении союза/);
+    assert.match(text, /При призыве этого союзника на войну потратьте колонистов вместо влияния/);
     assert.doesNotMatch(text, /получается по событиям/i);
 });
 

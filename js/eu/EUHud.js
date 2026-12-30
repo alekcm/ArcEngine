@@ -252,9 +252,9 @@ const EUHud = {
             if (!input?.matches?.('[data-save-file]')) return;
             const file = input.files?.[0]; input.value = '';
             if (!file) return;
-            if (file.size > 16 * 1024 * 1024) { this.toast('Файл сохранения слишком велик.'); return; }
+            if (file.size > 16 * 1024 * 1024) { this.toast(t('notice.fileSize')); return; }
             try { const text = await file.text(); if (this._onLobby) this._onLobby('load-save', { text }); }
-            catch { this.toast('Не удалось прочитать файл сохранения.'); }
+            catch { this.toast(t('notice.fileRead')); }
         });
         const placeIncomeTip = event => {
             const target = event.target && event.target.closest && event.target.closest('.income-indicator');
@@ -465,7 +465,7 @@ const EUHud = {
         if ('resumeSeat' in d) { this._onLobby?.('resume-seat', { seat: b.getAttribute('aria-pressed') === 'true' ? null : Number(d.resumeSeat) }); return; }
         if ('resumeReady' in d) { this._onLobby?.('resume-ready', {}); return; }
         if ('loadGame' in d) {
-            if (this._lobbyConnected && !this._lobbyView?.seats?.some(s => s.you && s.host)) this.toast('Загрузить сохранение может организатор.');
+            if (this._lobbyConnected && !this._lobbyView?.seats?.some(s => s.you && s.host)) this.toast(t('notice.hostLoad'));
             else this.root.querySelector('[data-save-file]').click();
             return;
         }
@@ -983,31 +983,7 @@ const EUHud = {
         };
         const kindKey = 'log.' + kind;
         const kindText = L(kindKey);
-        const activityLabels = { war:'Объявил войну', battleEnd:'Бой завершён', botPeace:'Мирное предложение бота',
-            botNaval:'Морское действие бота', nprBattle:'Бой с малой державой', occupied:'Захват', retreat:'Отступление',
-            displayAction:'Действие выложенной карты', tradePay:'Итоги торговли', tradeDraw:'Занимается торговлей',
-            tradeDecline:'Отказ от торговли', tradePending:'Торговля ожидает решения', tradeGold:'Золото и инфляция',
-            mission:'Миссия выполнена', milestone:'Достигнут рубеж', fabricateClaims:'Созданы претензии',
-            covert:'Тайное действие', powerStruggle:'Борьба за власть', rebels:'Восстание', unrest:'Беспокойство', election:'Выборы',
-            papal:'Действие курии', cardinal:'Кардинал', stability:'Изменена стабильность', stabilityOverflow:'Избыток стабильности',
-            imperialSolidarity:'Имперская солидарность', nprEmperor:'Император Священной Римской империи',
-            scenarioResolution:'Событие сценария', ruleProcedure:'Процедура правил', peaceAftermath:'Последствия мира',
-            eventAction:'Действие события', eventBattle:'Бой события', alliedReturn:'Возвращение союзных войск',
-            fire:'Отставка персонажа', retire:'Отставка', disband:'Роспуск отрядов', peace:'Мир',
-            loan:'Заём', repay:'Погашение займа', surrender:'Капитуляция', claim:'Претензия', core:'Щитовая область',
-            naval:'Морское действие', recruit:'Набор войск', move:'Марш армии', focus:'Фокус', trade:'Торговля',
-            pass:'Пас', discard:'Сбросил карту', eventPending:'Ожидается решение события',
-            battle:'Начался бой', movementResolution:'Итог марша', phase:'Смена фазы', round:'Новый раунд',
-            income:'Доход', prestige:'Престиж', refresh:'Восстановление', refreshManpower:'Восстановление резерва',
-            peaceStep:'Этап мира', peacePass:'Пас в фазе мира', over:'Игра окончена', peaceDeclined:'Мирное предложение отклонено',
-            peaceWithdrawn:'Мирное предложение отозвано', diplomacyDeclined:'Соглашение отклонено', diplomacyWithdrawn:'Соглашение отозвано',
-            swapIdea:'Меняет идею', fight:'Бой', subjugate:'Подчинил державу', colony:'Основана колония', exploreRoll:'Бросок исследования',
-            relocate:'Перебазирование войск', characterDeath:'Смерть персонажа', rulerChange:'Смена правителя', leaderChange:'Смена лидера',
-            draw:'Взял карту', keep:'Оставил карту', influence:'Влияние', focus:'Фокус власти', fire:'Отставка', retreat:'Отступление',
-            bot:'Ход бота', event:'Событие', research:'Идея изучена', swapIdeaCard:'Меняет идею', diplomacy:'Соглашение', alliance:'Союз',
-            marriage:'Династический брак', religion:'Религия', convert:'Обращение', siege:'Осада', colonize:'Колонизация',
-            playCard:'Сыграл карту', fabricateClaims:'Претензии созданы', election:'Выборы', papal:'Действие курии' };
-        let headline = activityLabels[kind] || (kindText === kindKey ? 'Действие игры' : kindText);
+        let headline = kindText === kindKey ? L('log.other') : kindText;
         let detail = '';
         let detailHtml = '', eventNotice = null;
         const linkArea = a => P.mapLink('area', a);
@@ -1160,8 +1136,9 @@ const EUHud = {
             const targetSeat = (seats || []).find(s => Number(s.seat) === Number(d.seat));
             const targetName = targetSeat ? (targetSeat.realm ? P.realm(targetSeat.realm) : targetSeat.name) : '';
             const isYou = view && view.you && Number(d.seat) === Number(view.you.seat);
-            detail = `«${title}»${targetName ? ` → ${ru ? 'ждёт' : 'awaits'}: ${targetName}${isYou ? (ru ? ' (вы!)' : ' (you!)') : ''}` : ''}`;
-            detailHtml = card ? `<button type="button" class="activity-card-link" data-activity-event="${P.esc(d.event)}">«${P.esc(title)}»</button>${targetName ? ` → ждёт: ${P.esc(targetName)}${isYou ? ' (вы!)' : ''}` : ''}` : P.esc(detail);
+            const response = targetName ? ' · ' + L('choice.waiting') + ': ' + targetName + (isYou ? ' (' + L('lobby.you') + ')' : '') : '';
+            detail = `«${title}»${response}`;
+            detailHtml = card ? `<button type="button" class="activity-card-link" data-activity-event="${P.esc(d.event)}">«${P.esc(title)}»</button>${P.esc(response)}` : P.esc(detail);
         } else if (kind === 'bot') {
             const act = botActions[d.action] || '';
             headline = act ? `${ru ? 'Бот:' : 'Bot:'} ${act}` : headline;
@@ -1453,7 +1430,7 @@ const EUHud = {
     /** Public cards can be inspected even after leaving another player's display. */
     openActivityCard(id) {
         const P = EUPresentation, face = typeof EU_DATA !== 'undefined' && EU_DATA.cards?.cards?.find(c => c.id === id);
-        if (!face) return this.toast('Описание карты не найдено');
+        if (!face) return this.toast(t('notice.noCardText'));
         this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogKind = null;
         this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Карта действия · ${P.esc(face.id)}</span><h2 id="eu-dialog-title">${P.esc(P.title(face.title))}</h2><div class="rules-text">${P.rich(P.cardText(face))}</div></div>`;
         if (!this._els.dialog.open) this._els.dialog.showModal();
@@ -1464,7 +1441,7 @@ const EUHud = {
     },
     openActivityEvent(id) {
         const P = EUPresentation, card = P.eventCard && P.eventCard(id);
-        if (!card) return this.toast('Описание события не найдено');
+        if (!card) return this.toast(t('notice.noEventText'));
         const record = this._playedEvents?.find(r => r.id === id), choices = record?.choices || [];
         const selected = P._isRu() ? 'Выбрано' : 'Chosen';
         const options = (card.options || []).map(opt => {
@@ -1485,7 +1462,7 @@ const EUHud = {
         const P = EUPresentation, data = typeof EU_DATA !== 'undefined' ? EU_DATA.ideas : null;
         const faces = [...(data?.ideas || []), ...(data?.ddIdeas || []), ...(data?.governmentForms || [])];
         const face = faces.find(f => f.id === id || f.title === id);
-        if (!face) return this.toast('Описание идеи не найдено');
+        if (!face) return this.toast(t('notice.noIdeaText'));
         const loc = P.idea(face);
         this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogKind = null;
         this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">Идея · ${P.esc(face.id)}</span><h2 id="eu-dialog-title">${P.esc(loc.title)} ${face.basic ? '<span class="idea-basic" data-term="basicIdea" tabindex="0">Базовая идея ⓘ</span>' : ''}</h2>${this._ideaShields(this._view, face.id)}<div class="rules-text">${P.ideaSectionsHtml(face)}</div></div>`;
@@ -1625,11 +1602,11 @@ const EUHud = {
         const input = this._els?.inviteUrl, text = input?.value; if (!text) return;
         try {
             if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) throw Error('clipboard unavailable');
-            await navigator.clipboard.writeText(text); this.toast('Ссылка скопирована');
+            await navigator.clipboard.writeText(text); this.toast(t('notice.linkCopied'));
         } catch {
             if (typeof input.focus === 'function') input.focus();
             if (typeof input.select === 'function') input.select();
-            this.toast('Выделите и скопируйте ссылку');
+            this.toast(t('notice.copyLink'));
         }
     },
     _showLobby(view, connected) {
@@ -1690,17 +1667,17 @@ const EUHud = {
         this._els.lobbyScenarioApply.disabled = busy;
         const needStage = needMissions || needSetup;
         this._els.lobbyStart.disabled = !online || busy || !!(hasRoom && !host) || !this._scenarioChoice;
-        this._els.lobbyStart.title = !online ? 'Нет соединения с сервером.' : hasRoom && !host ? L('lobby.hostStarts') : '';
+        this._els.lobbyStart.title = !online ? t('reason.offline') : hasRoom && !host ? L('lobby.hostStarts') : '';
         const caption = busy ? L('lobby.busy') : !this._scenarioChoice ? L('lobby.waitingScenario') : hasRoom && !host ? L('lobby.waitLeader')
             : needStage ? L('lobby.toSetup') : hasRoom && supported && mine.realm ? L('lobby.starting', { scenario: this._scenarioChoice }) : L('lobby.prepare', { scenario: this._scenarioChoice });
         this._els.lobbyStart.innerHTML = caption + P.icon('arrow');
         this._els.lobbyReady.hidden = !hasRoom || !!host;
         this._els.lobbyReady.disabled = busy || !hasRoom || !mine?.realm || !supported;
-        this._els.lobbyReady.title = !supported ? 'Дождитесь выбора сценария организатором.' : !mine?.realm ? 'Сначала выберите свою державу.' : '';
+        this._els.lobbyReady.title = !supported ? 'Дождитесь выбора сценария организатором.' : !mine?.realm ? t('reason.selectRealm') : '';
         this._els.lobbyReady.textContent = mine && mine.ready ? L('lobby.notReady') : needStage ? L('lobby.toSetup') : L('lobby.ready');
         if (stage) this._renderSetupStage(view, mine, host, busy, needMissions, needSetup, choice);
         this._els.lobbyCreate.disabled = !online || busy || hasRoom;
-        this._els.lobbyCreate.title = !online ? 'Нет соединения с сервером.' : hasRoom ? 'Вы уже в комнате.' : '';
+        this._els.lobbyCreate.title = !online ? t('reason.offline') : hasRoom ? t('reason.inRoom') : '';
         this._els.lobbyRealm.disabled = busy || !!(hasRoom && !supported && !host);
         this._els.lobbyName.disabled = busy;
         const taken = new Set(seats.filter(s => !s.you && s.realm).map(s => s.realm));
@@ -1717,7 +1694,7 @@ const EUHud = {
                 : (this._els.lobbyRealm.disabled || taken.has(b.dataset.realmPick) || scenario.requiredBots?.includes(b.dataset.realmPick));
             b.title = isDnpr
                 ? (b.classList.contains('dnpr-forced') ? L('lobby.dnprForced') : b.classList.contains('dnpr-on') ? L('lobby.dnprOn') : L('lobby.dnprOff'))
-                : requiredBots.includes(b.dataset.realmPick) ? 'В этом сценарии за державу играет бот.' : taken.has(b.dataset.realmPick) ? L('lobby.occupied') : P.realm(b.dataset.realmPick);
+                : requiredBots.includes(b.dataset.realmPick) ? t('reason.botSeat') : taken.has(b.dataset.realmPick) ? L('lobby.occupied') : P.realm(b.dataset.realmPick);
             if (b.disabled && !busy && hasRoom && !host && (!supported || isDnpr && !b.classList.contains('dnpr-forced'))) b.title = 'Настройки сценария меняет организатор.';
         });
         if (supported && mine && mine.realm && mine.realm !== this._realmChoice) this._chooseRealm(mine.realm, false);
@@ -2597,59 +2574,59 @@ const EUHud = {
     /** Source-specific refusals win over general phase and turn restrictions. */
     _disabledReason(b) {
         const d = b.dataset, v = this._view, mat = v?.mats?.[this._mySeat(v)] || {}, econ = v?.economy || {};
-        if (this._offline) return 'Нет соединения с сервером.';
-        if (this._missionPending || this._lobbyBusy) return 'Ожидаем подтверждения сервера.';
-        if (d.disabledReason) return d.disabledReason;
+        if (this._offline) return t('reason.offline');
+        if (this._missionPending || this._lobbyBusy) return t('reason.waitAck');
+        if (d.disabledReason) return typeof EUI18n !== 'undefined' && EUI18n.refusal ? EUI18n.refusal(d.disabledReason) : d.disabledReason;
         const cmd = d.realmCmd || d.target || d.act;
         if (cmd === 'trade' && v?.trade?.blocked) return v.trade.blocked;
-        if (cmd === 'naval' && this._lastControls?.hasNavy && !v?.naval?.length) return 'Для ваших кораблей нет доступного маршрута.';
+        if (cmd === 'naval' && this._lastControls?.hasNavy && !v?.naval?.length) return t('reason.noRoute');
         if (cmd === 'explore' || cmd === 'colonize') {
-            const required = cmd === 'explore' ? [[econ.exploreDip, 'dip', 'дипломатическая'], [econ.exploreMil, 'mil', 'военная']]
-                : [[Math.max(0, (econ.colonizeCost ?? 4) - (mat.colonists || 0)), 'adm', 'административная']];
+            const required = cmd === 'explore' ? [[econ.exploreDip, 'dip'], [econ.exploreMil, 'mil']]
+                : [[Math.max(0, (econ.colonizeCost ?? 4) - (mat.colonists || 0)), 'adm']];
             const missing = required.filter(([need, key]) => need > (mat.monarch?.[key] || 0));
-            if (missing.length) return missing.map(([need,key,label]) => `${label} власть: требуется ${need}, у вас ${mat.monarch?.[key] || 0}`).join('; ') + '.';
+            if (missing.length) return missing.map(([need,key]) => t('reason.powerCost',{type:t('reason.'+key),need,have:mat.monarch?.[key] || 0})).join(' ');
         }
         const next = b.nextElementSibling;
         if (next?.matches('.action-disabled-reason')) return next.textContent;
-        if (cmd === 'repayLoan') return !(econ.loans ?? mat.interest?.length) ? 'Нет непогашенных займов.' : `Для возврата займа требуется ${econ.loanRepay} дукатов, у вас ${mat.ducats}.`;
-        if (cmd === 'takeLoan') return 'Достигнут предел займов.';
-        if (cmd === 'increaseStability' && (mat.stability >= (econ.stabilityMax ?? 3) || mat.monarch?.adm < econ.stabilityCost)) return mat.stability >= (econ.stabilityMax ?? 3) ? 'Стабильность уже максимальна.' : `Требуется ${econ.stabilityCost} административной власти, у вас ${mat.monarch.adm}.`;
-        if (cmd === 'refreshManpower') return !v?.army?.reserve?.exhausted ? 'Нет уставших отрядов.' : 'Не хватает военной власти на восстановление резерва.';
-        if (d.viewAct === 'undo') return 'Нет предыдущего хода для отмены.';
-        if (cmd === 'phase') return v?.turn?.phase === 'income' ? 'Сначала соберите доход.' : v?.turn?.phase === 'draw' ? 'Завершите добор и решите, какие карты оставить.' : 'Завершите текущий шаг фазы.';
-        if ('realmPick' in d && b.classList.contains('bot-pick')) return 'В этом сценарии за державу играет бот.';
-        if ('cardKeep' in d) return v?.draw?.flow?.initial && v.draw.flow.kept >= v.draw.flow.maxKeep ? 'Вы уже оставили максимум стартовых карт.' : 'Оставить или сбросить карту можно на шаге выбора карт в фазе добора.';
-        if ('eventOpen' in d) return b.querySelector('.event-caption > span')?.textContent || 'Карта ещё не раскрыта.';
-        if ('setupPowerDelta' in d || 'rStep' in d || 'siegeStep' in d) return b.title || (Number(d.setupPowerDelta || d.rStep || d.siegeStep) < 0 ? 'Значение уже равно нулю.' : 'Достигнут предел доступного количества.');
-        if ('missionPick' in d) return 'Все места для миссий заняты. Снимите выбор с другой миссии.';
-        if ('missionConfirm' in d || 'setupReady' in d || 'setupStart' in d) return b.title || 'Завершите выбор стартовых миссий и параметров державы.';
-        if ('setupPowerApply' in d) return b.dataset.saved === 'true' ? 'Этот выбор уже сохранён.' : 'Распределите все очки власти.';
-        if ('scenarioPick' in d || 'scenarioFilter' in d) return 'Сценарий комнаты выбирает организатор.';
-        if ('lobbyCreate' in d) return b.title || 'Вы уже в комнате.';
-        if ('lobbyStart' in d) return b.title || 'Сначала выберите сценарий.';
-        if ('lobbyReady' in d) return b.title || 'Сначала выберите свою державу.';
-        if ('drawDeck' in d) return 'В этой колоде нет доступной карты для добора.';
-        if ('tradeDecline' in d) return 'Эту торговлю требует событие: выберите узел на открытой карте.';
-        if ('cutSubmit' in d) return 'Сначала отметьте связь или жетон, который хотите вернуть.';
-        if ('dealSubmit' in d) return 'Выберите партнёра и укажите сумму помощи или провинцию для сделки.';
-        if (d.catalogAct && ['fight','retreat'].includes(cmd) && !v?.battles?.some(b => b.open && b.mine)) return 'У вашей державы нет открытого сражения.';
-        if (d.catalogAct && cmd === 'court') return 'В руке нет персонажей для назначения.';
-        if (d.catalogAct && cmd === 'influence' && !v?.diplo?.influenceAction?.areas?.length) return 'Нет достижимой области для размещения влияния.';
+        if (cmd === 'repayLoan') return !(econ.loans ?? mat.interest?.length) ? t('reason.noLoan') : t('reason.repayCost',{need:econ.loanRepay,have:mat.ducats});
+        if (cmd === 'takeLoan') return t('reason.loanLimit');
+        if (cmd === 'increaseStability' && (mat.stability >= (econ.stabilityMax ?? 3) || mat.monarch?.adm < econ.stabilityCost)) return mat.stability >= (econ.stabilityMax ?? 3) ? t('reason.stabilityMax') : t('reason.powerCost',{type:t('reason.adm'),need:econ.stabilityCost,have:mat.monarch.adm});
+        if (cmd === 'refreshManpower') return !v?.army?.reserve?.exhausted ? t('reason.noExhausted') : t('reason.noRefresh');
+        if (d.viewAct === 'undo') return t('reason.noUndo');
+        if (cmd === 'phase') return v?.turn?.phase === 'income' ? t('reason.collectIncome') : v?.turn?.phase === 'draw' ? t('reason.finishDraw') : t('reason.finishStep');
+        if ('realmPick' in d && b.classList.contains('bot-pick')) return t('reason.botSeat');
+        if ('cardKeep' in d) return v?.draw?.flow?.initial && v.draw.flow.kept >= v.draw.flow.maxKeep ? t('reason.keepLimit') : t('reason.keepStep');
+        if ('eventOpen' in d) return b.querySelector('.event-caption > span')?.textContent || t('reason.faceDown');
+        if ('setupPowerDelta' in d || 'rStep' in d || 'siegeStep' in d) return b.title || (Number(d.setupPowerDelta || d.rStep || d.siegeStep) < 0 ? t('reason.zero') : t('reason.limit'));
+        if ('missionPick' in d) return t('reason.missionSlots');
+        if ('missionConfirm' in d || 'setupReady' in d || 'setupStart' in d) return b.title || t('reason.finishSetup');
+        if ('setupPowerApply' in d) return b.dataset.saved === 'true' ? t('reason.saved') : t('reason.distribute');
+        if ('scenarioPick' in d || 'scenarioFilter' in d) return t('reason.hostScenario');
+        if ('lobbyCreate' in d) return b.title || t('reason.inRoom');
+        if ('lobbyStart' in d) return b.title || t('reason.selectScenario');
+        if ('lobbyReady' in d) return b.title || t('reason.selectRealm');
+        if ('drawDeck' in d) return t('reason.emptyDeck');
+        if ('tradeDecline' in d) return t('reason.tradeRequired');
+        if ('cutSubmit' in d) return t('reason.selectTie');
+        if ('dealSubmit' in d) return t('reason.selectDeal');
+        if (d.catalogAct && ['fight','retreat'].includes(cmd) && !v?.battles?.some(b => b.open && b.mine)) return t('reason.noBattle');
+        if (d.catalogAct && cmd === 'court') return t('reason.noCharacter');
+        if (d.catalogAct && cmd === 'influence' && !v?.diplo?.influenceAction?.areas?.length) return t('reason.noInfluence');
         if (cmd && d.catalogAct && this._actions?.[cmd]?.disabled && this._actions[cmd].title) return this._actions[cmd].title;
         if (b.title) return b.title;
-        if (b.closest('.catalog-item') && !this._isActiveTurn(v) && !v?.planningMode && v?.turn?.phase !== 'action') return 'Доступно в фазе действий.';
-        if (b.form?.querySelector('[data-state-faith]:disabled')) return 'Для вашей государственной религии нет доступного перехода.';
-        if (b.form?.querySelector('[data-relation-realm]:disabled')) return 'Нет держав, которым можно предложить эту связь.';
+        if (b.closest('.catalog-item') && !this._isActiveTurn(v) && !v?.planningMode && v?.turn?.phase !== 'action') return t('reason.actionPhase');
+        if (b.form?.querySelector('[data-state-faith]:disabled')) return t('reason.noFaith');
+        if (b.form?.querySelector('[data-relation-realm]:disabled')) return t('reason.noPartner');
         if (b.form?.dataset.contentForm === 'scoreMission') {
             const mission = v?.missions?.hand?.find(m => m.id === b.form.dataset.contentId);
-            return mission?.met !== true ? b.closest('.content-mission')?.querySelector('p')?.textContent || 'Условия миссии ещё не выполнены.' : 'Сейчас нельзя получить награду за миссию.';
+            return mission?.met !== true ? b.closest('.content-mission')?.querySelector('p')?.textContent || t('reason.missionGoal') : t('reason.missionReward');
         }
-        if (b.form?.querySelector('[data-content-reward]') && !b.form.querySelector('[data-content-reward] option')) return 'Нет доступных вариантов решения.';
-        if (v?.eventResolution) return 'Сначала завершите решение по событию.';
-        if (v?.battles?.some(b => b.open)) return 'Сначала завершите открытое сражение.';
-        if (v?.trade?.pending?.length) return 'Сначала завершите торговлю.';
-        if (v?.turn && !v.planningMode && v.turn.seat !== this._mySeat(v)) return 'Сейчас ход другой державы.';
-        if (v?.turn && v.turn.phase !== 'action') return 'Действие доступно в фазе действий.';
+        if (b.form?.querySelector('[data-content-reward]') && !b.form.querySelector('[data-content-reward] option')) return t('reason.noChoice');
+        if (v?.eventResolution) return t('reason.finishEvent');
+        if (v?.battles?.some(b => b.open)) return t('reason.finishBattle');
+        if (v?.trade?.pending?.length) return t('reason.finishTrade');
+        if (v?.turn && !v.planningMode && v.turn.seat !== this._mySeat(v)) return t('reason.otherTurn');
+        if (v?.turn && v.turn.phase !== 'action') return t('reason.actionPhase');
         return b.closest('.catalog-item')?.querySelector('.catalog-body small')?.textContent || '';
     },
     setConnection(online) {
@@ -2901,7 +2878,7 @@ const EUHud = {
         const view = this._view, P = EUPresentation;
         const d = view && view.diplo && view.diplo.relationActions;
         const costs = view && view.religion && view.religion.steps;
-        if (!d) return this.toast('Смена религии сейчас недоступна.');
+        if (!d) return this.toast(t('notice.noReligion'));
         const faith = { catholic: 'Католичество', protestant: 'Протестантизм', 'counter-reformed': 'Контрреформация' };
         const L = (k, v) => t(k, v);
         const esc = v => P.esc(v);
@@ -3296,7 +3273,7 @@ const EUHud = {
         const heldIdeas = new Set((view.ideas?.mine || []).map(i => i.id));
         const serfdom = heldIdeas.has('MIL-IDEA-09');
         const refreshPer = heldIdeas.has('MIL-IDEA-05') ? 6 : (view.army?.refreshPerPower ?? 3);
-        const turnReason = view.eventResolution ? 'Сначала завершите событие.' : (view.battles || []).some(b => b.open) ? 'Сначала завершите бой.' : view.trade?.pending?.length ? 'Сначала завершите торговлю.' : mat.hasPassed ? 'Вы уже спасовали в этом раунде.' : view.turn?.phase !== 'action' ? 'Доступно в фазе действий.' : 'Доступно в ваш ход.';
+        const turnReason = view.eventResolution ? t('reason.finishEvent') : (view.battles || []).some(b => b.open) ? t('reason.finishBattle') : view.trade?.pending?.length ? t('reason.finishTrade') : mat.hasPassed ? t('reason.passed') : view.turn?.phase !== 'action' ? t('reason.actionPhase') : t('action.notYourTurn');
         const reserveReason = !(res.exhausted > 0) ? 'Нет уставших отрядов для восстановления.' : serfdom ? 'Для «Крепостного права» нужно выбрать города для беспокойства; этот выбор здесь пока недоступен.' : '';
         const reasonHtml = reason => reason ? `<small class="action-disabled-reason">${P.esc(reason)}</small>` : '';
         const raiseReason = !active ? turnReason : '';
@@ -3340,8 +3317,8 @@ const EUHud = {
                 <div class="realm-kv"><span>${P.esc(L('stat.ducats'))}</span><b>${ducats}</b></div>
                 <div class="realm-kv" data-term="loan"><span>${P.esc(L('realm.loans'))}</span><b>${loans} / ${loanLimit}</b></div>
                 <div class="realm-btn-row">
-                    <button type="button" data-realm-cmd="takeLoan" ${loans >= loanLimit ? 'disabled' : ''}>${P.costHtml(L('realm.takeLoan', { n: loanDucats }))}</button>${reasonHtml(loans >= loanLimit ? 'Достигнут предел займов.' : '')}
-                    <button type="button" data-realm-cmd="repayLoan" ${loans <= 0 || ducats < loanRepay ? 'disabled' : ''}>${P.costHtml(L('realm.repayLoan', { n: loanRepay }))}</button>${reasonHtml(loans <= 0 ? 'Нет непогашенных займов.' : '')}
+                    <button type="button" data-realm-cmd="takeLoan" ${loans >= loanLimit ? 'disabled' : ''}>${P.costHtml(L('realm.takeLoan', { n: loanDucats }))}</button>${reasonHtml(loans >= loanLimit ? t('reason.loanLimit') : '')}
+                    <button type="button" data-realm-cmd="repayLoan" ${loans <= 0 || ducats < loanRepay ? 'disabled' : ''}>${P.costHtml(L('realm.repayLoan', { n: loanRepay }))}</button>${reasonHtml(loans <= 0 ? t('reason.noLoan') : '')}
                 </div>
             </section>
             <section class="realm-card" data-realm-card="stability">
@@ -3394,9 +3371,9 @@ const EUHud = {
                     const costHtml = isAdv ? P.mpChip('ducats', '−' + (c.upkeep || 0)) : P.mpChip('mil', '−' + (c.appoint || 0));
                     const sk = c.skills || (typeof c.skill === 'object' ? c.skill : null) || c.abilities;
                     const stats = isAdv ? P.mpChip(String(c.type || '').toLowerCase(), '+' + (c.skill || 0)) : sk ? ['adm','dip','mil'].map(k => P.mpChip(k, sk[k] ?? 0)).join(' ') : '';
-                    const why = view.turn?.phase !== 'action' ? 'Назначение доступно в фазе действий.' : mat.hasPassed ? 'После паса назначение недоступно.' : (view.battles || []).some(b => b.open) ? 'Сначала завершите бой.' : isAdv && (chars.advisors || []).some(a => a.type === c.type) ? 'Советник этого типа уже назначен.' : !isAdv && chars.general ? 'Сначала снимите действующего полководца.' : !isAdv && c.appoint === null ? 'Этот персонаж не может быть назначен полководцем.' : '';
+                    const why = view.turn?.phase !== 'action' ? 'Назначение доступно в фазе действий.' : mat.hasPassed ? 'После паса назначение недоступно.' : (view.battles || []).some(b => b.open) ? t('reason.finishBattle') : isAdv && (chars.advisors || []).some(a => a.type === c.type) ? 'Советник этого типа уже назначен.' : !isAdv && chars.general ? 'Сначала снимите действующего полководца.' : !isAdv && c.appoint === null ? 'Этот персонаж не может быть назначен полководцем.' : '';
                     const insufficient = isAdv ? ducats < (c.upkeep || 0) : monarch.mil < (c.appoint || 0);
-                    return `<li><span><button type="button" data-card-open="${P.esc(c.instance)}" class="char-open-link">${P.esc(P.characterName(c.name))}</button><small>${P.esc(L(isAdv ? 'hand.advisor' : 'hand.leader'))}${stats ? ' · ' + stats : ''}${c.dice ? ' · ' + P.diceHtml(c.dice) + ' ' + P.esc(P.diceLabel(c.dice)) : ''}${c.mortality ? ' · ' + P.mortalityIcon(c.mortality) : ''} · ${isAdv ? 'Назначение и содержание за раунд:' : 'Стоимость назначения:'} ${costHtml}</small>${reasonHtml(why)}</span><button type="button" data-disabled-reason="${P.esc(why || (isAdv ? `Требуется ${c.upkeep} дукатов, у вас ${ducats}.` : `Требуется ${c.appoint} военной власти, у вас ${monarch.mil}.`))}" data-card-appoint="${P.esc(c.instance)}" data-appoint-as="${isAdv ? 'advisor' : 'general'}" ${why || insufficient ? 'disabled' : ''}>Назначить</button></li>`;
+                    return `<li><span><button type="button" data-card-open="${P.esc(c.instance)}" class="char-open-link">${P.esc(P.characterName(c.name))}</button><small>${P.esc(L(isAdv ? 'hand.advisor' : 'hand.leader'))}${stats ? ' · ' + stats : ''}${c.dice ? ' · ' + P.diceHtml(c.dice) + ' ' + P.esc(P.diceLabel(c.dice)) : ''}${c.mortality ? ' · ' + P.mortalityIcon(c.mortality) : ''} · ${isAdv ? 'Назначение и содержание за раунд:' : 'Стоимость назначения:'} ${costHtml}</small>${reasonHtml(why)}</span><button type="button" data-disabled-reason="${P.esc(why || (isAdv ? L('reason.powerCost',{type:L('reason.ducats'),need:c.upkeep,have:ducats}) : L('reason.powerCost',{type:L('reason.mil'),need:c.appoint,have:monarch.mil})))}" data-card-appoint="${P.esc(c.instance)}" data-appoint-as="${isAdv ? 'advisor' : 'general'}" ${why || insufficient ? 'disabled' : ''}>Назначить</button></li>`;
                 }).join('')}</ul></details>` : ''}
             </section>
             <section class="realm-card" data-realm-card="ideas">
@@ -3410,7 +3387,7 @@ const EUHud = {
                         return `<article class="idea-item ${it.done ? 'done' : ''}">
                         <div class="idea-head"><b>${P.esc(loc.title)}</b><span>${it.basic ? `<span class="idea-basic" data-term="basicIdea" tabindex="0">Базовая идея ⓘ</span>` : ''}${it.done ? P.esc(L('realm.researched')) : ''}</span></div>
                         ${this._ideaShields(view, it.id)}${P.ideaSectionsHtml(it)}
-                        ${it.done ? '' : `<div class="idea-action">${reasonHtml(!active ? turnReason : '')}<button type="button" data-realm-cmd="research" data-idea="${P.esc(it.id)}" data-disabled-reason="${P.esc(!active ? turnReason : `Для исследования требуется ${it.cost} ${deck.toUpperCase()}, у вас ${pool}.`)}" ${active && pool >= Number(it.cost || 0) ? '' : 'disabled'}>${P.esc(L('realm.research'))} ${P.mpChip(deck, it.cost)}</button></div>`}
+                        ${it.done ? '' : `<div class="idea-action">${reasonHtml(!active ? turnReason : '')}<button type="button" data-realm-cmd="research" data-idea="${P.esc(it.id)}" data-disabled-reason="${P.esc(!active ? turnReason : L('reason.powerCost',{type:L('reason.'+deck.toLowerCase()),need:it.cost,have:pool}))}" ${active && pool >= Number(it.cost || 0) ? '' : 'disabled'}>${P.esc(L('realm.research'))} ${P.mpChip(deck, it.cost)}</button></div>`}
                     </article>`;
                     }).join('')}</div></details>`;
                 }).join('')}</div>
@@ -3528,7 +3505,7 @@ const EUHud = {
     },
 
     openRetreat(battle) {
-        if (!battle.retreatOptions?.length) return this.toast('Нет допустимого направления отступления');
+        if (!battle.retreatOptions?.length) return this.toast(t('notice.noRetreat'));
         const P = EUPresentation;
         this._lastFocus = document.activeElement; this._dialogCard = null;
         this._els.dialogBody.innerHTML = `<div class="help-content"><h2 id="eu-dialog-title">Отступление · ${P.esc(P.area(battle.where))}</h2>
@@ -3594,18 +3571,18 @@ const EUHud = {
             const mine = !!(myMat && myMat.id && evRealm && String(evRealm).toLowerCase() === String(myMat.id).toLowerCase());
             charBlockHtml = `<div class="detail-character-wrap">${P.characterCardHtml(incoming, { label: P._isRu() ? 'Правитель события' : 'Event Ruler', compare: mine && myMat && myMat.ruler })}</div>`;
         }
-        const unavailable = this._eventAvailable ? '' : this._view?.eventResolution ? 'Сначала завершите текущее событие.'
-            : this._view?.battles?.some(b => b.open) ? 'Сначала завершите бой.' : this._view?.trade?.pending?.length ? 'Сначала завершите торговлю.'
-            : this._view?.turn?.phase !== 'action' ? 'События выбирают в фазе действий.' : myMat?.hasPassed ? 'Вы уже спасовали.'
-            : (this._view?.events?.taken || 0) >= (this._view?.events?.perRound || 1) ? 'Вы уже выбрали все события этого раунда.' : 'Сейчас ход другой державы.';
+        const unavailable = this._eventAvailable ? '' : this._view?.eventResolution ? t('reason.finishEvent')
+            : this._view?.battles?.some(b => b.open) ? t('reason.finishBattle') : this._view?.trade?.pending?.length ? t('reason.finishTrade')
+            : this._view?.turn?.phase !== 'action' ? t('reason.eventPhase') : myMat?.hasPassed ? t('reason.passed')
+            : (this._view?.events?.taken || 0) >= (this._view?.events?.perRound || 1) ? t('reason.eventLimit') : t('reason.otherTurn');
         const outcomeButton = opt => {
-            const reason = opt.blocked || unavailable, key = P.esc(opt.key || opt.choice), tip = `outcome-tip-${P.esc(id)}-${key}`;
-            const button = `<button type="button" class="event-outcome" data-event-pick="${P.esc(id)}" data-event-outcome="${key}" ${reason ? `disabled data-disabled-reason="${P.esc(reason)}" aria-describedby="${tip}"` : ''}>Выбрать этот исход</button>`;
-            return reason ? `<span class="event-blocked" tabindex="0" aria-label="Выбрать этот исход" aria-describedby="${tip}">${button}<span role="tooltip" id="${tip}">${P.esc(reason)}</span></span>` : button;
+            const reason = (typeof EUI18n !== 'undefined' && EUI18n.refusal ? EUI18n.refusal(opt.blocked) : opt.blocked) || unavailable, key = P.esc(opt.key || opt.choice), tip = `outcome-tip-${P.esc(id)}-${key}`;
+            const button = `<button type="button" class="event-outcome" data-event-pick="${P.esc(id)}" data-event-outcome="${key}" ${reason ? `disabled data-disabled-reason="${P.esc(reason)}" aria-describedby="${tip}"` : ''}>${P.esc(t('choice.outcome'))}</button>`;
+            return reason ? `<span class="event-blocked" tabindex="0" aria-label="${P.esc(t('choice.outcome'))}" aria-describedby="${tip}">${button}<span role="tooltip" id="${tip}">${P.esc(reason)}</span></span>` : button;
         };
         const evActionsHtml = pendingReadOnly
-            ? `<small class="muted">${P._isRu() ? 'Это событие сейчас активно — примите решение в панели «События».' : 'This event is currently resolving — make your choice in the Events panel.'}</small><button type="button" data-dialog-close>${P._isRu() ? 'Закрыть' : 'Close'}</button>`
-            : `${otherPicker}${!options.length ? `<button class="primary" data-event-pick="${P.esc(id)}" data-disabled-reason="${P.esc(unavailable)}" ${this._eventAvailable ? '' : 'disabled'}>Разыграть событие ${P.icon('arrow')}</button>` : ''}${!options.length && unavailable ? `<small class="muted">${P.esc(unavailable)}</small>` : ''}`;
+            ? `<small class="muted">${P._isRu() ? 'Выберите ответ на вкладке «События».' : 'Select your response in the Events tab.'}</small><button type="button" data-dialog-close>${P._isRu() ? 'Закрыть' : 'Close'}</button>`
+            : `${otherPicker}${!options.length ? `<button class="primary" data-event-pick="${P.esc(id)}" data-disabled-reason="${P.esc(unavailable)}" ${this._eventAvailable ? '' : 'disabled'}>${P.esc(t('choice.playEvent'))} ${P.icon('arrow')}</button>` : ''}${!options.length && unavailable ? `<small class="muted">${P.esc(unavailable)}</small>` : ''}`;
         const secondary = kind === 'event' ? (card.secondary || rawEv?.effects) : null;
         const dnprs = this._view?.scenarioLobby?.dnprs;
         const secondaryHtml = kind === 'event' && P.eventSecondaryHtml ? P.eventSecondaryHtml(secondary,
@@ -3632,7 +3609,7 @@ const EUHud = {
             ? `<div class="card-uses"><b>Использований: ${P.esc(card.uses)}</b><span>Число использований считается отдельно от стоимости власти монарха.</span></div>` : '';
         this._els.dialogBody.innerHTML = `<div class="card-detail" style="--deck:${deck[2]}"><div class="detail-illustration ${art ? '' : 'engraved'}">${art ? `<img src="${P.esc(art)}" alt="">` : P.icon(deck[1])}<div class="detail-heading"><span class="detail-deck">${P.icon(deck[1])}${P.esc(deckTitle)}${cardCostHtml ? ' · ' + cardCostHtml : ''}</span><span class="eyebrow">${P.esc(card.id)}${card.type ? ' · ' + P.esc(P.cardType(card.type)) : ''}</span><h2 id="eu-dialog-title">${P.esc(locTitle)}</h2>${card.title && locTitle !== card.title ? `<p class="original-title">${P.esc(card.title)}</p>` : ''}</div></div><div class="detail-copy"><div class="rules-text">${lines.map(line => '<p>' + rulesLine(line) + '</p>').join('')}${locOpts.map(({ opt, loc, hasCrown }) => `<div class="event-option"><div><b>${P.esc(opt.choice || opt.key)}${hasCrown ? ' ' + P.tokenHtml('корона') : ''} · ${P.rich(loc.title, { areaFirst: kind === 'event' })}</b><p>${P.rich(loc.text, { areaFirst: kind === 'event' })}</p></div>${kind === 'event' && !pendingReadOnly && !card.collective ? outcomeButton(opt) : ''}</div>`).join('')}${!lines.length && !options.length ? '<p>Дополнительного текста в открытом состоянии карты нет.</p>' : ''}</div>
             ${usesHtml}${charBlockHtml}${secondaryHtml}
-            <div class="detail-actions">${kind === 'hand' ? !card.paid ? `<button class="primary" data-card-keep="true" data-instance="${P.esc(id)}" ${keepAllowed ? '' : 'disabled'}>Оставить · ${P.mpChip('ducats', this._keepCost)}</button><button data-card-keep="false" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Сбросить</button>${appointBtn}` : cleanup && !card.canPlay ? `<button data-card-discard="${P.esc(id)}">Сбросить карту</button>` : `${card.canPlay ? (card.group === 'MIL-10' || card.id?.startsWith('MIL-10-') ? `<button class="primary" data-card-recruit="${P.esc(id)}">Сыграть карту · Набор войск</button>` : card.play && typeof EUContentUI !== 'undefined' ? EUContentUI.form(card.play, 'playCard', card.instance) : `<button class="primary" data-card-play="${P.esc(id)}">Сыграть карту${cardCostHtml ? ' ' + cardCostHtml : ''}</button>`) : card.type === 'Battle Action' && card.group !== 'MIL-10' && !card.id?.startsWith('MIL-10-') ? `<span class="muted">${P.esc(L('hand.battleOnly'))}</span>` : '<span class="muted">Карта оплачена. Сейчас её нельзя сыграть.</span>'}${appointBtn}` : kind === 'display' ? (card.decision ? EUContentUI.form(card.decision, 'useDisplay', card.id) : `<small>${P.esc(L('hand.displayUnavailable'))}</small>`) : evActionsHtml}</div><small class="source-note">${P._isRu && !P._isRu() ? 'Hold cursor for 0.5s on an icon or underlined term for rules help. Click a realm or area name to locate it on the map.' : 'Удерживайте курсор 0,5 сек. на значке или подчёркнутом термине для справки. Нажмите на название страны или области, чтобы показать на карте.'}</small></div></div>`;
+            <div class="detail-actions">${kind === 'hand' ? !card.paid ? `<button class="primary" data-card-keep="true" data-instance="${P.esc(id)}" ${keepAllowed ? '' : 'disabled'}>Оставить · ${P.mpChip('ducats', this._keepCost)}</button><button data-card-keep="false" data-instance="${P.esc(id)}" ${canKeep ? '' : 'disabled'}>Сбросить</button>${appointBtn}` : cleanup && !card.canPlay ? `<button data-card-discard="${P.esc(id)}">Сбросить карту</button>` : `${card.canPlay ? (card.group === 'MIL-10' || card.id?.startsWith('MIL-10-') ? `<button class="primary" data-card-recruit="${P.esc(id)}">Сыграть карту · Набор войск</button>` : card.play && typeof EUContentUI !== 'undefined' ? EUContentUI.form(card.play, 'playCard', card.instance) : `<button class="primary" data-card-play="${P.esc(id)}">Сыграть карту${cardCostHtml ? ' ' + cardCostHtml : ''}</button>`) : card.type === 'Battle Action' && card.group !== 'MIL-10' && !card.id?.startsWith('MIL-10-') ? `<span class="muted">${P.esc(L('hand.battleOnly'))}</span>` : '<span class="muted">Карта оплачена. Сейчас её нельзя сыграть.</span>'}${appointBtn}` : kind === 'display' ? (card.decision ? EUContentUI.form(card.decision, 'useDisplay', card.id) : `<small>${P.esc(L('hand.displayUnavailable'))}</small>`) : evActionsHtml}</div><small class="source-note">${P.esc(L('help.termHint'))}</small></div></div>`;
         if (typeof EUContentUI !== 'undefined') EUContentUI.bind(this._els.dialogBody, command => { if (this._onContent) this._onContent(command); });
         if (this._onDomSync) this._onDomSync();
         if (!this._els.dialog.open) this._els.dialog.showModal();
@@ -3703,7 +3680,7 @@ const EUHud = {
     },
     openConversionForecast(view, area, confirm) {
         const P = EUPresentation, cost = view.religion.steps.convert, row = view.religion.areas.find(a=>a.area===area);
-        if (!row?.unrest) return this.toast('Нет актуального прогноза для этой области. Выберите её ещё раз.');
+        if (!row?.unrest) return this.toast(t('notice.noForecast'));
         const {target, dice} = row.unrest;
         this._confirmForecast(`<span class="eyebrow">Перед обращением · религия</span><h2 id="eu-dialog-title">Обратить область: ${P.mapLink('area', area)}</h2>
             <p>${row?.faith ? P.esc(P.religion(row.faith).label)+' → ' : ''}${P.esc(P.religion(view.religion.religion).label)}</p>
@@ -4209,46 +4186,46 @@ const EUHud = {
             <div class="catalog-grid">
                 <section>
                     <h3>${P.esc(L('catalog.catRequired'))}</h3>
-                    ${item('book', 'Взять событие раунда', eventsTaken >= eventsNeeded ? 'Уже выполнено в этом раунде.' : 'Обязательно до того, как вы сможете спасовать. Выбор события открывается во вкладке «События».', eventsTaken >= eventsNeeded ? 'Готово' : L('realm.tagRequired'), eventsTaken >= eventsNeeded ? 'minor' : 'req', OPEN, tab('events'), false, 'event')}
-                    ${item('cards', 'Сыграть карту действия', 'Карты лежат в руке внизу экрана: «Сыграть» на подсвеченной карте, щелчок по карте — прочитать эффект.', 'По карте · ход', 'main', OPEN, 'data-dialog-close', false, 'actionCard')}
-                    ${item('flag', 'Спасовать', 'Закончить свои ходы в этом раунде. Доступно после взятого события раунда.', 'Ход', 'main', GO, act('pass'), !can('pass'), 'pass')}
+                    ${item('book', L('catalog.action.event'), eventsTaken >= eventsNeeded ? L('catalog.hint.eventDone') : L('catalog.hint.event'), eventsTaken >= eventsNeeded ? L('catalog.cost.done') : L('realm.tagRequired'), eventsTaken >= eventsNeeded ? 'minor' : 'req', OPEN, tab('events'), false, 'event')}
+                    ${item('cards', L('catalog.action.card'), L('catalog.hint.card'), L('catalog.cost.card'), 'main', OPEN, 'data-dialog-close', false, 'actionCard')}
+                    ${item('flag', L('catalog.action.pass'), L('catalog.hint.pass'), L('catalog.cost.main'), 'main', GO, act('pass'), !can('pass'), 'pass')}
                 </section>
                 <section>
                     <h3>${P.esc(L('catalog.catMilitary'))}</h3>
-                    ${item('flame', L('action.suppressUnrest'), 'Снять жетоны в выбранных своих провинциях.', '1 MIL за провинцию · ход', 'main', OPEN, act('suppressUnrest'), !!v?.suppression?.blocked || !v?.suppression?.rows.some(r=>!r.blocked), 'unrest')}
-                    ${item('flag', 'Марш войска (M)', 'Переместите свою армию до 2 соседних областей: выберите армию и подсвеченную цель.', `${v?.army?.recruitMP ?? 1} MIL · ход`, 'main', GO, act('move'), !ctx.canMove, 'act.move')}
-                    ${item('ship', 'Поход флота (N)', 'Направьте корабли к соседним морям, портам или ячейкам охраны торговли.', `${econ.navalMP ?? 1} MIL · ход`, 'main', GO, act('naval'), !ctx.canNaval, 'act.naval')}
-                    ${item('castle', 'Осада', `Осадить чужие провинции в области, где стоит ваше войско. ${pickHint}`, 'Ход', 'main', GO, pick('siege'), !active || !ctx.canMove && !(v?.sieges?.armies || []).some(a => a.mine), 'act.siege')}
-                    ${item('swords', 'Объявить войну', `Война державе или малой державе по её провинции. ${pickHint} Список держав — во вкладке «Дипломатия».`, `${v?.diplo?.warPower ?? 1} MIL · ход`, 'main', GO, pick('declareWar'), !active, 'act.declareWar')}
-                    ${item('swords', 'Провести бой', openBattle ? (myAttack ? 'Бросить кубики в открытом сражении.' : 'Сейчас ждут бросок нападающего.') : 'Открытых сражений нет.', 'Бой', 'main', GO, act('fight'), !can('fight'), 'battle')}
-                    ${item('flag', 'Отступить', openBattle ? 'Вывести своё войско из открытого сражения.' : 'Открытых сражений нет.', 'Бой', 'minor', GO, act('retreat'), !can('retreat'), 'retreat')}
-                    ${item('reserve', 'Восстановить резерв', `Вернуть до ${refreshPer} уставших отрядов в доступный резерв${res.exhausted ? ` (устало: ${res.exhausted})` : ''}.`, '1 MIL · малое', 'minor', GO, `${cmd('refreshManpower')} data-count="${Math.min(res.exhausted || 0, refreshPer)}"`, !(res.exhausted > 0) || monarch.mil < (v?.army?.recruitMP ?? 1), 'act.refreshMp')}
+                    ${item('flame', L('action.suppressUnrest'), L('catalog.hint.suppress'), L('catalog.cost.suppress'), 'main', OPEN, act('suppressUnrest'), !!v?.suppression?.blocked || !v?.suppression?.rows.some(r=>!r.blocked), 'unrest')}
+                    ${item('flag', L('catalog.action.march'), L('catalog.hint.march'), `${v?.army?.recruitMP ?? 1} MIL · ${L('catalog.cost.main')}`, 'main', GO, act('move'), !ctx.canMove, 'act.move')}
+                    ${item('ship', L('catalog.action.naval'), L('catalog.hint.naval'), `${econ.navalMP ?? 1} MIL · ${L('catalog.cost.main')}`, 'main', GO, act('naval'), !ctx.canNaval, 'act.naval')}
+                    ${item('castle', L('catalog.action.siege'), L('catalog.hint.siege') + ' ' + pickHint, L('catalog.cost.main'), 'main', GO, pick('siege'), !active || !ctx.canMove && !(v?.sieges?.armies || []).some(a => a.mine), 'act.siege')}
+                    ${item('swords', L('catalog.action.war'), L('catalog.hint.war') + ' ' + pickHint, `${v?.diplo?.warPower ?? 1} MIL · ${L('catalog.cost.main')}`, 'main', GO, pick('declareWar'), !active, 'act.declareWar')}
+                    ${item('swords', L('catalog.action.fight'), openBattle ? (myAttack ? L('catalog.hint.roll') : L('catalog.hint.waitRoll')) : L('catalog.hint.noFight'), L('catalog.cost.battle'), 'main', GO, act('fight'), !can('fight'), 'battle')}
+                    ${item('flag', L('catalog.action.retreat'), openBattle ? L('catalog.hint.retreat') : L('catalog.hint.noFight'), L('catalog.cost.battle'), 'minor', GO, act('retreat'), !can('retreat'), 'retreat')}
+                    ${item('reserve', L('catalog.action.refresh'), L('catalog.hint.refresh',{n:refreshPer}) + (res.exhausted ? ' ' + L('catalog.hint.exhausted',{n:res.exhausted}) : ''), '1 MIL · ' + L('catalog.cost.minor'), 'minor', GO, `${cmd('refreshManpower')} data-count="${Math.min(res.exhausted || 0, refreshPer)}"`, !(res.exhausted > 0) || monarch.mil < (v?.army?.recruitMP ?? 1), 'act.refreshMp')}
                 </section>
                 <section>
                     <h3>${P.esc(L('catalog.catDiplo'))}</h3>
-                    ${item('coin', 'Торговля (T)', 'Откройте 3 торговые карты и получите доход от узла с вашими купцами и кораблями.', `${v?.trade?.numbers?.power ?? 1} DIP · ход`, 'main', GO, act('trade'), !v?.trade?.canStart, 'act.trade')}
-                    ${item('influenceToken', 'Разложить влияние', `Добавить жетон влияния в достижимую область. ${pickHint}`, '1 DIP · ход', 'main', GO, pick('influence'), !active || !(v?.diplo?.influenceAction?.areas || []).length, 'act.influence')}
-                    ${item('scroll', 'Заявить претензию', `Претензия на соседнюю чужую область. ${pickHint}`, `${econ.fabricateDip ?? 2} DIP · ход`, 'main', GO, pick('fabricate'), !active, 'act.fabricate')}
-                    ${item('quill', 'Браки и союзы', 'Королевский брак или союз с державой либо малой державой: партнёр выбирается в списке.', 'DIP · ход', 'main', OPEN, tab('diplo'), !active, 'act.diplo')}
-                    ${item('quill', 'Разорвать связи', 'Вернуть жетоны влияния и претензий или расторгнуть союз: отметьте их в списке.', 'Малое', 'minor', OPEN, tab('diplo'), !active, 'act.cutTies')}
+                    ${item('coin', L('catalog.action.trade'), L('catalog.hint.trade'), `${v?.trade?.numbers?.power ?? 1} DIP · ${L('catalog.cost.main')}`, 'main', GO, act('trade'), !v?.trade?.canStart, 'act.trade')}
+                    ${item('influenceToken', L('catalog.action.influence'), L('catalog.hint.influence') + ' ' + pickHint, '1 DIP · ' + L('catalog.cost.main'), 'main', GO, pick('influence'), !active || !(v?.diplo?.influenceAction?.areas || []).length, 'act.influence')}
+                    ${item('scroll', L('catalog.action.claim'), L('catalog.hint.claim') + ' ' + pickHint, `${econ.fabricateDip ?? 2} DIP · ${L('catalog.cost.main')}`, 'main', GO, pick('fabricate'), !active, 'act.fabricate')}
+                    ${item('quill', L('catalog.action.relations'), L('catalog.hint.relations'), 'DIP · ' + L('catalog.cost.main'), 'main', OPEN, tab('diplo'), !active, 'act.diplo')}
+                    ${item('quill', L('catalog.action.cut'), L('catalog.hint.cut'), L('catalog.cost.minor'), 'minor', OPEN, tab('diplo'), !active, 'act.cutTies')}
                     ${v?.explore
-                        ? item('compass', 'Открыть территорию', `Выпало ${v.explore.number}${v.explore.hazard ? ' (опасность)' : ''}: откройте территорию с этим числом. ${pickHint}`, 'Уже оплачено', 'main', GO, pick('explore'), !active, 'act.explore')
-                        : item('compass', 'Исследовать', `Сначала бросок кубика, затем выбор территории с выпавшим числом.`, `${econ.exploreDip ?? 0} DIP / ${econ.exploreMil ?? 0} MIL · ход`, 'main', GO, cmd('explore'), !active, 'act.explore')}
-                    ${item('castle', 'Колонизовать', `Основать колонию в дальней области. ${pickHint}`, `${econ.colonizeCost ?? 4} ADM · ход`, 'main', GO, pick('colonize'), !active, 'act.colonize')}
+                        ? item('compass', L('catalog.action.discover'), [L('catalog.hint.explore',{n:v.explore.number}), v.explore.hazard && L('catalog.hint.hazard'), pickHint].filter(Boolean).join(' '), L('catalog.cost.paid'), 'main', GO, pick('explore'), !active, 'act.explore')
+                        : item('compass', L('catalog.action.explore'), L('catalog.hint.exploreRoll'), `${econ.exploreDip ?? 0} DIP / ${econ.exploreMil ?? 0} MIL · ${L('catalog.cost.main')}`, 'main', GO, cmd('explore'), !active, 'act.explore')}
+                    ${item('castle', L('catalog.action.colonize'), L('catalog.hint.colony') + ' ' + pickHint, `${econ.colonizeCost ?? 4} ADM · ${L('catalog.cost.main')}`, 'main', GO, pick('colonize'), !active, 'act.colonize')}
                 </section>
                 <section>
                     <h3>${P.esc(L('catalog.catRealm'))}</h3>
-                    ${item('book', 'Изучить идею (I)', 'Купите идею за очки власти монарха своего цвета: списки идей открываются сразу.', 'ADM / DIP / MIL · ход', 'main', OPEN, card('ideas'), !active, 'act.ideas')}
-                    ${item('balance', 'Повысить стабильность', `Стабильность ${Number(mat.stability) || 0} → ${(Number(mat.stability) || 0) + 1}.`, `${econ.stabilityCost ?? '?'} ADM · ход`, 'main', GO, cmd('increaseStability'), !active || (Number(mat.stability) || 0) >= 3 || !(econ.stabilityCost != null && monarch.adm >= econ.stabilityCost), 'act.stability')}
-                    ${item('coin', 'Взять заём', `+${econ.loanDucats ?? 5} дукатов, займов ${loans} / ${econ.loanLimit ?? 5}.`, 'Малое', 'minor', GO, cmd('takeLoan'), loans >= (econ.loanLimit ?? 5), 'act.loans')}
-                    ${item('coin', 'Вернуть заём', `−${econ.loanRepay ?? 6} дукатов за один заём.`, 'Малое', 'minor', GO, cmd('repayLoan'), loans <= 0 || (Number(mat.ducats) || 0) < (econ.loanRepay ?? 6), 'act.loans')}
-                    ${item('crown', 'Назначить советника / генерала', inHand ? 'Персонажи из руки ждут назначения: выберите карту во «Дворе».' : 'В руке нет персонажей для назначения.', 'MIL / дук. · малое', 'minor', OPEN, card('court'), !inHand, 'act.appoint')}
-                    ${item('cross', 'Обратить область', `Вернуть область к государственной вере. ${pickHint}`, `${v?.religion?.steps?.convert?.power ?? ''} ADM · ${v?.religion?.steps?.convert?.ducats ?? ''} дук. · ход`, 'main', GO, pick('convert'), !active || !v?.religion?.canConvert, 'act.convert')}
-                    ${item('cross', 'Сменить государственную религию', 'Выбор новой веры и её цена — в окне «Религия» верхней панели.', 'Престиж / стабильность · ход', 'main', OPEN, card('religion'), !active, 'stateReligion')}
-                    ${item('seal', 'Сделать область щитовой', `Положить жетон ядра на полностью свою область. ${pickHint}`, 'ADM · ход', 'main', GO, pick('core'), !active, 'act.core')}
-                    ${v?.empire?.mine?.emperor ? item('crown', 'Поднять имперский авторитет', 'Действие императора: +1 авторитет Империи.', 'Ход', 'main', GO, cmd('raiseAuthority'), !active, 'imperialAuthority') : ''}
-                    ${item('scroll', 'Выполнить миссию', 'Проверить условия и забрать награду: миссии и их статус — во вкладке «Миссии».', 'Без траты хода', 'minor', OPEN, tab('missions'), false, 'mission')}
-                    ${item('globe', 'Слой торговли (4)', 'Показать на карте все торговые узлы, ваших купцов, пиратов и слоты охраны.', 'Обзор', 'minor', OPEN, 'data-catalog-act="layer" data-target="trade"', false)}
+                    ${item('book', L('catalog.action.research'), L('catalog.hint.idea'), 'ADM / DIP / MIL · ' + L('catalog.cost.main'), 'main', OPEN, card('ideas'), !active, 'act.ideas')}
+                    ${item('balance', L('catalog.action.stability'), L('catalog.hint.stability',{from:Number(mat.stability)||0,to:(Number(mat.stability)||0)+1}), `${econ.stabilityCost ?? '?'} ADM · ${L('catalog.cost.main')}`, 'main', GO, cmd('increaseStability'), !active || (Number(mat.stability) || 0) >= 3 || !(econ.stabilityCost != null && monarch.adm >= econ.stabilityCost), 'act.stability')}
+                    ${item('coin', L('catalog.action.borrow'), L('catalog.hint.borrow',{n:econ.loanDucats??5,count:loans,limit:econ.loanLimit??5}), L('catalog.cost.minor'), 'minor', GO, cmd('takeLoan'), loans >= (econ.loanLimit ?? 5), 'act.loans')}
+                    ${item('coin', L('catalog.action.repay'), L('catalog.hint.repay',{n:econ.loanRepay??6}), L('catalog.cost.minor'), 'minor', GO, cmd('repayLoan'), loans <= 0 || (Number(mat.ducats) || 0) < (econ.loanRepay ?? 6), 'act.loans')}
+                    ${item('crown', L('catalog.action.appoint'), inHand ? L('catalog.hint.appoint') : t('reason.noCharacter'), L('catalog.cost.appoint'), 'minor', OPEN, card('court'), !inHand, 'act.appoint')}
+                    ${item('cross', L('catalog.action.convert'), L('catalog.hint.convert') + ' ' + pickHint, `${v?.religion?.steps?.convert?.power ?? ''} ADM · ${v?.religion?.steps?.convert?.ducats ?? ''} ${L('reason.ducats')} · ${L('catalog.cost.main')}`, 'main', GO, pick('convert'), !active || !v?.religion?.canConvert, 'act.convert')}
+                    ${item('cross', L('catalog.action.religion'), L('catalog.hint.religion'), L('catalog.cost.faith'), 'main', OPEN, card('religion'), !active, 'stateReligion')}
+                    ${item('seal', L('catalog.action.core'), L('catalog.hint.core') + ' ' + pickHint, 'ADM · ' + L('catalog.cost.main'), 'main', GO, pick('core'), !active, 'act.core')}
+                    ${v?.empire?.mine?.emperor ? item('crown', L('catalog.action.authority'), L('catalog.hint.authority'), L('catalog.cost.main'), 'main', GO, cmd('raiseAuthority'), !active, 'imperialAuthority') : ''}
+                    ${item('scroll', L('catalog.action.mission'), L('catalog.hint.mission'), L('catalog.cost.free'), 'minor', OPEN, tab('missions'), false, 'mission')}
+                    ${item('globe', L('catalog.action.tradeLayer'), L('catalog.hint.tradeLayer'), L('catalog.cost.inspect'), 'minor', OPEN, 'data-catalog-act="layer" data-target="trade"', false)}
                 </section>
             </div>
             <button class="primary" data-dialog-close>${P.esc(L('help.button'))} ${P.icon('arrow')}</button>
@@ -4440,7 +4417,7 @@ const EUHud = {
         const names = { adm: 'Административная', dip: 'Дипломатическая', mil: 'Военная' };
         const types = Object.keys(names);
         const options = power.bonus > 0 || !types.some(k => power[k] > 0) ? types : types.filter(k => power[k] > 0);
-        if (!options.length) return this.toast('Нет доступной монаршей власти для выбора.');
+        if (!options.length) return this.toast(t('notice.noPower'));
         const dialog = this._els.dialog, body = this._els.dialogBody;
         this._lastFocus = document.activeElement; this._dialogCard = null; this._dialogKind = 'incomePower';
         body.innerHTML = `<section class="realm-dossier-content"><h2 id="eu-dialog-title">Доход · стабильность</h2>
@@ -5040,7 +5017,7 @@ const EUHud = {
                 : { realm: 'Realm', area: 'Area', city: 'City', tradeNode: 'Trade Node', sea: 'Sea Zone' };
             const glyph = item.kind === 'realm' ? 'crown' : item.kind === 'area' ? 'map' : item.kind === 'city' ? 'town' : item.kind === 'tradeNode' ? 'globe' : 'anchor';
             tip.innerHTML = `<div class="codex-head"><span class="codex-icon">${P.icon(glyph)}</span><div class="codex-titles"><small>${P.esc(kindLabels[item.kind] || item.kind)}</small><strong>${P.esc(item.label)}</strong></div><div class="codex-btns">${backBtn}${closeBtn}</div></div>
-                <p class="codex-summary">${isRu ? 'Нажмите, чтобы переместить камеру и подсветить на карте на несколько секунд.' : 'Click to pan the camera and highlight on the map for a few seconds.'}</p>
+                <p class="codex-summary">${isRu ? 'Нажмите «Показать на карте». Камера перейдёт к объекту и ненадолго подсветит его.' : 'Select Show on map. The camera moves to the location and highlights it briefly.'}</p>
                 <div class="codex-map-cta"><span class="eu-maplink codex-jump" role="button" tabindex="0" data-map-kind="${P.esc(item.kind)}" data-map-id="${P.esc(item.id)}" data-map-label="${P.esc(item.label)}"${item.alt ? ` data-map-alt="${P.esc(item.alt)}"` : ''}>${P.icon('compass')} ${isRu ? 'Показать на карте' : 'Show on map'}</span></div>`;
         } else {
             const G = P._glossary ? P._glossary() : (typeof EUGlossary !== 'undefined' ? EUGlossary : null);
@@ -5051,7 +5028,7 @@ const EUHud = {
             const summary = (entry.summary && (entry.summary[idx] || entry.summary[0])) || '';
             const rules = (entry.rules || []).map(r => r[idx] || r[0]).filter(Boolean);
             const note = entry.tip ? (entry.tip[idx] || entry.tip[0]) : '';
-            const costHtml = entry.cost ? `<span class="codex-cost">${P.costHtml(entry.cost)}</span>` : '';
+            const costHtml = entry.cost ? `<span class="codex-cost">${P.costHtml(entry.cost[idx])}</span>` : '';
             const related = (entry.related || []).map(rid => {
                 const re = G.get(rid);
                 return re ? `<span class="codex-rel" role="button" tabindex="0" data-term="${P.esc(rid)}">${P.esc(re.title[idx] || re.title[0])}</span>` : '';

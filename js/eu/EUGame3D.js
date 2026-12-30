@@ -40,7 +40,7 @@ const EUGame3D = {
         if (command?.t === 'convertArea' && !confirmed && this.hud.openConversionForecast) {
             const view = this.view;
             this.hud.openConversionForecast(view, command.area, () => {
-                if (view !== this.view) return this.hud.toast('Обстановка изменилась. Выберите область ещё раз.');
+                if (view !== this.view) return this.hud.toast(this._T('notice.mapChanged', null, 'Карта изменилась. Выберите область ещё раз.'));
                 this._order(command, true);
             });
             return true;
@@ -54,7 +54,7 @@ const EUGame3D = {
             this._eventDraft = { event: pending.id, code: typeof EUNet !== 'undefined' ? EUNet.code : null, seat: this.playerSeat, realm: this.player, signature: this._eventDecisionSignature(preview), reward: command.reward, targets: command.targets || {}, label: variant.label || variant.id };
             this.hud.setContent?.(this._eventContentView(this.view));
             this._syncEventMapTargets(this._liveView || {});
-            this.hud.toast('Мнение заготовлено только для вас. Подтвердите его, когда наступит очередь решения.');
+            this.hud.toast(this._T('notice.savedAnswer', null, 'Только вы видите этот черновик. Подтвердите ответ, когда придёт ваша очередь.'));
             return true;
         }
         if (command?.t === 'discardEventDraft') {
@@ -63,7 +63,7 @@ const EUGame3D = {
         if (command?.t === 'confirmEventDraft') {
             const draft = this._eventDraft, pending = this._liveView?.eventResolution;
             if (!draft || pending?.id !== draft.event || !pending.decision || draft.signature !== this._eventDecisionSignature(pending.decision)) {
-                this.hud.toast('Решение изменилось. Выберите вариант заново.'); return false;
+                this.hud.toast(this._T('notice.changedAnswer', null, 'Варианты изменились. Выберите вариант ещё раз.')); return false;
             }
             const sent = this.client.send({ t: 'answerEvent', event: draft.event, decision: pending.decision.token, reward: draft.reward, targets: draft.targets });
             if (sent !== false) { draft.sent = true; draft.sentToken = pending.decision.token; }
@@ -74,7 +74,7 @@ const EUGame3D = {
         if (liveCard?.id?.startsWith('MIL-04-') && liveCard.canPlay) return this.client.send(command);
         if (!this._canPrepare()) return this.client.send(command);
         if (typeof EUPlanning === 'undefined' || !EUPlanning.allowedCustom.has(command?.t)) {
-            this.hud.toast('Это действие нельзя заготовить; дождитесь своего хода'); return false;
+            this.hud.toast(this._T('notice.noDraft', null, 'Для этого действия нельзя создать черновик. Дождитесь своего хода.')); return false;
         }
         this.planAction('save', EUPlanning.fromCommand(command, this.view)); return true;
     },
@@ -159,7 +159,7 @@ const EUGame3D = {
             else if (action === 'center') this._center();
             else if (action === 'tilt' && world.toggleTilt) world.toggleTilt();
             else if (action === 'layer' && world.setLayer) world.setLayer(payload);
-            else if (action === 'save-game') { if (!this.client.save?.()) hud.toast('Нет соединения с игровым сервером.'); }
+            else if (action === 'save-game') { if (!this.client.save?.()) hud.toast(this._T('reason.offline', null, 'Нет связи с сервером.')); }
             else if (action === 'undo') { this._stopAutoBot(); this.client.send({ t: 'undo', steps: 1 }); }
             else if (action === 'autobot') {
                 if (this._autoBot) this._stopAutoBot();
@@ -266,22 +266,22 @@ const EUGame3D = {
         hud.setControls({ canAct: false, phase: 'подключение' });
         client.init({
             onView: view => this.applyView(view),
-            onAck: ack => { this._planAcknowledged(ack); if (ack.cmd === 'load') hud.toast('Лобби сохранения открыто. Выберите своё место.'); },
+            onAck: ack => { this._planAcknowledged(ack); if (ack.cmd === 'load') hud.toast(this._T('notice.loadSeat', null, 'Партия загружена. Выберите своё место.')); },
             onSave: data => {
-                if (!data || typeof data.save !== 'string') { hud.toast('Не удалось получить сохранение.'); return; }
+                if (!data || typeof data.save !== 'string') { hud.toast(this._T('notice.noSave', null, 'Игра не получила файл сохранения.')); return; }
                 try {
                     const link = document.createElement('a'), url = URL.createObjectURL(new Blob([data.save], { type: 'application/json' }));
                     link.href = url; link.download = String(data.name || 'eu4-save.json').replace(/[^a-zA-Z0-9._-]/g, '_');
                     document.body.appendChild(link); link.click(); link.remove();
                     setTimeout(() => URL.revokeObjectURL(url), 1000);
-                    hud.toast('Сохранение скачано. Не передавайте его другим игрокам: в нём скрытые карты.');
-                } catch { hud.toast('Не удалось скачать сохранение.'); }
+                    hud.toast(this._T('notice.savedFile', null, 'Файл сохранён. Не передавайте его другим игрокам. В нём есть скрытые карты.'));
+                } catch { hud.toast(this._T('notice.downloadFailed', null, 'Не удалось скачать файл сохранения.')); }
             },
             onIntentCheck: result => this._planCheckResult(result),
             onReject: reject => { if (['drawCards', 'finishMissionChoice'].includes(reject.cmd) && hud.setHand) hud.setHand(this.view?.hand || []); this._planRejected(reject); this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); // The server's reason IS the explanation («нужно 2 УПР» etc.): never swallow it behind a bare «Действие недоступно».
-                hud.toast(reject.message || 'Команда отклонена сервером'); },
+                hud.toast((typeof EUI18n !== 'undefined' && EUI18n.refusal ? EUI18n.refusal(reject.message,reject.cmd) : reject.message) || this._T('notice.rejected', null, 'Сервер отклонил команду.')); },
             onConnect: () => { hud.showLobby(this.view, client.connected); if (hud.setConnection) hud.setConnection(true); },
-            onDisconnect: () => { if (hud.setHand) hud.setHand(this.view?.hand || []); this._planCheck = null; const uncertain = !!this._planSent; if (uncertain) { this._planSent = null; this._planUncertain = true; this._planPrompted = true; if (hud.setPlanUncertain) hud.setPlanUncertain(true); if (hud.closePlanPrompt) hud.closePlanPrompt(); } this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.showLobby(this.view, false); if (hud.setConnection) hud.setConnection(false); hud.toast(uncertain ? 'Соединение прервано после отправки. Проверьте результат в журнале перед повтором.' : 'Соединение с сервером потеряно'); },
+            onDisconnect: () => { if (hud.setHand) hud.setHand(this.view?.hand || []); this._planCheck = null; const uncertain = !!this._planSent; if (uncertain) { this._planSent = null; this._planUncertain = true; this._planPrompted = true; if (hud.setPlanUncertain) hud.setPlanUncertain(true); if (hud.closePlanPrompt) hud.closePlanPrompt(); } this._cancelStart(); this._stopAutoBot(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.showLobby(this.view, false); if (hud.setConnection) hud.setConnection(false); hud.toast(uncertain ? this._T('notice.uncertain', null, 'После отправки команды пропала связь. Перед повторной отправкой проверьте журнал.') : this._T('reason.offline', null, 'Нет связи с сервером.')); },
         });
         this._joinInvitation();
     },
@@ -307,7 +307,7 @@ const EUGame3D = {
             const v = this.view, seat = this.playerSeat;
             if (!v || v.phase !== 'play' || !Number.isInteger(seat) || !this.player ||
                 v.turn?.phase === 'action' && Number(v.turn.seat) === seat || this._planSent) {
-                this.hud.toast('Заготовку можно менять только пока ход другого игрока'); return;
+                this.hud.toast(this._T('notice.editDraft', null, 'Изменяйте черновик во время хода другого игрока.')); return;
             }
             if (!draft?.command || typeof draft.command.t !== 'string') return;
             this._plan = JSON.parse(JSON.stringify(draft));
@@ -315,7 +315,7 @@ const EUGame3D = {
             this._planPrompted = false; this._planUncertain = false; this._planCheck = null; this._planCheckedSeq = null;
             if (this.hud.setPlan) this.hud.setPlan(this._plan);
             if (this.hud.setPlanUncertain) this.hud.setPlanUncertain(false);
-            this.hud.toast('Вы заготовили действие: ' + draft.title);
+            this.hud.toast(this._T('notice.draft', {name:draft.title}, 'Вы заготовили действие: ' + draft.title));
         } else if (action === 'delete' || action === 'decline') {
             if (this._planSent) return;
             this._plan = null; this._planOwner = null; this._planPrompted = false; this._planUncertain = false;
@@ -333,14 +333,14 @@ const EUGame3D = {
         } else if (action === 'confirm') {
             if (!this._plan || this._planSent || this._planUncertain || this._planCheckedSeq !== this.view?.seq || !this._isActive() || !this.client.connected) {
                 if (this.hud.closePlanPrompt) this.hud.closePlanPrompt();
-                this.hud.toast('Ход или соединение изменились; действие не отправлено'); return;
+                this.hud.toast(this._T('notice.notSent', null, 'Ход или соединение изменились. Игра не отправила команду.')); return;
             }
             // Set a marker before sending; EUNet's monotonic number identifies
             // the exact acknowledgement, not another unrelated command.
             const command = JSON.parse(JSON.stringify(this._plan.command));
             const expected = typeof EUNet !== 'undefined' && Number.isInteger(EUNet.n) ? EUNet.n + 1 : null;
             this._planSent = { n: expected, command: command.t };
-            if (this.client.send(command) === false) { this._planSent = null; this.hud.toast('Нет соединения; действие не отправлено'); return; }
+            if (this.client.send(command) === false) { this._planSent = null; this.hud.toast(this._T('notice.offlineUnsent', null, 'Нет связи. Игра не отправила команду.')); return; }
             if (this.hud.closePlanPrompt) this.hud.closePlanPrompt();
         }
     },
@@ -389,7 +389,7 @@ const EUGame3D = {
         if (!this._isActive() || result.seq !== this.view?.seq) { this._syncPlan(this.view); return; }
         if (!result.ok) {
             this.planAction('delete');
-            this.hud.toast('Ваше заготовленное действие более недоступно'); return;
+            this.hud.toast(this._T('notice.stale', null, 'Действие из черновика больше недоступно.')); return;
         }
         this._planCheckedSeq = result.seq;
         this._syncPlan(this.view);
@@ -399,7 +399,7 @@ const EUGame3D = {
         // An empty lobby renders before any scenario is chosen: the payload
         // may be null and must not crash the first render.
         const scenario = (payload && payload.scenario) || this.client.scenario || '';
-        if (action === 'load-save') { if (!this.client.load?.(payload.text, this.hud.lobbyName?.())) this.hud.toast('Нет соединения с игровым сервером.'); return; }
+        if (action === 'load-save') { if (!this.client.load?.(payload.text, this.hud.lobbyName?.())) this.hud.toast(this._T('reason.offline', null, 'Нет связи с сервером.')); return; }
         const mine = this.view && (this.view.seats || []).find(s => s.you);
         if (this.view?.resume) {
             if (action === 'resume-seat') this.client.send({ t: 'chooseResumeSeat', seat: payload.seat });
@@ -408,7 +408,7 @@ const EUGame3D = {
         }
         if (action === 'create' || action === 'start' && !this.client.connected) {
             if (this._pendingStart) return;
-            if (!/^(S[1-4]-|QA-E[1-4]$)/.test(scenario)) return this.hud.toast('Выберите сценарий книги I, II, III или IV');
+            if (!/^(S[1-4]-|QA-E[1-4]$)/.test(scenario)) return this.hud.toast(this._T('notice.book', null, 'Выберите сценарий из книги I, II, III или IV.'));
             this._pendingStart = { realm: payload.realm || 'england', scenario, variants: payload.variants || [], dnprs: payload.dnprs || null, optionalRules: payload.optionalRules ? (payload.optionalRules.codes || payload.optionalRules) : null, start: action === 'start', waiting: { t: 'room' } };
             if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(true);
             this._watchStart();
@@ -418,7 +418,7 @@ const EUGame3D = {
                 console.error('create room', error);
                 return this._cancelStart('Не удалось отправить запрос на создание комнаты. Проверьте соединение.');
             }
-            this.hud.toast('Готовим ' + scenario + '…');
+            this.hud.toast(this._T('notice.setup', {name:scenario}, 'Готовим ' + scenario));
         } else if (action === 'preview') {
             // A preview problem must never block the lobby itself.
             try { this._applyScenarioPreview(this.view); } catch (e) { console.error('lobby preview', e); }
@@ -426,10 +426,10 @@ const EUGame3D = {
             try { this._applyScenarioPreview(this.view); } catch (e) { console.error('lobby preview', e); }
             if (this.client.connected && payload && payload.name && this.view && this.view.phase === 'lobby') this.client.send({ t: 'setName', name: payload.name });
         } else if (action === 'join') {
-            if (!payload.code) return this.hud.toast('Введите код комнаты');
+            if (!payload.code) return this.hud.toast(this._T('notice.code', null, 'Введите код комнаты.'));
             this._cancelStart();
             EUNet.join(payload.code, payload.name);
-            this.hud.toast('Подключаемся к комнате…');
+            this.hud.toast(this._T('notice.joining', null, 'Игра подключается к комнате.'));
         } else if (action === 'scenario') {
             if (!/^(S[1-4]-|QA-E[1-4]$)/.test(scenario)) return;
             this.client.scenario = scenario;
@@ -448,7 +448,7 @@ const EUGame3D = {
             if (!this.client.connected || this._pendingStart) return;
             if (this.view?.opts?.scenario !== scenario) {
                 if (mine && mine.host) this._startCampaign(payload.realm, scenario, false, payload.variants, payload.dnprs, payload.optionalRules);
-                else this.hud.toast('Сценарий выбирает ведущий');
+                else this.hud.toast(this._T('reason.hostScenario', null, 'Сценарий выбирает ведущий'));
             } else this.client.send({ t: 'pickRealm', realm: payload.realm });
         } else if (action === 'missions') {
             if (this._pendingStart || !mine) return;
@@ -461,10 +461,10 @@ const EUGame3D = {
         } else if (action === 'power') {
             this.client.send({ t: 'pickSetupPower', power: payload.power });
         } else if (action === 'ready') {
-            if (!mine || !mine.realm) return this.hud.toast('Сначала выберите державу');
+            if (!mine || !mine.realm) return this.hud.toast(this._T('reason.selectRealm', null, 'Сначала выберите державу'));
             if (!mine.ready && this.view.provinceChoice?.picked === null) {
                 if (this.view.opts?.scenario && this.hud.enterSetupStage) return this.hud.enterSetupStage();
-                return this.hud.toast('Сначала выберите миссии и параметры старта');
+                return this.hud.toast(this._T('notice.setupFirst', null, 'Сначала выберите миссии и начальные параметры.'));
             }
             this.client.send({ t: 'setReady', ready: !mine.ready });
         } else if (action === 'start') {
@@ -748,10 +748,10 @@ const EUGame3D = {
     },
     _startCampaign(realm, scenario = 'S2-01', start = true, variants = null, dnprs = null, optionalRules = null) {
         if (this._pendingStart) return;
-        if (!/^(S[1-4]-|QA-E[1-4]$)/.test(scenario)) return this.hud.toast('Выберите сценарий книги I, II, III или IV');
+        if (!/^(S[1-4]-|QA-E[1-4]$)/.test(scenario)) return this.hud.toast(this._T('notice.book', null, 'Выберите сценарий из книги I, II, III или IV.'));
         const own = this.view && (this.view.seats || []).find(s => s.you);
-        if (!this.view || this.view.phase !== 'lobby' || !this.client.connected) return this.hud.toast('Сначала создайте или подключитесь к комнате');
-        if (!own || !own.host) return this.hud.toast('Запустить партию может создатель комнаты');
+        if (!this.view || this.view.phase !== 'lobby' || !this.client.connected) return this.hud.toast(this._T('notice.roomFirst', null, 'Сначала создайте комнату или войдите в существующую.'));
+        if (!own || !own.host) return this.hud.toast(this._T('notice.hostStart', null, 'Только организатор может начать партию.'));
         this._pendingStart = { realm: realm || own.realm || 'england', scenario, variants: Array.isArray(variants) ? variants : null, dnprs: dnprs || null, optionalRules: optionalRules ? (optionalRules.codes || optionalRules) : null, start, waiting: null };
         if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(true);
         this._watchStart();
@@ -921,7 +921,7 @@ const EUGame3D = {
         else if (turnPhase === 'draw' && !drawTaken && Number(view.turn?.seat) === Number(this.playerSeat)) notice = `draw:${mark}`;
         else if (turnPhase === 'action' && Number(view.turn?.seat) === Number(this.playerSeat) && !mat.hasPassed) notice = `turn:${mark}:${view.turn.seat}`;
         if (notice && notice !== previousNotice) {
-            this.hud.toast(pendingDecision ? 'Примите решение — оно ожидает вашего выбора.' : turnPhase === 'draw' ? 'Начало раунда: возьмите карты.' : 'До вас дошёл ход.');
+            this.hud.toast(pendingDecision ? this._T('notice.answer', null, 'Выберите ответ.') : turnPhase === 'draw' ? this._T('notice.draw', null, 'Начался раунд. Возьмите карты.') : this._T('notice.turn', null, 'Ваш ход.'));
             // One chime when the turn starts, a different one for a mandatory
             // popup (an event answer, a ruler swap) — never the same signal.
             if (typeof Sound3D !== 'undefined' && Sound3D.play) {
@@ -1104,20 +1104,20 @@ const EUGame3D = {
 
     _sendNaval(from, to, slot = false) {
         const fleet = this._myNavies().find(n => n.where === from);
-        if (!fleet) return this.hud.toast('Флот не найден');
+        if (!fleet) return this.hud.toast(this._T('notice.noFleet', null, 'Игра не нашла этот флот.'));
         const lines = fleet.ships
             .filter(u => !slot || u.type === 'lightShip')
             .map(u => ({ from, type: u.type, count: Number(u.count || 0) }));
-        if (!lines.length) return this.hud.toast('В ячейку охраны торговли встаёт только лёгкий корабль');
+        if (!lines.length) return this.hud.toast(this._T('notice.lightOnly', null, 'Для защиты торговли выберите лёгкий корабль.'));
         const view = this.view, route = (view.naval || []).find(r=>r.from===from && r.to===to);
         const sail = () => {
-            if (view !== this.view) return this.hud.toast('Обстановка изменилась. Выберите маршрут ещё раз.');
+            if (view !== this.view) return this.hud.toast(this._T('notice.routeChanged', null, 'Карта изменилась. Выберите маршрут ещё раз.'));
             this._order(Object.assign({ t: 'naval', to, lines }, slot ? { slots: 1 } : {}));
-            if (!this._canPrepare()) this.hud.toast('Приказ флоту отправлен · ' + this._seaLabel(to));
+            if (!this._canPrepare()) this.hud.toast(this._T('notice.fleetSent', {name:this._seaLabel(to)}, 'Приказ флоту отправлен · ' + this._seaLabel(to)));
             this._exitModes(); this._refreshGuide();
         };
         if (route?.opposition) {
-            if (slot) return this.hud.toast('В морском бою нельзя охранять торговлю.');
+            if (slot) return this.hud.toast(this._T('notice.navalBattle', null, 'Корабль в морском бою не может защищать торговлю.'));
             this.hud.openNavalForecast(route, lines.reduce((n,l)=>n+l.count,0), this._seaLabel(from), this._seaLabel(to), sail);
         } else sail();
     },
@@ -1530,8 +1530,8 @@ const EUGame3D = {
             this._mapConfirm(meta.name, ask, () => {
                 if (source !== this._eventMapTargets) return;
                 if (source.reliefEvent) { this._order({t:'answerEvent', event:source.reliefEvent, decision:source.decision, reward:meta.name}); return; }
-                if (this.hud.pickEventProvince?.(meta.name, this._eventMapTargets.decision, this._eventMapTargets.targets, this._eventMapTargets.command)) this.hud.toast('Отмечено: ' + cityName);
-                else this.hud.toast('Выберите подходящий вариант события перед выбором города.');
+                if (this.hud.pickEventProvince?.(meta.name, this._eventMapTargets.decision, this._eventMapTargets.targets, this._eventMapTargets.command)) this.hud.toast(this._T('notice.marked', {name:cityName}, 'Отмечено: ' + cityName));
+                else this.hud.toast(this._T('notice.optionFirst', null, 'Сначала выберите вариант события. Затем выберите город.'));
             });
             return;
         }
@@ -1599,7 +1599,7 @@ const EUGame3D = {
                 if (this.navalMode) {
                     this._showNavalTargets(targets, fleet.where, { preview: false });
                     if (this.hud.setTargetState) this.hud.setTargetState('naval', [], targets.map(t => t.to));
-                    this.hud.toast(targets.length ? 'Выбран флот · выберите подсвеченное море или порт' : 'Нет доступных морских переходов');
+                    this.hud.toast(targets.length ? this._T('notice.fleetSelected', null, 'Флот выбран. Выберите подсвеченное море или порт.') : this._T('notice.noSea', null, 'Нет доступного морского маршрута.'));
                 } else if (this._canInteract() && targets.length) {
                     this._showNavalTargets(targets, fleet.where, { preview: true });
                 }
@@ -1653,23 +1653,23 @@ const EUGame3D = {
             if (this.moveMode) {
                 this._showMoveTargets(names, { preview: false });
                 if (this.hud.setTargetState) this.hud.setTargetState('march', (this.view?.movement || []).filter(r => r.from === token.area).map(r => r.to), [], token.area);
-                this.hud.toast('Выбрано войско · подсвечены доступные области');
+                this.hud.toast(this._T('notice.armySelected', null, 'Армия выбрана. Доступные области подсвечены.'));
             } else if (this._canInteract() && names.length) {
                 this._showMoveTargets(names, { preview: true });
             }
         } else if (this.moveMode) {
             if (!this.selectedArmy) {
-                this.hud.toast('Сначала выберите своё войско на карте');
+                this.hud.toast(this._T('notice.pickArmy', null, 'Сначала выберите свою армию на карте.'));
                 return;
             }
             const sourceArea = this.selectedArmy.area;
             const route=(this.view?.movement||[]).find(r=>r.from===sourceArea&&r.to===province.area);
-            if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) return this.hud.toast('Область вне игры по выбранному сценарию');
+            if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) return this.hud.toast(this._T('notice.outside', null, 'Эта область вне сценария.'));
             if (route && province.area !== sourceArea) {
                 this._requestMarch(route);
                 return;
             } else {
-                this.hud.toast('Цель вне досягаемости · выберите подсвеченную область');
+                this.hud.toast(this._T('notice.outOfReach', null, 'Цель вне досягаемости. Выберите подсвеченную область.'));
                 return;
             }
         }
@@ -1784,13 +1784,13 @@ const EUGame3D = {
             if (route.opposition) {
                 const current = this.view?.movement?.find(r=>r.from===route.from && r.to===route.to && r.via===route.via);
                 if (!current || current.mil!==route.mil || JSON.stringify(current.opposition)!==JSON.stringify(route.opposition)) {
-                    this.hud.toast('Обстановка изменилась. Выберите цель марша ещё раз.'); return;
+                    this.hud.toast(this._T('notice.marchChanged', null, 'Карта изменилась. Выберите цель марша ещё раз.')); return;
                 }
             }
             this._order({t:'move', from:route.from, to:route.to, ...(route.via ? {via:route.via} : {})});
             this._exitModes(); this.selectedArmy = null;
             this.world.selectToken?.(null);
-            if (!this._canPrepare()) this.hud.toast('Марш отправлен · ' + EUPresentation.area(route.to));
+            if (!this._canPrepare()) this.hud.toast(this._T('notice.marchSent', {name:EUPresentation.area(route.to)}, 'Марш отправлен · ' + EUPresentation.area(route.to)));
         };
         if (route.opposition) this.hud.openMarchForecast(route, march);
         else march();
@@ -2162,7 +2162,7 @@ const EUGame3D = {
     },
 
     action(action) {
-        if (!this.view) return this.hud.toast('Нет соединения с сервером');
+        if (!this.view) return this.hud.toast(this._T('reason.offline', null, 'Нет соединения с сервером'));
         const active = this._canInteract();
         if (action === 'center') return this._center();
         if (action === 'bot') return this.client.send({ t: 'botTurnAll' });
@@ -2214,7 +2214,7 @@ const EUGame3D = {
             return this._startAreaPick('siege');
         }
         if (action === 'naval') {
-            if (!active) return this.hud.toast('Поход флота доступен только в вашу фазу действий');
+            if (!active) return this.hud.toast(this._T('action.notYourTurn', null, 'Поход флота доступен только в вашу фазу действий'));
             const turningOn = !this.navalMode;
             this._exitModes();
             if (!turningOn) {
@@ -2233,15 +2233,15 @@ const EUGame3D = {
                 this._showNavalTargets(targets, this.selectedNavy.where, { preview: false });
                 if (this.hud.setTargetState) this.hud.setTargetState('naval', [], targets.map(t => t.to));
                 this._showNavy(this.selectedNavy, true);
-                this.hud.toast(targets.length ? 'Выберите подсвеченное море или порт' : 'Нет доступных морских переходов');
+                this.hud.toast(targets.length ? this._T('notice.selectSea', null, 'Выберите подсвеченное море или порт.') : this._T('notice.noSea', null, 'Нет доступного морского маршрута.'));
             } else {
-                this.hud.toast('Щёлкните по своему флоту, затем по подсвеченному морю или порту');
+                this.hud.toast(this._T('notice.navalOrder', null, 'Выберите свой флот. Затем выберите подсвеченное море или порт.'));
             }
             this._refreshGuide();
             return;
         }
         if (action === 'move') {
-            if (!active) return this.hud.toast('Марш доступен только в вашу фазу действий');
+            if (!active) return this.hud.toast(this._T('action.notYourTurn', null, 'Марш доступен только в вашу фазу действий'));
             if (this.navalMode) this._exitModes();
             this.moveMode = !this.moveMode;
             this.hud.setModeButton('move', this.moveMode);
@@ -2251,7 +2251,7 @@ const EUGame3D = {
                 if (this.hud.setTargetState) this.hud.setTargetState(null);
                 this._refreshGuide();
                 if (this.hud._lastControls) this.hud.setControls(this.hud._lastControls);
-                this.hud.toast('Режим марша выключен');
+                this.hud.toast(this._T('notice.marchOff', null, 'Марш отменён.'));
                 return;
             }
             if (this.world.setTargetCursor) this.world.setTargetCursor('march');
@@ -2266,16 +2266,16 @@ const EUGame3D = {
                 if (this.world.selectToken) this.world.selectToken(this.selectedArmy.area, 'army');
                 this._showMoveTargets(names, { preview: false });
                 if (this.hud.setTargetState) this.hud.setTargetState('march', (this.view?.movement || []).filter(r => r.from === this.selectedArmy.area).map(r => r.to), [], this.selectedArmy.area);
-                this.hud.toast('Выберите подсвеченную соседнюю область');
+                this.hud.toast(this._T('notice.selectAdjacent', null, 'Выберите подсвеченную соседнюю область.'));
             } else {
                 this._showMoveTargets([]);
                 if (this.hud.setTargetState) this.hud.setTargetState('march', []);
-                this.hud.toast('Щёлкните по своему войску, затем по подсвеченной области');
+                this.hud.toast(this._T('notice.marchOrder', null, 'Выберите свою армию. Затем выберите подсвеченную область.'));
             }
             this._refreshGuide();
             return;
         }
-        if (!active) return this.hud.toast('Сейчас действие недоступно: ход не ваш');
+        if (!active) return this.hud.toast(this._T('action.notYourTurn', null, 'Сейчас действие недоступно: ход не ваш'));
         if (action === 'build') {
             if (typeof this.hud.openRecruit === 'function') {
                 const area = this.selectedArea || (this.selected && this.map.provinceByName[this.selected]?.area) || '';
@@ -2284,10 +2284,10 @@ const EUGame3D = {
             }
             const province = this.selected && this.map.provinceByName[this.selected];
             const row = province && (this.view.sieges && this.view.sieges.provinces || []).find(p => p.name === province.name);
-            if (!province) return this.hud.toast('Выберите свою провинцию для набора');
-            if (!row || row.owner !== this.player) return this.hud.toast('Набор возможен только в вашей провинции');
+            if (!province) return this.hud.toast(this._T('notice.recruitWhere', null, 'Для набора выберите свою провинцию.'));
+            if (!row || row.owner !== this.player) return this.hud.toast(this._T('notice.ownedOnly', null, 'Набор возможен только в вашей провинции.'));
             this._order({ t: 'recruit', lines: [{ type: 'infantry', where: province.area, count: 1 }] });
-            this.hud.toast('Запрошен набор 1 пехотного отряда');
+            this.hud.toast(this._T('notice.recruitSent', null, 'Игра отправила запрос на набор 1 пехотного отряда.'));
         }
     },
 

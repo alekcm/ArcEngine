@@ -41,7 +41,7 @@ test('a missing English key falls back to Russian, an unknown key stays visible'
 
 test('placeholders and plural forms are resolved', () => {
     EUI18n.set('ru');
-    assert.equal(EUI18n.t('prompt.drawCost', { cost: 3 }), 'За каждую оставленную карту — 3 дуката.');
+    assert.equal(EUI18n.t('prompt.drawCost', { cost: 3 }), 'Цена каждой оставленной карты в дукатах: 3.');
     // The singular form carries its own number; the plural form is a suffix.
     assert.equal(EUI18n.tCount('info.areaCities', 1), '1 город');
     assert.equal('4 ' + EUI18n.tCount('info.areaCities', 4).trim(), '4 города');

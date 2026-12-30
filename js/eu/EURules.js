@@ -19469,7 +19469,7 @@ function scriptView(state, seat) {
         : q.kind === 'targets' ? [{ id: 'resolve', label: q.task.step.op === 'returnAlliedUnits' ? 'Вернуть союзные отряды' : q.task.step.op === 'peaceLostClaims' ? 'Послевоенные претензии' : short || text,
             choices: [{ key: 'pick', label: q.task.step.op === 'returnAlliedUnits' ? 'Отряды к возврату: ' + q.count : q.task.step.op === 'peaceLostClaims' ? 'Области: до ' + q.count : short ? 'Выберите: ' + q.count : (goal || label),
             count: q.count, repeated: q.repeated, optional: q.optional, minimum: q.minimum || 0, options: q.choices.map(c => c.id), labels: Object.fromEntries(q.choices.map(c => [c.id, c.label])),
-            ...(q.repeated && q.choices.some(c => c.limit != null) ? { limits: Object.fromEntries(q.choices.filter(c => c.limit != null).map(c => [c.id, c.limit])) } : {}), ...((goal || scriptTargetGoal(q.task.step, q.count, short, q)) ? { goal: goal || scriptTargetGoal(q.task.step, q.count, short, q) } : {}) }] }]
+            ...(q.repeated && q.choices.some(c => c.limit != null) ? { limits: Object.fromEntries(q.choices.filter(c => c.limit != null).map(c => [c.id, c.limit])) } : {}), ...(goal ? {goal} : scriptTargetGoal(q.task.step, q.count, short, q)) }] }]
             : q.kind === 'legacy' ? [{ id: 'resolve', label, choices: q.targets }]
                 : scriptSpecialView(state, q);
     if (q.task.step.op === 'boardPlanner' && q.kind === 'choice' && !q.task.step.pick) {
@@ -22263,10 +22263,10 @@ function plural(n, one, few, many) {
 /** What the player puts on the map for a target step, written out in full:
  * how many, where, and how many may go into one place. */
 function scriptTargetGoal(step, count, short, q) {
-    if (!step || short || ['returnAlliedUnits', 'peaceLostClaims'].includes(step.op)) return null;
+    if (!step || short || ['returnAlliedUnits', 'peaceLostClaims'].includes(step.op)) return {};
     if (['disband', 'disbandEnemies', 'casualties'].includes(step.op)) {
         const k = Number(count) || 0, what = step.ships ? ['корабль', 'корабля', 'кораблей'] : ['отряд', 'отряда', 'отрядов'];
-        return `Уберите ${k} ${plural(k, ...what)}: отметьте каждый отдельно`;
+        return { guide:{action:step.ships ? 'removeShips' : 'removeUnits'}, goal:`Уберите ${k} ${plural(k, ...what)}: отметьте каждый отдельно` };
     }
     const sel = step.selector || {}, areas = [...(sel.areas || []), ...(sel.names || [])];
     // Only a printed Realm has a name; «actor» or «$bride» are script ids.
@@ -22274,21 +22274,25 @@ function scriptTargetGoal(step, count, short, q) {
     // Script variables («$affectedAreas») are ids for the engine, not words.
     const named = areas.some(a => String(a).startsWith('$')) ? [] : areas;
     const n = Number(count) || 0;
+    // Structured presentation metadata goes only to the seat making the choice.
+    // Keep the original goal for older clients. Never expose a selector or script variable.
+    const guide = { action: 'select', kind: ({areas:'areas',towns:'towns',calmTowns:'towns',provinces:'towns',realms:'realms',nodes:'nodes'})[sel.kind] || 'targets',
+        ...(owner ? {realm:sel.owner} : {}), ...(named.length ? {places:named} : {}) };
     if (step.op === 'unrest') {
         const where = named.length ? (named.length > 1 ? ' в областях ' : ' в области ') + named.join(', ') : owner ? ' в городах державы ' + owner : '';
-        return `Положите ${n} ${plural(n, 'беспорядок', 'беспорядка', 'беспорядков')} в ${n === 1 ? 'один город' : n + ' разных ' + plural(n, 'города', 'города', 'городов')}${where}. Отметьте города на карте.`;
+        return { guide:{...guide,action:step.remove ? 'removeUnrest' : 'unrest'}, goal:`Положите ${n} ${plural(n, 'беспорядок', 'беспорядка', 'беспорядков')} в ${n === 1 ? 'один город' : n + ' разных ' + plural(n, 'города', 'города', 'городов')}${where}. Отметьте города на карте.` };
     }
     if (step.op === 'influence') {
         const where = owner ? 'в областях державы ' + owner : named.length ? 'в областях ' + named.join(', ') : 'в областях';
         const limits = (q?.choices || []).map(c => c.limit != null ? `${c.id} — не больше ${c.limit}` : c.id).join('; ');
-        return `Положите ${n} ${plural(n, 'жетон влияния', 'жетона влияния', 'жетонов влияния')} ${where}. Можно несколько в одну область, но не больше лимита: ${limits}. Отметьте области на карте.`;
+        return { guide:{...guide,action:step.amount < 0 || step.amount === 'all' ? 'removeInfluence' : 'influence'}, goal:`Положите ${n} ${plural(n, 'жетон влияния', 'жетона влияния', 'жетонов влияния')} ${where}. Можно несколько в одну область, но не больше лимита: ${limits}. Отметьте области на карте.` };
     }
     const [one, few, many, within] = { areas: ['область', 'области', 'областей', 'из'], provinces: ['город', 'города', 'городов', 'в областях'],
         towns: ['город', 'города', 'городов', 'в областях'], calmTowns: ['город', 'города', 'городов', 'в областях'],
         realms: ['державу', 'державы', 'держав', 'в областях'], nodes: ['торговый узел', 'торговых узла', 'торговых узлов', 'из'] }[sel.kind] || ['цель', 'цели', 'целей', 'из'];
     const list = sel.names?.length ? 'из' : within;
     const holder = owner ? ' державы ' + owner : '';
-    return `Выберите: ${n} ${plural(n, one, few, many)}${holder}${!holder && named.length ? ' ' + list + (list === 'из' ? ': ' : ' ') + named.join(', ') : ''}`;
+    return {guide, goal:`Выберите: ${n} ${plural(n, one, few, many)}${holder}${!holder && named.length ? ' ' + list + (list === 'из' ? ': ' : ' ') + named.join(', ') : ''}` };
 }
 function scriptSpecialView(state, q) {
     if (q.kind === 'botOrder') return [{ id: 'resolve', label: 'Порядок сверху вниз', choices: [{ key: 'pick', count: q.count, label: 'Карты бота', options: q.choices.map(c => c.id) }] }];

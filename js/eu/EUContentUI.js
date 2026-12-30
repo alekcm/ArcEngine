@@ -9,9 +9,9 @@ const EUContentUI = {
         })[ch]);
     },
     _P() { return typeof EUPresentation !== 'undefined' ? EUPresentation : null; },
-    _t(key, fallback) {
+    _t(key, fallback, vars) {
         if (typeof EUI18n !== 'undefined' && EUI18n && typeof EUI18n.t === 'function') {
-            const v = EUI18n.t(key);
+            const v = EUI18n.t(key, vars);
             if (v && v !== key) return v;
         }
         return fallback;
@@ -34,7 +34,8 @@ const EUContentUI = {
             timer = setTimeout(() => {
                 if (!button.isConnected || !button.matches(':disabled') || !button.getClientRects().length) return hide();
                 tip = document.createElement('div'); tip.className = 'eu-disabled-tip'; tip.setAttribute('role', 'tooltip');
-                tip.textContent = reasonFor?.(button) || button.dataset.disabledReason || button.title || button.form?.querySelector(':invalid')?.validationMessage || 'Для этого действия сейчас нет доступного выбора.';
+                const reason = reasonFor?.(button) || button.dataset.disabledReason || button.title || button.form?.querySelector(':invalid')?.validationMessage || this._t('choice.unavailable', 'Нет доступного варианта для этого действия.');
+                tip.textContent = typeof EUI18n !== 'undefined' && EUI18n.refusal ? EUI18n.refusal(reason) : reason;
                 savedTitle = button.title; if (savedTitle) button.removeAttribute('title');
                 (button.closest('dialog[open]') || root).appendChild(tip);
                 const box = button.getBoundingClientRect(), size = tip.getBoundingClientRect();
@@ -156,8 +157,22 @@ const EUContentUI = {
         }
         return s;
     },
+    // Keep authored goals (including printed card terms) intact. Generated goals
+    // describe the operation and count; the select fields already list legal targets.
+    _targetGuide(c) {
+        const g = c.guide;
+        if (!g || typeof EUI18n === 'undefined') return c.goal;
+        const L = (key, vars) => EUI18n.t('target.' + key, vars);
+        const count = c.optional ? L('range',{min:c.minimum || 0,max:c.count}) : c.count;
+        const lines = [g.action === 'select' ? L(g.kind,{count}) : L(g.action,{count})];
+        if (g.realm) lines.push(L('realm',{name:this._realm(g.realm)}));
+        if (g.places?.length) lines.push(L('places',{names:g.places.map(p=>this._entity(p)).join(', ')}));
+        if (['influence','removeInfluence'].includes(g.action) && c.repeated) lines.push(L('repeat'));
+        return lines.join(' ');
+    },
     form(decision, command, id, disabled = false, eventId = null, optKey = null) {
         const esc = value => this.escape(value), variants = decision && decision.variants || [];
+        const L = (key, fallback) => this._t('choice.' + key, fallback);
         const recruit = command === 'answerEvent' && variants.length === 2 && variants[0].action?.command === 'recruit'
             && variants[1].id === 'decline' && !variants[1].action && !variants[1].choices?.length;
         const missionLabel = s => {
@@ -172,7 +187,7 @@ const EUContentUI = {
         // single-variant legend and the target row; show each sentence once.
         const shownText = decision.text && command !== 'scoreMission' ? String(decision.text) : '';
         // 153B's three printed-identical A variants choose different power types.
-        const variantLabel = v => fmt(v.label || 'Без дополнительного действия') + (eventId === '153B' && /^A-(adm|dip|mil)$/.test(v.id) ? ' · ' + this._chip(v.id.slice(2), '+1') : '');
+        const variantLabel = v => fmt(v.label || L('none', 'Без дополнительного действия')) + (eventId === '153B' && /^A-(adm|dip|mil)$/.test(v.id) ? ' · ' + this._chip(v.id.slice(2), '+1') : '');
         const provinceName = raw => {
             const map = typeof EUMap !== 'undefined' && EUMap.provinceByName ? EUMap : null;
             if (!map) return '';
@@ -185,7 +200,7 @@ const EUContentUI = {
         const targetOptions = c => c.options.map(o => {
             const raw = c.labels && c.labels[o] ? this._entity(c.labels[o]) : this._entity(o);
             const plain = c.labels && c.labels[o] ? (this._entity(c.labels[o]) !== c.labels[o] ? this._entity(c.labels[o]) : c.labels[o]) : this._entity(o);
-            const label = fmtPlain(plain);
+            const label = fmtPlain(plain) + (c.guide && c.limits?.[o] != null ? ' · ' + this._t('target.limit', 'Предел: '+c.limits[o],{n:c.limits[o]}) : '');
             const mapName = provinceName(o) || provinceName(raw);
             const mapArea = !mapName && typeof EUMap !== 'undefined' && EUMap.areaByName
                 ? (EUMap.areaByName[o] ? o : EUMap.areaByName[raw] ? raw : '') : '';
@@ -209,25 +224,25 @@ const EUContentUI = {
         return `<form class="content-choice ${recruit ? 'recruit-choice' : ''} ${decision.kind === 'battleCasualties' ? 'battle-loss-choice' : ''}" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}${autoOk ? ' data-content-auto="1"' : ''}>
             ${decision.effectSource ? this._P()?.secondaryExplanation?.(decision.effectSource.symbol, decision.effectSource.card) || '' : ''}
             ${shownText ? `<p class="content-instruction">${fmt(decision.text)}</p>` : ''}
-            ${decision.kind === 'battleCasualties' ? '<p class="battle-loss-help">Выберите один отряд для текущего попадания. Доступные варианты учитывают обязательный порядок потерь; после подтверждения появится следующее попадание.</p>' : ''}
-            ${variants.length > 1 && !recruit ? `<div class="content-variant-list" role="group" aria-label="Выберите действие">${variants.map((v, i) => `<button type="button" data-content-pick="${esc(v.id)}" aria-pressed="${i === 0}" ${disabled ? 'disabled' : ''}><strong>${variantLabel(v)}</strong></button>${v.realm ? `<button type="button" class="eu-maplink variant-locate" data-map-kind="realm" data-map-id="${esc(v.realm)}" data-map-label="${esc(this._realm(v.realm, v.realm))}">${esc(this._realm(v.realm, v.realm))} · на карте</button>` : ''}`).join('')}</div>` : ''}
+            ${decision.kind === 'battleCasualties' ? `<p class="battle-loss-help">${L('loss', 'Выберите один отряд для этого попадания. Список учитывает порядок потерь. Подтвердите выбор перед следующим попаданием.')}</p>` : ''}
+            ${variants.length > 1 && !recruit ? `<div class="content-variant-list" role="group" aria-label="${L('action', 'Выберите действие')}">${variants.map((v, i) => `<button type="button" data-content-pick="${esc(v.id)}" aria-pressed="${i === 0}" ${disabled ? 'disabled' : ''}><strong>${variantLabel(v)}</strong></button>${v.realm ? `<button type="button" class="eu-maplink variant-locate" data-map-kind="realm" data-map-id="${esc(v.realm)}" data-map-label="${esc(this._realm(v.realm, v.realm))}">${esc(this._realm(v.realm, v.realm))} · ${L('map', 'На карте')}</button>` : ''}`).join('')}</div>` : ''}
             ${variants.map((v, index) => `<fieldset data-content-variant="${esc(v.id)}" ${index ? 'hidden' : ''}>
-                ${variants.length === 1 && String(v.label || 'Без дополнительного действия') !== shownText ? `<legend>${fmt(v.label || 'Без дополнительного действия')}</legend>` : ''}
+                ${variants.length === 1 && String(v.label || L('none', 'Без дополнительного действия')) !== shownText ? `<legend>${fmt(v.label || L('none', 'Без дополнительного действия'))}</legend>` : ''}
                 ${(v.choices || []).map(c => {
                     const label = String(c.label || '');
                     const echo = label && (label === shownText || (variants.length === 1 && label === String(v.label || '')));
-                    const goal = c.goal ? fmt(c.goal) : '';
+                    const goal = c.guide ? this._rich(this._targetGuide(c)) : c.goal ? fmt(c.goal) : '';
                     return `<div class="content-targets" ${c.when ? `data-content-when="${esc(c.when.key)}" data-content-when-value="${esc(c.when.value)}"` : ''}><span class="ct-goal">${goal || (echo ? '' : fmt(c.label))}</span>${Array.from({ length: c.count }, (_, n) =>
-                    `<label><span class="ct-key">${c.count > 1 ? `Цель ${n + 1}` : 'Цель'}</span><select data-content-target="${esc(c.key)}"${cap(c)} ${index ? 'disabled' : ''} ${!c.optional || n < (c.minimum || 0) ? 'required' : ''}>
-                    ${c.optional || c.options.length > 1 ? `<option value="">${c.optional ? 'Не выбирать' : 'Выберите…'}</option>` : ''}
+                    `<label><span class="ct-key">${c.count > 1 ? `${L('target', 'Цель')} ${n + 1}` : L('target', 'Цель')}</span><select data-content-target="${esc(c.key)}"${cap(c)} ${index ? 'disabled' : ''} ${!c.optional || n < (c.minimum || 0) ? 'required' : ''}>
+                    ${c.optional || c.options.length > 1 ? `<option value="">${c.optional ? L('skip', 'Пропустить') : L('select', 'Выберите цель')}</option>` : ''}
                     ${targetOptions(c)}</select></label>`).join('')}
-                    ${!c.count ? '<small>Нет применимых целей.</small>' : ''}</div>`;
+                    ${!c.count ? `<small>${L('noTargets', 'Нет доступных целей.')}</small>` : ''}</div>`;
                 }).join('')}
                 ${v.action ? `<div class="content-action" data-action-command="${esc(v.action.command)}"><div data-action-group>${v.action.fields.map(f => this.actionField(f, v.action.command)).join('')}</div></div>` : ''}
             </fieldset>`).join('')}
             <select hidden aria-hidden="true" tabindex="-1" data-content-reward ${variants.length ? '' : 'disabled'}>${variants.map(v =>
-                `<option value="${esc(v.id)}">${esc(fmtPlain(v.label) || 'Без дополнительного действия')}</option>`).join('')}</select>
-            ${recruit ? `<div class="recruit-footer"><button type="button" data-content-pick="decline" ${disabled ? 'disabled' : ''}>Отказаться от набора</button><button type="submit" class="primary" ${disabled ? 'disabled' : ''}>Подтвердить набор</button></div>` : autoOk ? '' : `<button type="submit" class="primary" ${disabled || !variants.length ? 'disabled' : ''}>${command === 'playCard' ? 'Сыграть карту' : command === 'useDisplay' ? 'Выполнить действие' : 'Подтвердить выбор'}</button>`}
+                `<option value="${esc(v.id)}">${esc(fmtPlain(v.label) || L('none', 'Без дополнительного действия'))}</option>`).join('')}</select>
+            ${recruit ? `<div class="recruit-footer"><button type="button" data-content-pick="decline" ${disabled ? 'disabled' : ''}>${L('declineRecruit', 'Отказаться от набора')}</button><button type="submit" class="primary" ${disabled ? 'disabled' : ''}>${L('confirmRecruit', 'Подтвердить набор')}</button></div>` : autoOk ? '' : `<button type="submit" class="primary" ${disabled || !variants.length ? 'disabled' : ''}>${command === 'playCard' ? L('play', 'Сыграть карту') : command === 'useDisplay' ? L('act', 'Выполнить действие') : L('confirm', 'Подтвердить выбор')}</button>`}
             <small class="content-error" role="status" aria-live="polite"></small>
         </form>`;
     },
@@ -404,17 +419,17 @@ const EUContentUI = {
     unrestDecision(pending, seat) {
         const u = pending.unrestStep, esc = v => this.escape(v), flame = this._P()?.icon?.('flame') || '';
         const enemies = (u.enemies || []).map(id => this._realm(id)).join(', ');
-        const why = {war:`К шагу H война ещё не закончилась${enemies ? ' (противник: '+enemies+')' : ''}. Держава должна добавить беспокойство в два разных своих города.`,
-            lowStability:'При стабильности −2 или ниже один город державы должен получить беспокойство.',
-            highStability:'При стабильности +2 или выше можно снять беспокойство в одной провинции или отказаться.',
-            botIdeas:'Административные идеи позволяют боту снимать беспокойство.'}[u.cause];
+        const why = {war:this._t('choice.warUnrest','Война продолжается на шаге H. Добавьте беспорядки в два разных своих города.') + (enemies ? ' ' + this._t('choice.enemy','Противник') + ': ' + enemies + '.' : ''),
+            lowStability:this._t('choice.lowStability', 'При стабильности −2 или ниже добавьте беспорядки в один свой город.'),
+            highStability:this._t('choice.highStability', 'При стабильности +2 или выше можно снять беспорядки в одной провинции. Можно отказаться.'),
+            botIdeas:this._t('choice.botIdeas', 'Бот может снять беспорядки с помощью административных идей.')}[u.cause];
         return `<section class="content-event unrest-step needs-decision" aria-live="polite" data-unrest-step>
             <small class="unrest-track">Мир и повстанцы <b>H · Беспорядки</b> → I · Кубики повстанцев</small>
             <h3>${flame} ${u.remove ? 'Снятие беспокойства' : 'Добавление беспокойства'}</h3>
             <p class="unrest-instruction"><b class="unrest-delta ${u.remove ? 'relief' : 'gain'}">${u.remove ? '−' : '+'}1</b><span>${esc(this._realm(u.who))} · ${esc(this.unrestCause(u.cause))}<small>Осталось провинций: ${esc(u.left)}</small></span></p>
             ${why ? `<p class="unrest-why">${esc(why)}</p>` : ''}
-            <p>${u.remove ? 'Если снять жетон, на следующем шаге за эту провинцию не бросают кубик повстанцев.' : 'На следующем шаге за каждый город с беспокойством бросают кубик повстанцев. Жетон ещё не означает восстание.'}</p>
-            ${pending.decision ? this.form({...pending.decision, text:u.remove ? 'Выберите, где снять беспокойство' : 'Выберите один город из списка'}, 'answerEvent', pending.id) : `<p>Выбор делает ${esc(seat?.name || this._realm(u.who))}.</p>`}
+            <p>${u.remove ? this._t('choice.noRebelRoll', 'Если снять жетон, на следующем шаге эта провинция не добавит кубик мятежников.') : this._t('choice.rebelRoll', 'На следующем шаге каждый город с беспорядками добавит кубик мятежников. Сам жетон не вызывает восстание.')}</p>
+            ${pending.decision ? this.form({...pending.decision, text:u.remove ? this._t('choice.calm', 'Выберите город для снятия беспорядков') : this._t('choice.unrestCity', 'Выберите один город из списка')}, 'answerEvent', pending.id) : `<p>Выбор делает ${esc(seat?.name || this._realm(u.who))}.</p>`}
             ${u.done?.length ? `<details><summary>Итоги предыдущих решений: ${u.done.length}</summary>${this.unrestChanges(u.done)}</details>` : ''}</section>`;
     },
     boardPlanner(pending, me) {
@@ -435,9 +450,9 @@ const EUContentUI = {
             return `<li><b>${esc(this._city(p.name))}</b><small>Владелец: ${realm(p.owner)} · Занимает: ${realm(p.occupier)}</small><strong>${outcome}</strong>${choices ? `<div>${choices}</div>` : ''}</li>`;
         }).join('');
         return `<section class="content-event peace-board needs-decision" data-board-planner="${esc(pending.id)}" data-decision="${esc(d.token)}"><small class="eyebrow">Мир с державой «${realm(d.enemy)}»</small><h3>Кому достанутся провинции?</h3>
-            <p>Если ничего не менять, занятые нестоличные провинции станут владениями тех, кто их занял. Это действует для обеих сторон. Столицы обычно возвращаются за выкуп.</p>
+            <p>${this._t('peace.default', 'По умолчанию каждая сторона оставляет за собой занятые провинции, кроме столиц. Столицы обычно возвращаются владельцам за выкуп.')}</p>
             <h4>По текущему плану</h4><ul>${rows || '<li>Нет занятых нестоличных провинций.</li>'}</ul>
-            <p class="board-guide">Возврат: прежний владелец платит за провинцию занявшей её державе. ${!d.negotiated ? 'При навязанном мире общий выкуп ограничен двойным налоговым доходом плательщика. ' : ''}Обмен возможен, когда обе стороны заняли провинции друг друга: каждая возвращает земли с одинаковой суммой налога, без выкупа.</p>
+            <p class="board-guide">${this._t('peace.ransom', 'При возврате провинции прежний владелец платит выкуп державе, которая её занимает.')} ${!d.negotiated ? this._t('peace.limit', 'При навязанном мире общий выкуп не может превышать двойной налоговый доход плательщика.') + ' ' : ''}${this._t('peace.exchange', 'Для обмена обе стороны должны занимать провинции друг друга. Суммы налога возвращаемых провинций должны совпадать. При обмене выкуп не нужен.')}</p>
             ${plan.exchange.give.length || plan.exchange.receive.length ? `<p>Налог выбранных для обмена провинций: ${tax(plan.exchange.give)} ↔ ${tax(plan.exchange.receive)}.${ids.has('done') ? '' : ' Для завершения суммы должны совпасть.'}</p>` : ''}
             <footer>${ids.has('done') ? button('done', d.negotiated ? 'Отправить противнику на согласование' : 'Заключить мир на этих условиях','primary') : ''}${button('cancel','Выйти без заключения мира')}</footer></section>`;
     },
@@ -446,8 +461,8 @@ const EUContentUI = {
         const source = d.sourceTitle ? `Карта «${esc(this._title(d.sourceTitle))}»` : 'Боевое действие';
         const names = { infantry: 'Пехота', cavalry: 'Кавалерия', artillery: 'Артиллерия' };
         return `<section class="content-event battle-dice-choice needs-decision"><small class="eyebrow">Бой · ${esc(this._area(battle.where))} · Раунд ${esc(battle.round)}</small>
-            <h3>Выберите боевые кубики</h3><p>${source} добавляет кубики к вашему броску в этом раунде. Выберите тип каждого кубика; типы можно повторять.</p>
-            <p class="dice-advice">${battle.sea ? 'В морском бою только символы артиллерии дают попадания.' : 'Смотрите на состав своих войск: например, если у вашей стороны нет кавалерии, выпавший символ кавалерии не даст попадания.'}</p>
+            <h3>Выберите боевые кубики</h3><p>${source} добавляет кубики к вашему броску в этом раунде. ${this._t('dice.choose', 'Выберите тип каждого кубика. Можно выбрать один тип несколько раз.')}</p>
+            <p class="dice-advice">${battle.sea ? this._t('dice.sea', 'В морском бою попадание даёт только символ артиллерии.') : this._t('dice.land', 'Учитывайте состав войск. Если на вашей стороне нет кавалерии, символ кавалерии не даёт попадания.')}</p>
             <form data-battle-dice="${esc(pending.id)}" data-decision="${esc(d.token)}">
             ${Array.from({length:choice.count}, (_, i) => `<fieldset><legend>Кубик ${i+1}</legend><div>${choice.options.map(type => `<label><input type="radio" name="die-${i}" value="${esc(type)}" required><span>${this._P()?.icon?.(type) || ''}${esc(names[type] || type)}</span></label>`).join('')}</div></fieldset>`).join('')}
             <footer><output aria-live="polite">Выбрано: 0 из ${choice.count}</output><button type="submit" class="primary" disabled>Подтвердить кубики</button></footer></form></section>`;
@@ -480,15 +495,15 @@ const EUContentUI = {
         // among the listed events the panel stays about the choice itself.
         const draft = view.preparedEvent?.event === pending.id ? view.preparedEvent : null;
         const draftHtml = draft ? `<div class="event-draft"><strong>Вы заготовили мнение: ${this._eventRules(pending.id, draft.label, pending.option)}</strong>
-            <small>${pending.decision ? draft.matches ? 'Подтвердите, чтобы отправить решение. Сервер повторно проверит его.' : 'Условия изменились: выберите решение заново.' : 'Оно видно только вам и ещё не отправлено.'}</small>
+            <small>${pending.decision ? draft.matches ? this._t('choice.send', 'Подтвердите выбор. Сервер проверит ответ перед применением.') : this._t('choice.changed', 'Условия изменились. Выберите ответ ещё раз.') : this._t('choice.private', 'Ответ виден только вам. Игра ещё не отправила его.')}</small>
             ${pending.decision && draft.matches ? '<button type="button" data-confirm-event-draft>Подтвердить мнение</button>' : ''}
             <button type="button" data-discard-event-draft>Отменить заготовку</button></div>` : '';
-        const previewHtml = !pending.decision && pending.preview && !draft ? `<div class="event-preview"><h4>Заготовить своё мнение</h4><small>Условия могут измениться. Когда наступит ваша очередь, подтвердите выбор.</small>${this.form(pending.preview, 'prepareEventAnswer', pending.id, false, pending.id, pending.option)}</div>` : '';
+        const previewHtml = !pending.decision && pending.preview && !draft ? `<div class="event-preview"><h4>${this._t('choice.prepare', 'Подготовить ответ')}</h4><small>${this._t('choice.preview', 'Это черновик. Условия могут измениться. В свою очередь подтвердите выбор.')}</small>${this.form(pending.preview, 'prepareEventAnswer', pending.id, false, pending.id, pending.option)}</div>` : '';
         const openCardBtn = card ? `<button type="button" class="event-inspect-btn" data-card-open-event="${esc(pending.id)}">Открыть карту</button>` : '';
         return `<section class="content-event ${pending.decision ? 'needs-decision' : ''}" aria-live="polite"><div class="content-event-head"><div><h3>${esc(locTitle)}</h3>${pending.title && locTitle !== pending.title ? `<small class="original-title">${esc(pending.title)}</small>` : ''}</div>${openCardBtn}</div>
             ${actorHtml}${battle ? this._battleDice(battle) : ''}
             ${!pending.decision && pending.effectSource ? P?.secondaryExplanation?.(pending.effectSource.symbol, pending.effectSource.card) || '' : ''}
-            <p class="event-status-line">${pending.waitingBattle ? 'Сначала завершите бой (кнопка «Бой»).' : pending.decision ? 'Ваше решение' : 'Ожидаем решение: ' + esc(seat && (seat.realm ? this._realm(seat.realm, seat.name) : seat.name) || pending.seat)}</p>
+            <p class="event-status-line">${pending.waitingBattle ? this._t('choice.fightFirst', 'Нажмите «Бой». Завершите бой перед выбором.') : pending.decision ? this._t('choice.yours', 'Выберите ответ') : this._t('choice.waiting', 'Ожидается ответ') + ': ' + esc(seat && (seat.realm ? this._realm(seat.realm, seat.name) : seat.name) || pending.seat)}</p>
             ${pending.summary ? `<p class="content-instruction">${this._eventRules(pending.id, pending.summary, pending.option)}</p>` : ''}
             ${draftHtml}${previewHtml}
             ${pending.canWithdraw ? `<button type="button" data-withdraw-diplomacy="${esc(pending.id)}">Отозвать предложение · без затрат</button>` : ''}
@@ -578,12 +593,12 @@ const EUContentUI = {
             return this._realm(id, mat && mat.name);
         };
         const blockedText = {
-            decision: 'Сначала завершите текущее решение — предложение появится после этого.',
+            decision: this._t('choice.dealDecision', 'Завершите текущий выбор перед предложением сделки.'),
             battle: 'Сначала завершите открытый бой.',
-            turn: 'Сделка открывается в ваш ход, пока он не завершён.',
+            turn: this._t('choice.dealTurn', 'Предложите сделку в свой ход.'),
             passed: 'Вы уже завершили участие в этом раунде.',
-            noHumans: 'За столом нет другой державы игрока-человека: сделки бывают только между людьми.',
-            bot: 'Сделка недоступна.', mat: 'Сделка недоступна.',
+            noHumans: this._t('choice.dealHumans', 'Для сделки нужна другая держава под управлением игрока. Такой державы нет.'),
+            bot: this._t('choice.dealBlocked', 'Сейчас нельзя предложить сделку.'), mat: this._t('choice.dealBlocked', 'Сейчас нельзя предложить сделку.'),
         };
         const blocked = blockedText[d.blocked] || 'Сделка сейчас недоступна.';
         return `<details class="diplomatic-transactions" ${parties.length ? 'open' : ''}><summary>Деньги и провинции · сделка с игроком ${this._help('act.deals')}</summary>
@@ -601,10 +616,10 @@ const EUContentUI = {
                         <small>Налог ${r.tax}${r.prestigeLoss ? ` · щитовая продавца: ${this._chip('prestige', '−' + r.prestigeLoss)}` : ''}${r.unrest ? ` · ${this._rich('[Unrest]')} беспорядки сохраняются` : ''}</small>
                         <div class="deal-province-price"><label>Цена<input data-deal-price type="number" step="1" min="${d.minPrice}" max="${d.maxPrice}" value="${d.minPrice}" required disabled></label>
                         <button type="button" data-deal-up aria-label="Выше: ${esc(this._city(r.province))}">↑</button><button type="button" data-deal-down aria-label="Ниже: ${esc(this._city(r.province))}">↓</button></div></article>`).join('')}</div>
-                    <small>Оккупированные и повстанческие провинции, вассалы и столицы не предлагаются. Передача столицы пока не поддерживается.</small></div>
+                    <small>${this._t('choice.excluded', 'Нельзя предложить занятую провинцию, восставшую провинцию, вассала или столицу.')}</small></div>
                 ${p.peace ? '' : '<small>Одна из держав воюет: доступна только денежная помощь.</small>'}
             </fieldset>`).join('')}
-            <small>Помощь и продажу провинций нельзя объединить. Другая сторона увидит все цены и последствия до согласия; отказ ничего не списывает.</small>
+            <small>${this._t('choice.dealTerms', 'Выберите помощь или продажу провинций для одного соглашения. До согласия партнёр видит цены и последствия. При отказе никто не платит.')}</small>
             <button type="submit" data-deal-submit disabled>Предложить соглашение</button><small class="content-error" role="status"></small></form>`}</details>`;
     },
     diplomacySummary(deal, name = id => id) {
@@ -638,7 +653,7 @@ const EUContentUI = {
         const rivals = sheet => (sheet.table || []).filter(row => row.seat !== me).map(row =>
             `<li><span>${esc(name(row.seat))}</span><small title="Торговая мощь">${P && P.icon ? P.icon('tradePower') : ''}${row.power}</small><b>${row.pending ? '?' : row.ducats > 0 ? '+' + row.ducats : '—'}</b></li>`).join('');
         return `<div class="trade-table-head"><span class="eyebrow">Торговля · ${esc(name(me))}</span><h2>Выберите торговый узел</h2>
-            <p>Числа — доход каждой державы из этого узла прямо сейчас с учётом купцов, кораблей, провинций и пиратов. Вторичный узел платит вам нижнюю строку и запускает связанный основной узел для остальных.</p></div>
+            <p>${this._t('trade.preview', 'Числа показывают доход держав в этом узле. Игра учитывает купцов, корабли, провинции и пиратов. При выборе вторичного узла вы получаете доход нижней строки. Для других держав действует связанный основной узел.')}</p></div>
             <div class="trade-cards">${t.pending.map(face => `<article class="trade-card" data-trade-card="${esc(face.id)}">
                 <header><small>${esc(face.id)}</small><h3>${P && P.goodIcon ? P.goodIcon(face.good, 26) : ''}${esc(this._good(face.good))}</h3>
                     <p>Строки дохода: ${face.rows.map((r, i) => `<b>${i + 1}</b> ${esc(String(r.regular))}${r.expanded == null ? '' : '<i>/' + esc(String(r.expanded)) + '</i>'}`).join(' · ')}</p></header>

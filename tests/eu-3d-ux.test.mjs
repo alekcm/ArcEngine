@@ -167,17 +167,17 @@ test('turn and pending-decision notices fire once per transition', () => {
     apply({ turn: { age: 1, round: 1, phase: 'action', seat: 1 } });
     apply({ turn: { age: 1, round: 1, phase: 'draw', seat: 0 } });
     apply({ turn: { age: 1, round: 1, phase: 'draw', seat: 0 } });
-    assert.deepEqual(c.toasts, ['Начало раунда: возьмите карты.']);
+    assert.deepEqual(c.toasts, ['Начался раунд. Возьмите карты.']);
     const decision = { id: 'EVENT', decision: { token: 17 } };
     apply({ turn: { age: 1, round: 1, phase: 'peace', seat: null }, eventResolution: decision });
     apply({ turn: { age: 1, round: 1, phase: 'peace', seat: null }, eventResolution: decision });
     apply({ turn: { age: 1, round: 1, phase: 'peace', seat: null }, eventResolution: { id: 'EVENT', decision: { token: 18 } } });
     apply({ turn: { age: 1, round: 1, phase: 'action', seat: 0 }, eventResolution: null });
     assert.deepEqual(c.toasts, [
-        'Начало раунда: возьмите карты.',
-        'Примите решение — оно ожидает вашего выбора.',
-        'Примите решение — оно ожидает вашего выбора.',
-        'До вас дошёл ход.',
+        'Начался раунд. Возьмите карты.',
+        'Выберите ответ.',
+        'Выберите ответ.',
+        'Ваш ход.',
     ]);
 });
 
