@@ -1984,12 +1984,9 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .resume-player .realm-shield { width: 14px; height: 17px; }
 [data-resume-ready]:enabled { background: #d9bd83; color: #202b27; border-color: #f2dba7; font-weight: 700; }
 [data-resume-ready]:enabled:hover { background: #edcf91; color: #17221e; }
-.lobby-save { display: grid; gap: 6px; margin-bottom: 16px; }
-.lobby-save button { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 8px 14px; background: #d4bb81; color: #15272d; border: 1px solid #e6d0a0; border-radius: 3px; font: 600 15px var(--sans); }
-.lobby-save button:hover { background: #e6d0a0; }
-.lobby-save button:focus-visible { outline: 2px solid #fff2cc; outline-offset: 2px; }
-.lobby-save button svg { width: 18px; height: 18px; }
-.lobby-save small { color: #afbeb2; font-size: 10px; line-height: 1.45; }
+.lobby-save { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0; }
+.lobby-save button { font-weight: 700; }
+.lobby-save small { flex-basis: 100%; opacity: .8; }
 
 /* Forecasts sit inline with the amount, with the breakdown on the number itself. */
 #eu-top .income-indicator { position: relative; display: inline-block; margin-left: 3px; cursor: help; line-height: 1.2; vertical-align: baseline; }

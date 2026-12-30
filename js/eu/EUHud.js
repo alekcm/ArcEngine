@@ -154,11 +154,6 @@ const EUHud = {
                 <div class="lobby-heading"><span class="brand-kicker">THE PRICE OF POWER</span><h1>Europa<br><span>Universalis</span></h1><div class="title-rule"><span></span>${icon('crown')}<span></span></div><p data-i18n-html="lobby.subtitle">${this._lobbySubtitle()}</p></div>
                 <div class="realm-introduction"><div data-lobby-shield>${P.shield('england')}</div><div><span class="eyebrow" data-i18n="lobby.yourRealm">ВАША ДЕРЖАВА</span><h2 data-lobby-title>Англия</h2><p data-lobby-dynasty>Ланкастеры · Лондон</p></div></div>
                 <div class="lobby-panel">
-                    <div class="lobby-save">
-                        <button type="button" data-load-game aria-describedby="eu-load-hint">${icon('scroll')}<span data-i18n="lobby.loadSave">${esc(L('lobby.loadSave'))}</span></button>
-                        <input type="file" accept="application/json,.json" data-save-file hidden>
-                        <small id="eu-load-hint" data-i18n="lobby.loadHint">${esc(L('lobby.loadHint'))}</small>
-                    </div>
                     <div class="section-heading"><span data-i18n="lobby.newCampaign">НОВАЯ КАМПАНИЯ</span><span class="edition-label">1444</span></div>
                     <div class="scenario-label-row"><label class="field-label" for="eu-lobby-scenario" data-i18n="lobby.scenario">${esc(L('lobby.scenario'))}</label><span class="scenario-count" data-scenario-count>32 / 32</span></div>
                     <div class="scenario-filters" data-scenario-filters role="group" data-i18n-aria="scenario.filterAria" aria-label="${esc(L('scenario.filterAria'))}"></div>
@@ -177,6 +172,11 @@ const EUHud = {
                     <button data-lobby-ready class="lobby-ready" hidden>Готов</button>
                     <button data-lobby-start class="primary lobby-start"><span data-i18n="lobby.start">Начать кампанию</span> ${icon('arrow')}</button>
                     <div data-resume-lobby hidden></div>
+                    <div class="lobby-save">
+                        <button type="button" data-load-game aria-describedby="eu-load-hint"><span data-i18n="lobby.loadSave">${esc(L('lobby.loadSave'))}</span></button>
+                        <input type="file" accept="application/json,.json" data-save-file hidden>
+                        <small id="eu-load-hint" data-i18n="lobby.loadHint">${esc(L('lobby.loadHint'))}</small>
+                    </div>
                     <p class="solo-note" data-solo-note data-i18n="lobby.soloNote">Свободные места займут боты.</p>
                     <details class="network-options"><summary><span data-i18n="lobby.network">Сетевая партия</span> <span>+</span></summary>
                         <div class="network-row"><input data-lobby-code data-i18n-placeholder="lobby.codePlaceholder" placeholder="${esc(L('lobby.codePlaceholder'))}" aria-label="${esc(L('lobby.codeAria'))}" maxlength="8"><button data-lobby-join data-i18n="lobby.join">${esc(L('lobby.join'))}</button></div>

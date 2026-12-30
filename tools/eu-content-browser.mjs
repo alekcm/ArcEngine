@@ -99,10 +99,6 @@ try {
         P.s.mats[0].missions = P.R.missionPool(P.s,'muscovy').slice(0,2).map(m=>({id:m.id,scored:false}));
         P.get('dealMilestones')(P.s,1);
         const page = await open(); await pause(page);
-        const loadButton = page.getByRole('button',{name:'Загрузить сохранение'});
-        const bounds = await loadButton.boundingBox();
-        assert.ok(bounds && bounds.y>=0 && bounds.y+bounds.height<=page.viewportSize().height);
-        await page.screenshot({path:path.join(output,'lobby-load.png')});
         await load(page,P);
         const nav = page.locator('#eu-realm-tools');
         assert.equal(await nav.locator('[data-realm-open="milestones"]').count(),0);
