@@ -290,7 +290,7 @@ const EUContentUI = {
     missions(view) {
         const esc = value => this.escape(value), missions = view && view.missions, P = this._P();
         if (!missions) return '';
-        return `${(view.displayActions || []).map(d => `<section class="content-display"><h3>${esc(this._title(d.title))}</h3>${this.displayUses(d)}${d.decision ? this.form(d.decision, 'useDisplay', d.id) : '<p class="muted">Сейчас нет доступных действий этой карты.</p>'}</section>`).join('')}<section class="content-missions"><h3>Миссии · ${missions.hand.length}/${missions.size} ${this._help('mission')}</h3>
+        return `${(view.displayActions || []).map(d => `<section class="content-display"><h3>${esc(this._title(d.title))}</h3>${this.displayUses(d)}${d.decision ? this.form(d.decision, 'useDisplay', d.id) : '<p class="muted">Сейчас нет доступных действий этой карты.</p>'}</section>`).join('')}<section class="content-missions"><h3>${esc(this._t('hud.tabs.missions', 'Миссии'))} · ${missions.hand.length}/${missions.size} ${this._help('mission')}</h3>
             <small>${missions.tiered ? 'Миссии сценария: выполните хотя бы одну миссию предыдущего уровня.' : 'Рука и выбор награды видны только вам. Новые миссии выбираются в фазе добора.'}</small>
             ${missions.hand.map(m => {
                 const loc = P && P.mission ? P.mission(m) : { title: m.title, req: m.requirement, rew: m.reward && m.reward.text };

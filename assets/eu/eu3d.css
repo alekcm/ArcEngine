@@ -2107,6 +2107,14 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 .mortality-notice span { margin-top: 3px; font-size: 14px; }
 .mortality-notice.is-death { padding-block: 16px; color: #fff1e2; background: #621e22fa; border-color: #ff9c88; }
 .mortality-notice.is-death strong { font-size: 20px; font-weight: 800; }
+#eu-card-dialog:has([data-missions-window]) { width: min(1080px, calc(100vw - 24px)); }
+.help-content[data-missions-window] { max-width: none; }
+[data-missions-window] > h2 { padding-inline-end: 32px; }
+.objectives-columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+.objectives-missions select { max-width: 100%; }
+@media (max-width: 680px) {
+    .objectives-columns { grid-template-columns: minmax(0, 1fr); }
+}
 #eu-card-dialog:has([data-replacement-tree][open]) { width: calc(100vw - 36px); max-width: none; max-height: calc(100vh - 36px); }
 [data-missions-window]:has([data-replacement-tree][open]), [data-replacement-tree] .mission-tree { max-width: none; }
 [data-mission-preview] summary, [data-replacement-tree] summary { cursor: pointer; }

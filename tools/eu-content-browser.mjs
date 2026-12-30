@@ -94,6 +94,24 @@ function dipFixture() {
     return P;
 }
 try {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'missions-milestones') {
+        const P = contentTable(['muscovy']);
+        P.s.mats[0].missions = P.R.missionPool(P.s,'muscovy').slice(0,2).map(m=>({id:m.id,scored:false}));
+        P.get('dealMilestones')(P.s,1);
+        const page = await open(); await pause(page); await load(page,P);
+        const nav = page.locator('#eu-realm-tools');
+        assert.equal(await nav.locator('[data-realm-open="milestones"]').count(),0);
+        await nav.getByRole('button',{name:'Миссии и вехи эпохи'}).click();
+        const win = page.locator('[data-missions-window]'), left = win.locator('.objectives-missions'), right = win.locator('[data-realm-card="milestones"]');
+        assert.equal(await left.locator('.content-mission').count(),2);
+        assert.equal(await right.locator('article').count(),P.s.milestones.length);
+        const l=await left.boundingBox(), r=await right.boundingBox(); assert.ok(r.x>=l.x+l.width-1);
+        await page.locator('#eu-card-dialog').screenshot({path:path.join(output,'missions-milestones.png')});
+        await page.setViewportSize({width:420,height:800});
+        assert.ok((await right.boundingBox()).y>(await left.boundingBox()).y);
+        assert.ok(await win.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        await page.close(); note('MISSIONS-MILESTONES',{desktop:'columns',mobile:'stacked'});
+    }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'religion-borders') {
         const page = await open(); await load(page,contentTable(['france'])); await pause(page);
         for (const layer of ['religion','political']) {
@@ -763,7 +781,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['reformation-notice','comet-notice','religion-borders','peace-help','suppress-unrest','logistics-march','war-unrest','peace-board','battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['missions-milestones','reformation-notice','comet-notice','religion-borders','peace-help','suppress-unrest','logistics-march','war-unrest','peace-board','battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

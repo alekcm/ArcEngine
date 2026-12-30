@@ -60,10 +60,9 @@ const EUHud = {
                 </div>
                 <nav id="eu-realm-tools" aria-label="${esc(L('hud.realmTools'))}" data-i18n-aria="hud.realmTools" hidden>
                     ${[['ideas','book','realm.ideas','act.ideas','I']].map(([id, glyph, label, term, key]) => `<button type="button" data-realm-open="${id}" data-term="${term}" data-i18n-title="${label}" title="${esc(L(label))}">${icon(glyph)}<span><b data-realm-tool="${id}">—</b><small data-i18n="${label}">${esc(L(label))}</small></span>${key ? `<kbd>${key}</kbd>` : ''}<i class="tab-ready-dot" data-realm-tool-dot="${id}" hidden></i></button>`).join('')}
-                    <button type="button" data-open-tab="missions" data-term="mission" data-i18n-title="hud.tabs.missions" title="${esc(L('hud.tabs.missions'))}">${icon('flag')}<span><b data-realm-tool="missions"></b><small data-i18n="hud.tabs.missions">${esc(L('hud.tabs.missions'))}</small></span><i class="tab-ready-dot" data-realm-tool-dot="missions" hidden></i></button>
+                    <button type="button" data-open-tab="missions" aria-label="${esc(L('missions.andMilestones'))}" data-i18n-aria="missions.andMilestones" data-term="mission" data-i18n-title="missions.andMilestones" title="${esc(L('missions.andMilestones'))}">${icon('flag')}<span><b data-realm-tool="missions"></b><small data-i18n="missions.andMilestones">${esc(L('missions.andMilestones'))}</small></span><i class="tab-ready-dot" data-realm-tool-dot="missions" hidden></i></button>
                     <button type="button" data-realm-open="religion" data-term="stateReligion" data-i18n-title="realm.religion" title="${esc(L('realm.religion'))}">${icon('shield')}<span><b data-realm-tool="religion"></b><small data-i18n="realm.religion">${esc(L('realm.religion'))}</small></span></button>
                     <button type="button" data-realm-open="court" data-i18n-title="realm.court" title="${esc(L('realm.court'))}">${icon('crown')}<span><b data-realm-tool="court"></b><small data-i18n="realm.court">${esc(L('realm.court'))}</small></span></button>
-                    <button type="button" data-realm-open="milestones" data-term="milestone" data-i18n-title="realm.milestones" title="${esc(L('realm.milestones'))}">${icon('laurel')}<span><small data-i18n="realm.milestones">${esc(L('realm.milestones'))}</small></span></button>
                 </nav>
                 <div class="top-right-group">
                 <button type="button" class="save-game-button" data-view-act="save-game" hidden>Сохранить</button>
@@ -2657,6 +2656,7 @@ const EUHud = {
      *  in its own window: everything the card offers is done right there, and the
      *  window is re-rendered from each new view while it stays open. */
     openRealmCard(id) {
+        if (id === 'milestones') return this.openMissionsWindow();
         if (this._view && this._els.realmPanel && this._els.realmPanel.querySelector && !this._els.realmPanel.querySelector(`[data-realm-card="${id}"]`)) this._renderRealmPanel(this._view);
         const html = this._realmCardHtml(id);
         if (!html) return false;
@@ -2816,7 +2816,7 @@ const EUHud = {
             if (this._onDomSync) this._onDomSync();
         }
     },
-    /** The Missions hand as its own centre-screen window (the top-bar Миссии button). */
+    /** The private mission hand and the shared Age milestones use one window. */
     openMissionsWindow() {
         const view = this._view;
         if (!view || typeof EUContentUI === 'undefined') return false;
@@ -2839,10 +2839,14 @@ const EUHud = {
             done: view.mats?.[view.you?.seat]?.missionsDone,
         };
         return `<div class="help-content" data-missions-window="1">
-            <span class="eyebrow">${P.esc(t('hud.tabs.missions'))}</span>
-            <h2 id="eu-dialog-title" class="visually-hidden">${P.esc(t('hud.tabs.missions'))}</h2>
-            ${view.missions?.tree?.length ? `<details data-replacement-tree><summary class="mission-tree-open">${P.icon('book')} ${P.esc(t('missions.treeOpen'))}</summary>${this._missionTreeHtml(view.missions.tree, view.seats?.find(s => s.you), choice, true)}</details>` : ''}
-            ${body}
+            <h2 id="eu-dialog-title">${P.esc(t('missions.andMilestones'))}</h2>
+            <div class="objectives-columns">
+                <div class="objectives-missions">
+                    ${view.missions?.tree?.length ? `<details data-replacement-tree><summary class="mission-tree-open">${P.icon('book')} ${P.esc(t('missions.treeOpen'))}</summary>${this._missionTreeHtml(view.missions.tree, view.seats?.find(s => s.you), choice, true)}</details>` : ''}
+                    ${body}
+                </div>
+                ${this._milestonesHtml(view, this._mySeat(view))}
+            </div>
         </div>`;
     },
     _bindMissionTree(view) {
@@ -3306,7 +3310,6 @@ const EUHud = {
         };
         const html = `
             ${this._powerStrugglesHtml(view)}
-            ${this._milestonesHtml(view, seat)}
             <section class="realm-card" data-realm-card="diplomacy">
                 <div class="realm-card-head"><h4>${P.icon('coin')} ${P.esc(L('realm.diplomacy'))}</h4></div>
                 ${typeof EUContentUI !== 'undefined' ? (EUContentUI.relationForms ? EUContentUI.relationForms(view) : '') + EUContentUI.influenceAction(view) + EUContentUI.relationActions(view) : ''}
