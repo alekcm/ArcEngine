@@ -422,7 +422,7 @@ test('Comet reports actual replacements, not nested menus, in the notice and the
     const P = contentTable(['muscovy','france']); P.s.turn.age = 2;
     beginEvent(P,'21A-1','A'); finishChoices(P,q => q.choices.find(c=>c.id==='yes')?.id);
     const row = P.s.log.findLast(r=>r.kind==='event');
-    assert.equal(row.data.steps.filter(s=>s.op==='cometSwap').length,3);
+    assert.equal(row.data.steps.filter(s=>s.op==='cardSwap').length,3);
     assert.ok(row.data.decisions.every(d=>!d.label?.includes(' / ')));
     // No invented replacement for an older save, and no old menu as a decision.
     row.data.decisions.push({seat:0,label:'Idea one / Idea two / Unselected third idea'});
@@ -436,4 +436,42 @@ test('Comet reports actual replacements, not nested menus, in the notice and the
         assert.equal((html.match(/class="event-result-row">Идея:/g)||[]).length,3);
         assert.match(html,/<\/section>/);
     }
+});
+
+test('all catalogue events use a compact notice independent of their printed text or menus', () => {
+    const {hud,env,view} = hudFixture(), cards=env.get('EU_DATA').events.cards;
+    assert.ok(cards.length >= 431);
+    for (const card of cards) {
+        const row={seat:0,kind:'event',data:{event:card.id,steps:[],option:card.options?.[0]?.key,
+            decisions:[{seat:0,label:'MENU-ONE / MENU-TWO / MENU-THREE'}],
+            boardChanges:[{kind:'claim',who:'france',target:'SAXONY',from:null,to:true}]}};
+        const entry=hud.formatLogEntry(row,view.seats,view);
+        assert.match(entry.eventNotice.title,/data-activity-event=/,card.id);
+        assert.equal(entry.eventNotice.summary,'Претензии: Саксония',card.id);
+        assert.doesNotMatch(entry.detailHtml,/MENU-ONE/,card.id);
+    }
+});
+
+test('recorded results drive unrelated scripted and collective event notices, including resumed games', async () => {
+    const {beginEvent,finishChoices}=await import('./eu-content-support.mjs');
+    const {hud}=hudFixture();
+    for (const [event,option,expected] of [['23A-1',null,/Протестантизм/],['21A-2','A',/Контрреформация/],
+        ['155B',null,/Заменено карт: 1/],['207-1','B',/Претензии/],['452B',null,/УПР|ВОЕН|стабильность/]]) {
+        const P=contentTable(['austria','france','poland']); P.s.turn.age=2;
+        beginEvent(P,event,option || undefined);
+        if (P.s.contentEvent) P.s=P.State.fromSave(P.State.toSave(P.s)).state;
+        // The fixture command runner closes over the original table.
+        P.run=(cmd,seat=0)=>P.R.apply(P.s,cmd,{seat});
+        finishChoices(P);
+        const row=P.s.log.findLast(r=>r.kind==='event'), view=P.View.build(P.s,0);
+        assert.match(hud.formatLogEntry(row,view.seats,view).eventNotice.summary,expected,event);
+        assert.ok(!JSON.stringify(row.data).includes('noticeBefore'));
+    }
+});
+
+test('old swap receipts still work; unpicked mortality is not the result of the taken card', () => {
+    const {hud,view}=hudFixture();
+    const notice = data => hud.formatLogEntry({kind:'event',seat:0,data},view.seats,view).eventNotice.summary;
+    assert.equal(notice({event:'21A-1',steps:[{op:'cometSwap',kind:'idea',from:'A',to:'B'}]}),'Заменено карт: 1');
+    assert.equal(notice({event:'452B',boardChanges:[],ownSecondaryCount:0,secondary:[{symbol:'mortality',died:[{who:'Unrelated ruler'}]}]}),'Событие завершено');
 });

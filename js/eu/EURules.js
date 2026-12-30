@@ -18029,7 +18029,7 @@ function beginEventAction(state, slot, seat) {
 function finishTakenEvent(state, card, slot, seat, cmd, played) {
     if (card && !played.secondary) {
         state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, id: card.id, actor: seat, collected: cmd.collected || 0, option: cmd.option,
-            qseq: 0, question: null, rejected: {}, affected: [], memory: { root: {} }, tail: true,
+            qseq: 0, question: null, rejected: {}, affected: [], memory: { root: {} }, tail: true, noticeBefore:cmd.noticeBefore, mainKeys:cmd.noticeBefore ? eventMainKeys(state,cmd.noticeBefore) : [],
             steps: played.steps || [], tasks: [{ step: { op: 'secondary' }, who: state.mats[seat].id, scope: 'root' },
                 { step: { op: 'historicalRuler' }, who: card.realm, scope: 'root' }] };
         return scriptRun(state);
@@ -19225,6 +19225,9 @@ function scriptRun(state) {
 // or targets from a player's hand. The last responder is not the card taker.
 function recordEventChoice(p, seat, step, choice) {
     if (p.source !== 'event' || p.tail || step.op !== 'choice' || step.reportViaResult) return;
+    // An outer choice may only open another picker. Its generated label
+    // enumerates alternatives; only the eventual selection is a decision.
+    if (!step.main && !choice.label && choice.steps?.length && choice.steps.every(s => s.op === 'choice')) return;
     (p.eventAnswers ||= []).push(step.main ? {seat, option:choice.id} :
         {seat, label:choice.label || scriptChoiceLabel(choice.steps)});
 }
@@ -19259,10 +19262,67 @@ function scriptAnswer(state, cmd, bot = false) {
     } else if (!scriptSpecialAnswer(state, q, cmd)) throw new Error('неизвестный тип решения события');
     if (!bot) return scriptRun(state);
 }
+// Event notices describe observable changes, not instructions a card might
+// execute. Only public board/mat fields belong here (never hands or decks).
+// Plain records survive a save in the middle of a multi-recipient decision.
+function eventBoardFacts(state) {
+    const facts = {};
+    const put = (kind, who, target, value = true) => { facts[JSON.stringify([kind,who,target])] = value; };
+    for (const [area,faith] of Object.entries(EURules.faiths(state))) if (faith) put('faith','',area,faith);
+    for (const [name,realm] of Object.entries(state.dnprLand || {})) put('dnpr','',name,realm);
+    for (const [area,on] of Object.entries(state.revolution || {})) if (on) put('revolution','',area);
+    for (const w of state.wars || []) if (!w.ended) put('war',w.attacker,w.defender);
+    for (const cards of Object.values(state.ideas?.display || {})) for (const id of cards) put('displayIdea','',id);
+    for (const [id,count] of Object.entries(state.trade?.pirates || {})) if (count) put('pirates','',id,count);
+    const rebels = {...state.rebels};
+    for (const m of Object.values(state.mats || {}).filter(Boolean)) {
+        for (const r of m.rebelUnits || []) rebels[r.where] = (rebels[r.where] || 0) + r.count;
+        const influence = {};
+        for (const token of m.influence || []) influence[token.area] = (influence[token.area] || 0) + Number(token.value || 0);
+        for (const [area,n] of Object.entries(influence)) if (n) put('influence',m.id,area,n);
+        for (const marriage of m.marriages || []) put('marriage',m.id,marriageRealmOf(marriage));
+        for (const [key,values] of [['claim',m.claims],['core',m.cores],['idea',m.ideas],['alliance',m.alliances]]) {
+            for (const id of values || []) if (typeof id === 'string') put(key,m.id,id);
+        }
+        for (const t of [...m.towns || [], ...m.vassals || [], ...m.colonies || []]) {
+            const name = t.name || t.area;
+            put('town',m.id,name,t.size || t.type || 'small');
+            if (t.unrest) put('unrest',m.id,name);
+        }
+        if (m.ruler?.name) put('ruler',m.id,'',m.ruler.name);
+        for (const a of m.advisors || []) if (a.name) put('advisor',m.id,a.name);
+        put('stateFaith',m.id,'',m.religion);
+        for (const field of ['prestige','stability','ducats','adm','dip','mil','colonists','cardinals','manpowerAvailable','botPower']) {
+            const n = m[field] ?? m.monarch?.[field];
+            if (Number.isFinite(n)) put('resource',m.id,field,n);
+        }
+    }
+    for (const [area,count] of Object.entries(rebels)) if (count) put('rebels','',area,count);
+    return facts;
+}
+
+function eventBoardChanges(state,before,mainKeys) {
+    const after = eventBoardFacts(state), out = [];
+    const primary = new Set(mainKeys || []);
+    for (const key of new Set([...Object.keys(before),...Object.keys(after)])) {
+        const from = before[key], to = after[key];
+        if (from === to) continue;
+        const [kind,who,target] = JSON.parse(key);
+        out.push({kind,who,target,from:from ?? null,to:to ?? null, ...(primary.has(key) ? {primary:true} : {})});
+    }
+    return out;
+}
+
+// Prioritize the card's own effects over unrelated end-of-card symbols.
+function eventMainKeys(state,before) {
+    const after = eventBoardFacts(state);
+    return [...new Set([...Object.keys(before),...Object.keys(after)])].filter(k=>before[k]!==after[k]);
+}
 function scriptBegin(state, card, slot, seat, cmd) {
     const mat = state.mats[seat], collected = cmd.collected || 0;
     state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, id: card.id, title: card.title, source: cmd.source || 'event', ...(cmd.actionCard ? { actionCard: cmd.actionCard } : {}), actor: seat, collected, initialOption: cmd.option || null, botExploreQuest: cmd.botExploreQuest || null,
         qseq: 0, question: null, unpicked: !!cmd.autoSymbols, rejected: {}, affected: [], memory: { root: {} }, tasks: card.program.script.map(step => ({ step, who: mat.id, scope: 'root' })), steps: [] };
+    if (!scriptProbing && (!cmd.source || cmd.source === 'reveal')) state.contentEvent.noticeBefore = eventBoardFacts(state);
     if (!cmd.source) state.contentEvent.tasks.unshift(...teamBeneficiarySteps(state, card));
     if (mat.bot && !cmd.source) state.contentEvent.beforeEffects = scriptEffectFingerprint(state);
     return scriptRun(state);
@@ -19531,12 +19591,15 @@ function scriptFinish(state) {
         const bot = state.mats[p.actor];
         if (bot?.bot && p.beforeEffects === scriptEffectFingerprint(state)) { bot.botPower += EURulesData.BOT.EVENT_NO_EFFECT_POWER; p.steps.push({ op: 'botNoApplicableEffects', who: bot.id }); }
         delete p.beforeEffects;
+        if (p.noticeBefore) p.mainKeys = eventMainKeys(state,p.noticeBefore);
         p.tail = true;
         p.tasks.push({ step: { op: 'secondary' }, who: state.mats[p.actor].id, scope: 'root' },
             { step: { op: 'historicalRuler' }, who: scriptRealm(state, 'realm', { who: state.mats[p.actor].id, scope: 'root' }), scope: 'root' });
         return scriptRun(state);
     }
-    if (p.source === 'reveal') { state.contentEvent = null; state.eventDisplay = state.eventDisplay.filter(s => s.id !== p.id); if (state.eventDeck && !eventCharacterInPlay(state, p.id) && !state.eventDeck.discard.includes(p.id)) state.eventDeck.discard.push(p.id); state.resolvedEvents.push(p.id); EURules.log(state, { kind: 'event', data: { event: p.id, title: card.title, immediate: true, steps: p.steps, secondary: p.secondary.done } }, p.actor); return { ok: true }; }
+    // Finish the receipt before unrelated, unpicked cards resolve.
+    if (p.noticeBefore) { p.boardChanges = eventBoardChanges(state,p.noticeBefore,p.mainKeys); p.ownSecondaryCount = p.secondary?.done.length || 0; delete p.noticeBefore; delete p.mainKeys; }
+    if (p.source === 'reveal') { state.contentEvent = null; state.eventDisplay = state.eventDisplay.filter(s => s.id !== p.id); if (state.eventDeck && !eventCharacterInPlay(state, p.id) && !state.eventDeck.discard.includes(p.id)) state.eventDeck.discard.push(p.id); state.resolvedEvents.push(p.id); EURules.log(state, { kind: 'event', data: { event: p.id, title: card.title, immediate: true, boardChanges:p.boardChanges, steps: p.steps, secondary: p.secondary.done } }, p.actor); return { ok: true }; }
     if (!p.unpickedTail) {
         p.unpickedTail = true;
         const last = Object.entries(state.mats).every(([seat, mat]) => (mat.eventsTaken || 0) >= eventsNeeded(state));
@@ -19557,6 +19620,10 @@ function scriptFinish(state) {
     state.contentEvent = null;
     const slot = state.eventDisplay.find(s => s.id === p.id);
     const result = finishTakenEvent(state, card, slot, p.actor, { option: p.option, collected: p.collected }, { steps: p.steps, refused: [], secondary: p.secondary });
+    if (p.boardChanges) {
+        result.log.data.boardChanges = p.boardChanges;
+        result.log.data.ownSecondaryCount = p.ownSecondaryCount;
+    }
     if (p.legacyAnswers || p.eventAnswers) result.log.data.decisions = p.legacyAnswers || p.eventAnswers;
     return result;
 }
@@ -22441,6 +22508,7 @@ function scriptPoliticalEffect(state, task) {
         } else {
             if (!pool.some(f => f.id === s.replacement)) throw new Error('замена идеи недоступна');
             book.display[face.deck].splice(book.display[face.deck].indexOf(s.chosen), 1, s.replacement);
+            p.steps.push({op:'cardSwap',kind:'idea',from:face.title,to:ideaFace(s.replacement).title});
         } return true;
     }
     if (s.op === 'cometReplacement') {
@@ -22460,10 +22528,10 @@ function scriptPoliticalEffect(state, task) {
         const [kind, id] = s.chosen.split(':');
         if (kind === 'idea') {
             const face = ideaFace(id), pool = ideaFaces(state).filter(f => f.deck === face.deck && (!f.age || f.age <= state.turn.age) && !book.display[f.deck].includes(f.id) && !(book.researched[f.id] || []).length);
-            if (pool.length) { const replacement = pool[EUState.pick(state, pool.length)].id; book.display[face.deck].splice(book.display[face.deck].indexOf(id), 1, replacement); mem.cometLast = 'idea:' + replacement; p.steps.push({op:'cometSwap',kind,from:face.title,to:ideaFace(replacement).title}); }
+            if (pool.length) { const replacement = pool[EUState.pick(state, pool.length)].id; book.display[face.deck].splice(book.display[face.deck].indexOf(id), 1, replacement); mem.cometLast = 'idea:' + replacement; p.steps.push({op:'cardSwap',kind,from:face.title,to:ideaFace(replacement).title}); }
         } else {
             const old = state.milestones.find(m => m.id === id), pool = milestoneFaces().filter(f => f.age === old.age && f.category === old.category && !state.milestones.some(m => m.id === f.id));
-            if (pool.length) { const face = pool[EUState.pick(state, pool.length)]; state.milestones[state.milestones.indexOf(old)] = { ...face, reward: { kind: face.rewardKind, amount: face.rewardAmount, power: face.rewardPower || null }, scored: [] }; mem.cometLast = 'milestone:' + face.id; p.steps.push({op:'cometSwap',kind,from:old.title,to:face.title}); }
+            if (pool.length) { const face = pool[EUState.pick(state, pool.length)]; state.milestones[state.milestones.indexOf(old)] = { ...face, reward: { kind: face.rewardKind, amount: face.rewardAmount, power: face.rewardPower || null }, scored: [] }; mem.cometLast = 'milestone:' + face.id; p.steps.push({op:'cardSwap',kind,from:old.title,to:face.title}); }
         }
         if (s.scientific && hasContentIdea(mat || {}, 'Scientific Revolution') && !s.rerolled && mem.cometLast) q(may({ ...s, chosen: mem.cometLast, count: 0, scientific: false, rerolled: true }));
         if (s.count > 1) q({ ...s, chosen: null, count: s.count - 1, scientific: false }); return true;
@@ -22891,8 +22959,9 @@ function beginCollectiveEvent(state, card, slot, seat, cmd) {
     // Step 1 of the Event Action precedes text resolution, so these Ducats are
     // already available when a recipient must pay a printed price.
     const collected = cmd.collected || 0;
+    const noticeBefore = eventBoardFacts(state);
     const before = applyContentPlan(state, actor, card.program.before || []);
-    state.contentEvent = { id: card.id, actor: seat, collected,
+    state.contentEvent = { id: card.id, actor: seat, collected, noticeBefore,
         queue: (kind === 'all' ? clockwise : kind === 'pair' ? [seat, other] : kind === 'other' ? [other] : [seat]).filter(s => {
             const m = state.mats[s], eligible = card.program.eligible || {};
             return (!eligible.distantTowns || missionDistantHoldings(state, m).length >= eligible.distantTowns)
@@ -22940,7 +23009,7 @@ function endCollectiveEvent(state, card) {
     pending.steps.push(...after.steps);
     state.contentEvent = null;
     const slot = (state.eventDisplay || []).find(s => s.id === card.id);
-    const result = finishTakenEvent(state, card, slot, pending.actor, { collected: pending.collected }, { steps: pending.steps, refused: [] });
+    const result = finishTakenEvent(state, card, slot, pending.actor, { collected: pending.collected, noticeBefore:pending.noticeBefore }, { steps: pending.steps, refused: [] });
     if (state.contentEvent?.version === EURulesData.EVENT.SCRIPT_VERSION) { state.contentEvent.collected = pending.collected; state.contentEvent.legacyAnswers = pending.answers; }
     else { result.log.data.decisions = pending.answers; }
     return result;

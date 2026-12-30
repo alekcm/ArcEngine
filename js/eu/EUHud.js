@@ -867,6 +867,78 @@ const EUHud = {
         return `<div class="realm-row-diplo" aria-label="${P.esc(full)}">${parts.join('')}</div>`;
     },
 
+    /** One formatter for all event decks. Never build a notice from rules text,
+     * a choice-menu label, private targets, or the current (later) map. */
+    _eventOutcomes(data, actor) {
+        const P = EUPresentation, tr = (ru,en) => P._isRu() ? ru : en;
+        const groups = new Map();
+        let phaseOffset = 0;
+        const add = (rank,label,value) => {
+            if (!value) return;
+            if (!groups.has(label)) groups.set(label,{rank:rank + phaseOffset,label,values:new Set()});
+            const group = groups.get(label);
+            group.rank = Math.min(group.rank,rank + phaseOffset);
+            group.values.add(value);
+        };
+        const swaps = (data.steps || []).filter(s=>['cardSwap','cometSwap'].includes(s.op));
+        if (swaps.length) add(0,tr('Заменено карт','Cards replaced'),String(swaps.length));
+        for (const {kind,who,target,from,to,primary} of data.boardChanges || []) {
+            phaseOffset = primary ? 0 : 10;
+            const realm = P.realm(who), city = P.city(target);
+            switch (kind) {
+            case 'stateFaith': add(1,tr('Государственная вера','State religion') + ' · ' + realm,P.religion(to).label); break;
+            case 'faith': add(2,P.religion(to).label,P.area(target)); break;
+            case 'claim': add(3,(to ? tr('Претензии','Claims') : tr('Сняты претензии','Claims removed')) + (who && who!==actor ? ' · '+realm : ''),P.area(target)); break;
+            case 'core': add(3,realm + (to ? tr(' · интеграция',' · integrated') : tr(' · утрачено ядро',' · core lost')),P.area(target)); break;
+            case 'ruler': add(3,realm + (to ? tr(' · новый правитель',' · new ruler') : tr(' · смена власти',' · ruler left')),P.characterName(to || from)); break;
+            case 'advisor': add(4,realm + (to ? tr(' · назначен советник',' · advisor appointed') : tr(' · советник выбыл',' · advisor left')),P.characterName(target)); break;
+            case 'dnpr': if (to) add(4,P.realm(to) + tr(' расширяется',' expands'),city); break;
+            case 'town': add(4, !to ? realm + tr(' теряет',' loses') : !from ? realm + tr(' получает',' gains') : tr('Размер города изменён','Town size changed'),city); break;
+            case 'influence': add(5,realm + tr(' · влияние',' · influence'),P.area(target) + ' ' + (to>from ? '+' : '−') + Math.abs(to-from)); break;
+            case 'pirates': {
+                const node = typeof EUTrade !== 'undefined' && EUTrade.nodes().find(n=>n.id===target);
+                add(6,to>from ? tr('Пираты','Pirates') : tr('Пираты отступили','Pirates removed'),P.tradeNode(node?.name || target)); break;
+            }
+            case 'revolution': add(4,to ? tr('Революция','Revolution') : tr('Революция подавлена','Revolution ended'),P.area(target)); break;
+            case 'idea': case 'displayIdea': {
+                const book = typeof EU_DATA !== 'undefined' && EU_DATA.ideas;
+                const face = [...book?.ideas || [], ...book?.ddIdeas || [], ...book?.governmentForms || []].find(i=>i.id===target);
+                if (face && kind==='displayIdea') add(5,to ? tr('Открыты идеи','Ideas revealed') : tr('Убраны с витрины','Ideas removed from display'),P.title(face.title));
+                else if (face) add(3,to ? tr('Изучена идея','Idea researched') : tr('Утрачена идея','Idea lost'),P.title(face.title));
+                break;
+            }
+            case 'war': add(1,to ? tr('Началась война','War declared') : tr('Война окончена','War ended'),realm+' — '+P.realm(target)); break;
+            case 'rebels': add(4,to>from ? tr('Восстание','Rebellion') : tr('Отступление мятежников','Rebel losses'),P.area(target)); break;
+            case 'marriage': add(4,to ? tr('Династический брак','Royal marriage') : tr('Брак расторгнут','Marriage ended'),[realm,P.realm(target)].sort().join(' — ')); break;
+            case 'alliance': add(4,to ? tr('Новый союз','New alliance') : tr('Союз расторгнут','Alliance ended'),[realm,P.realm(target)].sort().join(' — ')); break;
+            case 'unrest': add(5,to ? tr('Беспорядки','Unrest') : tr('Беспорядки сняты','Unrest cleared'),city); break;
+            case 'resource': {
+                const names = {adm:tr('УПР','ADM'),dip:tr('ДИП','DIP'),mil:tr('ВОЕН','MIL'),ducats:tr('дукаты','ducats'),prestige:tr('престиж','prestige'),stability:tr('стабильность','stability'),colonists:tr('колонисты','colonists'),cardinals:tr('кардиналы','cardinals'),manpowerAvailable:tr('рекруты','manpower'),botPower:tr('власть','power')};
+                const delta = to - from;
+                if (delta && names[target]) add(who===actor ? 7 : 8,realm,names[target]+' '+(delta>0?'+':'−')+Math.abs(delta));
+                break;
+            }
+            }
+        }
+        phaseOffset = 10;
+        // Earlier journals have resolved steps but no before/after facts.
+        if (!data.boardChanges) for (const step of data.steps || []) {
+            const labels = {faith:tr('Смена веры','Faith changed'), claim:tr('Претензии','Claims'), develop:tr('Развитие городов','Towns developed'), unrest:tr('Беспорядки','Unrest'), rebels:tr('Мятежники','Rebels'), province:tr('Провинции','Provinces'), influence:tr('Влияние','Influence')};
+            if (!labels[step.op]) continue;
+            for (const id of step.targets || []) if (typeof id === 'string') {
+                const place = id.replace(/^\d+:(?:v:\d+:|c:)?/,'');
+                add(5,labels[step.op],['develop','unrest','province'].includes(step.op) ? P.city(place) : P.area(place));
+            }
+        }
+        for (const sec of (data.secondary || []).slice(0,data.ownSecondaryCount)) {
+            if (!data.boardChanges && sec.symbol==='pirates' && sec.name) add(6,tr('Пираты','Pirates'),P.entity(sec.name));
+            if (sec.symbol==='mortality') for (const ch of sec.died || []) add(4,tr('Смерть','Death'),P.characterName(ch.who));
+            if (!data.boardChanges && sec.symbol==='dnpr') for (const r of sec.rows || [sec]) if (r.realm && r.province) add(6,P.realm(r.realm)+tr(' расширяется',' expands'),P.city(r.province));
+            if (!data.boardChanges && sec.symbol==='religious') for (const r of sec.rows || []) if (r.faith && r.area) add(6,P.religion(r.faith).label,P.area(r.area));
+        }
+        return [...groups.values()].sort((a,b)=>a.rank-b.rank).map(g=>({label:g.label,values:[...g.values]}));
+    },
+
     formatLogEntry(row, seats, view) {
         const P = EUPresentation, L = (k, v) => t(k, v), ru = !P._isRu || P._isRu();
         const d = row && row.data || {};
@@ -975,7 +1047,7 @@ const EUHud = {
                 moveCapital: 'Столица', blockade: 'Блокада', townToDnpr: 'Провинция', nprToDnpr: 'Провинция в DNPR', botDevelop: 'Развит город', selection: 'Выбрана цель' };
             const out = [];
             for (const step of steps || []) {
-                if (step?.op === 'cometSwap') {
+                if (['cardSwap','cometSwap'].includes(step?.op)) {
                     out.push(`${ru ? (step.kind === 'idea' ? 'Идея' : 'Веха') : (step.kind === 'idea' ? 'Idea' : 'Milestone')}: ${P.esc(P.title(step.from))} → ${P.esc(P.title(step.to))}`);
                     continue;
                 }
@@ -1052,7 +1124,7 @@ const EUHud = {
             for (const answer of d.decisions || []) {
                 // Pre-update Comet saves logged the entire menu as the label
                 // of the outer “yes”. It is not a list of discarded cards.
-                if (card?.title === 'Comet Sighted' && answer.label?.includes(' / ')) continue;
+                if (answer.label?.split(' / ').length >= 3) continue;
                 const option = card?.options?.find(o => (o.key || o.choice) === String(answer.option).split('-')[0]);
                 const loc = option && P.eventOption(card.id, option);
                 let label = answer.label;
@@ -1071,28 +1143,17 @@ const EUHud = {
             const eventLink = card ? `<button type="button" class="activity-card-link" data-activity-event="${P.esc(card.id)}">«${P.esc(title)}»</button>` : P.esc('«' + title + '»');
             // Notifications summarize the recorded outcome, never the printed
             // instructions. The journal below keeps the full resolution.
-            const steps = d.steps || [];
-            const faithAreas = new Set(steps.filter(s=>s.op==='faith').flatMap(s=>s.targets || []));
-            const reforms = card?.id === '23A-1';
-            if (reforms) for (const sec of d.secondary || []) {
-                if (sec.symbol === 'religious') for (const r of sec.rows || []) if (r.faith === 'protestant') faithAreas.add(r.area);
-            }
-            const swaps = steps.filter(s=>s.op==='cometSwap').length;
+            const outcomes = this._eventOutcomes(d,realmId), first = outcomes[0];
             const main = d.decisions?.find(a=>a.option && a.seat===authorSeat)?.option || d.option;
-            const selectedOption = card?.options?.find(o=>(o.key || o.choice)===String(main).split('-')[0]);
-            const picked = selectedOption && P.eventOption(card.id,selectedOption)?.title;
-            const claims = [...new Set(steps.filter(s=>s.op==='claim').flatMap(s=>s.targets || []))];
-            const shortPlaces = names => names.slice(0,2).map(n=>P.area(n)).join(', ') + (names.length>2 ? ` (+${names.length-2})` : '');
-            const summary = noFx ? (ru ? 'Без эффекта' : 'No effect')
-                : reforms && faithAreas.size ? (ru ? 'Протестантизм: ' : 'Protestant: ') + shortPlaces([...faithAreas])
-                : swaps ? (ru ? 'Заменено карт: ' : 'Cards replaced: ') + swaps
-                : claims.length ? (ru ? 'Претензии: ' : 'Claims: ') + shortPlaces(claims)
-                : picked || (main ? (ru ? 'Вариант ' : 'Option ') + main : '');
+            const option = card?.options?.find(o=>(o.key || o.choice)===String(main).split('-')[0]);
+            const summary = first ? first.label + ': ' + first.values.slice(0,2).join(', ') + (first.values.length>2 ? ` (+${first.values.length-2})` : '')
+                : noFx ? (ru ? 'Без эффекта' : 'No effect') : option ? (ru ? 'Выбран вариант ' : 'Option selected: ') + (option.key || option.choice) : (ru ? 'Событие завершено' : 'Event resolved');
             eventNotice = {title:eventLink, summary};
             detailHtml = eventLink + P.esc(suffix) + (localized?.title ? ' · <b>' + P.rich(localized.title) + '</b>' : '')
                 + (rules ? `<details class="event-notes"><summary>${ru ? 'Текст события' : 'Event text'}</summary>${P.rich(rules)}</details>` : '')
                 + (answers ? `<section class="activity-event-answers"><strong>${ru ? 'Решения игроков' : 'Player decisions'}</strong>${answers}</section>` : '')
-                + (targets ? '<div class="activity-targets">' + targets + '</div>' : '');
+                + (targets ? '<div class="activity-targets">' + targets + '</div>' : '')
+                + (d.boardChanges?.length ? `<details class="event-notes"><summary>${ru ? 'Изменения на поле и у держав' : 'Board and realm changes'}</summary>${outcomes.map(g=>`<div>${P.esc(g.label)}: ${P.esc(g.values.join(', '))}</div>`).join('')}</details>` : '');
         } else if (kind === 'eventPending') {
             const card = d.event && P.eventCard ? P.eventCard(d.event) : null;
             const title = P.title((card && card.title) || d.event || '');
