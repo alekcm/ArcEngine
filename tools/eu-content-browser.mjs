@@ -285,6 +285,21 @@ try {
         assert.equal(await page.locator('#eu-events .content-trade').count(), 0);
         await page.close(); note('BLOCKED-OUTCOME',{onlyOnHover:true,noTradeInEvents:true,dockStartsTrade:true});
     }
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'reformation-notice') {
+        const P=contentTable(['poland','austria']); P.s.turn.age=2;
+        beginEvent(P,'207-1','B',1); finishChoices(P);
+        beginEvent(P,'23A-1'); finishChoices(P);
+        const page=await open(); await load(page,P); await pause(page);
+        await page.evaluate(()=>{
+            const v=EUGame3D.view,h=EUGame3D.hud;
+            for (const r of v.log.filter(r=>r.kind==='event')) h.pushBotFeed(h.formatLogEntry(r,v.seats,v));
+        });
+        const feed=page.locator('#eu-bot-feed'); assert.equal(await feed.locator('article').count(),2);
+        assert.match(await feed.innerText(),/Протестантизм/); assert.doesNotMatch(await feed.innerText(),/Текст события|Последующий эффект/);
+        await feed.screenshot({path:path.join(output,'reformation-notice.png')});
+        await feed.locator('.event-toast-log').first().click(); assert.ok(await page.locator('#eu-log').isVisible());
+        await page.close(); note('REFORMATION-NOTICE',{twoShortRows:true});
+    }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'comet-notice') {
         const P = contentTable(['muscovy','france'],'S2-01'); P.s.turn.age = 2;
         beginEvent(P,'21A-1','A'); finishChoices(P,q=>q.choices.find(c=>c.id==='yes')?.id);
@@ -295,11 +310,11 @@ try {
         });
         const receipt=page.locator('#eu-bot-feed .bot-feed-item').filter({has:page.locator('[data-activity-event="21A-1"]')}).last();
         await receipt.hover(); assert.ok(!((await receipt.innerText()).includes(' / ')));
-        const notes=receipt.locator('details.event-notes').last(); assert.ok(!await notes.getAttribute('open'));
+        assert.match(await receipt.innerText(), /Заменено карт: 3/);
+        assert.equal(await receipt.locator('details,.activity-event-answers').count(),0);
         await receipt.screenshot({path:path.join(output,'comet-notice.png')});
-        await notes.locator('summary').click(); assert.ok(await notes.evaluate(el=>el.open));
-        assert.ok(await receipt.locator('.activity-close').isVisible());
-        await page.close(); note('COMET-NOTICE',{grouped:true,expandable:true});
+        await receipt.locator('.event-toast-log').click(); assert.ok(await page.locator('#eu-log').isVisible());
+        await page.close(); note('COMET-NOTICE',{short:true,journal:true});
     }
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'played-events') {
         const P = contentTable(['england','france']); P.s.mats[1].bot = true;
@@ -742,7 +757,7 @@ try {
         }
         note('PRINTING-PRESS', { botActor: true, bothHumanChoices: true });
     }
-    if (!['comet-notice','religion-borders','peace-help','suppress-unrest','logistics-march','war-unrest','peace-board','battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['reformation-notice','comet-notice','religion-borders','peace-help','suppress-unrest','logistics-march','war-unrest','peace-board','battle-dice','reform-recruit','blocked-outcome','resume-lobby','played-events','sea-conversion','exploration-die','horde-forecast','round-walk','round-retreat','rebel-dice', 'peace-stability', 'printing-press', 'election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);

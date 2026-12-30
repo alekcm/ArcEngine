@@ -2267,3 +2267,9 @@ button.danger-btn .eu-tok-mil { background: #280d0af2; border-color: #f09585cc; 
 #eu-bot-feed .activity-event-text { display: none; } /* full card text stays in the journal */
 .bot-feed-item:has(.activity-event-answers) { align-items: flex-start; padding: 10px 12px; font-size: 12px; }
 .bot-feed-item:has(.activity-event-answers) .activity-card-link { font-size: 14px; font-weight: 650; }
+
+#eu-bot-feed .event-toast { align-items: center; gap: 8px; padding: 8px 10px; }
+.event-toast .activity-copy small { color: #bdc7bb; font-size: 11px; margin-right: 5px; }
+.event-toast .activity-card-link { font-size: 13px; font-weight: 650; }
+.event-toast-summary { color: #e1d8bb; font-size: 12px; margin-top: 2px; }
+.event-toast-log { border: 0; background: transparent; color: #c7ba96; text-decoration: underline; font: inherit; cursor: pointer; }

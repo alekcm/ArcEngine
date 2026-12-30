@@ -516,7 +516,10 @@ const EUHud = {
         }
         if (d.eventOpen) this.openCard(d.eventOpen, 'event');
         if (d.cardOpenEvent) this.openCard(d.cardOpenEvent, 'event');
-        if ('openLogTab' in d) { this.setTab('log'); }
+        if ('openLogTab' in d) {
+            this.setTab('log');
+            if (/^\d+$/.test(d.logSeq || '')) this.root.querySelector(`[data-log] [data-log-seq="${d.logSeq}"]`)?.scrollIntoView({block:'center'});
+        }
         if (d.activityIdea) { this.openActivityIdea(d.activityIdea); return; }
         if (d.activityCard) { this.openActivityCard(d.activityCard); return; }
         if (d.activityEvent) { this.openActivityEvent(d.activityEvent); return; }
@@ -934,7 +937,7 @@ const EUHud = {
             playCard:'Сыграл карту', fabricateClaims:'Претензии созданы', election:'Выборы', papal:'Действие курии' };
         let headline = activityLabels[kind] || (kindText === kindKey ? 'Действие игры' : kindText);
         let detail = '';
-        let detailHtml = '';
+        let detailHtml = '', eventNotice = null;
         const linkArea = a => P.mapLink('area', a);
         const linkRealm = id => P.mapLink('realm', id);
         const linkCity = name => P.mapLink('city', name);
@@ -1066,6 +1069,26 @@ const EUHud = {
                 return `<div class="event-decision"><b>${who?.realm ? linkRealm(who.realm) : P.esc(who?.name || 'Игрок')}</b><ul>${lines.map(l=>`<li>${l}</li>`).join('')}</ul></div>`;
             }).join('');
             const eventLink = card ? `<button type="button" class="activity-card-link" data-activity-event="${P.esc(card.id)}">«${P.esc(title)}»</button>` : P.esc('«' + title + '»');
+            // Notifications summarize the recorded outcome, never the printed
+            // instructions. The journal below keeps the full resolution.
+            const steps = d.steps || [];
+            const faithAreas = new Set(steps.filter(s=>s.op==='faith').flatMap(s=>s.targets || []));
+            const reforms = card?.id === '23A-1';
+            if (reforms) for (const sec of d.secondary || []) {
+                if (sec.symbol === 'religious') for (const r of sec.rows || []) if (r.faith === 'protestant') faithAreas.add(r.area);
+            }
+            const swaps = steps.filter(s=>s.op==='cometSwap').length;
+            const main = d.decisions?.find(a=>a.option && a.seat===authorSeat)?.option || d.option;
+            const selectedOption = card?.options?.find(o=>(o.key || o.choice)===String(main).split('-')[0]);
+            const picked = selectedOption && P.eventOption(card.id,selectedOption)?.title;
+            const claims = [...new Set(steps.filter(s=>s.op==='claim').flatMap(s=>s.targets || []))];
+            const shortPlaces = names => names.slice(0,2).map(n=>P.area(n)).join(', ') + (names.length>2 ? ` (+${names.length-2})` : '');
+            const summary = noFx ? (ru ? 'Без эффекта' : 'No effect')
+                : reforms && faithAreas.size ? (ru ? 'Протестантизм: ' : 'Protestant: ') + shortPlaces([...faithAreas])
+                : swaps ? (ru ? 'Заменено карт: ' : 'Cards replaced: ') + swaps
+                : claims.length ? (ru ? 'Претензии: ' : 'Claims: ') + shortPlaces(claims)
+                : picked || (main ? (ru ? 'Вариант ' : 'Option ') + main : '');
+            eventNotice = {title:eventLink, summary};
             detailHtml = eventLink + P.esc(suffix) + (localized?.title ? ' · <b>' + P.rich(localized.title) + '</b>' : '')
                 + (rules ? `<details class="event-notes"><summary>${ru ? 'Текст события' : 'Event text'}</summary>${P.rich(rules)}</details>` : '')
                 + (answers ? `<section class="activity-event-answers"><strong>${ru ? 'Решения игроков' : 'Player decisions'}</strong>${answers}</section>` : '')
@@ -1310,7 +1333,7 @@ const EUHud = {
         const candidate = unrestSummary ? 'unrest' : kind === 'bot' ? botTerms[d.action] : terms[kind];
         const glossary = typeof EUGlossary !== 'undefined' ? EUGlossary : null;
         const term = candidate && (!glossary || glossary.resolveId(candidate)) ? candidate : 'activity';
-        return { animateExploration: (kind === 'exploreRoll' || kind === 'explore') && Number.isInteger(d.number) && !d.usedSavedRoll, realmId: unrestSummary ? null : realmId, realmName: kind === 'phase' || unrestSummary ? '' : realmName, actorName: kind === 'phase' || unrestSummary ? '' : (seat?.name || realmName), headline, detail, detailHtml, nav, term, peace, kind, isBot: kind !== 'phase' && !unrestSummary && !!(view && view.mats && view.mats[authorSeat] && view.mats[authorSeat].bot), at: row.at, seq: row.seq };
+        return { eventNotice, animateExploration: (kind === 'exploreRoll' || kind === 'explore') && Number.isInteger(d.number) && !d.usedSavedRoll, realmId: unrestSummary ? null : realmId, realmName: kind === 'phase' || unrestSummary ? '' : realmName, actorName: kind === 'phase' || unrestSummary ? '' : (seat?.name || realmName), headline, detail, detailHtml, nav, term, peace, kind, isBot: kind !== 'phase' && !unrestSummary && !!(view && view.mats && view.mats[authorSeat] && view.mats[authorSeat].bot), at: row.at, seq: row.seq };
     },
 
     // Older games can contain the delegated player Pass followed by botPass's
@@ -1341,7 +1364,7 @@ const EUHud = {
             const f = this.formatLogEntry(row, seats, view);
             const shield = f.realmId ? P.shield(f.realmId, 'log-shield') : '';
             const body = f.detailHtml || P.esc(f.detail);
-            return `<li class="${f.kind === 'eventPending' || f.kind === 'rulerChange' && /МЕЖДУЦАРСТВИЕ/.test(f.headline) ? 'is-pending' : ''}${f.kind === 'bot' ? ' is-bot-meta' : ''}"><span>${P.esc(f.at)}</span>${shield}<div><b>${P.esc(f.headline)}</b><small>${P.esc([f.isBot ? 'Бот' : f.actorName, f.realmName && f.realmName !== f.actorName ? f.realmName : ''].filter(Boolean).join(' · '))}${body ? (f.actorName || f.realmName ? (f.peace ? ' ↔ ' : ' · ') : '') + body : ''}</small></div></li>`;
+            return `<li data-log-seq="${P.esc(row.seq)}" class="${f.kind === 'eventPending' || f.kind === 'rulerChange' && /МЕЖДУЦАРСТВИЕ/.test(f.headline) ? 'is-pending' : ''}${f.kind === 'bot' ? ' is-bot-meta' : ''}"><span>${P.esc(f.at)}</span>${shield}<div><b>${P.esc(f.headline)}</b><small>${P.esc([f.isBot ? 'Бот' : f.actorName, f.realmName && f.realmName !== f.actorName ? f.realmName : ''].filter(Boolean).join(' · '))}${body ? (f.actorName || f.realmName ? (f.peace ? ' ↔ ' : ' · ') : '') + body : ''}</small></div></li>`;
         }).join('') || '<li class="muted">' + P.esc(L('log.empty')) + '</li>';
     },
 
@@ -1477,20 +1500,27 @@ const EUHud = {
         const P = EUPresentation;
         // Keep hovered elements (and their tooltip anchors) alive across incoming notices.
         const retained = this._activityCollapsed ? [] : list.filter(it => it.paused).map(it => [it.id, el.querySelector?.(`[data-activity-item="${it.id}"]`)]).filter(([, node]) => node);
-        if (this._activityCollapsed) for (const item of list) if (item.paused) this._resumeActivity(item.id);
+        for (const item of (this._activityCollapsed ? list : list.slice(0,-2))) if (item.paused) this._resumeActivity(item.id);
         const toolbar = `<div class="activity-toolbar"><button type="button" data-activity-toggle="1">${this._activityCollapsed ? 'Показать' : 'Свернуть'} уведомления (${list.length})</button><button type="button" data-open-log-tab="1">Журнал</button><button type="button" data-activity-clear="1" title="Очистить только уведомления; записи останутся в журнале">Очистить</button></div>`;
-        el.innerHTML = toolbar + (this._activityCollapsed ? '' : list.slice().reverse().map(({ id, entry: f }) => {
+        el.innerHTML = toolbar + (this._activityCollapsed ? '' : list.slice(-2).reverse().map(({ id, entry: f }) => {
             const actor = f.isBot ? `Бот ${f.realmName || f.actorName || ''}`
                 : [f.actorName, f.realmName && f.realmName !== f.actorName ? f.realmName : ''].filter(Boolean).join(' · ') || 'Игра';
+            if (f.eventNotice) {
+                const who = (f.isBot ? (P._isRu() ? 'Бот · ' : 'Bot · ') : '') + (f.realmName || f.actorName || actor);
+                return `<article data-activity-item="${P.esc(id)}" class="bot-feed-item event-toast">
+                    ${f.realmId ? P.shield(f.realmId,'mini-shield') : ''}<div class="activity-copy"><small>${P.esc(who)}</small> ${f.eventNotice.title}
+                    ${f.eventNotice.summary ? `<div class="event-toast-summary">${P.esc(f.eventNotice.summary)}</div>` : ''}</div>
+                    <button class="event-toast-log" type="button" data-open-log-tab="1" data-log-seq="${P.esc(f.seq)}">${P._isRu() ? 'Итог' : 'Result'}</button>
+                    <button type="button" class="activity-close" data-activity-dismiss="${P.esc(id)}" aria-label="Закрыть уведомление">×</button></article>`;
+            }
             let detail = (f.kind === 'peaceStep' && f.term === 'unrest' ? P.esc(f.detail) : f.detailHtml || P.esc(f.detail || ''));
             const nav = f.nav?.kind === 'idea' ? `data-activity-idea="${P.esc(f.nav.id)}"`
                 : f.nav ? `data-map-kind="${P.esc(f.nav.kind)}" data-map-id="${P.esc(f.nav.id)}" data-map-label="${P.esc(f.nav.label || f.nav.id)}"` : 'data-open-log-tab="1"';
-            const detailTag = ['event','takeEvent'].includes(f.kind) ? 'div' : 'span';
             const coreWord = f.term === 'core' && /щитовой/.test(detail);
             if (coreWord) detail = detail.replace(/щитовой/, `<span class="activity-word" data-term="core" tabindex="0">щитовой</span>`);
             const headline = P.esc(f.kind === 'phase' ? f.headline : f.headline.charAt(0).toLocaleLowerCase() + f.headline.slice(1));
             return `<article data-activity-item="${P.esc(id)}" class="bot-feed-item${(this._botFeedItems.find(it => it.id === id)?.fading ? ' is-fading' : '')}${f.kind === 'eventPending' || f.kind === 'rulerChange' && /МЕЖДУЦАРСТВИЕ/.test(f.headline) || f.kind === 'characterDeath' ? ' is-urgent' : ''}">
-                ${f.realmId ? P.shield(f.realmId, 'mini-shield') : ''}<div class="activity-copy">${f.kind === 'phase' ? '' : `<button type="button" class="activity-head" ${nav}><b>${P.esc(actor)}</b></button> `}${coreWord ? headline : `<span class="activity-word" data-term="${P.esc(f.term || 'activity')}" tabindex="0">${headline}</span>`}${detail ? `<${detailTag} class="activity-detail"> ${detail}</${detailTag}>` : ''}</div>
+                ${f.realmId ? P.shield(f.realmId, 'mini-shield') : ''}<div class="activity-copy">${f.kind === 'phase' ? '' : `<button type="button" class="activity-head" ${nav}><b>${P.esc(actor)}</b></button> `}${coreWord ? headline : `<span class="activity-word" data-term="${P.esc(f.term || 'activity')}" tabindex="0">${headline}</span>`}${detail ? `<span class="activity-detail"> ${detail}</span>` : ''}</div>
                 <button type="button" class="activity-close" data-activity-dismiss="${P.esc(id)}" aria-label="Закрыть уведомление">×</button></article>`;
         }).join(''));
         for (const [id, node] of retained) el.querySelector?.(`[data-activity-item="${id}"]`)?.replaceWith(node);

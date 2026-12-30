@@ -46,7 +46,7 @@ test('event option and applied city are shown as independent clickable controls'
     assert.match(entry.detailHtml, /Текст события/); assert.match(entry.detailHtml, /data-map-kind="city"/); assert.match(entry.detailHtml, /Paris/);
     hud.pushBotFeed(entry);
     const html = hud._els.botFeed.innerHTML;
-    assert.match(html, /Анна/); assert.match(html, /data-map-kind="city"/); assert.match(html, /data-activity-dismiss/);
+    assert.match(html, /Франция/); assert.match(html, /data-log-seq="1"/); assert.doesNotMatch(html, /Текст события/); assert.match(html, /data-activity-dismiss/);
     assert.doesNotMatch(html, /<button[^>]*>[^<]*<button/);
     hud._dismissActivity('1'); assert.equal(hud._els.botFeed.hidden, true);
 });
@@ -88,7 +88,7 @@ test('card links expose hover text and a readable dialog for played and reusable
 test('notices are collapsible and journal projects 400 entries to reconnecting players', () => {
     const { hud, view } = hudFixture();
     for (let i = 0; i < 12; i++) hud.pushBotFeed(hud.formatLogEntry({ seat: 0, kind: 'colonize', data: { area: 'NEW ENGLAND' } }, view.seats, view));
-    assert.equal(hud._botFeedItems.length, 12); assert.match(hud._els.botFeed.innerHTML, /data-activity-toggle/);
+    assert.equal((hud._els.botFeed.innerHTML.match(/<article/g)||[]).length,2); assert.equal(hud._botFeedItems.length, 12); assert.match(hud._els.botFeed.innerHTML, /data-activity-toggle/);
     hud._activityCollapsed = true; hud._drawBotFeed(); assert.doesNotMatch(hud._els.botFeed.innerHTML, /<article/);
     hud._activityCollapsed = false; hud._drawBotFeed(); assert.match(hud._els.botFeed.innerHTML, /<article/);
     const T = contentTable(); T.s.log = Array.from({ length: 400 }, (_, i) => ({ seq: i + 1, seat: 0, kind: 'pass', data: {} }));
@@ -360,7 +360,7 @@ test('rebel reports follow the affected realm, not the seat which advanced the s
     assert.equal(T.s.log.at(-3).data.done.length,4);
 });
 
-test('each realm’s confirmed event decision survives into the visible notification', async () => {
+test('each realm’s confirmed event decision stays in the journal, not the popup', async () => {
     const {beginEvent,finishChoices} = await import('./eu-content-support.mjs');
     const P = contentTable(['england','france']);
     for (const m of Object.values(P.s.mats)) { m.monarch.adm=6; m.monarch.mil=6; }
@@ -371,7 +371,8 @@ test('each realm’s confirmed event decision survives into the visible notifica
     hud.pushBotFeed(hud.formatLogEntry(row,view.seats,view));
     const html=hud._els.botFeed.innerHTML;
     assert.match(html,/data-activity-event="452B"/);
-    assert.match(html,/data-map-id="england"[\s\S]*?Заплатить[\s\S]*?data-map-id="france"[\s\S]*?стабильности[\s\S]*?беспорядки/);
+    assert.doesNotMatch(html,/Заплатить/);
+    assert.match(hud.formatLogEntry(row,view.seats,view).detailHtml,/data-map-id="england"[\s\S]*?Заплатить[\s\S]*?data-map-id="france"[\s\S]*?стабильности[\s\S]*?беспорядки/);
     assert.equal(hud._botFeedItems[0].timer,null);
 });
 
@@ -427,7 +428,9 @@ test('Comet reports actual replacements, not nested menus, in the notice and the
     row.data.decisions.push({seat:0,label:'Idea one / Idea two / Unselected third idea'});
     const {hud,view} = hudFixture(); const entry = hud.formatLogEntry(row,view.seats,view);
     hud.pushBotFeed(entry);
-    for (const html of [entry.detailHtml,hud._els.botFeed.innerHTML]) {
+    assert.match(hud._els.botFeed.innerHTML,/Заменено карт: 3/);
+    assert.doesNotMatch(hud._els.botFeed.innerHTML,/event-result-row|Unselected third idea/);
+    { const html = entry.detailHtml;
         assert.doesNotMatch(html,/Unselected third idea/);
         assert.match(html,/Все игроки: −1 стабильность/);
         assert.equal((html.match(/class="event-result-row">Идея:/g)||[]).length,3);
